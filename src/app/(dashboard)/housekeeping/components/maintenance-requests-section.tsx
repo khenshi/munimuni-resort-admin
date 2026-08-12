@@ -1,21 +1,22 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, ActionBtn } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { maintenanceRequests } from "../data";
+import { statusTone } from "../status";
 
 interface MaintenanceRequestsSectionProps {
-  setShowMaintenanceModal: (value: boolean) => void;
+  setShowMaintenanceDialog: (value: boolean) => void;
 }
 
 export function MaintenanceRequestsSection({
-  setShowMaintenanceModal,
+  setShowMaintenanceDialog,
 }: MaintenanceRequestsSectionProps) {
   return (
     <>
-      <div className="flex justify-end [margin-bottom:20px]">
-        <Btn onClick={() => setShowMaintenanceModal(true)}>
+      <div className="flex justify-end mb-5">
+        <Button onClick={() => setShowMaintenanceDialog(true)}>
           + Report Maintenance Issue
-        </Btn>
+        </Button>
       </div>
       <Card title="Maintenance Request List">
         <Table
@@ -28,14 +29,16 @@ export function MaintenanceRequestsSection({
             "Actions",
           ]}
           rows={maintenanceRequests.map((m) => [
-            <span className="font-mono [font-size:11px]">{m.id}</span>,
+            <span className="font-mono text-[11px]">{m.id}</span>,
             m.accommodation,
             m.issue,
             m.reported,
-            <StatusBadge status={m.status} />,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="View" />
-              <ActionBtn label="Update Status" tone="muted" />
+            <Badge tone={statusTone(m.status)}>{m.status}</Badge>,
+            <div className="flex gap-1.5">
+              <Button variant="link">View</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Update Status
+              </Button>
             </div>,
           ])}
         />

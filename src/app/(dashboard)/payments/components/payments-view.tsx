@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { PaymentsSection } from "./payments-section";
 import { RefundsSection } from "./refunds-section";
@@ -14,8 +14,8 @@ import { RefundDialog } from "./refund-dialog";
 export function PaymentsView() {
   const [tab, setTab] = useState("Summary");
   const [subTab, setSubTab] = useState("Monthly");
-  const [showPayModal, setShowPayModal] = useState(false);
-  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [showPayDialog, setShowPayDialog] = useState(false);
+  const [showRefundDialog, setShowRefundDialog] = useState(false);
 
   return (
     <div>
@@ -23,15 +23,15 @@ export function PaymentsView() {
         title="Revenue & collections"
         subtitle="Payments, outstanding balances, and trends"
       >
-        <Btn variant="secondary" onClick={() => setShowRefundModal(true)}>
+        <Button variant="secondary" onClick={() => setShowRefundDialog(true)}>
           Issue Refund
-        </Btn>
-        <Btn variant="secondary">Generate Report</Btn>
-        <Btn variant="secondary">Export Reports</Btn>
-        <Btn onClick={() => setShowPayModal(true)}>Record Payment</Btn>
+        </Button>
+        <Button variant="secondary">Generate Report</Button>
+        <Button variant="secondary">Export Reports</Button>
+        <Button onClick={() => setShowPayDialog(true)}>Record Payment</Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={[
           "Summary",
           "Payments",
@@ -48,16 +48,16 @@ export function PaymentsView() {
         <SummarySection
           subTab={subTab}
           setSubTab={setSubTab}
-          setShowPayModal={setShowPayModal}
+          setShowPayDialog={setShowPayDialog}
         />
       )}
 
       {tab === "Payments" && (
-        <PaymentsSection setShowPayModal={setShowPayModal} />
+        <PaymentsSection setShowPayDialog={setShowPayDialog} />
       )}
 
       {tab === "Refunds" && (
-        <RefundsSection setShowRefundModal={setShowRefundModal} />
+        <RefundsSection setShowRefundDialog={setShowRefundDialog} />
       )}
 
       {tab === "Financial Reports" && <FinancialReportsSection />}
@@ -66,10 +66,10 @@ export function PaymentsView() {
 
       {tab === "Export" && <ExportSection />}
 
-      {showPayModal && <PayDialog setShowPayModal={setShowPayModal} />}
+      {showPayDialog && <PayDialog setShowPayDialog={setShowPayDialog} />}
 
-      {showRefundModal && (
-        <RefundDialog setShowRefundModal={setShowRefundModal} />
+      {showRefundDialog && (
+        <RefundDialog setShowRefundDialog={setShowRefundDialog} />
       )}
     </div>
   );

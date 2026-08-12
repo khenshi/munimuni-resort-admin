@@ -1,6 +1,6 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, StatCard } from "@/components/ui";
+import { Button, Table, Badge, Card, MetricCard } from "@/components/ui";
 import {
   AreaChart,
   Area,
@@ -20,57 +20,66 @@ import {
   paymentList,
   outstandingBalances,
 } from "../data";
+import { statusTone } from "../status";
 
 interface SummarySectionProps {
   subTab: string;
   setSubTab: (value: string) => void;
-  setShowPayModal: (value: boolean) => void;
+  setShowPayDialog: (value: boolean) => void;
 }
 
 export function SummarySection({
   subTab,
   setSubTab,
-  setShowPayModal,
+  setShowPayDialog,
 }: SummarySectionProps) {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:14px]">
-        <StatCard
+      <div className="grid grid-cols-3 gap-3.5 mb-3.5">
+        <MetricCard
           label="Revenue Today"
           value="₱31,000"
-          sub="Aug 3, 2024"
-          accent
+          description="Aug 3, 2024"
+          variant="accent"
         />
 
-        <StatCard label="Revenue This Month" value="₱284,500" sub="Aug 2024" />
+        <MetricCard
+          label="Revenue This Month"
+          value="₱284,500"
+          description="Aug 2024"
+        />
 
-        <StatCard
+        <MetricCard
           label="Outstanding Payments"
           value="₱11,600"
-          sub="2 pending bookings"
+          description="2 pending bookings"
         />
       </div>
-      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard
+      <div className="grid grid-cols-3 gap-3.5 mb-6">
+        <MetricCard
           label="Accommodation Revenue"
           value="₱198,400"
-          sub="This month"
+          description="This month"
         />
 
-        <StatCard label="Extras Revenue" value="₱54,200" sub="This month" />
+        <MetricCard
+          label="Extras Revenue"
+          value="₱54,200"
+          description="This month"
+        />
 
-        <StatCard
+        <MetricCard
           label="Equipment Rental Revenue"
           value="₱31,900"
-          sub="This month"
+          description="This month"
         />
       </div>
 
-      <div className="grid [grid-template-columns:2fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-[2fr_1fr] gap-5 mb-5">
         <Card
           title="Revenue Overview"
           action={
-            <div className="flex [gap:6px]">
+            <div className="flex gap-1.5">
               {["Daily", "Weekly", "Monthly"].map((f) => (
                 <button
                   key={f}
@@ -165,7 +174,7 @@ export function SummarySection({
         </Card>
 
         <Card title="Revenue Breakdown">
-          <PieChart width={200} height={200} className="[margin:0_auto]">
+          <PieChart width={200} height={200} className="mx-auto">
             <Pie
               data={breakdownData}
               cx={100}
@@ -189,12 +198,9 @@ export function SummarySection({
               }}
             />
           </PieChart>
-          <div className="flex flex-col [gap:6px] [margin-top:8px]">
+          <div className="flex flex-col gap-1.5 mt-2">
             {breakdownData.map((d, i) => (
-              <div
-                key={i}
-                className="flex items-center [gap:8px] [font-size:12px]"
-              >
+              <div key={i} className="flex items-center gap-2 text-xs">
                 <span
                   style={{
                     width: 10,
@@ -215,7 +221,7 @@ export function SummarySection({
         </Card>
       </div>
 
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <Card title="Recent Payments">
           <Table
             headers={["Guest", "Amount", "Method", "Status", "Date"]}
@@ -224,8 +230,8 @@ export function SummarySection({
               .map((p) => [
                 p.guest,
                 p.amount,
-                <span className="font-mono [font-size:12px]">{p.method}</span>,
-                <StatusBadge status={p.status} />,
+                <span className="font-mono text-xs">{p.method}</span>,
+                <Badge tone={statusTone(p.status)}>{p.status}</Badge>,
                 p.date,
               ])}
           />
@@ -235,14 +241,14 @@ export function SummarySection({
             headers={["Guest", "Booking ID", "Balance", "Due Date", "Action"]}
             rows={outstandingBalances.map((o) => [
               o.guest,
-              <span className="font-mono [font-size:12px]">{o.bookingId}</span>,
+              <span className="font-mono text-xs">{o.bookingId}</span>,
               <span className="font-mono font-semibold text-destructive">
                 {o.remaining}
               </span>,
               o.dueDate,
-              <Btn size="sm" onClick={() => setShowPayModal(true)}>
+              <Button size="sm" onClick={() => setShowPayDialog(true)}>
                 Record Payment
-              </Btn>,
+              </Button>,
             ])}
           />
         </Card>

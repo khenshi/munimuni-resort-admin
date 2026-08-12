@@ -1,37 +1,42 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface CheckinDialogProps {
-  setShowCheckinModal: (value: boolean) => void;
+  setShowCheckinDialog: (value: boolean) => void;
 }
 
-export function CheckinDialog({ setShowCheckinModal }: CheckinDialogProps) {
+export function CheckinDialog({ setShowCheckinDialog }: CheckinDialogProps) {
   return (
-    <Modal title="Process Check-in" onClose={() => setShowCheckinModal(false)}>
-      <FormRow label="Booking ID or Guest Name" required>
+    <Dialog
+      title="Process Check-in"
+      onClose={() => setShowCheckinDialog(false)}
+    >
+      <Field label="Booking ID or Guest Name" required>
         <Input placeholder="Search booking..." />
-      </FormRow>
-      <div className="bg-primary-soft [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
-        <p className="[margin:0px] [font-size:13px] text-primary font-medium">
+      </Field>
+      <div className="bg-primary-soft rounded-lg px-4 py-3 mb-4">
+        <p className="m-0 text-[13px] text-primary font-medium">
           BK-2024-0891 — Maria Santos · Cottage A-3 · Aug 3–5
         </p>
       </div>
-      <FormRow label="Number of Guests Present">
+      <Field label="Number of Guests Present">
         <Input type="number" placeholder="2" />
-      </FormRow>
-      <FormRow label="ID Verified">
+      </Field>
+      <Field label="ID Verified">
         <Select options={["Yes", "No"]} />
-      </FormRow>
-      <FormRow label="Notes">
+      </Field>
+      <Field label="Notes">
         <Input placeholder="Any special notes..." />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowCheckinModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowCheckinDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowCheckinModal(false)}>Confirm Check-in</Btn>
+        </Button>
+        <Button onClick={() => setShowCheckinDialog(false)}>
+          Confirm Check-in
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

@@ -1,30 +1,30 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { roomStatusList } from "../data";
 
 interface MaintenanceDialogProps {
-  setShowMaintenanceModal: (value: boolean) => void;
+  setShowMaintenanceDialog: (value: boolean) => void;
 }
 
 export function MaintenanceDialog({
-  setShowMaintenanceModal,
+  setShowMaintenanceDialog,
 }: MaintenanceDialogProps) {
   return (
-    <Modal
+    <Dialog
       title="Report Maintenance Issue"
-      onClose={() => setShowMaintenanceModal(false)}
+      onClose={() => setShowMaintenanceDialog(false)}
     >
-      <FormRow label="Accommodation" required>
+      <Field label="Accommodation" required>
         <Select
           options={roomStatusList.map((r) => r.accommodation)}
           placeholder="Select unit"
         />
-      </FormRow>
-      <FormRow label="Reported By" required>
+      </Field>
+      <Field label="Reported By" required>
         <Input placeholder="Your name" />
-      </FormRow>
-      <FormRow label="Issue Category" required>
+      </Field>
+      <Field label="Issue Category" required>
         <Select
           options={[
             "Plumbing",
@@ -35,19 +35,24 @@ export function MaintenanceDialog({
             "Other",
           ]}
         />
-      </FormRow>
-      <FormRow label="Description" required>
+      </Field>
+      <Field label="Description" required>
         <Input placeholder="Describe the issue in detail" />
-      </FormRow>
-      <FormRow label="Priority" required>
+      </Field>
+      <Field label="Priority" required>
         <Select options={["Low", "Medium", "High", "Urgent"]} />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowMaintenanceModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button
+          variant="secondary"
+          onClick={() => setShowMaintenanceDialog(false)}
+        >
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowMaintenanceModal(false)}>Submit Request</Btn>
+        </Button>
+        <Button onClick={() => setShowMaintenanceDialog(false)}>
+          Submit Request
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

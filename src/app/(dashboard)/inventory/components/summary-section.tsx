@@ -1,6 +1,6 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, StatCard } from "@/components/ui";
+import { Button, Table, Badge, Card, MetricCard } from "@/components/ui";
 import {
   PieChart,
   Pie,
@@ -18,30 +18,43 @@ import {
   stockOverview,
   categoryChart,
 } from "../data";
+import { statusTone } from "../status";
 
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Total Items" value="58" sub="distinct items" />
-
-        <StatCard
-          label="Low Stock Items"
-          value="4"
-          sub="needs restocking"
-          accent
+      <div className="grid grid-cols-5 gap-3.5 mb-6">
+        <MetricCard
+          label="Total Items"
+          value="58"
+          description="distinct items"
         />
 
-        <StatCard label="Out of Stock" value="1" sub="urgent" />
+        <MetricCard
+          label="Low Stock Items"
+          value="4"
+          description="needs restocking"
+          variant="accent"
+        />
 
-        <StatCard label="Items Under Reorder" value="6" sub="purchase orders" />
+        <MetricCard label="Out of Stock" value="1" description="urgent" />
 
-        <StatCard label="Inventory Value" value="₱142,800" sub="Total value" />
+        <MetricCard
+          label="Items Under Reorder"
+          value="6"
+          description="purchase orders"
+        />
+
+        <MetricCard
+          label="Inventory Value"
+          value="₱142,800"
+          description="Total value"
+        />
       </div>
 
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card title="Stock Overview">
-          <div className="flex items-center [gap:20px]">
+          <div className="flex items-center gap-5">
             <PieChart width={160} height={160}>
               <Pie
                 data={stockOverview}
@@ -66,10 +79,7 @@ export function SummarySection() {
             </PieChart>
             <div className="flex-1">
               {stockOverview.map((d) => (
-                <div
-                  key={d.name}
-                  className="flex items-center [gap:10px] [margin-bottom:10px]"
-                >
+                <div key={d.name} className="flex items-center gap-2.5 mb-2.5">
                   <span
                     style={{
                       width: 10,
@@ -80,10 +90,10 @@ export function SummarySection() {
                     }}
                   />
 
-                  <span className="flex-1 [font-size:13px] text-foreground-soft">
+                  <span className="flex-1 text-[13px] text-foreground-soft">
                     {d.name}
                   </span>
-                  <span className="font-mono font-semibold [font-size:16px]">
+                  <span className="font-mono font-semibold text-base">
                     {d.value}
                   </span>
                 </div>
@@ -131,13 +141,13 @@ export function SummarySection() {
         </Card>
       </div>
 
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <Card
           title="Low Stock Alert"
           action={
-            <Btn size="sm" variant="ghost">
+            <Button size="sm" variant="ghost">
               View All →
-            </Btn>
+            </Button>
           }
         >
           <Table
@@ -150,10 +160,10 @@ export function SummarySection() {
                   {i.qty}
                 </span>,
                 i.minStock.toString(),
-                <StatusBadge status={i.status} />,
-                <Btn size="sm" variant="secondary">
+                <Badge tone={statusTone(i.status)}>{i.status}</Badge>,
+                <Button size="sm" variant="secondary">
                   Restock
-                </Btn>,
+                </Button>,
               ])}
           />
         </Card>

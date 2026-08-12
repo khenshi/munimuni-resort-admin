@@ -1,32 +1,22 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  Input,
-  Select,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Input, Select } from "@/components/ui";
 import { employees } from "../data";
+import { statusTone } from "../status";
 
 interface EmployeesSectionProps {
-  setShowAddModal: (value: boolean) => void;
+  setShowAddDialog: (value: boolean) => void;
   setSelectedEmployee: (value: number | null) => void;
 }
 
 export function EmployeesSection({
-  setShowAddModal,
+  setShowAddDialog,
   setSelectedEmployee,
 }: EmployeesSectionProps) {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:20px]">
-        <Input
-          placeholder="Search employees..."
-          className="[max-width:300px]"
-        />
+      <div className="flex gap-3 mb-5">
+        <Input placeholder="Search employees..." className="max-w-[300px]" />
 
         <Select
           options={[
@@ -41,7 +31,7 @@ export function EmployeesSection({
 
         <Select options={["All Statuses", "Active", "On Leave", "Resigned"]} />
 
-        <Btn onClick={() => setShowAddModal(true)}>+ Add Employee</Btn>
+        <Button onClick={() => setShowAddDialog(true)}>+ Add Employee</Button>
       </div>
       <Card>
         <Table
@@ -56,24 +46,26 @@ export function EmployeesSection({
             "Actions",
           ]}
           rows={employees.map((e, i) => [
-            <span className="font-mono [font-size:11px]">{e.id}</span>,
+            <span className="font-mono text-[11px]">{e.id}</span>,
             <span className="font-medium">{e.name}</span>,
             e.position,
             e.department,
             e.contact,
-            <StatusBadge status={e.status} />,
+            <Badge tone={statusTone(e.status)}>{e.status}</Badge>,
             e.hireDate,
-            <div className="flex [gap:6px]">
-              <ActionBtn
-                label="Profile"
-                onClick={() => setSelectedEmployee(i)}
-              />
+            <div className="flex gap-1.5">
+              <Button variant="link" onClick={() => setSelectedEmployee(i)}>
+                Profile
+              </Button>
 
-              <ActionBtn label="Edit" tone="muted" />
-              <ActionBtn label="Archive" tone="destructive" />
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
+              <Button variant="link" className="text-destructive">
+                Archive
+              </Button>
             </div>,
           ])}
-          onRowClick={setSelectedEmployee}
         />
       </Card>
     </>

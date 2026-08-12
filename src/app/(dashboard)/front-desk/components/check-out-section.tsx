@@ -1,45 +1,46 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  SectionDivider,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { checkOutForms } from "../data";
+import { statusTone } from "../status";
 
 interface CheckOutSectionProps {
-  setShowCheckoutModal: (value: boolean) => void;
+  setShowCheckoutDialog: (value: boolean) => void;
 }
 
 export function CheckOutSection({
-  setShowCheckoutModal,
+  setShowCheckoutDialog,
 }: CheckOutSectionProps) {
   return (
     <>
-      <div className="flex justify-end [margin-bottom:20px]">
-        <Btn onClick={() => setShowCheckoutModal(true)}>
+      <div className="flex justify-end mb-5">
+        <Button onClick={() => setShowCheckoutDialog(true)}>
           + New Check-out Form
-        </Btn>
+        </Button>
       </div>
       <Card title="Check-out Forms">
         <Table
           headers={["Form ID", "Name", "Fields", "Last Modified", "Actions"]}
           rows={checkOutForms.map((f) => [
-            <span className="font-mono [font-size:12px]">{f.id}</span>,
+            <span className="font-mono text-xs">{f.id}</span>,
             f.name,
             f.fields.toString(),
             f.lastModified,
-            <div className="flex [gap:10px]">
-              <ActionBtn label="View Forms" />
-              <ActionBtn label="Edit" tone="muted" />
+            <div className="flex gap-2.5">
+              <Button variant="link">View Forms</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
             </div>,
           ])}
         />
       </Card>
-      <SectionDivider label="Check-out Submissions Today" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Check-out Submissions Today
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
 
       <Card>
         <Table
@@ -55,16 +56,16 @@ export function CheckOutSection({
               "The Cruz Family",
               "Cottage A-2",
               "10:47 AM",
-              <StatusBadge status="Completed" />,
-              <ActionBtn label="View" />,
+              <Badge tone={statusTone("Completed")}>Completed</Badge>,
+              <Button variant="link">View</Button>,
             ],
 
             [
               "Ricardo Bautista",
               "Deluxe Room 3",
               "—",
-              <StatusBadge status="Pending" />,
-              <ActionBtn label="Send Form" />,
+              <Badge tone={statusTone("Pending")}>Pending</Badge>,
+              <Button variant="link">Send Form</Button>,
             ],
           ]}
         />

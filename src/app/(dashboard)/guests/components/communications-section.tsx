@@ -1,38 +1,39 @@
 import {
-  Btn,
+  Button,
   Table,
-  StatusBadge,
+  Badge,
   Card,
-  FormRow,
+  Field,
   Input,
   Select,
 } from "@/components/ui";
 import { guestDirectory } from "../data";
+import { statusTone } from "../status";
 
 export function CommunicationsSection() {
   return (
     <>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <Card title="Send Message">
-          <FormRow label="Select Guest">
+          <Field label="Select Guest">
             <Select
               options={guestDirectory.map((g) => g.name)}
               placeholder="Choose guest"
             />
-          </FormRow>
-          <FormRow label="Email">
+          </Field>
+          <Field label="Email">
             <Input placeholder="Auto-filled from guest profile" />
-          </FormRow>
-          <FormRow label="Subject">
+          </Field>
+          <Field label="Subject">
             <Input placeholder="Message subject" />
-          </FormRow>
-          <FormRow label="Message">
+          </Field>
+          <Field label="Message">
             <textarea
-              className="w-full [padding:9px_12px] border border-border [border-radius:7px] [font-size:13.5px] font-body [resize:vertical] [min-height:100px]"
+              className="w-full px-3 py-2.25 border border-border rounded-[7px] text-[13.5px] font-body resize-y min-h-25"
               placeholder="Type your message..."
             />
-          </FormRow>
-          <Btn>Send Message</Btn>
+          </Field>
+          <Button>Send Message</Button>
         </Card>
         <Card title="Communication History">
           <Table
@@ -42,28 +43,28 @@ export function CommunicationsSection() {
                 "Maria Santos",
                 "Aug 2",
                 "Booking Confirmation",
-                <StatusBadge status="Completed" />,
+                <Badge tone={statusTone("Completed")}>Completed</Badge>,
               ],
 
               [
                 "James Reyes",
                 "Aug 2",
                 "Check-in Reminder",
-                <StatusBadge status="Completed" />,
+                <Badge tone={statusTone("Completed")}>Completed</Badge>,
               ],
 
               [
                 "Carlos Cruz",
                 "Aug 1",
                 "Payment Reminder",
-                <StatusBadge status="Pending" />,
+                <Badge tone={statusTone("Pending")}>Pending</Badge>,
               ],
 
               [
                 "Patrick Tan",
                 "Aug 1",
                 "Booking Confirmation",
-                <StatusBadge status="Completed" />,
+                <Badge tone={statusTone("Completed")}>Completed</Badge>,
               ],
             ]}
           />

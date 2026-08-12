@@ -1,5 +1,6 @@
-import { Btn, Table, StatusBadge, Card, DataText } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { recentBookings, todaySchedule } from "../dashboard-data";
+import { statusTone } from "../status";
 
 interface OperationsPanelsProps {
   go: (page: string) => void;
@@ -7,22 +8,29 @@ interface OperationsPanelsProps {
 
 export function OperationsPanels({ go }: OperationsPanelsProps) {
   return (
-    <div className="grid [grid-template-columns:minmax(0,_1.05fr)_minmax(0,_0.95fr)] [gap:16px] [margin-bottom:16px]">
+    <div className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-4 mb-4">
       <Card
         title="Recent bookings"
         action={
-          <Btn size="sm" variant="ghost" onClick={() => go("bookings")}>
+          <Button size="sm" variant="ghost" onClick={() => go("bookings")}>
             View all →
-          </Btn>
+          </Button>
         }
       >
         <Table
           headers={["Booking", "Guest", "Date", "Payment", "Unit"]}
           rows={recentBookings.map((r) => [
-            <DataText key={r[0]}>{r[0]}</DataText>,
+            <span
+              key={r[0]}
+              className="whitespace-nowrap font-mono text-xs font-medium text-foreground-soft"
+            >
+              {r[0]}
+            </span>,
             r[1],
             r[2],
-            <StatusBadge key={`${r[0]}-s`} status={r[3]} />,
+            <Badge key={`${r[0]}-s`} tone={statusTone(r[3])}>
+              {r[3]}
+            </Badge>,
 
             r[4],
           ])}
@@ -45,7 +53,7 @@ export function OperationsPanels({ go }: OperationsPanelsProps) {
                     : "none",
               }}
             >
-              <span className="mm-data [font-size:11.5px] text-muted-foreground [min-width:68px] font-medium">
+              <span className="mm-data text-[11.5px] text-muted-foreground min-w-17 font-medium">
                 {s.time}
               </span>
               <div
@@ -63,14 +71,14 @@ export function OperationsPanels({ go }: OperationsPanelsProps) {
               />
 
               <div className="flex-1 min-w-0">
-                <p className="[margin:0px] [font-size:13.5px] font-semibold text-foreground [letter-spacing:-0.01em]">
+                <p className="m-0 text-[13.5px] font-semibold text-foreground tracking-[-0.01em]">
                   {s.guest}
                 </p>
-                <p className="[margin:0px] [font-size:12px] text-muted-foreground font-medium">
+                <p className="m-0 text-xs text-muted-foreground font-medium">
                   {s.accommodation} · {s.activity}
                 </p>
               </div>
-              <StatusBadge status={s.status} />
+              <Badge tone={statusTone(s.status)}>{s.status}</Badge>
             </div>
           ))}
         </div>

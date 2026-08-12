@@ -1,25 +1,25 @@
 "use client";
 
-import { Btn, Table, Card } from "@/components/ui";
+import { Button, Table, Card } from "@/components/ui";
 import { recentActivity } from "../data";
 
 interface StockManagementSectionProps {
-  setShowStockInModal: (value: boolean) => void;
-  setShowStockOutModal: (value: boolean) => void;
+  setShowStockInDialog: (value: boolean) => void;
+  setShowStockOutDialog: (value: boolean) => void;
 }
 
 export function StockManagementSection({
-  setShowStockInModal,
-  setShowStockOutModal,
+  setShowStockInDialog,
+  setShowStockOutDialog,
 }: StockManagementSectionProps) {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:24px]">
-        <Btn onClick={() => setShowStockInModal(true)}>+ Stock In</Btn>
-        <Btn variant="secondary" onClick={() => setShowStockOutModal(true)}>
+      <div className="flex gap-3 mb-6">
+        <Button onClick={() => setShowStockInDialog(true)}>+ Stock In</Button>
+        <Button variant="secondary" onClick={() => setShowStockOutDialog(true)}>
           Stock Out
-        </Btn>
-        <Btn variant="secondary">Stock Adjustment</Btn>
+        </Button>
+        <Button variant="secondary">Stock Adjustment</Button>
       </div>
 
       <Card title="Stock Movement History">
@@ -53,7 +53,7 @@ export function StockManagementSection({
             ]),
             [
               "Toilet Paper",
-              <span className="font-mono [font-size:11px] [padding:2px_8px] [border-radius:4px] bg-primary-soft text-primary">
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-primary-soft text-primary">
                 Adjustment
               </span>,
               "+20",

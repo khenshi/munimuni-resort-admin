@@ -7,8 +7,9 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import { Table, StatusBadge, Card } from "@/components/ui";
+import { Table, Badge, Card } from "@/components/ui";
 import { bookingTrendData, accommodationStatus } from "../dashboard-data";
+import { statusTone } from "../status";
 
 interface TrendsAndUnitsProps {
   trendFilter: string;
@@ -20,11 +21,11 @@ export function TrendsAndUnits({
   setTrendFilter,
 }: TrendsAndUnitsProps) {
   return (
-    <div className="grid [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:16px] [margin-bottom:16px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 mb-4">
       <Card
         title="Booking trends"
         action={
-          <div className="flex [gap:4px]">
+          <div className="flex gap-1">
             {["Daily", "Weekly", "Monthly"].map((f) => (
               <button
                 key={f}
@@ -127,7 +128,9 @@ export function TrendsAndUnits({
           rows={accommodationStatus.map((r) => [
             r[0],
             r[1],
-            <StatusBadge key={r[0]} status={r[2]} />,
+            <Badge key={r[0]} tone={statusTone(r[2])}>
+              {r[2]}
+            </Badge>,
             r[3],
             r[4],
           ])}

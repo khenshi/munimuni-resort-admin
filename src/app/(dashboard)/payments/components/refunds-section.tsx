@@ -1,20 +1,21 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, ActionBtn } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { refundList } from "../data";
+import { statusTone } from "../status";
 
 interface RefundsSectionProps {
-  setShowRefundModal: (value: boolean) => void;
+  setShowRefundDialog: (value: boolean) => void;
 }
 
-export function RefundsSection({ setShowRefundModal }: RefundsSectionProps) {
+export function RefundsSection({ setShowRefundDialog }: RefundsSectionProps) {
   return (
     <Card
       title="Refund List"
       action={
-        <Btn size="sm" onClick={() => setShowRefundModal(true)}>
+        <Button size="sm" onClick={() => setShowRefundDialog(true)}>
           + Issue Refund
-        </Btn>
+        </Button>
       }
     >
       <Table
@@ -29,16 +30,18 @@ export function RefundsSection({ setShowRefundModal }: RefundsSectionProps) {
           "Actions",
         ]}
         rows={refundList.map((r) => [
-          <span className="font-mono [font-size:11px]">{r.id}</span>,
+          <span className="font-mono text-[11px]">{r.id}</span>,
           r.guest,
-          <span className="font-mono [font-size:11px]">{r.bookingId}</span>,
+          <span className="font-mono text-[11px]">{r.bookingId}</span>,
           r.type,
           r.amount,
           r.reason,
-          <StatusBadge status={r.status} />,
-          <div className="flex [gap:6px]">
-            <ActionBtn label="View" />
-            <ActionBtn label="Process Refund" tone="destructive" />
+          <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+          <div className="flex gap-1.5">
+            <Button variant="link">View</Button>
+            <Button variant="link" className="text-destructive">
+              Process Refund
+            </Button>
           </div>,
         ])}
       />

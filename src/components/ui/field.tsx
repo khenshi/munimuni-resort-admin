@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 
-interface FormRowProps {
+interface FieldProps {
   label: string;
   children: ReactNode;
   required?: boolean;
 }
 
-export function FormRow({ label, children, required }: FormRowProps) {
+export function Field({ label, children, required }: FieldProps) {
   return (
     <div className="mb-4">
       <label className="block text-[12.5px] font-semibold text-foreground-soft">

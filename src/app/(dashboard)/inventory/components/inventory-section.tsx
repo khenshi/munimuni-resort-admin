@@ -1,25 +1,18 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  Input,
-  Select,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Input, Select } from "@/components/ui";
 import { inventoryList } from "../data";
+import { statusTone } from "../status";
 
 interface InventorySectionProps {
-  setShowAddModal: (value: boolean) => void;
+  setShowAddDialog: (value: boolean) => void;
 }
 
-export function InventorySection({ setShowAddModal }: InventorySectionProps) {
+export function InventorySection({ setShowAddDialog }: InventorySectionProps) {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:20px]">
-        <Input placeholder="Search items..." className="[max-width:300px]" />
+      <div className="flex gap-3 mb-5">
+        <Input placeholder="Search items..." className="max-w-[300px]" />
 
         <Select
           options={[
@@ -39,7 +32,7 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
           options={["All Statuses", "In Stock", "Low Stock", "Out of Stock"]}
         />
 
-        <Btn onClick={() => setShowAddModal(true)}>+ Add Item</Btn>
+        <Button onClick={() => setShowAddDialog(true)}>+ Add Item</Button>
       </div>
       <Card>
         <Table
@@ -57,7 +50,7 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
             "Actions",
           ]}
           rows={inventoryList.map((i) => [
-            <span className="font-mono [font-size:11px]">{i.id}</span>,
+            <span className="font-mono text-[11px]">{i.id}</span>,
             <span className="font-medium">{i.name}</span>,
             i.category,
             i.unit,
@@ -79,10 +72,12 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
             i.maxStock.toString(),
             i.unitCost,
             i.totalValue,
-            <StatusBadge status={i.status} />,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <Badge tone={statusTone(i.status)}>{i.status}</Badge>,
+            <div className="flex gap-1.5">
+              <Button variant="link">Edit</Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ])}
         />

@@ -1,10 +1,16 @@
-import { Btn, Table, StatusBadge, Card, SectionDivider } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { inventoryList } from "../data";
+import { statusTone } from "../status";
 
 export function AlertsSection() {
   return (
     <>
-      <SectionDivider label="Low Stock Alerts" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Low Stock Alerts
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
         <Table
           headers={[
@@ -24,12 +30,17 @@ export function AlertsSection() {
                 {i.qty}
               </span>,
               i.minStock.toString(),
-              <StatusBadge status={i.status} />,
-              <Btn size="sm">Restock</Btn>,
+              <Badge tone={statusTone(i.status)}>{i.status}</Badge>,
+              <Button size="sm">Restock</Button>,
             ])}
         />
       </Card>
-      <SectionDivider label="Out of Stock Items" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Out of Stock Items
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
         <Table
           headers={["Item Name", "Last Available Date", "Action"]}
@@ -38,7 +49,7 @@ export function AlertsSection() {
             .map((i) => [
               <span className="font-medium">{i.name}</span>,
               "Jul 31, 2024",
-              <Btn size="sm">Create Purchase Order</Btn>,
+              <Button size="sm">Create Purchase Order</Button>,
             ])}
         />
       </Card>

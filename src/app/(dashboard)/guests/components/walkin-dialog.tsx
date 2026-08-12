@@ -1,24 +1,24 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface WalkinDialogProps {
-  setShowWalkinModal: (value: boolean) => void;
+  setShowWalkinDialog: (value: boolean) => void;
 }
 
-export function WalkinDialog({ setShowWalkinModal }: WalkinDialogProps) {
+export function WalkinDialog({ setShowWalkinDialog }: WalkinDialogProps) {
   return (
-    <Modal
+    <Dialog
       title="Register Walk-in Guest"
-      onClose={() => setShowWalkinModal(false)}
+      onClose={() => setShowWalkinDialog(false)}
     >
-      <FormRow label="Guest Name" required>
+      <Field label="Guest Name" required>
         <Input placeholder="Full name" />
-      </FormRow>
-      <FormRow label="Contact Number">
+      </Field>
+      <Field label="Contact Number">
         <Input placeholder="+63 9xx xxx xxxx" />
-      </FormRow>
-      <FormRow label="Accommodation" required>
+      </Field>
+      <Field label="Accommodation" required>
         <Select
           options={[
             "Cottage A-1",
@@ -28,30 +28,32 @@ export function WalkinDialog({ setShowWalkinModal }: WalkinDialogProps) {
           ]}
           placeholder="Select available unit"
         />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Check-in Date" required>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Check-in Date" required>
           <Input type="date" />
-        </FormRow>
-        <FormRow label="Check-out Date" required>
+        </Field>
+        <Field label="Check-out Date" required>
           <Input type="date" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Number of Guests">
+      <Field label="Number of Guests">
         <Input type="number" placeholder="2" />
-      </FormRow>
-      <FormRow label="Payment Method" required>
+      </Field>
+      <Field label="Payment Method" required>
         <Select
           options={["Cash", "GCash", "BPI"]}
           placeholder="Select method"
         />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowWalkinModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowWalkinDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowWalkinModal(false)}>Confirm Booking</Btn>
+        </Button>
+        <Button onClick={() => setShowWalkinDialog(false)}>
+          Confirm Booking
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

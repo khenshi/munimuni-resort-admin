@@ -1,19 +1,19 @@
 "use client";
 
-import { Btn, Table, Card, TabBar, ActionBtn } from "@/components/ui";
+import { Button, Table, Card, Tabs } from "@/components/ui";
 import { promotions } from "../data";
 
 export function PromotionsSection() {
   return (
     <>
-      <TabBar
+      <Tabs
         tabs={["Coupon Codes", "Long Stay Discounts", "Last Minute Rates"]}
         active="Coupon Codes"
         onChange={() => {}}
       />
 
-      <div className="flex justify-end [margin-bottom:16px]">
-        <Btn>+ Create Coupon</Btn>
+      <div className="flex justify-end mb-4">
+        <Button>+ Create Coupon</Button>
       </div>
       <Card title="Active Promotions">
         <Table
@@ -27,7 +27,7 @@ export function PromotionsSection() {
             "Actions",
           ]}
           rows={promotions.map((p) => [
-            <span className="font-mono [font-size:12px] bg-border-soft [padding:2px_8px] [border-radius:4px]">
+            <span className="font-mono text-xs bg-border-soft px-2 py-0.5 rounded">
               {p.code}
             </span>,
             p.type,
@@ -35,9 +35,11 @@ export function PromotionsSection() {
             p.expires,
             p.limit,
             p.used,
-            <div className="flex [gap:10px]">
-              <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <div className="flex gap-2.5">
+              <Button variant="link">Edit</Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ])}
         />

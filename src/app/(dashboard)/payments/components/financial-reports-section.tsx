@@ -1,6 +1,6 @@
 "use client";
 
-import { Btn, Card, Input, Select } from "@/components/ui";
+import { Button, Card, Input, Select } from "@/components/ui";
 import {
   XAxis,
   YAxis,
@@ -17,7 +17,7 @@ import { paymentMethodData, COLORS } from "../data";
 export function FinancialReportsSection() {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:24px] flex-wrap">
+      <div className="flex gap-3 mb-6 flex-wrap">
         <Select
           options={[
             "Daily",
@@ -28,12 +28,12 @@ export function FinancialReportsSection() {
           ]}
         />
 
-        <Input type="date" className="[max-width:160px]" />
-        <Input type="date" className="[max-width:160px]" />
-        <Btn variant="secondary">Apply Filter</Btn>
-        <Btn>Generate Report</Btn>
+        <Input type="date" className="max-w-40" />
+        <Input type="date" className="max-w-40" />
+        <Button variant="secondary">Apply Filter</Button>
+        <Button>Generate Report</Button>
       </div>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <Card title="Revenue by Accommodation">
           <ResponsiveContainer width="100%" height={200}>
             <BarChart
@@ -82,7 +82,7 @@ export function FinancialReportsSection() {
           </ResponsiveContainer>
         </Card>
         <Card title="Payment Method Breakdown">
-          <PieChart width={200} height={200} className="[margin:0_auto]">
+          <PieChart width={200} height={200} className="mx-auto">
             <Pie
               data={paymentMethodData}
               cx={100}
@@ -105,12 +105,9 @@ export function FinancialReportsSection() {
               }}
             />
           </PieChart>
-          <div className="flex flex-col [gap:6px] [margin-top:8px]">
+          <div className="flex flex-col gap-1.5 mt-2">
             {paymentMethodData.map((d, i) => (
-              <div
-                key={i}
-                className="flex items-center [gap:8px] [font-size:12px]"
-              >
+              <div key={i} className="flex items-center gap-2 text-xs">
                 <span
                   style={{
                     width: 10,

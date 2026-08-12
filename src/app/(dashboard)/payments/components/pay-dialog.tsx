@@ -1,63 +1,58 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface PayDialogProps {
-  setShowPayModal: (value: boolean) => void;
+  setShowPayDialog: (value: boolean) => void;
 }
 
-export function PayDialog({ setShowPayModal }: PayDialogProps) {
+export function PayDialog({ setShowPayDialog }: PayDialogProps) {
   return (
-    <Modal title="Record Payment" onClose={() => setShowPayModal(false)}>
-      <FormRow label="Select Booking" required>
+    <Dialog title="Record Payment" onClose={() => setShowPayDialog(false)}>
+      <Field label="Select Booking" required>
         <Input placeholder="Search booking ID or guest name..." />
-      </FormRow>
-      <div className="[background:var(--color-background)] [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
-        <p className="[margin:0_0_8px] font-semibold [font-size:13.5px]">
-          Payment Breakdown
-        </p>
+      </Field>
+      <div className="bg-background rounded-lg px-4 py-3 mb-4">
+        <p className="mb-2 font-semibold text-[13.5px]">Payment Breakdown</p>
         {[
           ["Accommodation", "₱6,000"],
           ["Extras (Breakfast Package)", "₱900"],
           ["Equipment Rental", "₱0"],
         ].map(([l, v]) => (
-          <div
-            key={l}
-            className="flex justify-between [font-size:13px] [margin-bottom:4px]"
-          >
+          <div key={l} className="flex justify-between text-[13px] mb-1">
             <span className="text-muted-foreground">{l}</span>
             <span className="font-mono">{v}</span>
           </div>
         ))}
-        <div className="border-t border-border [margin-top:8px] [padding-top:8px] flex justify-between font-bold [font-size:14px]">
+        <div className="border-t border-border mt-2 pt-2 flex justify-between font-bold text-sm">
           <span>Total Amount Due</span>
           <span className="font-mono">₱6,900</span>
         </div>
       </div>
-      <FormRow label="Amount Paid" required>
+      <Field label="Amount Paid" required>
         <Input placeholder="₱0.00" />
-      </FormRow>
-      <FormRow label="Payment Method" required>
+      </Field>
+      <Field label="Payment Method" required>
         <Select
           options={["GCash", "BPI", "Cash", "Other"]}
           placeholder="Select method"
         />
-      </FormRow>
-      <FormRow label="Reference Number">
+      </Field>
+      <Field label="Reference Number">
         <Input placeholder="e.g. GCash ref #" />
-      </FormRow>
-      <FormRow label="Payment Date" required>
+      </Field>
+      <Field label="Payment Date" required>
         <Input type="date" />
-      </FormRow>
-      <FormRow label="Notes">
+      </Field>
+      <Field label="Notes">
         <Input placeholder="Optional notes" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowPayModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowPayDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowPayModal(false)}>Confirm Payment</Btn>
+        </Button>
+        <Button onClick={() => setShowPayDialog(false)}>Confirm Payment</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

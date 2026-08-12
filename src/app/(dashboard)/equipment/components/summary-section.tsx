@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, StatusBadge, Card, ActionBtn, StatCard } from "@/components/ui";
+import { Table, Badge, Card, MetricCard, Button } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -10,22 +10,36 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { recentRentals, revenueChart } from "../data";
+import { statusTone } from "../status";
 
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Currently Rented" value="14" sub="items out" accent />
+      <div className="grid grid-cols-5 gap-3.5 mb-6">
+        <MetricCard
+          label="Currently Rented"
+          value="14"
+          description="items out"
+          variant="accent"
+        />
 
-        <StatCard label="Available" value="29" sub="items ready" />
+        <MetricCard label="Available" value="29" description="items ready" />
 
-        <StatCard label="Under Maintenance" value="3" sub="items" />
+        <MetricCard label="Under Maintenance" value="3" description="items" />
 
-        <StatCard label="Overdue Returns" value="1" sub="needs attention" />
+        <MetricCard
+          label="Overdue Returns"
+          value="1"
+          description="needs attention"
+        />
 
-        <StatCard label="Revenue Today" value="₱4,200" sub="Aug 3, 2024" />
+        <MetricCard
+          label="Revenue Today"
+          value="₱4,200"
+          description="Aug 3, 2024"
+        />
       </div>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card title="Recent Rentals">
           <Table
             headers={["Guest", "Equipment", "Return Due", "Status", "Action"]}
@@ -33,8 +47,8 @@ export function SummarySection() {
               r.guest,
               r.equipment,
               r.returnDue,
-              <StatusBadge status={r.status} />,
-              <ActionBtn label="View Rental" />,
+              <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+              <Button variant="link">View Rental</Button>,
             ])}
           />
         </Card>

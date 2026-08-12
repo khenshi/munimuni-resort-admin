@@ -1,22 +1,34 @@
-import { Table, Card, ActionBtn, StatCard } from "@/components/ui";
+import { Table, Card, MetricCard, Button } from "@/components/ui";
 import { guestList } from "../data";
 
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Arrivals Today" value="3" sub="2 pending check-in" />
-
-        <StatCard
-          label="Departures Today"
-          value="2"
-          sub="1 checked out"
-          accent
+      <div className="grid grid-cols-4 gap-3.5 mb-6">
+        <MetricCard
+          label="Arrivals Today"
+          value="3"
+          description="2 pending check-in"
         />
 
-        <StatCard label="In-House Guests" value="8" sub="Across 5 units" />
+        <MetricCard
+          label="Departures Today"
+          value="2"
+          description="1 checked out"
+          variant="accent"
+        />
 
-        <StatCard label="Available Units" value="3" sub="Ready for guests" />
+        <MetricCard
+          label="In-House Guests"
+          value="8"
+          description="Across 5 units"
+        />
+
+        <MetricCard
+          label="Available Units"
+          value="3"
+          description="Ready for guests"
+        />
       </div>
 
       <Card title="Today's Guest List">
@@ -54,9 +66,9 @@ export function SummarySection() {
               {g.checkOut}
             </span>,
             g.room,
-            <span className="font-mono [font-size:12px]">{g.bookingId}</span>,
-            <div className="flex [gap:10px]">
-              <ActionBtn label="View Booking" />
+            <span className="font-mono text-xs">{g.bookingId}</span>,
+            <div className="flex gap-2.5">
+              <Button variant="link">View Booking</Button>
             </div>,
           ])}
         />

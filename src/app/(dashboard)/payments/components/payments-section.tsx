@@ -1,37 +1,36 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  ActionBtn,
-  StatCard,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, MetricCard } from "@/components/ui";
 import { paymentList } from "../data";
+import { statusTone } from "../status";
 
 interface PaymentsSectionProps {
-  setShowPayModal: (value: boolean) => void;
+  setShowPayDialog: (value: boolean) => void;
 }
 
-export function PaymentsSection({ setShowPayModal }: PaymentsSectionProps) {
+export function PaymentsSection({ setShowPayDialog }: PaymentsSectionProps) {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Fully Paid" value="38" sub="Bookings" />
+      <div className="grid grid-cols-4 gap-3.5 mb-6">
+        <MetricCard label="Fully Paid" value="38" description="Bookings" />
 
-        <StatCard label="Partially Paid" value="4" sub="Bookings" accent />
+        <MetricCard
+          label="Partially Paid"
+          value="4"
+          description="Bookings"
+          variant="accent"
+        />
 
-        <StatCard label="Pending Payments" value="2" sub="Bookings" />
+        <MetricCard label="Pending Payments" value="2" description="Bookings" />
 
-        <StatCard label="Refunded" value="2" sub="This month" />
+        <MetricCard label="Refunded" value="2" description="This month" />
       </div>
       <Card
         title="Payment List"
         action={
-          <Btn size="sm" onClick={() => setShowPayModal(true)}>
+          <Button size="sm" onClick={() => setShowPayDialog(true)}>
             + Record Payment
-          </Btn>
+          </Button>
         }
       >
         <Table
@@ -47,17 +46,19 @@ export function PaymentsSection({ setShowPayModal }: PaymentsSectionProps) {
             "Actions",
           ]}
           rows={paymentList.map((p) => [
-            <span className="font-mono [font-size:11px]">{p.id}</span>,
+            <span className="font-mono text-[11px]">{p.id}</span>,
             <span className="font-medium">{p.guest}</span>,
-            <span className="font-mono [font-size:11px]">{p.bookingId}</span>,
+            <span className="font-mono text-[11px]">{p.bookingId}</span>,
             p.type,
             p.amount,
             p.method,
-            <StatusBadge status={p.status} />,
+            <Badge tone={statusTone(p.status)}>{p.status}</Badge>,
             p.date,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="View" />
-              <ActionBtn label="Receipt" tone="muted" />
+            <div className="flex gap-1.5">
+              <Button variant="link">View</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Receipt
+              </Button>
             </div>,
           ])}
         />

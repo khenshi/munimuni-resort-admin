@@ -1,6 +1,6 @@
 "use client";
 
-import { Btn, Card, StatCard } from "@/components/ui";
+import { Button, Card, MetricCard } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -14,24 +14,37 @@ import { recentActivity, statsChart } from "../data";
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Total Guests" value="1,247" sub="All time" accent />
+      <div className="grid grid-cols-5 gap-3.5 mb-6">
+        <MetricCard
+          label="Total Guests"
+          value="1,247"
+          description="All time"
+          variant="accent"
+        />
 
-        <StatCard label="In-House" value="18" sub="Right now" />
+        <MetricCard label="In-House" value="18" description="Right now" />
 
-        <StatCard label="Arrivals Today" value="3" sub="Scheduled" />
+        <MetricCard label="Arrivals Today" value="3" description="Scheduled" />
 
-        <StatCard label="Departures Today" value="2" sub="Scheduled" />
+        <MetricCard
+          label="Departures Today"
+          value="2"
+          description="Scheduled"
+        />
 
-        <StatCard label="Returning Guests" value="34%" sub="Last 30 days" />
+        <MetricCard
+          label="Returning Guests"
+          value="34%"
+          description="Last 30 days"
+        />
       </div>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card
           title="Recent Guest Activity"
           action={
-            <Btn size="sm" variant="ghost">
+            <Button size="sm" variant="ghost">
               View all →
-            </Btn>
+            </Button>
           }
         >
           {recentActivity.map((a, i) => (
@@ -48,7 +61,7 @@ export function SummarySection() {
                     : "none",
               }}
             >
-              <div className="[width:36px] [height:36px] rounded-full bg-background flex items-center justify-center [font-size:14px] font-semibold text-foreground shrink-0">
+              <div className="w-9 h-9 rounded-full bg-background flex items-center justify-center text-sm font-semibold text-foreground shrink-0">
                 {a.guest
                   .split(" ")
                   .map((w) => w[0])
@@ -56,14 +69,12 @@ export function SummarySection() {
                   .slice(0, 2)}
               </div>
               <div className="flex-1">
-                <p className="[margin:0px] [font-size:13.5px] font-medium">
-                  {a.guest}
-                </p>
-                <p className="[margin:0px] [font-size:12px] text-muted-foreground">
+                <p className="m-0 text-[13.5px] font-medium">{a.guest}</p>
+                <p className="m-0 text-xs text-muted-foreground">
                   {a.activity} · {a.bookingId}
                 </p>
               </div>
-              <span className="[font-size:11.5px] text-muted-foreground font-mono">
+              <span className="text-[11.5px] text-muted-foreground font-mono">
                 {a.datetime.split("·")[1]}
               </span>
             </div>

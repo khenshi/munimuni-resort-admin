@@ -1,22 +1,25 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { roomStatusList, staffList } from "../data";
 
 interface TaskDialogProps {
-  setShowTaskModal: (value: boolean) => void;
+  setShowTaskDialog: (value: boolean) => void;
 }
 
-export function TaskDialog({ setShowTaskModal }: TaskDialogProps) {
+export function TaskDialog({ setShowTaskDialog }: TaskDialogProps) {
   return (
-    <Modal title="Create Cleaning Task" onClose={() => setShowTaskModal(false)}>
-      <FormRow label="Accommodation" required>
+    <Dialog
+      title="Create Cleaning Task"
+      onClose={() => setShowTaskDialog(false)}
+    >
+      <Field label="Accommodation" required>
         <Select
           options={roomStatusList.map((r) => r.accommodation)}
           placeholder="Select unit"
         />
-      </FormRow>
-      <FormRow label="Task Type" required>
+      </Field>
+      <Field label="Task Type" required>
         <Select
           options={[
             "Check-out Cleaning",
@@ -25,35 +28,35 @@ export function TaskDialog({ setShowTaskModal }: TaskDialogProps) {
             "Inspection",
           ]}
         />
-      </FormRow>
-      <FormRow label="Assign Staff" required>
+      </Field>
+      <Field label="Assign Staff" required>
         <Select
           options={staffList
             .filter((s) => s.status !== "Off Duty")
             .map((s) => s.name)}
           placeholder="Select staff"
         />
-      </FormRow>
-      <FormRow label="Priority" required>
+      </Field>
+      <Field label="Priority" required>
         <Select options={["Low", "Medium", "High", "Urgent"]} />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Due Date">
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Due Date">
           <Input type="date" />
-        </FormRow>
-        <FormRow label="Due Time">
+        </Field>
+        <Field label="Due Time">
           <Input type="time" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Notes">
+      <Field label="Notes">
         <Input placeholder="Optional notes or checklist" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowTaskModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowTaskDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowTaskModal(false)}>Save Task</Btn>
+        </Button>
+        <Button onClick={() => setShowTaskDialog(false)}>Save Task</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

@@ -1,15 +1,8 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  Input,
-  Select,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Input, Select } from "@/components/ui";
 import { guestDirectory } from "../data";
+import { statusTone } from "../status";
 
 interface GuestDirectorySectionProps {
   setSelectedGuest: (value: number | null) => void;
@@ -20,10 +13,10 @@ export function GuestDirectorySection({
 }: GuestDirectorySectionProps) {
   return (
     <>
-      <div className="flex [gap:10px] [margin-bottom:20px] flex-wrap">
+      <div className="flex gap-2.5 mb-5 flex-wrap">
         <Input
           placeholder="Search by name, email, contact..."
-          className="[max-width:300px]"
+          className="max-w-[300px]"
         />
 
         <Select
@@ -36,7 +29,7 @@ export function GuestDirectorySection({
           ]}
         />
 
-        <Btn variant="secondary">Export Guest List</Btn>
+        <Button variant="secondary">Export Guest List</Button>
       </div>
       <Card>
         <Table
@@ -51,23 +44,28 @@ export function GuestDirectorySection({
             "Actions",
           ]}
           rows={guestDirectory.map((g, i) => [
-            <span className="font-mono [font-size:12px]">{g.id}</span>,
+            <span className="font-mono text-xs">{g.id}</span>,
             <span className="font-medium">{g.name}</span>,
             g.contact,
             g.email,
             g.nationality,
-            <span className="font-mono [font-size:12px] bg-border-soft [padding:2px_8px] [border-radius:4px]">
+            <span className="font-mono text-xs bg-border-soft px-2 py-0.5 rounded">
               {g.bookings}
             </span>,
-            <StatusBadge status={g.status} />,
-            <div className="flex [gap:8px]">
-              <ActionBtn label="Profile" onClick={() => setSelectedGuest(i)} />
+            <Badge tone={statusTone(g.status)}>{g.status}</Badge>,
+            <div className="flex gap-2">
+              <Button variant="link" onClick={() => setSelectedGuest(i)}>
+                Profile
+              </Button>
 
-              <ActionBtn label="Edit" tone="muted" />
-              <ActionBtn label="History" tone="muted" />
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
+              <Button variant="link" className="text-muted-foreground">
+                History
+              </Button>
             </div>,
           ])}
-          onRowClick={setSelectedGuest}
         />
       </Card>
     </>

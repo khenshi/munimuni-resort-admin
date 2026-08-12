@@ -1,4 +1,4 @@
-import { Table, Card, ActionBtn } from "@/components/ui";
+import { Table, Card, Button } from "@/components/ui";
 import { loyaltyGuests } from "../data";
 
 export function LoyaltySection() {
@@ -19,7 +19,7 @@ export function LoyaltySection() {
           <span className="font-mono">{g.nights}</span>,
           <span className="font-mono font-semibold">{g.totalSpent}</span>,
           "Cottage",
-          <ActionBtn label="View Profile" />,
+          <Button variant="link">View Profile</Button>,
         ])}
       />
     </Card>

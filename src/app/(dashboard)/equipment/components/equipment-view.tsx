@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { RentalsSection } from "./rentals-section";
 import { EquipmentSection } from "./equipment-section";
@@ -13,9 +13,9 @@ import { AddEquipDialog } from "./add-equip-dialog";
 
 export function EquipmentView() {
   const [tab, setTab] = useState("Summary");
-  const [showRentalModal, setShowRentalModal] = useState(false);
-  const [showReturnModal, setShowReturnModal] = useState(false);
-  const [showAddEquipModal, setShowAddEquipModal] = useState(false);
+  const [showRentalDialog, setShowRentalDialog] = useState(false);
+  const [showReturnDialog, setShowReturnDialog] = useState(false);
+  const [showAddEquipDialog, setShowAddEquipDialog] = useState(false);
 
   return (
     <div>
@@ -23,16 +23,16 @@ export function EquipmentView() {
         title="Rentals & fleet"
         subtitle="Kayaks, gear, and other guest equipment"
       >
-        <Btn variant="secondary" onClick={() => setShowAddEquipModal(true)}>
+        <Button variant="secondary" onClick={() => setShowAddEquipDialog(true)}>
           + Add Equipment
-        </Btn>
-        <Btn variant="secondary" onClick={() => setShowReturnModal(true)}>
+        </Button>
+        <Button variant="secondary" onClick={() => setShowReturnDialog(true)}>
           Return Equipment
-        </Btn>
-        <Btn onClick={() => setShowRentalModal(true)}>+ New Rental</Btn>
+        </Button>
+        <Button onClick={() => setShowRentalDialog(true)}>+ New Rental</Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={["Summary", "Rentals", "Equipment", "Maintenance", "Reports"]}
         active={tab}
         onChange={setTab}
@@ -41,27 +41,27 @@ export function EquipmentView() {
       {tab === "Summary" && <SummarySection />}
 
       {tab === "Rentals" && (
-        <RentalsSection setShowRentalModal={setShowRentalModal} />
+        <RentalsSection setShowRentalDialog={setShowRentalDialog} />
       )}
 
       {tab === "Equipment" && (
-        <EquipmentSection setShowAddEquipModal={setShowAddEquipModal} />
+        <EquipmentSection setShowAddEquipDialog={setShowAddEquipDialog} />
       )}
 
       {tab === "Maintenance" && <MaintenanceSection />}
 
       {tab === "Reports" && <ReportsSection />}
 
-      {showRentalModal && (
-        <RentalDialog setShowRentalModal={setShowRentalModal} />
+      {showRentalDialog && (
+        <RentalDialog setShowRentalDialog={setShowRentalDialog} />
       )}
 
-      {showReturnModal && (
-        <ReturnDialog setShowReturnModal={setShowReturnModal} />
+      {showReturnDialog && (
+        <ReturnDialog setShowReturnDialog={setShowReturnDialog} />
       )}
 
-      {showAddEquipModal && (
-        <AddEquipDialog setShowAddEquipModal={setShowAddEquipModal} />
+      {showAddEquipDialog && (
+        <AddEquipDialog setShowAddEquipDialog={setShowAddEquipDialog} />
       )}
     </div>
   );

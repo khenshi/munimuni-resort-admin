@@ -2,8 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { HREF, PAGE_LABELS, groups, type Page } from "@/config/navigation";
-import { NAV_ICONS } from "@/config/nav-icons";
+import { navigation, type Page } from "@/config/navigation";
 
 interface SidebarProps {
   page: Page;
@@ -53,7 +52,7 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
           collapsed ? "px-2.5 py-3" : "px-3 py-3.5"
         }`}
       >
-        {groups.map((group) => (
+        {navigation.map((group) => (
           <div
             key={group.label || "root"}
             className={group.label ? "mb-2.5" : "mb-1"}
@@ -67,13 +66,15 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
               <div className="mx-1.5 my-2.5 h-px bg-border" />
             )}
             <div className="flex flex-col gap-0.5">
-              {group.pages.map((item) => {
-                const active = page === item;
+              {group.items.map((item) => {
+                const active = page === item.key;
+                const Icon = item.icon;
+
                 return (
                   <Link
-                    key={item}
-                    href={HREF[item]}
-                    title={PAGE_LABELS[item]}
+                    key={item.key}
+                    href={item.href}
+                    title={item.label}
                     aria-current={active ? "page" : undefined}
                     className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
                       collapsed
@@ -89,16 +90,16 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
                             : "font-medium text-foreground-soft"
                         }`}
                       >
-                        {PAGE_LABELS[item]}
+                        {item.label}
                       </span>
                     )}
-                    <span
-                      className={`flex shrink-0 ${
+                    <Icon
+                      aria-hidden="true"
+                      className={`h-[18px] w-[18px] shrink-0 ${
                         active ? "text-primary" : "text-muted-foreground"
                       }`}
-                    >
-                      {NAV_ICONS[item]}
-                    </span>
+                      strokeWidth={1.7}
+                    />
                   </Link>
                 );
               })}
@@ -110,21 +111,6 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
       <div
         className={`border-t border-border ${collapsed ? "px-2.5 py-3" : "p-3"}`}
       >
-        {!collapsed && (
-          <div className="mb-2.5 flex items-center gap-2.5 rounded-[10px] border border-border bg-background p-2">
-            <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-white">
-              AD
-            </div>
-            <div className="min-w-0">
-              <p className="m-0 text-[13px] font-semibold text-foreground">
-                Admin User
-              </p>
-              <p className="m-0 text-[11.5px] text-muted-foreground">
-                Front office
-              </p>
-            </div>
-          </div>
-        )}
         <button
           type="button"
           onClick={onToggle}

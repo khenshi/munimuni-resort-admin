@@ -1,26 +1,26 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface CheckoutDialogProps {
-  setShowCheckoutModal: (value: boolean) => void;
+  setShowCheckoutDialog: (value: boolean) => void;
 }
 
-export function CheckoutDialog({ setShowCheckoutModal }: CheckoutDialogProps) {
+export function CheckoutDialog({ setShowCheckoutDialog }: CheckoutDialogProps) {
   return (
-    <Modal
+    <Dialog
       title="Process Check-out"
-      onClose={() => setShowCheckoutModal(false)}
+      onClose={() => setShowCheckoutDialog(false)}
     >
-      <FormRow label="Booking ID or Guest Name" required>
+      <Field label="Booking ID or Guest Name" required>
         <Input placeholder="Search booking..." />
-      </FormRow>
-      <div className="bg-warning-soft [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
-        <p className="[margin:0px] [font-size:13px] text-foreground-muted font-medium">
+      </Field>
+      <div className="bg-warning-soft rounded-lg px-4 py-3 mb-4">
+        <p className="m-0 text-[13px] text-foreground-muted font-medium">
           BK-2024-0875 — The Cruz Family · Cottage A-2 · Checking out today
         </p>
       </div>
-      <FormRow label="Room Condition">
+      <Field label="Room Condition">
         <Select
           options={[
             "Clean — No Issues",
@@ -28,19 +28,24 @@ export function CheckoutDialog({ setShowCheckoutModal }: CheckoutDialogProps) {
             "Damage Reported",
           ]}
         />
-      </FormRow>
-      <FormRow label="Outstanding Balance">
+      </Field>
+      <Field label="Outstanding Balance">
         <Input placeholder="₱0.00" />
-      </FormRow>
-      <FormRow label="Notes">
+      </Field>
+      <Field label="Notes">
         <Input placeholder="Any notes for housekeeping..." />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowCheckoutModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button
+          variant="secondary"
+          onClick={() => setShowCheckoutDialog(false)}
+        >
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowCheckoutModal(false)}>Confirm Check-out</Btn>
+        </Button>
+        <Button onClick={() => setShowCheckoutDialog(false)}>
+          Confirm Check-out
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

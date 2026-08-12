@@ -1,46 +1,51 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { employees } from "../data";
 
 interface AttendanceDialogProps {
-  setShowAttendanceModal: (value: boolean) => void;
+  setShowAttendanceDialog: (value: boolean) => void;
 }
 
 export function AttendanceDialog({
-  setShowAttendanceModal,
+  setShowAttendanceDialog,
 }: AttendanceDialogProps) {
   return (
-    <Modal
+    <Dialog
       title="Record Attendance"
-      onClose={() => setShowAttendanceModal(false)}
+      onClose={() => setShowAttendanceDialog(false)}
     >
-      <FormRow label="Employee" required>
+      <Field label="Employee" required>
         <Select
           options={employees.map((e) => e.name)}
           placeholder="Select employee"
         />
-      </FormRow>
-      <FormRow label="Date" required>
+      </Field>
+      <Field label="Date" required>
         <Input type="date" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Time In">
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Time In">
           <Input type="time" />
-        </FormRow>
-        <FormRow label="Time Out">
+        </Field>
+        <Field label="Time Out">
           <Input type="time" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Notes">
+      <Field label="Notes">
         <Input placeholder="Optional notes (late, early departure, etc.)" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAttendanceModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button
+          variant="secondary"
+          onClick={() => setShowAttendanceDialog(false)}
+        >
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAttendanceModal(false)}>Save Attendance</Btn>
+        </Button>
+        <Button onClick={() => setShowAttendanceDialog(false)}>
+          Save Attendance
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

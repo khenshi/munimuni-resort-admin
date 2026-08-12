@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, TabBar } from "@/components/ui";
+import { Card, Tabs } from "@/components/ui";
 import {
   AreaChart,
   Area,
@@ -17,9 +17,9 @@ import { revenueData } from "../data";
 export function AnalyticsSection() {
   return (
     <>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card title="Occupancy Analytics">
-          <TabBar
+          <Tabs
             tabs={["Daily", "Weekly", "Monthly"]}
             active="Monthly"
             onChange={() => {}}

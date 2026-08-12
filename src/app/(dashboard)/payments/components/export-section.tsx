@@ -1,18 +1,11 @@
-import {
-  Btn,
-  Card,
-  SectionDivider,
-  FormRow,
-  Input,
-  Select,
-} from "@/components/ui";
+import { Button, Card, Field, Input, Select } from "@/components/ui";
 
 export function ExportSection() {
   return (
     <Card title="Generate & Export Reports">
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <div>
-          <FormRow label="Report Type">
+          <Field label="Report Type">
             <Select
               options={[
                 "Revenue Report",
@@ -24,8 +17,8 @@ export function ExportSection() {
                 "Guest Statistics",
               ]}
             />
-          </FormRow>
-          <FormRow label="Date Range">
+          </Field>
+          <Field label="Date Range">
             <Select
               options={[
                 "Daily",
@@ -35,8 +28,8 @@ export function ExportSection() {
                 "Custom Date Range",
               ]}
             />
-          </FormRow>
-          <FormRow label="Accommodation Filter">
+          </Field>
+          <Field label="Accommodation Filter">
             <Select
               options={[
                 "All Accommodations",
@@ -46,43 +39,48 @@ export function ExportSection() {
                 "Glamping Tents",
               ]}
             />
-          </FormRow>
-          <FormRow label="Payment Method">
+          </Field>
+          <Field label="Payment Method">
             <Select
               options={["All Methods", "GCash", "BPI", "Cash", "Other"]}
             />
-          </FormRow>
-          <FormRow label="Export Format">
-            <div className="flex [gap:10px]">
+          </Field>
+          <Field label="Export Format">
+            <div className="flex gap-2.5">
               {["PDF", "Excel", "CSV"].map((f) => (
                 <label
                   key={f}
-                  className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
+                  className="flex items-center gap-1.5 text-[13.5px] cursor-pointer"
                 >
                   <input type="radio" name="format" value={f} /> {f}
                 </label>
               ))}
             </div>
-          </FormRow>
+          </Field>
         </div>
         <div>
-          <SectionDivider label="Email Report (Optional)" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Email Report (Optional)
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
 
-          <FormRow label="Recipient Email">
+          <Field label="Recipient Email">
             <Input type="email" placeholder="admin@majikbeds.com" />
-          </FormRow>
-          <FormRow label="Subject">
+          </Field>
+          <Field label="Subject">
             <Input placeholder="Monthly Revenue Report — August 2024" />
-          </FormRow>
-          <FormRow label="Schedule">
+          </Field>
+          <Field label="Schedule">
             <Select
               options={["One-time (now)", "Daily", "Weekly", "Monthly"]}
             />
-          </FormRow>
+          </Field>
         </div>
       </div>
-      <div className="flex justify-end [margin-top:8px]">
-        <Btn>Generate Report</Btn>
+      <div className="flex justify-end mt-2">
+        <Button>Generate Report</Button>
       </div>
     </Card>
   );

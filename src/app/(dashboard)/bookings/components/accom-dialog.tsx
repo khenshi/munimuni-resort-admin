@@ -1,32 +1,32 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface AccomDialogProps {
-  setShowAccomModal: (value: boolean) => void;
+  setShowAccomDialog: (value: boolean) => void;
 }
 
-export function AccomDialog({ setShowAccomModal }: AccomDialogProps) {
+export function AccomDialog({ setShowAccomDialog }: AccomDialogProps) {
   return (
-    <Modal
+    <Dialog
       title="Create New Accommodation"
-      onClose={() => setShowAccomModal(false)}
+      onClose={() => setShowAccomDialog(false)}
     >
-      <FormRow label="Name" required>
+      <Field label="Name" required>
         <Input placeholder="e.g. Beachfront Cottage C" />
-      </FormRow>
-      <FormRow label="Description">
+      </Field>
+      <Field label="Description">
         <Input placeholder="Brief description" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Max People" required>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Max People" required>
           <Input type="number" placeholder="6" />
-        </FormRow>
-        <FormRow label="Units" required>
+        </Field>
+        <Field label="Units" required>
           <Input type="number" placeholder="1" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Price Model" required>
+      <Field label="Price Model" required>
         <Select
           options={[
             "Fixed - Same no matter guest number",
@@ -34,16 +34,18 @@ export function AccomDialog({ setShowAccomModal }: AccomDialogProps) {
           ]}
           placeholder="Select model"
         />
-      </FormRow>
-      <FormRow label="Base Price" required>
+      </Field>
+      <Field label="Base Price" required>
         <Input placeholder="₱0.00 per night" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAccomModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowAccomDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAccomModal(false)}>Save Accommodation</Btn>
+        </Button>
+        <Button onClick={() => setShowAccomDialog(false)}>
+          Save Accommodation
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, Card, SectionDivider } from "@/components/ui";
+import { Table, Card } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -14,9 +14,14 @@ import { revenueChart } from "../data";
 export function ReportsSection() {
   return (
     <Card title="Equipment Reports">
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <div>
-          <SectionDivider label="Rental Revenue" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Rental Revenue
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Period", "Revenue"]}
             rows={[
@@ -26,7 +31,12 @@ export function ReportsSection() {
             ]}
           />
 
-          <SectionDivider label="Inventory Summary" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Inventory Summary
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Status", "Count"]}
             rows={[
@@ -39,7 +49,12 @@ export function ReportsSection() {
           />
         </div>
         <div>
-          <SectionDivider label="Most Rented Equipment" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Most Rented Equipment
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
 
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={revenueChart}>

@@ -1,13 +1,6 @@
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  SectionDivider,
-  FormRow,
-  Select,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Field, Select } from "@/components/ui";
 import { roomStatusList, staffList } from "../data";
+import { statusTone } from "../status";
 
 export function StaffAssignmentsSection() {
   return (
@@ -25,29 +18,34 @@ export function StaffAssignmentsSection() {
             <span className="font-medium">{s.name}</span>,
             s.assigned.toString(),
             s.completed.toString(),
-            <StatusBadge status={s.status} />,
-            <Btn size="sm" variant="secondary">
+            <Badge tone={statusTone(s.status)}>{s.status}</Badge>,
+            <Button size="sm" variant="secondary">
               Assign Task
-            </Btn>,
+            </Button>,
           ])}
         />
       </Card>
-      <SectionDivider label="Assign Staff" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Assign Staff
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
-        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
-          <FormRow label="Select Staff">
+        <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-3 items-end">
+          <Field label="Select Staff">
             <Select
               options={staffList.map((s) => s.name)}
               placeholder="Choose staff"
             />
-          </FormRow>
-          <FormRow label="Select Accommodation">
+          </Field>
+          <Field label="Select Accommodation">
             <Select
               options={roomStatusList.map((r) => r.accommodation)}
               placeholder="Choose unit"
             />
-          </FormRow>
-          <FormRow label="Task">
+          </Field>
+          <Field label="Task">
             <Select
               options={[
                 "Check-out Cleaning",
@@ -56,14 +54,19 @@ export function StaffAssignmentsSection() {
                 "Inspection",
               ]}
             />
-          </FormRow>
-          <FormRow label="Priority">
+          </Field>
+          <Field label="Priority">
             <Select options={["Low", "Medium", "High", "Urgent"]} />
-          </FormRow>
-          <Btn>Assign</Btn>
+          </Field>
+          <Button>Assign</Button>
         </div>
       </Card>
-      <SectionDivider label="Workload Overview" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Workload Overview
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
         <Table
           headers={[

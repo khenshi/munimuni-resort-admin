@@ -1,18 +1,18 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface AddEquipDialogProps {
-  setShowAddEquipModal: (value: boolean) => void;
+  setShowAddEquipDialog: (value: boolean) => void;
 }
 
-export function AddEquipDialog({ setShowAddEquipModal }: AddEquipDialogProps) {
+export function AddEquipDialog({ setShowAddEquipDialog }: AddEquipDialogProps) {
   return (
-    <Modal title="Add Equipment" onClose={() => setShowAddEquipModal(false)}>
-      <FormRow label="Equipment Name" required>
+    <Dialog title="Add Equipment" onClose={() => setShowAddEquipDialog(false)}>
+      <Field label="Equipment Name" required>
         <Input placeholder="e.g. Snorkeling Gear Set" />
-      </FormRow>
-      <FormRow label="Category" required>
+      </Field>
+      <Field label="Category" required>
         <Select
           options={[
             "Kayaks",
@@ -25,30 +25,35 @@ export function AddEquipDialog({ setShowAddEquipModal }: AddEquipDialogProps) {
             "Other",
           ]}
         />
-      </FormRow>
-      <FormRow label="Description">
+      </Field>
+      <Field label="Description">
         <Input placeholder="Brief description" />
-      </FormRow>
-      <FormRow label="Total Quantity" required>
+      </Field>
+      <Field label="Total Quantity" required>
         <Input type="number" placeholder="1" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Rental Price (Per Hour)">
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Rental Price (Per Hour)">
           <Input placeholder="₱0.00" />
-        </FormRow>
-        <FormRow label="Rental Price (Per Day)">
+        </Field>
+        <Field label="Rental Price (Per Day)">
           <Input placeholder="₱0.00" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Deposit Required">
+      <Field label="Deposit Required">
         <Input placeholder="₱0.00 (0 = no deposit)" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAddEquipModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button
+          variant="secondary"
+          onClick={() => setShowAddEquipDialog(false)}
+        >
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAddEquipModal(false)}>Save Equipment</Btn>
+        </Button>
+        <Button onClick={() => setShowAddEquipDialog(false)}>
+          Save Equipment
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

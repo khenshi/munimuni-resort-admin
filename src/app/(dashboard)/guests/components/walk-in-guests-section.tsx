@@ -1,20 +1,21 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, ActionBtn } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
+import { statusTone } from "../status";
 
 interface WalkInGuestsSectionProps {
-  setShowWalkinModal: (value: boolean) => void;
+  setShowWalkinDialog: (value: boolean) => void;
 }
 
 export function WalkInGuestsSection({
-  setShowWalkinModal,
+  setShowWalkinDialog,
 }: WalkInGuestsSectionProps) {
   return (
     <>
-      <div className="flex justify-end [margin-bottom:20px]">
-        <Btn onClick={() => setShowWalkinModal(true)}>
+      <div className="flex justify-end mb-5">
+        <Button onClick={() => setShowWalkinDialog(true)}>
           + Register Walk-in Guest
-        </Btn>
+        </Button>
       </div>
       <Card title="Walk-in Guest List">
         <Table
@@ -32,10 +33,12 @@ export function WalkInGuestsSection({
               "WI-2024-0045",
               "Aug 3, 2024",
               "Deluxe Room 3",
-              <StatusBadge status="In-House" />,
-              <div className="flex [gap:8px]">
-                <ActionBtn label="View" />
-                <ActionBtn label="Edit" tone="muted" />
+              <Badge tone={statusTone("In-House")}>In-House</Badge>,
+              <div className="flex gap-2">
+                <Button variant="link">View</Button>
+                <Button variant="link" className="text-muted-foreground">
+                  Edit
+                </Button>
               </div>,
             ],
 
@@ -44,10 +47,12 @@ export function WalkInGuestsSection({
               "WI-2024-0044",
               "Aug 1, 2024",
               "Glamping Tent 2",
-              <StatusBadge status="Checked Out" />,
-              <div className="flex [gap:8px]">
-                <ActionBtn label="View" />
-                <ActionBtn label="Edit" tone="muted" />
+              <Badge tone={statusTone("Checked Out")}>Checked Out</Badge>,
+              <div className="flex gap-2">
+                <Button variant="link">View</Button>
+                <Button variant="link" className="text-muted-foreground">
+                  Edit
+                </Button>
               </div>,
             ],
           ]}

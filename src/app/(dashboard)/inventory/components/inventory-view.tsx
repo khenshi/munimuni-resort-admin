@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { InventorySection } from "./inventory-section";
 import { StockManagementSection } from "./stock-management-section";
@@ -13,9 +13,9 @@ import { StockOutDialog } from "./stock-out-dialog";
 
 export function InventoryView() {
   const [tab, setTab] = useState("Summary");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showStockInModal, setShowStockInModal] = useState(false);
-  const [showStockOutModal, setShowStockOutModal] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showStockInDialog, setShowStockInDialog] = useState(false);
+  const [showStockOutDialog, setShowStockOutDialog] = useState(false);
 
   return (
     <div>
@@ -23,16 +23,16 @@ export function InventoryView() {
         title="Stock levels"
         subtitle="Supplies, F&B, and restock alerts"
       >
-        <Btn variant="secondary" onClick={() => setShowStockOutModal(true)}>
+        <Button variant="secondary" onClick={() => setShowStockOutDialog(true)}>
           Stock Out
-        </Btn>
-        <Btn variant="secondary" onClick={() => setShowStockInModal(true)}>
+        </Button>
+        <Button variant="secondary" onClick={() => setShowStockInDialog(true)}>
           Stock In
-        </Btn>
-        <Btn onClick={() => setShowAddModal(true)}>+ Add Item</Btn>
+        </Button>
+        <Button onClick={() => setShowAddDialog(true)}>+ Add Item</Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={["Summary", "Inventory", "Stock Management", "Alerts", "Reports"]}
         active={tab}
         onChange={setTab}
@@ -41,13 +41,13 @@ export function InventoryView() {
       {tab === "Summary" && <SummarySection />}
 
       {tab === "Inventory" && (
-        <InventorySection setShowAddModal={setShowAddModal} />
+        <InventorySection setShowAddDialog={setShowAddDialog} />
       )}
 
       {tab === "Stock Management" && (
         <StockManagementSection
-          setShowStockInModal={setShowStockInModal}
-          setShowStockOutModal={setShowStockOutModal}
+          setShowStockInDialog={setShowStockInDialog}
+          setShowStockOutDialog={setShowStockOutDialog}
         />
       )}
 
@@ -55,14 +55,14 @@ export function InventoryView() {
 
       {tab === "Reports" && <ReportsSection />}
 
-      {showAddModal && <AddDialog setShowAddModal={setShowAddModal} />}
+      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
 
-      {showStockInModal && (
-        <StockInDialog setShowStockInModal={setShowStockInModal} />
+      {showStockInDialog && (
+        <StockInDialog setShowStockInDialog={setShowStockInDialog} />
       )}
 
-      {showStockOutModal && (
-        <StockOutDialog setShowStockOutModal={setShowStockOutModal} />
+      {showStockOutDialog && (
+        <StockOutDialog setShowStockOutDialog={setShowStockOutDialog} />
       )}
     </div>
   );

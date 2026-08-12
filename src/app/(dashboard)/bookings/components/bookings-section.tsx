@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  StatCard,
+  MetricCard,
   Table,
-  StatusBadge,
+  Badge,
   Card,
-  TabBar,
+  Tabs,
   Select,
-  ActionBtn,
+  Button,
 } from "@/components/ui";
 import {
   guestList,
@@ -15,6 +15,7 @@ import {
   calendarDays,
   calendarBookings,
 } from "../data";
+import { statusTone } from "../status";
 
 interface BookingsSectionProps {
   subTab: string;
@@ -33,15 +34,28 @@ export function BookingsSection({
 }: BookingsSectionProps) {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="New Bookings" value="7" sub="This week" accent />
+      <div className="grid grid-cols-3 gap-3.5 mb-6">
+        <MetricCard
+          label="New Bookings"
+          value="7"
+          description="This week"
+          variant="accent"
+        />
 
-        <StatCard label="Check-ins Today" value="3" sub="3 arriving" />
+        <MetricCard
+          label="Check-ins Today"
+          value="3"
+          description="3 arriving"
+        />
 
-        <StatCard label="Check-outs Today" value="2" sub="1 completed" />
+        <MetricCard
+          label="Check-outs Today"
+          value="2"
+          description="1 completed"
+        />
       </div>
 
-      <TabBar
+      <Tabs
         tabs={["Guest List", "Calendar"]}
         active={subTab}
         onChange={setSubTab}
@@ -51,8 +65,12 @@ export function BookingsSection({
         <Card
           title="Guest Bookings"
           action={
-            <div className="flex [gap:8px]">
-              <Select options={sortOptions} value={sort} onChange={setSort} />
+            <div className="flex gap-2">
+              <Select
+                options={sortOptions}
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+              />
             </div>
           }
         >
@@ -67,30 +85,33 @@ export function BookingsSection({
               "Actions",
             ]}
             rows={guestList.map((g, i) => [
-              <span className="font-mono [font-size:12px]">{g.id}</span>,
+              <span className="font-mono text-xs">{g.id}</span>,
               <span className="font-medium">{g.name}</span>,
               g.date,
-              <StatusBadge status={g.status} />,
+              <Badge tone={statusTone(g.status)}>{g.status}</Badge>,
               g.paid,
               g.unit,
-              <div className="flex [gap:10px]">
-                <ActionBtn label="View" onClick={() => setSelectedBooking(i)} />
+              <div className="flex gap-2.5">
+                <Button variant="link" onClick={() => setSelectedBooking(i)}>
+                  View
+                </Button>
 
-                <ActionBtn label="Edit" tone="muted" />
+                <Button variant="link" className="text-muted-foreground">
+                  Edit
+                </Button>
               </div>,
             ])}
-            onRowClick={setSelectedBooking}
           />
         </Card>
       )}
 
       {subTab === "Calendar" && (
         <Card title="August 2024 — Booking Calendar">
-          <div className="grid [grid-template-columns:repeat(7,_1fr)] [gap:6px]">
+          <div className="grid grid-cols-7 gap-1.5">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
               <div
                 key={d}
-                className="text-center [font-size:11px] font-semibold text-muted-foreground [padding:6px_0] font-mono [text-transform:uppercase]"
+                className="text-center text-[11px] font-semibold text-muted-foreground py-1.5 font-mono uppercase"
               >
                 {d}
               </div>
@@ -112,13 +133,13 @@ export function BookingsSection({
                   cursor: calendarBookings[d] ? "pointer" : "default",
                 }}
               >
-                <div className="[font-size:12px] font-semibold text-foreground [margin-bottom:4px]">
+                <div className="text-xs font-semibold text-foreground mb-1">
                   {d}
                 </div>
                 {(calendarBookings[d] || []).map((g, i) => (
                   <div
                     key={i}
-                    className="[font-size:10.5px] bg-foreground text-white [border-radius:3px] [padding:1px_5px] [margin-bottom:2px] whitespace-nowrap overflow-hidden [text-overflow:ellipsis]"
+                    className="text-[10.5px] bg-foreground text-white rounded-[3px] px-[5px] py-px mb-0.5 whitespace-nowrap overflow-hidden text-ellipsis"
                   >
                     {g}
                   </div>

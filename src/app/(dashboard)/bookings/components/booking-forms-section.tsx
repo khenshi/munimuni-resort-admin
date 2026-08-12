@@ -1,15 +1,20 @@
-import { Btn, Table, Card, SectionDivider, ActionBtn } from "@/components/ui";
+import { Button, Table, Card } from "@/components/ui";
 
 export function BookingFormsSection() {
   return (
     <Card title="Booking Forms">
-      <div className="[padding:20px_0] text-center text-muted-foreground">
-        <p className="[font-size:16px] [margin-bottom:16px]">
+      <div className="py-5 text-center text-muted-foreground">
+        <p className="text-base mb-4">
           Manage embeddable booking forms for your website
         </p>
-        <Btn>+ Create New Form</Btn>
+        <Button>+ Create New Form</Button>
       </div>
-      <SectionDivider label="Existing Forms" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Existing Forms
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Table
         headers={["Form Name", "Accommodations", "Extras", "Type", "Actions"]}
         rows={[
@@ -18,10 +23,12 @@ export function BookingFormsSection() {
             "All Units",
             "All Extras",
             "Embeddable",
-            <div className="flex [gap:10px]">
-              <ActionBtn label="Get Link" />
-              <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <div className="flex gap-2.5">
+              <Button variant="link">Get Link</Button>
+              <Button variant="link">Edit</Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ],
 
@@ -30,10 +37,12 @@ export function BookingFormsSection() {
             "Day Area",
             "Breakfast",
             "Redirect",
-            <div className="flex [gap:10px]">
-              <ActionBtn label="Get Link" />
-              <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <div className="flex gap-2.5">
+              <Button variant="link">Get Link</Button>
+              <Button variant="link">Edit</Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ],
         ]}

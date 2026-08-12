@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, StatusBadge, Card, StatCard } from "@/components/ui";
+import { Table, Badge, Card, MetricCard } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -10,23 +10,37 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { cleaningTasks, roomStatusList, perfData } from "../data";
+import { statusTone } from "../status";
 
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Rooms Ready" value="3" sub="Available now" />
+      <div className="grid grid-cols-5 gap-3.5 mb-6">
+        <MetricCard label="Rooms Ready" value="3" description="Available now" />
 
-        <StatCard label="Being Cleaned" value="1" sub="In progress" accent />
+        <MetricCard
+          label="Being Cleaned"
+          value="1"
+          description="In progress"
+          variant="accent"
+        />
 
-        <StatCard label="Pending Cleaning" value="2" sub="Awaiting staff" />
+        <MetricCard
+          label="Pending Cleaning"
+          value="2"
+          description="Awaiting staff"
+        />
 
-        <StatCard label="Under Maintenance" value="1" sub="Glamping Tent 1" />
+        <MetricCard
+          label="Under Maintenance"
+          value="1"
+          description="Glamping Tent 1"
+        />
 
-        <StatCard label="Tasks Today" value="7" sub="5 completed" />
+        <MetricCard label="Tasks Today" value="7" description="5 completed" />
       </div>
 
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card title="Today's Housekeeping Schedule">
           <Table
             headers={["Accommodation", "Staff", "Task", "Priority", "Status"]}
@@ -48,7 +62,7 @@ export function SummarySection() {
               >
                 {t.priority}
               </span>,
-              <StatusBadge status={t.status} />,
+              <Badge tone={statusTone(t.status)}>{t.status}</Badge>,
             ])}
           />
         </Card>
@@ -103,7 +117,7 @@ export function SummarySection() {
       </div>
 
       <Card title="Accommodation Status Overview">
-        <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:10px]">
+        <div className="grid grid-cols-5 gap-2.5">
           {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map(
             (s) => {
               const count = roomStatusList.filter((r) => r.status === s).length;
@@ -117,7 +131,7 @@ export function SummarySection() {
               return (
                 <div
                   key={s}
-                  className="[background:var(--color-background)] [border-radius:10px] [padding:16px_12px] text-center [border:1px_solid_var(--color-border)]"
+                  className="bg-background rounded-[10px] px-3 py-4 text-center border border-border"
                 >
                   <div
                     style={{
@@ -140,7 +154,7 @@ export function SummarySection() {
                   >
                     {count}
                   </p>
-                  <p className="[margin:6px_0_0] [font-size:11px] text-muted-foreground font-medium">
+                  <p className="mt-1.5 mb-0 text-[11px] text-muted-foreground font-medium">
                     {s}
                   </p>
                 </div>

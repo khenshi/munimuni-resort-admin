@@ -1,19 +1,22 @@
 "use client";
 
-import { Btn, Table, StatusBadge, Card, ActionBtn } from "@/components/ui";
+import { Button, Table, Badge, Card } from "@/components/ui";
 import { cleaningTasks } from "../data";
+import { statusTone } from "../status";
 
 interface CleaningTasksSectionProps {
-  setShowTaskModal: (value: boolean) => void;
+  setShowTaskDialog: (value: boolean) => void;
 }
 
 export function CleaningTasksSection({
-  setShowTaskModal,
+  setShowTaskDialog,
 }: CleaningTasksSectionProps) {
   return (
     <>
-      <div className="flex justify-end [margin-bottom:20px]">
-        <Btn onClick={() => setShowTaskModal(true)}>+ Create Cleaning Task</Btn>
+      <div className="flex justify-end mb-5">
+        <Button onClick={() => setShowTaskDialog(true)}>
+          + Create Cleaning Task
+        </Button>
       </div>
       <Card title="Task List">
         <Table
@@ -28,7 +31,7 @@ export function CleaningTasksSection({
             "Actions",
           ]}
           rows={cleaningTasks.map((t) => [
-            <span className="font-mono [font-size:11px]">{t.id}</span>,
+            <span className="font-mono text-[11px]">{t.id}</span>,
             t.accommodation,
             t.staff,
             t.type,
@@ -46,12 +49,16 @@ export function CleaningTasksSection({
             >
               {t.priority}
             </span>,
-            <span className="font-mono [font-size:12px]">{t.dueTime}</span>,
-            <StatusBadge status={t.status} />,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="View" />
-              <ActionBtn label="Edit" tone="muted" />
-              <ActionBtn label="Complete" tone="neutral" />
+            <span className="font-mono text-xs">{t.dueTime}</span>,
+            <Badge tone={statusTone(t.status)}>{t.status}</Badge>,
+            <div className="flex gap-1.5">
+              <Button variant="link">View</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
+              <Button variant="link" className="text-status-neutral">
+                Complete
+              </Button>
             </div>,
           ])}
         />

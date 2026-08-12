@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { BookingsSection } from "./bookings-section";
 import { AccommodationsSection } from "./accommodations-section";
 import { ExtrasSection } from "./extras-section";
@@ -16,8 +16,8 @@ export function BookingsView() {
   const [tab, setTab] = useState("Bookings");
   const [subTab, setSubTab] = useState("Guest List");
   const [sort, setSort] = useState("All Bookings");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showAccomModal, setShowAccomModal] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showAccomDialog, setShowAccomDialog] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<number | null>(null);
 
   return (
@@ -26,12 +26,12 @@ export function BookingsView() {
         title="Reservations"
         subtitle="Overnight stays, day tours, and packages"
       >
-        <Btn variant="secondary" onClick={() => setShowAddModal(true)}>
+        <Button variant="secondary" onClick={() => setShowAddDialog(true)}>
           + Add Booking
-        </Btn>
+        </Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={[
           "Bookings",
           "Accommodations",
@@ -57,7 +57,7 @@ export function BookingsView() {
 
       {/* ── ACCOMMODATIONS TAB ── */}
       {tab === "Accommodations" && (
-        <AccommodationsSection setShowAccomModal={setShowAccomModal} />
+        <AccommodationsSection setShowAccomDialog={setShowAccomDialog} />
       )}
 
       {/* ── EXTRAS TAB ── */}
@@ -72,10 +72,10 @@ export function BookingsView() {
       {/* ── COMMUNICATIONS TAB ── */}
       {tab === "Communications" && <CommunicationsSection />}
 
-      {/* Add Booking Modal */}
-      {showAddModal && <AddDialog setShowAddModal={setShowAddModal} />}
+      {/* Add Booking Dialog */}
+      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
 
-      {/* Booking Detail Modal */}
+      {/* Booking Detail Dialog */}
       {selectedBooking !== null && (
         <BookingDetailsDialog
           selectedBooking={selectedBooking}
@@ -83,8 +83,10 @@ export function BookingsView() {
         />
       )}
 
-      {/* New Accommodation Modal */}
-      {showAccomModal && <AccomDialog setShowAccomModal={setShowAccomModal} />}
+      {/* New Accommodation Dialog */}
+      {showAccomDialog && (
+        <AccomDialog setShowAccomDialog={setShowAccomDialog} />
+      )}
     </div>
   );
 }

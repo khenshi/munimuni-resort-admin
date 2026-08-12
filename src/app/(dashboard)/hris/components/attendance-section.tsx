@@ -1,28 +1,28 @@
 "use client";
 
 import {
-  Btn,
+  Button,
   Table,
-  StatusBadge,
+  Badge,
   Card,
-  SectionDivider,
   Input,
   Select,
-  StatCard,
+  MetricCard,
 } from "@/components/ui";
 import { attendanceList } from "../data";
+import { statusTone } from "../status";
 
 interface AttendanceSectionProps {
-  setShowAttendanceModal: (value: boolean) => void;
+  setShowAttendanceDialog: (value: boolean) => void;
 }
 
 export function AttendanceSection({
-  setShowAttendanceModal,
+  setShowAttendanceDialog,
 }: AttendanceSectionProps) {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:20px]">
-        <Input type="date" className="[max-width:180px]" />
+      <div className="flex gap-3 mb-5">
+        <Input type="date" className="max-w-[180px]" />
         <Select
           options={[
             "All Departments",
@@ -34,9 +34,12 @@ export function AttendanceSection({
           ]}
         />
 
-        <Btn variant="secondary" onClick={() => setShowAttendanceModal(true)}>
+        <Button
+          variant="secondary"
+          onClick={() => setShowAttendanceDialog(true)}
+        >
           + Record Attendance
-        </Btn>
+        </Button>
       </div>
       <Card title="Attendance List — August 3, 2024">
         <Table
@@ -51,23 +54,32 @@ export function AttendanceSection({
           rows={attendanceList.map((a) => [
             <span className="font-medium">{a.employee}</span>,
             a.date,
-            <span className="font-mono [font-size:12px]">{a.timeIn}</span>,
-            <span className="font-mono [font-size:12px]">{a.timeOut}</span>,
-            <span className="font-mono [font-size:12px]">{a.totalHours}</span>,
-            <StatusBadge status={a.status} />,
+            <span className="font-mono text-xs">{a.timeIn}</span>,
+            <span className="font-mono text-xs">{a.timeOut}</span>,
+            <span className="font-mono text-xs">{a.totalHours}</span>,
+            <Badge tone={statusTone(a.status)}>{a.status}</Badge>,
           ])}
         />
       </Card>
-      <SectionDivider label="Attendance Summary — August 2024" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Attendance Summary — August 2024
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
 
-      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px]">
-        <StatCard label="Days Present" value="17" sub="Average" />
+      <div className="grid grid-cols-4 gap-3.5">
+        <MetricCard label="Days Present" value="17" description="Average" />
 
-        <StatCard label="Days Late" value="3" sub="Total incidents" />
+        <MetricCard label="Days Late" value="3" description="Total incidents" />
 
-        <StatCard label="Days Absent" value="1" sub="Total" />
+        <MetricCard label="Days Absent" value="1" description="Total" />
 
-        <StatCard label="Overtime Hours" value="12h" sub="Total this month" />
+        <MetricCard
+          label="Overtime Hours"
+          value="12h"
+          description="Total this month"
+        />
       </div>
     </>
   );

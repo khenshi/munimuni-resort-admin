@@ -1,51 +1,126 @@
-export type Page =
-  | "dashboard"
-  | "bookings"
-  | "front-desk"
-  | "guests"
-  | "payments"
-  | "equipment"
-  | "inventory"
-  | "housekeeping"
-  | "hris";
+import type { LucideIcon } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardCheck,
+  CreditCard,
+  House,
+  LayoutDashboard,
+  LifeBuoy,
+  Package,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 
-export const HREF: Record<Page, string> = {
-  dashboard: "/",
-  bookings: "/bookings",
-  "front-desk": "/front-desk",
-  guests: "/guests",
-  payments: "/payments",
-  equipment: "/equipment",
-  inventory: "/inventory",
-  housekeeping: "/housekeeping",
-  hris: "/hris",
-};
+export interface NavigationItem {
+  key:
+    | "dashboard"
+    | "bookings"
+    | "front-desk"
+    | "guests"
+    | "payments"
+    | "equipment"
+    | "inventory"
+    | "housekeeping"
+    | "hris";
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
 
-export const PAGE_LABELS: Record<Page, string> = {
-  dashboard: "Dashboard",
-  bookings: "Bookings",
-  "front-desk": "Front Desk",
-  guests: "Guests",
-  payments: "Payments",
-  equipment: "Equipment",
-  inventory: "Inventory",
-  housekeeping: "Housekeeping",
-  hris: "Team",
-};
+interface NavigationGroup {
+  label?: string;
+  items: NavigationItem[];
+}
 
-export const groups: { label: string; pages: Page[] }[] = [
-  { label: "", pages: ["dashboard"] },
-  { label: "Operations", pages: ["bookings", "front-desk", "guests"] },
-  { label: "Finance", pages: ["payments"] },
-  { label: "Property", pages: ["equipment", "inventory", "housekeeping"] },
-  { label: "People", pages: ["hris"] },
+export const navigation: NavigationGroup[] = [
+  {
+    items: [
+      {
+        key: "dashboard",
+        label: "Dashboard",
+        href: "/",
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      {
+        key: "bookings",
+        label: "Bookings",
+        href: "/bookings",
+        icon: CalendarDays,
+      },
+      {
+        key: "front-desk",
+        label: "Front Desk",
+        href: "/front-desk",
+        icon: House,
+      },
+      {
+        key: "guests",
+        label: "Guests",
+        href: "/guests",
+        icon: UsersRound,
+      },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      {
+        key: "payments",
+        label: "Payments",
+        href: "/payments",
+        icon: CreditCard,
+      },
+    ],
+  },
+  {
+    label: "Property",
+    items: [
+      {
+        key: "equipment",
+        label: "Equipment",
+        href: "/equipment",
+        icon: LifeBuoy,
+      },
+      {
+        key: "inventory",
+        label: "Inventory",
+        href: "/inventory",
+        icon: Package,
+      },
+      {
+        key: "housekeeping",
+        label: "Housekeeping",
+        href: "/housekeeping",
+        icon: ClipboardCheck,
+      },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      {
+        key: "hris",
+        label: "Team",
+        href: "/hris",
+        icon: UserRound,
+      },
+    ],
+  },
 ];
 
+export type Page = NavigationItem["key"];
+
 export function pathToPage(pathname: string): Page {
-  if (pathname === "/" || pathname === "") return "dashboard";
-  const segment = pathname.replace(/^\//, "").split("/")[0];
-  const match = (Object.keys(HREF) as Page[]).find(
-    (p) => HREF[p] === `/${segment}` || HREF[p] === pathname,
-  );
-  return match ?? "dashboard";
+  const item = navigation
+    .flatMap((group) => group.items)
+    .find(({ href }) =>
+      href === "/" ? pathname === "/" : pathname.startsWith(href),
+    );
+
+  return item?.key ?? "dashboard";
 }

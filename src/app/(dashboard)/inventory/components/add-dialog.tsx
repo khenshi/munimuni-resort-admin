@@ -1,18 +1,18 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface AddDialogProps {
-  setShowAddModal: (value: boolean) => void;
+  setShowAddDialog: (value: boolean) => void;
 }
 
-export function AddDialog({ setShowAddModal }: AddDialogProps) {
+export function AddDialog({ setShowAddDialog }: AddDialogProps) {
   return (
-    <Modal title="Add New Item" onClose={() => setShowAddModal(false)}>
-      <FormRow label="Item Name" required>
+    <Dialog title="Add New Item" onClose={() => setShowAddDialog(false)}>
+      <Field label="Item Name" required>
         <Input placeholder="e.g. Bed Linens (King)" />
-      </FormRow>
-      <FormRow label="Category" required>
+      </Field>
+      <Field label="Category" required>
         <Select
           options={[
             "Food & Beverages",
@@ -26,41 +26,41 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
             "Others",
           ]}
         />
-      </FormRow>
-      <FormRow label="Description">
+      </Field>
+      <Field label="Description">
         <Input placeholder="Brief description" />
-      </FormRow>
-      <FormRow label="Unit" required>
+      </Field>
+      <Field label="Unit" required>
         <Input placeholder="e.g. Piece, Set, Kg, Liter" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr_1fr] [gap:12px]">
-        <FormRow label="Initial Quantity">
+      </Field>
+      <div className="grid grid-cols-3 gap-3">
+        <Field label="Initial Quantity">
           <Input type="number" placeholder="0" />
-        </FormRow>
-        <FormRow label="Min. Stock Level">
+        </Field>
+        <Field label="Min. Stock Level">
           <Input type="number" placeholder="0" />
-        </FormRow>
-        <FormRow label="Max. Stock Level">
+        </Field>
+        <Field label="Max. Stock Level">
           <Input type="number" placeholder="0" />
-        </FormRow>
+        </Field>
       </div>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Unit Cost">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Unit Cost">
           <Input placeholder="₱0.00" />
-        </FormRow>
-        <FormRow label="Supplier">
+        </Field>
+        <Field label="Supplier">
           <Input placeholder="Supplier name" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Storage Location">
+      <Field label="Storage Location">
         <Input placeholder="e.g. Stockroom B, Shelf 3" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowAddDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAddModal(false)}>Save Item</Btn>
+        </Button>
+        <Button onClick={() => setShowAddDialog(false)}>Save Item</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

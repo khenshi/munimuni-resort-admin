@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { GuestDirectorySection } from "./guest-directory-section";
 import { FeedbackReviewsSection } from "./feedback-reviews-section";
@@ -14,8 +14,8 @@ import { GuestProfileDialog } from "./guest-profile-dialog";
 
 export function GuestsView() {
   const [tab, setTab] = useState("Summary");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showWalkinModal, setShowWalkinModal] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showWalkinDialog, setShowWalkinDialog] = useState(false);
   const [selectedGuest, setSelectedGuest] = useState<number | null>(null);
 
   return (
@@ -24,13 +24,13 @@ export function GuestsView() {
         title="Guest directory"
         subtitle="Profiles, feedback, and stay history"
       >
-        <Btn variant="secondary" onClick={() => setShowWalkinModal(true)}>
+        <Button variant="secondary" onClick={() => setShowWalkinDialog(true)}>
           Register Walk-in
-        </Btn>
-        <Btn onClick={() => setShowAddModal(true)}>+ Add Guest</Btn>
+        </Button>
+        <Button onClick={() => setShowAddDialog(true)}>+ Add Guest</Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={[
           "Summary",
           "Guest Directory",
@@ -54,20 +54,20 @@ export function GuestsView() {
       {tab === "Loyalty" && <LoyaltySection />}
 
       {tab === "Walk-in Guests" && (
-        <WalkInGuestsSection setShowWalkinModal={setShowWalkinModal} />
+        <WalkInGuestsSection setShowWalkinDialog={setShowWalkinDialog} />
       )}
 
       {tab === "Communications" && <CommunicationsSection />}
 
-      {/* Add Guest Modal */}
-      {showAddModal && <AddDialog setShowAddModal={setShowAddModal} />}
+      {/* Add Guest Dialog */}
+      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
 
-      {/* Walk-in Modal */}
-      {showWalkinModal && (
-        <WalkinDialog setShowWalkinModal={setShowWalkinModal} />
+      {/* Walk-in Dialog */}
+      {showWalkinDialog && (
+        <WalkinDialog setShowWalkinDialog={setShowWalkinDialog} />
       )}
 
-      {/* Guest Profile Modal */}
+      {/* Guest Profile Dialog */}
       {selectedGuest !== null && (
         <GuestProfileDialog
           selectedGuest={selectedGuest}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, StatusBadge, Card, ActionBtn, StatCard } from "@/components/ui";
+import { Table, Badge, Card, MetricCard, Button } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -10,28 +10,37 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { todaySchedule, deptChart } from "../data";
+import { statusTone } from "../status";
 
 export function SummarySection() {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard
+      <div className="grid grid-cols-5 gap-3.5 mb-6">
+        <MetricCard
           label="Total Employees"
           value="20"
-          sub="Active staff"
-          accent
+          description="Active staff"
+          variant="accent"
         />
 
-        <StatCard label="On Duty Today" value="17" sub="Scheduled" />
+        <MetricCard label="On Duty Today" value="17" description="Scheduled" />
 
-        <StatCard label="On Leave" value="2" sub="Approved" />
+        <MetricCard label="On Leave" value="2" description="Approved" />
 
-        <StatCard label="Attendance Today" value="16/17" sub="1 absent" />
+        <MetricCard
+          label="Attendance Today"
+          value="16/17"
+          description="1 absent"
+        />
 
-        <StatCard label="Payroll (Month)" value="₱186,400" sub="Aug 2024" />
+        <MetricCard
+          label="Payroll (Month)"
+          value="₱186,400"
+          description="Aug 2024"
+        />
       </div>
 
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-5 mb-5">
         <Card title="Today's Schedule">
           <Table
             headers={[
@@ -46,9 +55,9 @@ export function SummarySection() {
               <span className="font-medium">{s.employee}</span>,
               s.dept,
               s.shift,
-              <span className="font-mono [font-size:12px]">{s.timeIn}</span>,
-              <span className="font-mono [font-size:12px]">{s.timeOut}</span>,
-              <StatusBadge status={s.status} />,
+              <span className="font-mono text-xs">{s.timeIn}</span>,
+              <span className="font-mono text-xs">{s.timeOut}</span>,
+              <Badge tone={statusTone(s.status)}>{s.status}</Badge>,
             ])}
           />
         </Card>
@@ -101,28 +110,28 @@ export function SummarySection() {
               "Diana Torres",
               "New Employee Added",
               "Feb 28, 2024",
-              <ActionBtn label="View Profile" />,
+              <Button variant="link">View Profile</Button>,
             ],
 
             [
               "Carmen Santos",
               "Leave Approved",
               "Aug 1, 2024",
-              <ActionBtn label="View Profile" />,
+              <Button variant="link">View Profile</Button>,
             ],
 
             [
               "Ana Reyes",
               "Payroll Processed",
               "Jul 31, 2024",
-              <ActionBtn label="View Profile" />,
+              <Button variant="link">View Profile</Button>,
             ],
 
             [
               "Jose Bautista",
               "Schedule Updated",
               "Jul 29, 2024",
-              <ActionBtn label="View Profile" />,
+              <Button variant="link">View Profile</Button>,
             ],
           ]}
         />

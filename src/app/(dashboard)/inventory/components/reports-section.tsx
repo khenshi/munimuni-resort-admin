@@ -1,11 +1,16 @@
-import { Btn, Table, Card, SectionDivider, FormRow } from "@/components/ui";
+import { Button, Table, Card, Field } from "@/components/ui";
 
 export function ReportsSection() {
   return (
     <Card title="Inventory Reports">
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <div>
-          <SectionDivider label="Inventory Summary" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Inventory Summary
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Metric", "Value"]}
             rows={[
@@ -16,24 +21,29 @@ export function ReportsSection() {
             ]}
           />
 
-          <div className="[margin-top:24px]">
-            <FormRow label="Export Format">
-              <div className="flex [gap:10px]">
+          <div className="mt-6">
+            <Field label="Export Format">
+              <div className="flex gap-2.5">
                 {["PDF", "Excel", "CSV"].map((f) => (
                   <label
                     key={f}
-                    className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
+                    className="flex items-center gap-1.5 text-[13.5px] cursor-pointer"
                   >
                     <input type="radio" name="format" value={f} /> {f}
                   </label>
                 ))}
               </div>
-            </FormRow>
-            <Btn>Generate Report</Btn>
+            </Field>
+            <Button>Generate Report</Button>
           </div>
         </div>
         <div>
-          <SectionDivider label="Consumption Report" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Consumption Report
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Item", "Used This Month"]}
             rows={[

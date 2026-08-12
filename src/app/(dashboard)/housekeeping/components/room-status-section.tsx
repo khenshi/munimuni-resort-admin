@@ -1,11 +1,6 @@
-import {
-  Table,
-  StatusBadge,
-  Card,
-  SectionDivider,
-  ActionBtn,
-} from "@/components/ui";
+import { Table, Badge, Card, Button } from "@/components/ui";
 import { roomStatusList } from "../data";
+import { statusTone } from "../status";
 
 export function RoomStatusSection() {
   return (
@@ -23,18 +18,25 @@ export function RoomStatusSection() {
         rows={roomStatusList.map((r) => [
           <span className="font-medium">{r.accommodation}</span>,
           r.guest,
-          <span className="font-mono [font-size:11px]">{r.bookingId}</span>,
-          <StatusBadge status={r.status} />,
+          <span className="font-mono text-[11px]">{r.bookingId}</span>,
+          <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
           r.lastCleaned,
           r.nextCheckin,
-          <div className="flex [gap:6px]">
-            <ActionBtn label="View Details" />
-            <ActionBtn label="Update Status" tone="muted" />
+          <div className="flex gap-1.5">
+            <Button variant="link">View Details</Button>
+            <Button variant="link" className="text-muted-foreground">
+              Update Status
+            </Button>
           </div>,
         ])}
       />
 
-      <SectionDivider label="Cleaning History" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Cleaning History
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Table
         headers={[
           "Accommodation",
@@ -49,7 +51,7 @@ export function RoomStatusSection() {
             "Rosa Dela Cruz",
             "Aug 2, 2024",
             "Stayover Cleaning",
-            <StatusBadge status="Completed" />,
+            <Badge tone={statusTone("Completed")}>Completed</Badge>,
           ],
 
           [
@@ -57,7 +59,7 @@ export function RoomStatusSection() {
             "Ana Reyes",
             "Aug 2, 2024",
             "Check-out Cleaning",
-            <StatusBadge status="Completed" />,
+            <Badge tone={statusTone("Completed")}>Completed</Badge>,
           ],
 
           [
@@ -65,7 +67,7 @@ export function RoomStatusSection() {
             "Jose Bautista",
             "Aug 1, 2024",
             "Deep Cleaning",
-            <StatusBadge status="Completed" />,
+            <Badge tone={statusTone("Completed")}>Completed</Badge>,
           ],
         ]}
       />

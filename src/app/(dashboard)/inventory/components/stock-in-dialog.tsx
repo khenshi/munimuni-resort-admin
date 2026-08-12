@@ -1,52 +1,54 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { inventoryList } from "../data";
 
 interface StockInDialogProps {
-  setShowStockInModal: (value: boolean) => void;
+  setShowStockInDialog: (value: boolean) => void;
 }
 
-export function StockInDialog({ setShowStockInModal }: StockInDialogProps) {
+export function StockInDialog({ setShowStockInDialog }: StockInDialogProps) {
   return (
-    <Modal title="Stock In" onClose={() => setShowStockInModal(false)}>
-      <FormRow label="Item" required>
+    <Dialog title="Stock In" onClose={() => setShowStockInDialog(false)}>
+      <Field label="Item" required>
         <Select
           options={inventoryList.map((i) => i.name)}
           placeholder="Select item"
         />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Quantity" required>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Quantity" required>
           <Input type="number" placeholder="0" />
-        </FormRow>
-        <FormRow label="Supplier">
+        </Field>
+        <Field label="Supplier">
           <Input placeholder="Supplier name" />
-        </FormRow>
+        </Field>
       </div>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Purchase Cost">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Purchase Cost">
           <Input placeholder="₱0.00" />
-        </FormRow>
-        <FormRow label="Invoice Number">
+        </Field>
+        <Field label="Invoice Number">
           <Input placeholder="Invoice #" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Date Received" required>
+      <Field label="Date Received" required>
         <Input type="date" />
-      </FormRow>
-      <FormRow label="Received By">
+      </Field>
+      <Field label="Received By">
         <Input placeholder="Staff name" />
-      </FormRow>
-      <FormRow label="Notes">
+      </Field>
+      <Field label="Notes">
         <Input placeholder="Optional notes" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowStockInModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowStockInDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowStockInModal(false)}>Confirm Stock In</Btn>
+        </Button>
+        <Button onClick={() => setShowStockInDialog(false)}>
+          Confirm Stock In
+        </Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

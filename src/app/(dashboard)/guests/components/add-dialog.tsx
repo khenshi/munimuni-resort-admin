@@ -1,48 +1,48 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface AddDialogProps {
-  setShowAddModal: (value: boolean) => void;
+  setShowAddDialog: (value: boolean) => void;
 }
 
-export function AddDialog({ setShowAddModal }: AddDialogProps) {
+export function AddDialog({ setShowAddDialog }: AddDialogProps) {
   return (
-    <Modal title="Add New Guest" onClose={() => setShowAddModal(false)}>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="First Name" required>
+    <Dialog title="Add New Guest" onClose={() => setShowAddDialog(false)}>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="First Name" required>
           <Input placeholder="First name" />
-        </FormRow>
-        <FormRow label="Last Name" required>
+        </Field>
+        <Field label="Last Name" required>
           <Input placeholder="Last name" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Date of Birth">
+      <Field label="Date of Birth">
         <Input type="date" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Gender">
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Gender">
           <Select options={["Male", "Female", "Other"]} />
-        </FormRow>
-        <FormRow label="Nationality">
+        </Field>
+        <Field label="Nationality">
           <Input placeholder="e.g. Filipino" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Contact Number" required>
+      <Field label="Contact Number" required>
         <Input placeholder="+63 9xx xxx xxxx" />
-      </FormRow>
-      <FormRow label="Email" required>
+      </Field>
+      <Field label="Email" required>
         <Input type="email" placeholder="email@example.com" />
-      </FormRow>
-      <FormRow label="Emergency Contact">
+      </Field>
+      <Field label="Emergency Contact">
         <Input placeholder="Name and number" />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowAddDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAddModal(false)}>Save Guest</Btn>
+        </Button>
+        <Button onClick={() => setShowAddDialog(false)}>Save Guest</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

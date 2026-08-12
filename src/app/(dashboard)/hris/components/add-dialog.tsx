@@ -1,47 +1,47 @@
 "use client";
 
-import { Btn, Modal, FormRow, Input, Select } from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 
 interface AddDialogProps {
-  setShowAddModal: (value: boolean) => void;
+  setShowAddDialog: (value: boolean) => void;
 }
 
-export function AddDialog({ setShowAddModal }: AddDialogProps) {
+export function AddDialog({ setShowAddDialog }: AddDialogProps) {
   return (
-    <Modal title="Add New Employee" onClose={() => setShowAddModal(false)}>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="First Name" required>
+    <Dialog title="Add New Employee" onClose={() => setShowAddDialog(false)}>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="First Name" required>
           <Input placeholder="First name" />
-        </FormRow>
-        <FormRow label="Last Name" required>
+        </Field>
+        <Field label="Last Name" required>
           <Input placeholder="Last name" />
-        </FormRow>
-        <FormRow label="Date of Birth">
+        </Field>
+        <Field label="Date of Birth">
           <Input type="date" />
-        </FormRow>
-        <FormRow label="Gender">
+        </Field>
+        <Field label="Gender">
           <Select options={["Male", "Female", "Other"]} />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Address">
+      <Field label="Address">
         <Input placeholder="Home address" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Contact Number" required>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Contact Number" required>
           <Input placeholder="+63 9xx xxx xxxx" />
-        </FormRow>
-        <FormRow label="Email">
+        </Field>
+        <Field label="Email">
           <Input type="email" placeholder="email@example.com" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Emergency Contact">
+      <Field label="Emergency Contact">
         <Input placeholder="Name and number" />
-      </FormRow>
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
-        <FormRow label="Position" required>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Position" required>
           <Input placeholder="e.g. Housekeeping Staff" />
-        </FormRow>
-        <FormRow label="Department" required>
+        </Field>
+        <Field label="Department" required>
           <Select
             options={[
               "Front Desk",
@@ -52,23 +52,23 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
               "Others",
             ]}
           />
-        </FormRow>
-        <FormRow label="Hire Date" required>
+        </Field>
+        <Field label="Hire Date" required>
           <Input type="date" />
-        </FormRow>
-        <FormRow label="Salary">
+        </Field>
+        <Field label="Salary">
           <Input placeholder="₱0.00 / month" />
-        </FormRow>
+        </Field>
       </div>
-      <FormRow label="Employment Type">
+      <Field label="Employment Type">
         <Select options={["Full-Time", "Part-Time", "Contract"]} />
-      </FormRow>
-      <div className="flex justify-end [gap:10px] [margin-top:8px]">
-        <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
+      </Field>
+      <div className="flex justify-end gap-2.5 mt-2">
+        <Button variant="secondary" onClick={() => setShowAddDialog(false)}>
           Cancel
-        </Btn>
-        <Btn onClick={() => setShowAddModal(false)}>Save Employee</Btn>
+        </Button>
+        <Button onClick={() => setShowAddDialog(false)}>Save Employee</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Btn, Table, Card, SectionDivider, FormRow } from "@/components/ui";
+import { Button, Table, Card, Field } from "@/components/ui";
 import {
   BarChart,
   Bar,
@@ -14,9 +14,14 @@ import { perfData } from "../data";
 export function ReportsSection() {
   return (
     <Card title="Housekeeping Reports">
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
+      <div className="grid grid-cols-2 gap-5">
         <div>
-          <SectionDivider label="Cleaning Performance" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Cleaning Performance
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Metric", "Value"]}
             rows={[
@@ -27,7 +32,12 @@ export function ReportsSection() {
             ]}
           />
 
-          <SectionDivider label="Room Status Report" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Room Status Report
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Status", "Count"]}
             rows={[
@@ -38,7 +48,12 @@ export function ReportsSection() {
             ]}
           />
 
-          <SectionDivider label="Maintenance Report" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Maintenance Report
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
           <Table
             headers={["Metric", "Value"]}
             rows={[
@@ -49,7 +64,12 @@ export function ReportsSection() {
           />
         </div>
         <div>
-          <SectionDivider label="Housekeeping Activity — This Week" />
+          <div className="my-[18px] mt-7 flex items-center gap-3">
+            <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+              Housekeeping Activity — This Week
+            </h3>
+            <div className="h-px flex-1 bg-border" />
+          </div>
 
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={perfData} margin={{ left: -15 }}>
@@ -94,20 +114,20 @@ export function ReportsSection() {
               />
             </BarChart>
           </ResponsiveContainer>
-          <div className="[margin-top:24px]">
-            <FormRow label="Export Format">
-              <div className="flex [gap:10px]">
+          <div className="mt-6">
+            <Field label="Export Format">
+              <div className="flex gap-2.5">
                 {["PDF", "Excel", "CSV"].map((f) => (
                   <label
                     key={f}
-                    className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
+                    className="flex items-center gap-1.5 text-[13.5px] cursor-pointer"
                   >
                     <input type="radio" name="format" value={f} /> {f}
                   </label>
                 ))}
               </div>
-            </FormRow>
-            <Btn>Generate Report</Btn>
+            </Field>
+            <Button>Generate Report</Button>
           </div>
         </div>
       </div>

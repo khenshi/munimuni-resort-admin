@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { CleaningTasksSection } from "./cleaning-tasks-section";
 import { RoomStatusSection } from "./room-status-section";
@@ -13,8 +13,8 @@ import { MaintenanceDialog } from "./maintenance-dialog";
 
 export function HousekeepingView() {
   const [tab, setTab] = useState("Summary");
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [showTaskDialog, setShowTaskDialog] = useState(false);
+  const [showMaintenanceDialog, setShowMaintenanceDialog] = useState(false);
 
   return (
     <div>
@@ -22,15 +22,20 @@ export function HousekeepingView() {
         title="Rooms & tasks"
         subtitle="Cleaning status and maintenance"
       >
-        <Btn variant="secondary" onClick={() => setShowMaintenanceModal(true)}>
+        <Button
+          variant="secondary"
+          onClick={() => setShowMaintenanceDialog(true)}
+        >
           Report Maintenance
-        </Btn>
-        <Btn variant="secondary">Assign Staff</Btn>
-        <Btn variant="secondary">Mark Room Ready</Btn>
-        <Btn onClick={() => setShowTaskModal(true)}>+ Create Cleaning Task</Btn>
+        </Button>
+        <Button variant="secondary">Assign Staff</Button>
+        <Button variant="secondary">Mark Room Ready</Button>
+        <Button onClick={() => setShowTaskDialog(true)}>
+          + Create Cleaning Task
+        </Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={[
           "Summary",
           "Cleaning Tasks",
@@ -46,7 +51,7 @@ export function HousekeepingView() {
       {tab === "Summary" && <SummarySection />}
 
       {tab === "Cleaning Tasks" && (
-        <CleaningTasksSection setShowTaskModal={setShowTaskModal} />
+        <CleaningTasksSection setShowTaskDialog={setShowTaskDialog} />
       )}
 
       {tab === "Room Status" && <RoomStatusSection />}
@@ -55,16 +60,18 @@ export function HousekeepingView() {
 
       {tab === "Maintenance Requests" && (
         <MaintenanceRequestsSection
-          setShowMaintenanceModal={setShowMaintenanceModal}
+          setShowMaintenanceDialog={setShowMaintenanceDialog}
         />
       )}
 
       {tab === "Reports" && <ReportsSection />}
 
-      {showTaskModal && <TaskDialog setShowTaskModal={setShowTaskModal} />}
+      {showTaskDialog && <TaskDialog setShowTaskDialog={setShowTaskDialog} />}
 
-      {showMaintenanceModal && (
-        <MaintenanceDialog setShowMaintenanceModal={setShowMaintenanceModal} />
+      {showMaintenanceDialog && (
+        <MaintenanceDialog
+          setShowMaintenanceDialog={setShowMaintenanceDialog}
+        />
       )}
     </div>
   );

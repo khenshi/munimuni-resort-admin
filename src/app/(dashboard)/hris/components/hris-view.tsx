@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Btn, TabBar } from "@/components/ui";
+import { PageHeader, Button, Tabs } from "@/components/ui";
 import { SummarySection } from "./summary-section";
 import { EmployeesSection } from "./employees-section";
 import { AttendanceSection } from "./attendance-section";
@@ -12,8 +12,8 @@ import { EmployeeProfileDialog } from "./employee-profile-dialog";
 
 export function HrisView() {
   const [tab, setTab] = useState("Summary");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showAttendanceDialog, setShowAttendanceDialog] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<number | null>(null);
 
   return (
@@ -22,15 +22,18 @@ export function HrisView() {
         title="Staff roster"
         subtitle="Attendance, leave, and payroll snapshot"
       >
-        <Btn variant="secondary" onClick={() => setShowAttendanceModal(true)}>
+        <Button
+          variant="secondary"
+          onClick={() => setShowAttendanceDialog(true)}
+        >
           Record Attendance
-        </Btn>
-        <Btn variant="secondary">Approve Leave</Btn>
-        <Btn variant="secondary">Process Payroll</Btn>
-        <Btn onClick={() => setShowAddModal(true)}>+ Add Employee</Btn>
+        </Button>
+        <Button variant="secondary">Approve Leave</Button>
+        <Button variant="secondary">Process Payroll</Button>
+        <Button onClick={() => setShowAddDialog(true)}>+ Add Employee</Button>
       </PageHeader>
 
-      <TabBar
+      <Tabs
         tabs={["Summary", "Employees", "Attendance", "Work Schedule"]}
         active={tab}
         onChange={setTab}
@@ -40,21 +43,21 @@ export function HrisView() {
 
       {tab === "Employees" && (
         <EmployeesSection
-          setShowAddModal={setShowAddModal}
+          setShowAddDialog={setShowAddDialog}
           setSelectedEmployee={setSelectedEmployee}
         />
       )}
 
       {tab === "Attendance" && (
-        <AttendanceSection setShowAttendanceModal={setShowAttendanceModal} />
+        <AttendanceSection setShowAttendanceDialog={setShowAttendanceDialog} />
       )}
 
       {tab === "Work Schedule" && <WorkScheduleSection />}
 
-      {showAddModal && <AddDialog setShowAddModal={setShowAddModal} />}
+      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
 
-      {showAttendanceModal && (
-        <AttendanceDialog setShowAttendanceModal={setShowAttendanceModal} />
+      {showAttendanceDialog && (
+        <AttendanceDialog setShowAttendanceDialog={setShowAttendanceDialog} />
       )}
 
       {selectedEmployee !== null && (

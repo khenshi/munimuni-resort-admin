@@ -1,4 +1,4 @@
-import { Btn, Modal } from "@/components/ui";
+import { Button, Dialog } from "@/components/ui";
 import { guestList } from "../data";
 
 interface BookingDetailsDialogProps {
@@ -11,11 +11,11 @@ export function BookingDetailsDialog({
   setSelectedBooking,
 }: BookingDetailsDialogProps) {
   return (
-    <Modal
+    <Dialog
       title={`Booking Details — ${guestList[selectedBooking].id}`}
       onClose={() => setSelectedBooking(null)}
     >
-      <div className="grid [grid-template-columns:1fr_1fr] [gap:16px] [margin-bottom:20px]">
+      <div className="grid grid-cols-2 gap-4 mb-5">
         {[
           ["Guest", guestList[selectedBooking].name],
           ["Unit", guestList[selectedBooking].unit],
@@ -25,19 +25,17 @@ export function BookingDetailsDialog({
           ["Booking ID", guestList[selectedBooking].id],
         ].map(([label, val]) => (
           <div key={label}>
-            <p className="[margin:0px] [font-size:11px] font-semibold text-muted-foreground [text-transform:uppercase] [letter-spacing:0.05em] font-mono">
+            <p className="m-0 text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.05em] font-mono">
               {label}
             </p>
-            <p className="[margin:4px_0_0] [font-size:14px] text-foreground">
-              {val}
-            </p>
+            <p className="mt-1 mb-0 text-sm text-foreground">{val}</p>
           </div>
         ))}
       </div>
-      <div className="flex [gap:10px] justify-end">
-        <Btn variant="secondary">Record Payment</Btn>
-        <Btn>Check In</Btn>
+      <div className="flex gap-2.5 justify-end">
+        <Button variant="secondary">Record Payment</Button>
+        <Button>Check In</Button>
       </div>
-    </Modal>
+    </Dialog>
   );
 }

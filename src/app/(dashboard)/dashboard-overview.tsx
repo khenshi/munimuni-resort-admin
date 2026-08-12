@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Btn, PageHeader } from "@/components/ui";
+import { Button, PageHeader } from "@/components/ui";
 import { ROUTE } from "./dashboard-data";
 import { QuickStats } from "./components/quick-stats";
 import { OperationsPanels } from "./components/operations-panels";
@@ -23,13 +23,13 @@ export function DashboardOverview() {
         title="Operations overview"
         subtitle="Live snapshot of arrivals, units, and stock for Muni-Muni Beach Resort"
       >
-        <Btn variant="secondary" onClick={() => go("front-desk")}>
+        <Button variant="secondary" onClick={() => go("front-desk")}>
           Walk-in
-        </Btn>
-        <Btn variant="secondary" onClick={() => go("front-desk")}>
+        </Button>
+        <Button variant="secondary" onClick={() => go("front-desk")}>
           Check out
-        </Btn>
-        <Btn onClick={() => go("front-desk")}>Check in</Btn>
+        </Button>
+        <Button onClick={() => go("front-desk")}>Check in</Button>
       </PageHeader>
 
       {/* Quick stats */}

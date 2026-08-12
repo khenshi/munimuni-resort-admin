@@ -2,19 +2,19 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
-interface TabBarProps {
+interface TabsProps {
   tabs: string[];
   active: string;
   onChange: (tab: string) => void;
   ariaLabel?: string;
 }
 
-export function TabBar({
+export function Tabs({
   tabs,
   active,
   onChange,
   ariaLabel = "Sections",
-}: TabBarProps) {
+}: TabsProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   function handleKeyDown(

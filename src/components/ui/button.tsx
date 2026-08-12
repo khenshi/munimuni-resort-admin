@@ -1,0 +1,40 @@
+import type { ButtonHTMLAttributes } from "react";
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link";
+type ButtonSize = "sm" | "md";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}
+
+const variantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:border-primary-hover hover:bg-primary-hover",
+  secondary: "border-border bg-surface text-foreground hover:border-primary",
+  ghost:
+    "border-transparent bg-transparent text-muted-foreground hover:bg-border-soft",
+  danger: "border-destructive-soft bg-destructive-soft text-destructive",
+  link: "border-transparent bg-transparent px-0 py-0.5 text-primary shadow-none hover:underline",
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: "px-3 py-1.5 text-[12.5px]",
+  md: "px-4 py-2 text-[13.5px]",
+};
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  className = "",
+  type = "button",
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      {...props}
+      type={type}
+      className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border font-body font-semibold tracking-[-0.01em] transition-[background,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${variant === "link" ? "text-[12.5px]" : sizeClasses[size]} ${className}`}
+    />
+  );
+}

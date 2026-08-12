@@ -1,13 +1,4 @@
-import {
-  Btn,
-  Table,
-  Card,
-  SectionDivider,
-  FormRow,
-  Input,
-  Select,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Card, Field, Input, Select } from "@/components/ui";
 import { employees } from "../data";
 
 export function WorkScheduleSection() {
@@ -32,7 +23,7 @@ export function WorkScheduleSection() {
               "7:00 AM",
               "3:00 PM",
               "Sunday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
 
             [
@@ -42,7 +33,7 @@ export function WorkScheduleSection() {
               "7:00 AM",
               "3:00 PM",
               "Wednesday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
 
             [
@@ -52,7 +43,7 @@ export function WorkScheduleSection() {
               "8:00 AM",
               "5:00 PM",
               "Sunday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
 
             [
@@ -62,7 +53,7 @@ export function WorkScheduleSection() {
               "7:00 AM",
               "3:00 PM",
               "Tuesday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
 
             [
@@ -72,7 +63,7 @@ export function WorkScheduleSection() {
               "7:00 AM",
               "3:00 PM",
               "Monday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
 
             [
@@ -82,21 +73,26 @@ export function WorkScheduleSection() {
               "11:00 PM",
               "7:00 AM",
               "Saturday",
-              <ActionBtn label="Edit" />,
+              <Button variant="link">Edit</Button>,
             ],
           ]}
         />
       </Card>
-      <SectionDivider label="Add / Update Schedule" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Add / Update Schedule
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
-        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
-          <FormRow label="Employee">
+        <div className="grid grid-cols-[1fr_1fr_1fr_1fr_1fr_auto] gap-3 items-end">
+          <Field label="Employee">
             <Select
               options={employees.map((e) => e.name)}
               placeholder="Select employee"
             />
-          </FormRow>
-          <FormRow label="Shift">
+          </Field>
+          <Field label="Shift">
             <Select
               options={[
                 "Morning (7AM–3PM)",
@@ -104,14 +100,14 @@ export function WorkScheduleSection() {
                 "Night (11PM–7AM)",
               ]}
             />
-          </FormRow>
-          <FormRow label="Start Time">
+          </Field>
+          <Field label="Start Time">
             <Input type="time" />
-          </FormRow>
-          <FormRow label="End Time">
+          </Field>
+          <Field label="End Time">
             <Input type="time" />
-          </FormRow>
-          <FormRow label="Rest Day">
+          </Field>
+          <Field label="Rest Day">
             <Select
               options={[
                 "Sunday",
@@ -123,8 +119,8 @@ export function WorkScheduleSection() {
                 "Saturday",
               ]}
             />
-          </FormRow>
-          <Btn>Save</Btn>
+          </Field>
+          <Button>Save</Button>
         </div>
       </Card>
     </>

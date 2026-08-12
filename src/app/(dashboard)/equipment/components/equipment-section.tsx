@@ -1,30 +1,20 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  Input,
-  Select,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Input, Select } from "@/components/ui";
 import { equipmentList } from "../data";
+import { statusTone } from "../status";
 
 interface EquipmentSectionProps {
-  setShowAddEquipModal: (value: boolean) => void;
+  setShowAddEquipDialog: (value: boolean) => void;
 }
 
 export function EquipmentSection({
-  setShowAddEquipModal,
+  setShowAddEquipDialog,
 }: EquipmentSectionProps) {
   return (
     <>
-      <div className="flex [gap:12px] [margin-bottom:20px]">
-        <Input
-          placeholder="Search equipment..."
-          className="[max-width:300px]"
-        />
+      <div className="flex gap-3 mb-5">
+        <Input placeholder="Search equipment..." className="max-w-[300px]" />
 
         <Select
           options={[
@@ -40,7 +30,9 @@ export function EquipmentSection({
           ]}
         />
 
-        <Btn onClick={() => setShowAddEquipModal(true)}>+ Add Equipment</Btn>
+        <Button onClick={() => setShowAddEquipDialog(true)}>
+          + Add Equipment
+        </Button>
       </div>
       <Card>
         <Table
@@ -73,11 +65,15 @@ export function EquipmentSection({
             >
               {e.maintenance}
             </span>,
-            <StatusBadge status={e.status} />,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="View" />
-              <ActionBtn label="Edit" tone="muted" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <Badge tone={statusTone(e.status)}>{e.status}</Badge>,
+            <div className="flex gap-1.5">
+              <Button variant="link">View</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ])}
         />

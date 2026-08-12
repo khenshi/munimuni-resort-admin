@@ -1,34 +1,28 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  ActionBtn,
-  StatCard,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, MetricCard } from "@/components/ui";
 import { recentRentals } from "../data";
+import { statusTone } from "../status";
 
 interface RentalsSectionProps {
-  setShowRentalModal: (value: boolean) => void;
+  setShowRentalDialog: (value: boolean) => void;
 }
 
-export function RentalsSection({ setShowRentalModal }: RentalsSectionProps) {
+export function RentalsSection({ setShowRentalDialog }: RentalsSectionProps) {
   return (
     <>
-      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
-        <StatCard label="Active Rentals" value="7" />
-        <StatCard label="Due Today" value="3" accent />
-        <StatCard label="Overdue" value="1" />
-        <StatCard label="Completed Today" value="5" />
+      <div className="grid grid-cols-4 gap-3.5 mb-6">
+        <MetricCard label="Active Rentals" value="7" />
+        <MetricCard label="Due Today" value="3" variant="accent" />
+        <MetricCard label="Overdue" value="1" />
+        <MetricCard label="Completed Today" value="5" />
       </div>
       <Card
         title="Rental List"
         action={
-          <Btn size="sm" onClick={() => setShowRentalModal(true)}>
+          <Button size="sm" onClick={() => setShowRentalDialog(true)}>
             + New Rental
-          </Btn>
+          </Button>
         }
       >
         <Table
@@ -44,18 +38,22 @@ export function RentalsSection({ setShowRentalModal }: RentalsSectionProps) {
             "Actions",
           ]}
           rows={recentRentals.map((r) => [
-            <span className="font-mono [font-size:11px]">{r.id}</span>,
+            <span className="font-mono text-[11px]">{r.id}</span>,
             r.guest,
             r.equipment,
             r.qty.toString(),
             r.rentalDate,
             r.returnDue,
             "₱500",
-            <StatusBadge status={r.status} />,
-            <div className="flex [gap:6px]">
-              <ActionBtn label="View" />
-              <ActionBtn label="Edit" tone="muted" />
-              <ActionBtn label="Return" tone="neutral" />
+            <Badge tone={statusTone(r.status)}>{r.status}</Badge>,
+            <div className="flex gap-1.5">
+              <Button variant="link">View</Button>
+              <Button variant="link" className="text-muted-foreground">
+                Edit
+              </Button>
+              <Button variant="link" className="text-status-neutral">
+                Return
+              </Button>
             </div>,
           ])}
         />

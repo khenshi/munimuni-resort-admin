@@ -1,30 +1,22 @@
 "use client";
 
-import {
-  Btn,
-  Table,
-  StatusBadge,
-  Card,
-  SectionDivider,
-  FormRow,
-  Input,
-  ActionBtn,
-} from "@/components/ui";
+import { Button, Table, Badge, Card, Field, Input } from "@/components/ui";
 import { accommodations } from "../data";
+import { statusTone } from "../status";
 
 interface AccommodationsSectionProps {
-  setShowAccomModal: (value: boolean) => void;
+  setShowAccomDialog: (value: boolean) => void;
 }
 
 export function AccommodationsSection({
-  setShowAccomModal,
+  setShowAccomDialog,
 }: AccommodationsSectionProps) {
   return (
     <>
-      <div className="flex justify-end [margin-bottom:16px]">
-        <Btn onClick={() => setShowAccomModal(true)}>
+      <div className="flex justify-end mb-4">
+        <Button onClick={() => setShowAccomDialog(true)}>
           + Create New Accommodation
-        </Btn>
+        </Button>
       </div>
       <Card title="All Accommodations">
         <Table
@@ -43,30 +35,37 @@ export function AccommodationsSection({
             a.maxPeople.toString(),
             a.price,
             a.priceModel,
-            <StatusBadge status={a.status} />,
-            <div className="flex [gap:10px]">
-              <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" tone="destructive" />
+            <Badge tone={statusTone(a.status)}>{a.status}</Badge>,
+            <div className="flex gap-2.5">
+              <Button variant="link">Edit</Button>
+              <Button variant="link" className="text-destructive">
+                Delete
+              </Button>
             </div>,
           ])}
         />
       </Card>
-      <SectionDivider label="Seasonal Pricing" />
+      <div className="my-[18px] mt-7 flex items-center gap-3">
+        <h3 className="m-0 whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+          Seasonal Pricing
+        </h3>
+        <div className="h-px flex-1 bg-border" />
+      </div>
       <Card>
-        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
-          <FormRow label="Season Name">
+        <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-3 items-end">
+          <Field label="Season Name">
             <Input placeholder="e.g. Holy Week 2025" />
-          </FormRow>
-          <FormRow label="Start Date">
+          </Field>
+          <Field label="Start Date">
             <Input type="date" />
-          </FormRow>
-          <FormRow label="End Date">
+          </Field>
+          <Field label="End Date">
             <Input type="date" />
-          </FormRow>
-          <FormRow label="Rate Adjustment">
+          </Field>
+          <Field label="Rate Adjustment">
             <Input placeholder="e.g. +25%" />
-          </FormRow>
-          <Btn>Save</Btn>
+          </Field>
+          <Button>Save</Button>
         </div>
       </Card>
     </>

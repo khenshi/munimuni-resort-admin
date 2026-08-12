@@ -22,8 +22,11 @@ export function EmployeesSection({
 }: EmployeesSectionProps) {
   return (
     <>
-      <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
-        <Input placeholder="Search employees..." style={{ maxWidth: 300 }} />
+      <div className="flex [gap:12px] [margin-bottom:20px]">
+        <Input
+          placeholder="Search employees..."
+          className="[max-width:300px]"
+        />
 
         <Select
           options={[
@@ -53,23 +56,21 @@ export function EmployeesSection({
             "Actions",
           ]}
           rows={employees.map((e, i) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {e.id}
-            </span>,
-            <span style={{ fontWeight: 500 }}>{e.name}</span>,
+            <span className="font-mono [font-size:11px]">{e.id}</span>,
+            <span className="font-medium">{e.name}</span>,
             e.position,
             e.department,
             e.contact,
             <StatusBadge status={e.status} />,
             e.hireDate,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn
                 label="Profile"
                 onClick={() => setSelectedEmployee(i)}
               />
 
-              <ActionBtn label="Edit" color="#737373" />
-              <ActionBtn label="Archive" color="#b91c1c" />
+              <ActionBtn label="Edit" tone="muted" />
+              <ActionBtn label="Archive" tone="destructive" />
             </div>,
           ])}
           onRowClick={setSelectedEmployee}

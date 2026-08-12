@@ -1,12 +1,10 @@
-"use client";
-
 import { Btn, Table, Card, SectionDivider, ActionBtn } from "@/components/ui";
 
 export function BookingFormsSection() {
   return (
     <Card title="Booking Forms">
-      <div style={{ padding: "20px 0", textAlign: "center", color: "#737373" }}>
-        <p style={{ fontSize: 16, marginBottom: 16 }}>
+      <div className="[padding:20px_0] text-center text-muted-foreground">
+        <p className="[font-size:16px] [margin-bottom:16px]">
           Manage embeddable booking forms for your website
         </p>
         <Btn>+ Create New Form</Btn>
@@ -20,10 +18,10 @@ export function BookingFormsSection() {
             "All Units",
             "All Extras",
             "Embeddable",
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               <ActionBtn label="Get Link" />
               <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" color="#b91c1c" />
+              <ActionBtn label="Delete" tone="destructive" />
             </div>,
           ],
 
@@ -32,10 +30,10 @@ export function BookingFormsSection() {
             "Day Area",
             "Breakfast",
             "Redirect",
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               <ActionBtn label="Get Link" />
               <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" color="#b91c1c" />
+              <ActionBtn label="Delete" tone="destructive" />
             </div>,
           ],
         ]}

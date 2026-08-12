@@ -21,13 +21,7 @@ export function AccommodationsSection({
 }: AccommodationsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 16,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:16px]">
         <Btn onClick={() => setShowAccomModal(true)}>
           + Create New Accommodation
         </Btn>
@@ -44,29 +38,22 @@ export function AccommodationsSection({
             "Actions",
           ]}
           rows={accommodations.map((a) => [
-            <span style={{ fontWeight: 600 }}>{a.name}</span>,
+            <span className="font-semibold">{a.name}</span>,
             a.type,
             a.maxPeople.toString(),
             a.price,
             a.priceModel,
             <StatusBadge status={a.status} />,
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" color="#b91c1c" />
+              <ActionBtn label="Delete" tone="destructive" />
             </div>,
           ])}
         />
       </Card>
       <SectionDivider label="Seasonal Pricing" />
       <Card>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr 1fr auto",
-            gap: 12,
-            alignItems: "end",
-          }}
-        >
+        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
           <FormRow label="Season Name">
             <Input placeholder="e.g. Holy Week 2025" />
           </FormRow>

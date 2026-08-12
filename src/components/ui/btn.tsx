@@ -1,16 +1,11 @@
 "use client";
 
-import type {
-  ButtonHTMLAttributes,
-  CSSProperties,
-  MouseEventHandler,
-  ReactNode,
-} from "react";
+import type { ButtonHTMLAttributes, MouseEventHandler, ReactNode } from "react";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md";
 
-interface BtnProps extends Omit<
+interface ButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "onClick"
 > {
@@ -20,27 +15,18 @@ interface BtnProps extends Omit<
   icon?: ReactNode;
 }
 
-const variantStyles: Record<ButtonVariant, CSSProperties> = {
-  primary: {
-    background: "var(--accent)",
-    color: "#fff",
-    border: "1px solid var(--accent)",
-  },
-  secondary: {
-    background: "var(--surface)",
-    color: "var(--ink)",
-    border: "1px solid var(--border)",
-  },
-  ghost: {
-    background: "transparent",
-    color: "var(--muted)",
-    border: "1px solid transparent",
-  },
-  danger: {
-    background: "var(--error-bg)",
-    color: "var(--error)",
-    border: "1px solid var(--error-bg)",
-  },
+const variantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-primary bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:border-primary-hover hover:bg-primary-hover",
+  secondary: "border-border bg-surface text-foreground hover:border-primary",
+  ghost:
+    "border-transparent bg-transparent text-muted-foreground hover:bg-border-soft",
+  danger: "border-destructive-soft bg-destructive-soft text-destructive",
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: "px-3 py-1.5 text-[12.5px]",
+  md: "px-4 py-2 text-[13.5px]",
 };
 
 export function Btn({
@@ -49,56 +35,16 @@ export function Btn({
   size = "md",
   onClick,
   icon,
-  style,
+  className = "",
   type = "button",
   ...props
-}: BtnProps) {
-  const padding = size === "sm" ? "6px 12px" : "8px 16px";
-  const fontSize = size === "sm" ? 12.5 : 13.5;
-
+}: ButtonProps) {
   return (
     <button
       {...props}
       type={type}
       onClick={onClick}
-      style={{
-        ...variantStyles[variant],
-        padding,
-        fontSize,
-        fontWeight: 600,
-        borderRadius: 9,
-        cursor: props.disabled ? "not-allowed" : "pointer",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        fontFamily: "var(--font-body)",
-        transition:
-          "background 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s",
-        whiteSpace: "nowrap",
-        letterSpacing: "-0.01em",
-        boxShadow:
-          variant === "primary" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
-        ...style,
-      }}
-      onMouseEnter={(event) => {
-        props.onMouseEnter?.(event);
-        if (props.disabled) return;
-        if (variant === "primary")
-          event.currentTarget.style.background = "var(--accent-hover)";
-        if (variant === "secondary")
-          event.currentTarget.style.borderColor = "var(--accent)";
-        if (variant === "ghost")
-          event.currentTarget.style.background = "var(--border-soft)";
-      }}
-      onMouseLeave={(event) => {
-        props.onMouseLeave?.(event);
-        if (variant === "primary")
-          event.currentTarget.style.background = "var(--accent)";
-        if (variant === "secondary")
-          event.currentTarget.style.borderColor = "var(--border)";
-        if (variant === "ghost")
-          event.currentTarget.style.background = "transparent";
-      }}
+      className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border font-body font-semibold tracking-[-0.01em] transition-[background,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
     >
       {icon}
       {children}

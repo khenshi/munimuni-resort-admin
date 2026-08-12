@@ -1,19 +1,10 @@
-"use client";
-
 import { Table, Card, ActionBtn, StatCard } from "@/components/ui";
 import { guestList } from "../data";
 
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Arrivals Today" value="3" sub="2 pending check-in" />
 
         <StatCard
@@ -39,10 +30,13 @@ export function SummarySection() {
             "Actions",
           ]}
           rows={guestList.map((g) => [
-            <span style={{ fontWeight: 500 }}>{g.name}</span>,
+            <span className="font-medium">{g.name}</span>,
             <span
               style={{
-                color: g.checkIn === "✓" ? "#171717" : "#737373",
+                color:
+                  g.checkIn === "✓"
+                    ? "var(--color-status-neutral)"
+                    : "var(--color-muted-foreground)",
                 fontWeight: 600,
               }}
             >
@@ -50,17 +44,18 @@ export function SummarySection() {
             </span>,
             <span
               style={{
-                color: g.checkOut === "✓" ? "#171717" : "#737373",
+                color:
+                  g.checkOut === "✓"
+                    ? "var(--color-status-neutral)"
+                    : "var(--color-muted-foreground)",
                 fontWeight: 600,
               }}
             >
               {g.checkOut}
             </span>,
             g.room,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {g.bookingId}
-            </span>,
-            <div style={{ display: "flex", gap: 10 }}>
+            <span className="font-mono [font-size:12px]">{g.bookingId}</span>,
+            <div className="flex [gap:10px]">
               <ActionBtn label="View Booking" />
             </div>,
           ])}

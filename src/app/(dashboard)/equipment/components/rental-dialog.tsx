@@ -22,7 +22,7 @@ export function RentalDialog({ setShowRentalModal }: RentalDialogProps) {
           placeholder="Select equipment"
         />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Quantity" required>
           <Input type="number" placeholder="1" />
         </FormRow>
@@ -30,7 +30,7 @@ export function RentalDialog({ setShowRentalModal }: RentalDialogProps) {
           <Input placeholder="₱0.00" />
         </FormRow>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Rental Date" required>
           <Input type="date" />
         </FormRow>
@@ -44,14 +44,7 @@ export function RentalDialog({ setShowRentalModal }: RentalDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Optional notes" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowRentalModal(false)}>
           Cancel
         </Btn>

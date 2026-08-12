@@ -29,20 +29,16 @@ export function RefundsSection({ setShowRefundModal }: RefundsSectionProps) {
           "Actions",
         ]}
         rows={refundList.map((r) => [
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-            {r.id}
-          </span>,
+          <span className="font-mono [font-size:11px]">{r.id}</span>,
           r.guest,
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-            {r.bookingId}
-          </span>,
+          <span className="font-mono [font-size:11px]">{r.bookingId}</span>,
           r.type,
           r.amount,
           r.reason,
           <StatusBadge status={r.status} />,
-          <div style={{ display: "flex", gap: 6 }}>
+          <div className="flex [gap:6px]">
             <ActionBtn label="View" />
-            <ActionBtn label="Process Refund" color="#b91c1c" />
+            <ActionBtn label="Process Refund" tone="destructive" />
           </div>,
         ])}
       />

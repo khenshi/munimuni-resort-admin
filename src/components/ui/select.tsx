@@ -15,26 +15,14 @@ export function Select({
   options,
   onChange,
   placeholder,
-  style,
+  className = "",
   ...props
 }: SelectProps) {
   return (
     <select
       {...props}
       onChange={(event) => onChange?.(event.target.value)}
-      style={{
-        width: "100%",
-        padding: "9px 12px",
-        border: "1px solid var(--border)",
-        borderRadius: 9,
-        fontSize: 13.5,
-        fontFamily: "var(--font-body)",
-        color: "var(--ink)",
-        background: "var(--surface)",
-        outline: "none",
-        cursor: "pointer",
-        ...style,
-      }}
+      className={`w-full cursor-pointer rounded-[9px] border border-border bg-surface px-3 py-2.25 font-body text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 ${className}`}
     >
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((option) => (

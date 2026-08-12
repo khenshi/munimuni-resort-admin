@@ -8,22 +8,12 @@ interface FormRowProps {
 
 export function FormRow({ label, children, required }: FormRowProps) {
   return (
-    <div style={{ marginBottom: 16 }}>
-      <label
-        style={{
-          display: "block",
-          fontSize: 12.5,
-          fontWeight: 600,
-          color: "var(--ink-soft)",
-        }}
-      >
-        <span style={{ display: "block", marginBottom: 6 }}>
+    <div className="mb-4">
+      <label className="block text-[12.5px] font-semibold text-foreground-soft">
+        <span className="mb-1.5 block">
           {label}
           {required && (
-            <span
-              aria-hidden="true"
-              style={{ color: "var(--error)", marginLeft: 3 }}
-            >
+            <span aria-hidden="true" className="ml-[3px] text-destructive">
               *
             </span>
           )}

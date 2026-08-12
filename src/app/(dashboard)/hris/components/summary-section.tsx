@@ -14,14 +14,7 @@ import { todaySchedule, deptChart } from "../data";
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard
           label="Total Employees"
           value="20"
@@ -38,14 +31,7 @@ export function SummarySection() {
         <StatCard label="Payroll (Month)" value="₱186,400" sub="Aug 2024" />
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card title="Today's Schedule">
           <Table
             headers={[
@@ -57,15 +43,11 @@ export function SummarySection() {
               "Status",
             ]}
             rows={todaySchedule.map((s) => [
-              <span style={{ fontWeight: 500 }}>{s.employee}</span>,
+              <span className="font-medium">{s.employee}</span>,
               s.dept,
               s.shift,
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                {s.timeIn}
-              </span>,
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                {s.timeOut}
-              </span>,
+              <span className="font-mono [font-size:12px]">{s.timeIn}</span>,
+              <span className="font-mono [font-size:12px]">{s.timeOut}</span>,
               <StatusBadge status={s.status} />,
             ])}
           />
@@ -78,7 +60,7 @@ export function SummarySection() {
                 dataKey="dept"
                 tick={{
                   fontSize: 9,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -86,7 +68,7 @@ export function SummarySection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -95,14 +77,14 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
               <Bar
                 dataKey="count"
-                fill="#0a0a0a"
+                fill="var(--color-foreground)"
                 radius={[4, 4, 0, 0]}
                 name="Employees"
               />

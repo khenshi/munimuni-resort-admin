@@ -17,14 +17,7 @@ interface PaymentsSectionProps {
 export function PaymentsSection({ setShowPayModal }: PaymentsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Fully Paid" value="38" sub="Bookings" />
 
         <StatCard label="Partially Paid" value="4" sub="Bookings" accent />
@@ -54,21 +47,17 @@ export function PaymentsSection({ setShowPayModal }: PaymentsSectionProps) {
             "Actions",
           ]}
           rows={paymentList.map((p) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {p.id}
-            </span>,
-            <span style={{ fontWeight: 500 }}>{p.guest}</span>,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {p.bookingId}
-            </span>,
+            <span className="font-mono [font-size:11px]">{p.id}</span>,
+            <span className="font-medium">{p.guest}</span>,
+            <span className="font-mono [font-size:11px]">{p.bookingId}</span>,
             p.type,
             p.amount,
             p.method,
             <StatusBadge status={p.status} />,
             p.date,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="View" />
-              <ActionBtn label="Receipt" color="#737373" />
+              <ActionBtn label="Receipt" tone="muted" />
             </div>,
           ])}
         />

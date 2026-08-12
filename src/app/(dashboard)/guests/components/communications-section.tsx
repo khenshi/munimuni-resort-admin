@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Btn,
   Table,
@@ -14,7 +12,7 @@ import { guestDirectory } from "../data";
 export function CommunicationsSection() {
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <Card title="Send Message">
           <FormRow label="Select Guest">
             <Select
@@ -30,16 +28,7 @@ export function CommunicationsSection() {
           </FormRow>
           <FormRow label="Message">
             <textarea
-              style={{
-                width: "100%",
-                padding: "9px 12px",
-                border: "1px solid #e5e5e5",
-                borderRadius: 7,
-                fontSize: 13.5,
-                fontFamily: "var(--font-body)",
-                resize: "vertical",
-                minHeight: 100,
-              }}
+              className="w-full [padding:9px_12px] border border-border [border-radius:7px] [font-size:13.5px] font-body [resize:vertical] [min-height:100px]"
               placeholder="Type your message..."
             />
           </FormRow>

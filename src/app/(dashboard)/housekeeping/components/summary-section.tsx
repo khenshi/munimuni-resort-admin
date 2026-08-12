@@ -14,14 +14,7 @@ import { cleaningTasks, roomStatusList, perfData } from "../data";
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Rooms Ready" value="3" sub="Available now" />
 
         <StatCard label="Being Cleaned" value="1" sub="In progress" accent />
@@ -33,14 +26,7 @@ export function SummarySection() {
         <StatCard label="Tasks Today" value="7" sub="5 completed" />
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card title="Today's Housekeeping Schedule">
           <Table
             headers={["Accommodation", "Staff", "Task", "Priority", "Status"]}
@@ -54,10 +40,10 @@ export function SummarySection() {
                   fontWeight: 500,
                   color:
                     t.priority === "Urgent"
-                      ? "#b91c1c"
+                      ? "var(--color-destructive)"
                       : t.priority === "High"
-                        ? "#525252"
-                        : "#737373",
+                        ? "var(--color-foreground-muted)"
+                        : "var(--color-muted-foreground)",
                 }}
               >
                 {t.priority}
@@ -74,7 +60,7 @@ export function SummarySection() {
                 dataKey="label"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -82,7 +68,7 @@ export function SummarySection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -91,7 +77,7 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
@@ -99,7 +85,7 @@ export function SummarySection() {
               <Bar
                 dataKey="completed"
                 name="Completed"
-                fill="#171717"
+                fill="var(--color-status-neutral)"
                 radius={[4, 4, 0, 0]}
                 stackId="a"
               />
@@ -107,7 +93,7 @@ export function SummarySection() {
               <Bar
                 dataKey="pending"
                 name="Pending"
-                fill="#e5e5e5"
+                fill="var(--color-border)"
                 radius={[4, 4, 0, 0]}
                 stackId="a"
               />
@@ -117,33 +103,21 @@ export function SummarySection() {
       </div>
 
       <Card title="Accommodation Status Overview">
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(5, 1fr)",
-            gap: 10,
-          }}
-        >
+        <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:10px]">
           {["Available", "Occupied", "Reserved", "Cleaning", "Maintenance"].map(
             (s) => {
               const count = roomStatusList.filter((r) => r.status === s).length;
               const colors: Record<string, string> = {
-                Available: "#171717",
-                Occupied: "#1470af",
-                Reserved: "#525252",
-                Cleaning: "#737373",
-                Maintenance: "#b91c1c",
+                Available: "var(--color-status-neutral)",
+                Occupied: "var(--color-primary)",
+                Reserved: "var(--color-foreground-muted)",
+                Cleaning: "var(--color-muted-foreground)",
+                Maintenance: "var(--color-destructive)",
               };
               return (
                 <div
                   key={s}
-                  style={{
-                    background: "var(--bg)",
-                    borderRadius: 10,
-                    padding: "16px 12px",
-                    textAlign: "center",
-                    border: "1px solid var(--border)",
-                  }}
+                  className="[background:var(--color-background)] [border-radius:10px] [padding:16px_12px] text-center [border:1px_solid_var(--color-border)]"
                 >
                   <div
                     style={{
@@ -166,14 +140,7 @@ export function SummarySection() {
                   >
                     {count}
                   </p>
-                  <p
-                    style={{
-                      margin: "6px 0 0",
-                      fontSize: 11,
-                      color: "#737373",
-                      fontWeight: 500,
-                    }}
-                  >
+                  <p className="[margin:6px_0_0] [font-size:11px] text-muted-foreground font-medium">
                     {s}
                   </p>
                 </div>

@@ -1,21 +1,16 @@
-"use client";
+import type { ReactNode } from "react";
 
-import { type ReactNode, type FC, type CSSProperties } from "react";
+interface DataTextProps {
+  children: ReactNode;
+  className?: string;
+}
 
-export const DataText: FC<{ children: ReactNode; style?: CSSProperties }> = ({
-  children,
-  style,
-}) => (
-  <span
-    className="mm-data"
-    style={{
-      fontSize: 12,
-      color: "#3d3d3d",
-      fontWeight: 500,
-      whiteSpace: "nowrap",
-      ...style,
-    }}
-  >
-    {children}
-  </span>
-);
+export function DataText({ children, className = "" }: DataTextProps) {
+  return (
+    <span
+      className={`whitespace-nowrap font-mono text-xs font-medium tracking-[-0.01em] text-foreground-soft ${className}`}
+    >
+      {children}
+    </span>
+  );
+}

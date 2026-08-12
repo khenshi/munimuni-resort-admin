@@ -33,14 +33,7 @@ export function BookingsSection({
 }: BookingsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="New Bookings" value="7" sub="This week" accent />
 
         <StatCard label="Check-ins Today" value="3" sub="3 arriving" />
@@ -58,7 +51,7 @@ export function BookingsSection({
         <Card
           title="Guest Bookings"
           action={
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="flex [gap:8px]">
               <Select options={sortOptions} value={sort} onChange={setSort} />
             </div>
           }
@@ -74,18 +67,16 @@ export function BookingsSection({
               "Actions",
             ]}
             rows={guestList.map((g, i) => [
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                {g.id}
-              </span>,
-              <span style={{ fontWeight: 500 }}>{g.name}</span>,
+              <span className="font-mono [font-size:12px]">{g.id}</span>,
+              <span className="font-medium">{g.name}</span>,
               g.date,
               <StatusBadge status={g.status} />,
               g.paid,
               g.unit,
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 <ActionBtn label="View" onClick={() => setSelectedBooking(i)} />
 
-                <ActionBtn label="Edit" color="#737373" />
+                <ActionBtn label="Edit" tone="muted" />
               </div>,
             ])}
             onRowClick={setSelectedBooking}
@@ -95,25 +86,11 @@ export function BookingsSection({
 
       {subTab === "Calendar" && (
         <Card title="August 2024 — Booking Calendar">
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(7, 1fr)",
-              gap: 6,
-            }}
-          >
+          <div className="grid [grid-template-columns:repeat(7,_1fr)] [gap:6px]">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
               <div
                 key={d}
-                style={{
-                  textAlign: "center",
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: "#737373",
-                  padding: "6px 0",
-                  fontFamily: "var(--font-mono)",
-                  textTransform: "uppercase",
-                }}
+                className="text-center [font-size:11px] font-semibold text-muted-foreground [padding:6px_0] font-mono [text-transform:uppercase]"
               >
                 {d}
               </div>
@@ -125,38 +102,23 @@ export function BookingsSection({
               <div
                 key={d}
                 style={{
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 8,
                   padding: "8px 6px",
                   minHeight: 72,
-                  background: calendarBookings[d] ? "#e8f2f9" : "#ffffff",
+                  background: calendarBookings[d]
+                    ? "var(--color-primary-soft)"
+                    : "var(--color-surface)",
                   cursor: calendarBookings[d] ? "pointer" : "default",
                 }}
               >
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: "#0a0a0a",
-                    marginBottom: 4,
-                  }}
-                >
+                <div className="[font-size:12px] font-semibold text-foreground [margin-bottom:4px]">
                   {d}
                 </div>
                 {(calendarBookings[d] || []).map((g, i) => (
                   <div
                     key={i}
-                    style={{
-                      fontSize: 10.5,
-                      background: "#0a0a0a",
-                      color: "#FFF",
-                      borderRadius: 3,
-                      padding: "1px 5px",
-                      marginBottom: 2,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
+                    className="[font-size:10.5px] bg-foreground text-white [border-radius:3px] [padding:1px_5px] [margin-bottom:2px] whitespace-nowrap overflow-hidden [text-overflow:ellipsis]"
                   >
                     {g}
                   </div>

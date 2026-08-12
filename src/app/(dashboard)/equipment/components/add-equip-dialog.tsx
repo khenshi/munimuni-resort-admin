@@ -32,7 +32,7 @@ export function AddEquipDialog({ setShowAddEquipModal }: AddEquipDialogProps) {
       <FormRow label="Total Quantity" required>
         <Input type="number" placeholder="1" />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Rental Price (Per Hour)">
           <Input placeholder="₱0.00" />
         </FormRow>
@@ -43,14 +43,7 @@ export function AddEquipDialog({ setShowAddEquipModal }: AddEquipDialogProps) {
       <FormRow label="Deposit Required">
         <Input placeholder="₱0.00 (0 = no deposit)" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowAddEquipModal(false)}>
           Cancel
         </Btn>

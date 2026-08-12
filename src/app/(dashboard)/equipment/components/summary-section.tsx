@@ -14,14 +14,7 @@ import { recentRentals, revenueChart } from "../data";
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Currently Rented" value="14" sub="items out" accent />
 
         <StatCard label="Available" value="29" sub="items ready" />
@@ -32,14 +25,7 @@ export function SummarySection() {
 
         <StatCard label="Revenue Today" value="₱4,200" sub="Aug 3, 2024" />
       </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card title="Recent Rentals">
           <Table
             headers={["Guest", "Equipment", "Return Due", "Status", "Action"]}
@@ -61,7 +47,7 @@ export function SummarySection() {
             >
               <XAxis
                 type="number"
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `₱${(v / 1000).toFixed(0)}k`}
@@ -72,7 +58,7 @@ export function SummarySection() {
                 dataKey="name"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -85,12 +71,16 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="revenue" fill="#1470af" radius={[0, 4, 4, 0]} />
+              <Bar
+                dataKey="revenue"
+                fill="var(--color-primary)"
+                radius={[0, 4, 4, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>

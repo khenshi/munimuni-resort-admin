@@ -33,13 +33,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Unit" required>
         <Input placeholder="e.g. Piece, Set, Kg, Liter" />
       </FormRow>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr 1fr",
-          gap: 12,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr_1fr] [gap:12px]">
         <FormRow label="Initial Quantity">
           <Input type="number" placeholder="0" />
         </FormRow>
@@ -50,7 +44,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
           <Input type="number" placeholder="0" />
         </FormRow>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Unit Cost">
           <Input placeholder="₱0.00" />
         </FormRow>
@@ -61,14 +55,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Storage Location">
         <Input placeholder="e.g. Stockroom B, Shelf 3" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
           Cancel
         </Btn>

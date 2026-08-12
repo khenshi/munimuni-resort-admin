@@ -14,7 +14,7 @@ import { revenueChart } from "../data";
 export function ReportsSection() {
   return (
     <Card title="Equipment Reports">
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <div>
           <SectionDivider label="Rental Revenue" />
           <Table
@@ -47,7 +47,7 @@ export function ReportsSection() {
                 dataKey="name"
                 tick={{
                   fontSize: 9,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -55,7 +55,7 @@ export function ReportsSection() {
               />
 
               <YAxis
-                tick={{ fontSize: 9, fill: "#737373" }}
+                tick={{ fontSize: 9, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -64,12 +64,16 @@ export function ReportsSection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="revenue" fill="#0a0a0a" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="revenue"
+                fill="var(--color-foreground)"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>

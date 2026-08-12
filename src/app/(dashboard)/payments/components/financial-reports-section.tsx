@@ -17,14 +17,7 @@ import { paymentMethodData, COLORS } from "../data";
 export function FinancialReportsSection() {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          gap: 12,
-          marginBottom: 24,
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="flex [gap:12px] [margin-bottom:24px] flex-wrap">
         <Select
           options={[
             "Daily",
@@ -35,12 +28,12 @@ export function FinancialReportsSection() {
           ]}
         />
 
-        <Input type="date" style={{ maxWidth: 160 }} />
-        <Input type="date" style={{ maxWidth: 160 }} />
+        <Input type="date" className="[max-width:160px]" />
+        <Input type="date" className="[max-width:160px]" />
         <Btn variant="secondary">Apply Filter</Btn>
         <Btn>Generate Report</Btn>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <Card title="Revenue by Accommodation">
           <ResponsiveContainer width="100%" height={200}>
             <BarChart
@@ -56,7 +49,7 @@ export function FinancialReportsSection() {
                 dataKey="name"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -64,7 +57,7 @@ export function FinancialReportsSection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `₱${(v / 1000).toFixed(0)}k`}
@@ -75,17 +68,21 @@ export function FinancialReportsSection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="rev" fill="#0a0a0a" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="rev"
+                fill="var(--color-foreground)"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>
         <Card title="Payment Method Breakdown">
-          <PieChart width={200} height={200} style={{ margin: "0 auto" }}>
+          <PieChart width={200} height={200} className="[margin:0_auto]">
             <Pie
               data={paymentMethodData}
               cx={100}
@@ -103,28 +100,16 @@ export function FinancialReportsSection() {
               contentStyle={{
                 fontFamily: "var(--font-body)",
                 fontSize: 12,
-                border: "1px solid #e5e5e5",
+                border: "1px solid var(--color-border)",
                 borderRadius: 7,
               }}
             />
           </PieChart>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              marginTop: 8,
-            }}
-          >
+          <div className="flex flex-col [gap:6px] [margin-top:8px]">
             {paymentMethodData.map((d, i) => (
               <div
                 key={i}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 12,
-                }}
+                className="flex items-center [gap:8px] [font-size:12px]"
               >
                 <span
                   style={{
@@ -136,13 +121,8 @@ export function FinancialReportsSection() {
                   }}
                 />
 
-                <span style={{ flex: 1, color: "#737373" }}>{d.name}</span>
-                <span
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontWeight: 600,
-                  }}
-                >
+                <span className="flex-1 text-muted-foreground">{d.name}</span>
+                <span className="font-mono font-semibold">
                   ₱{d.value.toLocaleString()}
                 </span>
               </div>

@@ -14,14 +14,7 @@ import { recentActivity, statsChart } from "../data";
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Total Guests" value="1,247" sub="All time" accent />
 
         <StatCard label="In-House" value="18" sub="Right now" />
@@ -32,14 +25,7 @@ export function SummarySection() {
 
         <StatCard label="Returning Guests" value="34%" sub="Last 30 days" />
       </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card
           title="Recent Guest Activity"
           action={
@@ -57,45 +43,27 @@ export function SummarySection() {
                 gap: 14,
                 padding: "10px 0",
                 borderBottom:
-                  i < recentActivity.length - 1 ? "1px solid #f0f0f0" : "none",
+                  i < recentActivity.length - 1
+                    ? "1px solid var(--color-border-soft)"
+                    : "none",
               }}
             >
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: "50%",
-                  background: "#f5f5f5",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: "#0a0a0a",
-                  flexShrink: 0,
-                }}
-              >
+              <div className="[width:36px] [height:36px] rounded-full bg-background flex items-center justify-center [font-size:14px] font-semibold text-foreground shrink-0">
                 {a.guest
                   .split(" ")
                   .map((w) => w[0])
                   .join("")
                   .slice(0, 2)}
               </div>
-              <div style={{ flex: 1 }}>
-                <p style={{ margin: 0, fontSize: 13.5, fontWeight: 500 }}>
+              <div className="flex-1">
+                <p className="[margin:0px] [font-size:13.5px] font-medium">
                   {a.guest}
                 </p>
-                <p style={{ margin: 0, fontSize: 12, color: "#737373" }}>
+                <p className="[margin:0px] [font-size:12px] text-muted-foreground">
                   {a.activity} · {a.bookingId}
                 </p>
               </div>
-              <span
-                style={{
-                  fontSize: 11.5,
-                  color: "#737373",
-                  fontFamily: "var(--font-mono)",
-                }}
-              >
+              <span className="[font-size:11.5px] text-muted-foreground font-mono">
                 {a.datetime.split("·")[1]}
               </span>
             </div>
@@ -111,7 +79,7 @@ export function SummarySection() {
                 dataKey="label"
                 tick={{
                   fontSize: 11,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -121,7 +89,7 @@ export function SummarySection() {
               <YAxis
                 tick={{
                   fontSize: 11,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -132,12 +100,16 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="value" fill="#1470af" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="value"
+                fill="var(--color-primary)"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>

@@ -17,14 +17,7 @@ import { revenueData } from "../data";
 export function AnalyticsSection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card title="Occupancy Analytics">
           <TabBar
             tabs={["Daily", "Weekly", "Monthly"]}
@@ -39,13 +32,16 @@ export function AnalyticsSection() {
                 occ: Math.round(Math.random() * 30 + 60),
               }))}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--color-border-soft)"
+              />
 
               <XAxis
                 dataKey="month"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -53,7 +49,7 @@ export function AnalyticsSection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
@@ -63,7 +59,7 @@ export function AnalyticsSection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
@@ -71,9 +67,9 @@ export function AnalyticsSection() {
               <Area
                 type="monotone"
                 dataKey="occ"
-                stroke="#1470af"
+                stroke="var(--color-primary)"
                 strokeWidth={2}
-                fill="#e8f2f9"
+                fill="var(--color-primary-soft)"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -90,13 +86,16 @@ export function AnalyticsSection() {
                 { m: "Aug", bk: 67 },
               ]}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--color-border-soft)"
+              />
 
               <XAxis
                 dataKey="m"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -104,7 +103,7 @@ export function AnalyticsSection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -113,12 +112,16 @@ export function AnalyticsSection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="bk" fill="#1470af" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="bk"
+                fill="var(--color-primary)"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>

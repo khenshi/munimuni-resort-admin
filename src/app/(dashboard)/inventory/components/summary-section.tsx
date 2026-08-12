@@ -22,14 +22,7 @@ import {
 export function SummarySection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Total Items" value="58" sub="distinct items" />
 
         <StatCard
@@ -46,16 +39,9 @@ export function SummarySection() {
         <StatCard label="Inventory Value" value="₱142,800" sub="Total value" />
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card title="Stock Overview">
-          <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+          <div className="flex items-center [gap:20px]">
             <PieChart width={160} height={160}>
               <Pie
                 data={stockOverview}
@@ -73,21 +59,16 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
             </PieChart>
-            <div style={{ flex: 1 }}>
+            <div className="flex-1">
               {stockOverview.map((d) => (
                 <div
                   key={d.name}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    marginBottom: 10,
-                  }}
+                  className="flex items-center [gap:10px] [margin-bottom:10px]"
                 >
                   <span
                     style={{
@@ -99,16 +80,10 @@ export function SummarySection() {
                     }}
                   />
 
-                  <span style={{ flex: 1, fontSize: 13, color: "#3d3d3d" }}>
+                  <span className="flex-1 [font-size:13px] text-foreground-soft">
                     {d.name}
                   </span>
-                  <span
-                    style={{
-                      fontFamily: "var(--font-mono)",
-                      fontWeight: 600,
-                      fontSize: 16,
-                    }}
-                  >
+                  <span className="font-mono font-semibold [font-size:16px]">
                     {d.value}
                   </span>
                 </div>
@@ -124,7 +99,7 @@ export function SummarySection() {
                 dataKey="cat"
                 tick={{
                   fontSize: 9,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -132,7 +107,7 @@ export function SummarySection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -141,18 +116,22 @@ export function SummarySection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
 
-              <Bar dataKey="items" fill="#0a0a0a" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="items"
+                fill="var(--color-foreground)"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </Card>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <Card
           title="Low Stock Alert"
           action={
@@ -167,13 +146,7 @@ export function SummarySection() {
               .filter((i) => i.status !== "In Stock")
               .map((i) => [
                 i.name,
-                <span
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    color: "#b91c1c",
-                    fontWeight: 600,
-                  }}
-                >
+                <span className="font-mono text-destructive font-semibold">
                   {i.qty}
                 </span>,
                 i.minStock.toString(),
@@ -195,8 +168,14 @@ export function SummarySection() {
                   fontSize: 11,
                   padding: "2px 8px",
                   borderRadius: 4,
-                  background: a.activity === "Stock In" ? "#f0f0f0" : "#fef2f2",
-                  color: a.activity === "Stock In" ? "#171717" : "#b91c1c",
+                  background:
+                    a.activity === "Stock In"
+                      ? "var(--color-border-soft)"
+                      : "var(--color-destructive-soft)",
+                  color:
+                    a.activity === "Stock In"
+                      ? "var(--color-status-neutral)"
+                      : "var(--color-destructive)",
                 }}
               >
                 {a.activity}

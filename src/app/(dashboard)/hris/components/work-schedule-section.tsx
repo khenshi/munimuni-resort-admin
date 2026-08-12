@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Btn,
   Table,
@@ -91,14 +89,7 @@ export function WorkScheduleSection() {
       </Card>
       <SectionDivider label="Add / Update Schedule" />
       <Card>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr 1fr 1fr auto",
-            gap: 12,
-            alignItems: "end",
-          }}
-        >
+        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
           <FormRow label="Employee">
             <Select
               options={employees.map((e) => e.name)}

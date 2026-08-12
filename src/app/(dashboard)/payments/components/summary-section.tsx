@@ -34,14 +34,7 @@ export function SummarySection({
 }: SummarySectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: 14,
-          marginBottom: 14,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:14px]">
         <StatCard
           label="Revenue Today"
           value="₱31,000"
@@ -57,14 +50,7 @@ export function SummarySection({
           sub="2 pending bookings"
         />
       </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(3,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard
           label="Accommodation Revenue"
           value="₱198,400"
@@ -80,18 +66,11 @@ export function SummarySection({
         />
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "2fr 1fr",
-          gap: 20,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:2fr_1fr] [gap:20px] [margin-bottom:20px]">
         <Card
           title="Revenue Overview"
           action={
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               {["Daily", "Weekly", "Monthly"].map((f) => (
                 <button
                   key={f}
@@ -100,9 +79,13 @@ export function SummarySection({
                     fontSize: 11.5,
                     padding: "3px 10px",
                     borderRadius: 5,
-                    border: "1px solid #e5e5e5",
-                    background: subTab === f ? "#0a0a0a" : "transparent",
-                    color: subTab === f ? "#FFF" : "#737373",
+                    border: "1px solid var(--color-border)",
+                    background:
+                      subTab === f ? "var(--color-foreground)" : "transparent",
+                    color:
+                      subTab === f
+                        ? "var(--color-surface)"
+                        : "var(--color-muted-foreground)",
                     cursor: "pointer",
                     fontFamily: "var(--font-body)",
                   }}
@@ -120,18 +103,29 @@ export function SummarySection({
             >
               <defs>
                 <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1470af" stopOpacity={0.2} />
+                  <stop
+                    offset="5%"
+                    stopColor="var(--color-primary)"
+                    stopOpacity={0.2}
+                  />
 
-                  <stop offset="95%" stopColor="#1470af" stopOpacity={0} />
+                  <stop
+                    offset="95%"
+                    stopColor="var(--color-primary)"
+                    stopOpacity={0}
+                  />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--color-border-soft)"
+              />
 
               <XAxis
                 dataKey="month"
                 tick={{
                   fontSize: 11,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -141,7 +135,7 @@ export function SummarySection({
               <YAxis
                 tick={{
                   fontSize: 11,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -154,7 +148,7 @@ export function SummarySection({
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
@@ -162,7 +156,7 @@ export function SummarySection({
               <Area
                 type="monotone"
                 dataKey="revenue"
-                stroke="#1470af"
+                stroke="var(--color-primary)"
                 strokeWidth={2}
                 fill="url(#revGrad)"
               />
@@ -171,7 +165,7 @@ export function SummarySection({
         </Card>
 
         <Card title="Revenue Breakdown">
-          <PieChart width={200} height={200} style={{ margin: "0 auto" }}>
+          <PieChart width={200} height={200} className="[margin:0_auto]">
             <Pie
               data={breakdownData}
               cx={100}
@@ -190,28 +184,16 @@ export function SummarySection({
               contentStyle={{
                 fontFamily: "var(--font-body)",
                 fontSize: 12,
-                border: "1px solid #e5e5e5",
+                border: "1px solid var(--color-border)",
                 borderRadius: 7,
               }}
             />
           </PieChart>
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              marginTop: 8,
-            }}
-          >
+          <div className="flex flex-col [gap:6px] [margin-top:8px]">
             {breakdownData.map((d, i) => (
               <div
                 key={i}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 12,
-                }}
+                className="flex items-center [gap:8px] [font-size:12px]"
               >
                 <span
                   style={{
@@ -223,14 +205,8 @@ export function SummarySection({
                   }}
                 />
 
-                <span style={{ flex: 1, color: "#737373" }}>{d.name}</span>
-                <span
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontWeight: 600,
-                    color: "#142428",
-                  }}
-                >
+                <span className="flex-1 text-muted-foreground">{d.name}</span>
+                <span className="font-mono font-semibold text-foreground">
                   ₱{d.value.toLocaleString()}
                 </span>
               </div>
@@ -239,7 +215,7 @@ export function SummarySection({
         </Card>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <Card title="Recent Payments">
           <Table
             headers={["Guest", "Amount", "Method", "Status", "Date"]}
@@ -248,9 +224,7 @@ export function SummarySection({
               .map((p) => [
                 p.guest,
                 p.amount,
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                  {p.method}
-                </span>,
+                <span className="font-mono [font-size:12px]">{p.method}</span>,
                 <StatusBadge status={p.status} />,
                 p.date,
               ])}
@@ -261,16 +235,8 @@ export function SummarySection({
             headers={["Guest", "Booking ID", "Balance", "Due Date", "Action"]}
             rows={outstandingBalances.map((o) => [
               o.guest,
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                {o.bookingId}
-              </span>,
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontWeight: 600,
-                  color: "#b91c1c",
-                }}
-              >
+              <span className="font-mono [font-size:12px]">{o.bookingId}</span>,
+              <span className="font-mono font-semibold text-destructive">
                 {o.remaining}
               </span>,
               o.dueDate,

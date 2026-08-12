@@ -1,5 +1,3 @@
-"use client";
-
 import { SectionDivider, Modal } from "@/components/ui";
 import { guestDirectory } from "../data";
 
@@ -17,14 +15,7 @@ export function GuestProfileDialog({
       title={`Guest Profile — ${guestDirectory[selectedGuest].name}`}
       onClose={() => setSelectedGuest(null)}
     >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 16,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:16px] [margin-bottom:20px]">
         {[
           ["Guest ID", guestDirectory[selectedGuest].id],
           ["Nationality", guestDirectory[selectedGuest].nationality],
@@ -35,58 +26,30 @@ export function GuestProfileDialog({
           ["Current Status", guestDirectory[selectedGuest].status],
         ].map(([label, val]) => (
           <div key={label}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#737373",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
+            <p className="[margin:0px] [font-size:11px] font-semibold text-muted-foreground [text-transform:uppercase] [letter-spacing:0.05em] font-mono">
               {label}
             </p>
-            <p style={{ margin: "4px 0 0", fontSize: 14, color: "#142428" }}>
+            <p className="[margin:4px_0_0] [font-size:14px] text-foreground">
               {val}
             </p>
           </div>
         ))}
       </div>
       <SectionDivider label="Guest Notes" />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <div style={{ background: "var(--bg)", borderRadius: 8, padding: 12 }}>
-          <p
-            style={{
-              margin: "0 0 4px",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "#737373",
-              textTransform: "uppercase",
-              fontFamily: "var(--font-mono)",
-            }}
-          >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
+        <div className="[background:var(--color-background)] [border-radius:8px] [padding:12px]">
+          <p className="[margin:0_0_4px] [font-size:11px] font-semibold text-muted-foreground [text-transform:uppercase] font-mono">
             Preferences
           </p>
-          <p style={{ margin: 0, fontSize: 13 }}>
+          <p className="[margin:0px] [font-size:13px]">
             Quiet room, high floor preferred
           </p>
         </div>
-        <div style={{ background: "var(--bg)", borderRadius: 8, padding: 12 }}>
-          <p
-            style={{
-              margin: "0 0 4px",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "#737373",
-              textTransform: "uppercase",
-              fontFamily: "var(--font-mono)",
-            }}
-          >
+        <div className="[background:var(--color-background)] [border-radius:8px] [padding:12px]">
+          <p className="[margin:0_0_4px] [font-size:11px] font-semibold text-muted-foreground [text-transform:uppercase] font-mono">
             Special Requests
           </p>
-          <p style={{ margin: 0, fontSize: 13 }}>
+          <p className="[margin:0px] [font-size:13px]">
             Extra towels, no turndown service
           </p>
         </div>

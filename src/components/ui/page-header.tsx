@@ -1,60 +1,27 @@
-"use client";
+import type { ReactNode } from "react";
 
-import { ReactNode, FC } from "react";
-
-export const PageHeader: FC<{
+interface PageHeaderProps {
   title: string;
   subtitle?: string;
   children?: ReactNode;
-}> = ({ title, subtitle, children }) => (
-  <div
-    style={{
-      display: "flex",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-      marginBottom: 24,
-      flexWrap: "wrap",
-      gap: 14,
-    }}
-  >
-    <div style={{ minWidth: 0 }}>
-      <h1
-        style={{
-          fontFamily: "var(--font-body)",
-          fontSize: 22,
-          fontWeight: 700,
-          color: "#000000",
-          margin: 0,
-          lineHeight: 1.25,
-          letterSpacing: "-0.025em",
-        }}
-      >
-        {title}
-      </h1>
-      {subtitle && (
-        <p
-          style={{
-            color: "#737373",
-            margin: "4px 0 0",
-            fontSize: 13.5,
-            fontWeight: 500,
-          }}
-        >
-          {subtitle}
-        </p>
-      )}
-    </div>
-    {children && (
-      <div
-        style={{
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        {children}
+}
+
+export function PageHeader({ title, subtitle, children }: PageHeaderProps) {
+  return (
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-3.5">
+      <div className="min-w-0">
+        <h1 className="m-0 font-body text-[22px] font-bold leading-[1.25] tracking-[-0.025em] text-foreground">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="mt-1 mb-0 text-[13.5px] font-medium text-muted-foreground">
+            {subtitle}
+          </p>
+        )}
       </div>
-    )}
-  </div>
-);
+      {children && (
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
+      )}
+    </header>
+  );
+}

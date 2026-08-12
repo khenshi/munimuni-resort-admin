@@ -18,7 +18,7 @@ export function AccomDialog({ setShowAccomModal }: AccomDialogProps) {
       <FormRow label="Description">
         <Input placeholder="Brief description" />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Max People" required>
           <Input type="number" placeholder="6" />
         </FormRow>
@@ -38,14 +38,7 @@ export function AccomDialog({ setShowAccomModal }: AccomDialogProps) {
       <FormRow label="Base Price" required>
         <Input placeholder="₱0.00 per night" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowAccomModal(false)}>
           Cancel
         </Btn>

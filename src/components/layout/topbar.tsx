@@ -4,57 +4,18 @@ interface TopbarProps {
 
 export function Topbar({ todayLabel }: TopbarProps) {
   return (
-    <header
-      style={{
-        background: "#ffffff",
-        borderBottom: "1px solid #e5e5e5",
-        padding: "0 28px",
-        height: 52,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        flexShrink: 0,
-        gap: 16,
-      }}
-    >
-      <p
-        style={{
-          margin: 0,
-          fontSize: 13,
-          color: "#737373",
-          fontWeight: 500,
-        }}
-      >
+    <header className="flex h-13 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-7">
+      <p className="m-0 text-[13px] font-medium text-muted-foreground">
         {todayLabel}
-        <span style={{ margin: "0 8px", color: "#d4d4d4" }}>·</span>
+        <span className="mx-2 text-neutral-300">·</span>
         Aundanao, Samal Island
       </p>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          flexShrink: 0,
-        }}
-      >
+      <div className="flex shrink-0 items-center gap-3">
         <button
           type="button"
           aria-label="Notifications"
-          style={{
-            background: "#f5f5f5",
-            border: "1px solid #e5e5e5",
-            borderRadius: 10,
-            cursor: "pointer",
-            position: "relative",
-            color: "#3d3d3d",
-            padding: 0,
-            width: 36,
-            height: 36,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-background p-0 text-foreground-soft focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
         >
           <svg
             width="17"
@@ -65,53 +26,19 @@ export function Topbar({ todayLabel }: TopbarProps) {
             strokeLinecap="round"
             strokeLinejoin="round"
             viewBox="0 0 24 24"
+            aria-hidden="true"
           >
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
           </svg>
-          <span
-            style={{
-              position: "absolute",
-              top: 7,
-              right: 8,
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: "#1470af",
-              border: "1.5px solid #ffffff",
-            }}
-          />
+          <span className="absolute top-[7px] right-2 h-[7px] w-[7px] rounded-full border-[1.5px] border-surface bg-primary" />
         </button>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 9,
-            padding: "3px 10px 3px 3px",
-            borderRadius: 999,
-            border: "1px solid #e5e5e5",
-            background: "#ffffff",
-          }}
-        >
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: "50%",
-              background: "#0a0a0a",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 11,
-              fontWeight: 700,
-              color: "#fff",
-            }}
-          >
+        <div className="flex items-center gap-[9px] rounded-full border border-border bg-surface py-[3px] pr-2.5 pl-[3px]">
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-white">
             AD
           </div>
-          <span style={{ fontSize: 13, color: "#0a0a0a", fontWeight: 600 }}>
+          <span className="text-[13px] font-semibold text-foreground">
             Admin
           </span>
         </div>

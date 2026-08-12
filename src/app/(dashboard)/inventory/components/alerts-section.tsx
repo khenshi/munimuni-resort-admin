@@ -1,5 +1,3 @@
-"use client";
-
 import { Btn, Table, StatusBadge, Card, SectionDivider } from "@/components/ui";
 import { inventoryList } from "../data";
 
@@ -21,14 +19,8 @@ export function AlertsSection() {
               (i) => i.status === "Low Stock" || i.status === "Out of Stock",
             )
             .map((i) => [
-              <span style={{ fontWeight: 500 }}>{i.name}</span>,
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  color: "#b91c1c",
-                  fontWeight: 700,
-                }}
-              >
+              <span className="font-medium">{i.name}</span>,
+              <span className="font-mono text-destructive font-bold">
                 {i.qty}
               </span>,
               i.minStock.toString(),
@@ -44,7 +36,7 @@ export function AlertsSection() {
           rows={inventoryList
             .filter((i) => i.status === "Out of Stock")
             .map((i) => [
-              <span style={{ fontWeight: 500 }}>{i.name}</span>,
+              <span className="font-medium">{i.name}</span>,
               "Jul 31, 2024",
               <Btn size="sm">Create Purchase Order</Btn>,
             ])}

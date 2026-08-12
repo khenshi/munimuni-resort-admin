@@ -1,5 +1,3 @@
-"use client";
-
 import { Table, Card, ActionBtn, StatCard } from "@/components/ui";
 import { feedbackList } from "../data";
 import { StarRating } from "./star-rating";
@@ -7,14 +5,7 @@ import { StarRating } from "./star-rating";
 export function FeedbackReviewsSection() {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(5, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(5,_1fr)] [gap:14px] [margin-bottom:24px]">
         {["5 Stars", "4 Stars", "3 Stars", "2 Stars", "1 Star"].map((s, i) => (
           <StatCard
             key={s}
@@ -36,27 +27,15 @@ export function FeedbackReviewsSection() {
           ]}
           rows={feedbackList.map((f) => [
             f.guest,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {f.bookingId}
-            </span>,
+            <span className="font-mono [font-size:12px]">{f.bookingId}</span>,
             <StarRating n={f.rating} />,
-            <span
-              style={{
-                fontSize: 12,
-                color: "#3d3d3d",
-                maxWidth: 300,
-                display: "block",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
+            <span className="[font-size:12px] text-foreground-soft [max-width:300px] block overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
               {f.comments}
             </span>,
             f.date,
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="flex [gap:8px]">
               <ActionBtn label="View" />
-              <ActionBtn label="Reply" color="#737373" />
+              <ActionBtn label="Reply" tone="muted" />
             </div>,
           ])}
         />

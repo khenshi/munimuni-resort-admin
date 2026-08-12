@@ -1,5 +1,3 @@
-"use client";
-
 import { Table, Card, ActionBtn } from "@/components/ui";
 import { loyaltyGuests } from "../data";
 
@@ -16,12 +14,10 @@ export function LoyaltySection() {
           "Actions",
         ]}
         rows={loyaltyGuests.map((g) => [
-          <span style={{ fontWeight: 500 }}>{g.name}</span>,
-          <span style={{ fontFamily: "var(--font-mono)" }}>{g.visits}</span>,
-          <span style={{ fontFamily: "var(--font-mono)" }}>{g.nights}</span>,
-          <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>
-            {g.totalSpent}
-          </span>,
+          <span className="font-medium">{g.name}</span>,
+          <span className="font-mono">{g.visits}</span>,
+          <span className="font-mono">{g.nights}</span>,
+          <span className="font-mono font-semibold">{g.totalSpent}</span>,
           "Cottage",
           <ActionBtn label="View Profile" />,
         ])}

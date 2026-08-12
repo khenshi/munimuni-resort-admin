@@ -12,13 +12,7 @@ export function CleaningTasksSection({
 }: CleaningTasksSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 20,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:20px]">
         <Btn onClick={() => setShowTaskModal(true)}>+ Create Cleaning Task</Btn>
       </div>
       <Card title="Task List">
@@ -34,9 +28,7 @@ export function CleaningTasksSection({
             "Actions",
           ]}
           rows={cleaningTasks.map((t) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {t.id}
-            </span>,
+            <span className="font-mono [font-size:11px]">{t.id}</span>,
             t.accommodation,
             t.staff,
             t.type,
@@ -46,22 +38,20 @@ export function CleaningTasksSection({
                 fontWeight: 600,
                 color:
                   t.priority === "Urgent"
-                    ? "#b91c1c"
+                    ? "var(--color-destructive)"
                     : t.priority === "High"
-                      ? "#525252"
-                      : "#737373",
+                      ? "var(--color-foreground-muted)"
+                      : "var(--color-muted-foreground)",
               }}
             >
               {t.priority}
             </span>,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {t.dueTime}
-            </span>,
+            <span className="font-mono [font-size:12px]">{t.dueTime}</span>,
             <StatusBadge status={t.status} />,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="View" />
-              <ActionBtn label="Edit" color="#737373" />
-              <ActionBtn label="Complete" color="#171717" />
+              <ActionBtn label="Edit" tone="muted" />
+              <ActionBtn label="Complete" tone="neutral" />
             </div>,
           ])}
         />

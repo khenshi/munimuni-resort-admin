@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Table,
   StatusBadge,
@@ -23,17 +21,15 @@ export function RoomStatusSection() {
           "Actions",
         ]}
         rows={roomStatusList.map((r) => [
-          <span style={{ fontWeight: 500 }}>{r.accommodation}</span>,
+          <span className="font-medium">{r.accommodation}</span>,
           r.guest,
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-            {r.bookingId}
-          </span>,
+          <span className="font-mono [font-size:11px]">{r.bookingId}</span>,
           <StatusBadge status={r.status} />,
           r.lastCleaned,
           r.nextCheckin,
-          <div style={{ display: "flex", gap: 6 }}>
+          <div className="flex [gap:6px]">
             <ActionBtn label="View Details" />
-            <ActionBtn label="Update Status" color="#737373" />
+            <ActionBtn label="Update Status" tone="muted" />
           </div>,
         ])}
       />

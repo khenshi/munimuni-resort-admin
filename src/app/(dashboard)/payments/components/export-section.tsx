@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Btn,
   Card,
@@ -12,7 +10,7 @@ import {
 export function ExportSection() {
   return (
     <Card title="Generate & Export Reports">
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <div>
           <FormRow label="Report Type">
             <Select
@@ -55,17 +53,11 @@ export function ExportSection() {
             />
           </FormRow>
           <FormRow label="Export Format">
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               {["PDF", "Excel", "CSV"].map((f) => (
                 <label
                   key={f}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontSize: 13.5,
-                    cursor: "pointer",
-                  }}
+                  className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
                 >
                   <input type="radio" name="format" value={f} /> {f}
                 </label>
@@ -89,13 +81,7 @@ export function ExportSection() {
           </FormRow>
         </div>
       </div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [margin-top:8px]">
         <Btn>Generate Report</Btn>
       </div>
     </Card>

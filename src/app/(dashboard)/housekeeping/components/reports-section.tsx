@@ -14,7 +14,7 @@ import { perfData } from "../data";
 export function ReportsSection() {
   return (
     <Card title="Housekeeping Reports">
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <div>
           <SectionDivider label="Cleaning Performance" />
           <Table
@@ -57,7 +57,7 @@ export function ReportsSection() {
                 dataKey="label"
                 tick={{
                   fontSize: 10,
-                  fill: "#737373",
+                  fill: "var(--color-muted-foreground)",
                   fontFamily: "var(--font-mono)",
                 }}
                 axisLine={false}
@@ -65,7 +65,7 @@ export function ReportsSection() {
               />
 
               <YAxis
-                tick={{ fontSize: 10, fill: "#737373" }}
+                tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -74,7 +74,7 @@ export function ReportsSection() {
                 contentStyle={{
                   fontFamily: "var(--font-body)",
                   fontSize: 12,
-                  border: "1px solid #e5e5e5",
+                  border: "1px solid var(--color-border)",
                   borderRadius: 7,
                 }}
               />
@@ -82,31 +82,25 @@ export function ReportsSection() {
               <Bar
                 dataKey="completed"
                 name="Completed"
-                fill="#171717"
+                fill="var(--color-status-neutral)"
                 radius={[4, 4, 0, 0]}
               />
 
               <Bar
                 dataKey="pending"
                 name="Pending"
-                fill="#f0f0f0"
+                fill="var(--color-border-soft)"
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>
           </ResponsiveContainer>
-          <div style={{ marginTop: 24 }}>
+          <div className="[margin-top:24px]">
             <FormRow label="Export Format">
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 {["PDF", "Excel", "CSV"].map((f) => (
                   <label
                     key={f}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 13.5,
-                      cursor: "pointer",
-                    }}
+                    className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
                   >
                     <input type="radio" name="format" value={f} /> {f}
                   </label>

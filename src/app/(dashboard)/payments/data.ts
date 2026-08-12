@@ -19,7 +19,11 @@ export const paymentMethodData = [
   { name: "BPI", value: 52900 },
 ];
 
-export const COLORS = ["#0a0a0a", "#1470af", "#a3a3a3"];
+export const COLORS = [
+  "var(--color-foreground)",
+  "var(--color-primary)",
+  "var(--color-neutral-400)",
+];
 
 export const paymentList = [
   {

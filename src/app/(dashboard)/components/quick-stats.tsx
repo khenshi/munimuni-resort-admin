@@ -6,14 +6,7 @@ interface QuickStatsProps {
 
 export function QuickStats({ go }: QuickStatsProps) {
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-        gap: 12,
-        marginBottom: 22,
-      }}
-    >
+    <div className="grid [grid-template-columns:repeat(auto-fit,_minmax(160px,_1fr))] [gap:12px] [margin-bottom:22px]">
       <StatCard
         label="New bookings"
         value="7"

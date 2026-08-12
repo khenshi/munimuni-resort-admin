@@ -19,42 +19,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   return (
-    <div
-      style={{
-        display: "flex",
-        height: "100vh",
-        background: "#f5f5f5",
-        fontFamily: "Figtree, system-ui, sans-serif",
-        overflow: "hidden",
-        color: "#0a0a0a",
-      }}
-    >
+    <div className="flex h-screen overflow-hidden bg-background font-body text-foreground">
       <Sidebar
         page={page}
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
       />
 
-      <main
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          minWidth: 0,
-        }}
-      >
-        {/* Utility bar only — page titles live in each page via PageHeader */}
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Topbar todayLabel={todayLabel} />
-
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            padding: "24px 28px 40px",
-          }}
-        >
-          <div className="mm-page">{children}</div>
+        <div className="flex-1 overflow-y-auto px-7 pt-6 pb-10">
+          <div className="mx-auto max-w-360">{children}</div>
         </div>
       </main>
     </div>

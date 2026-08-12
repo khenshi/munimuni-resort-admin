@@ -1,11 +1,9 @@
-"use client";
-
 import { Btn, Table, Card, SectionDivider, FormRow } from "@/components/ui";
 
 export function ReportsSection() {
   return (
     <Card title="Inventory Reports">
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:20px]">
         <div>
           <SectionDivider label="Inventory Summary" />
           <Table
@@ -18,19 +16,13 @@ export function ReportsSection() {
             ]}
           />
 
-          <div style={{ marginTop: 24 }}>
+          <div className="[margin-top:24px]">
             <FormRow label="Export Format">
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 {["PDF", "Excel", "CSV"].map((f) => (
                   <label
                     key={f}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      fontSize: 13.5,
-                      cursor: "pointer",
-                    }}
+                    className="flex items-center [gap:6px] [font-size:13.5px] cursor-pointer"
                   >
                     <input type="radio" name="format" value={f} /> {f}
                   </label>

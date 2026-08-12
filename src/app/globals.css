@@ -1,61 +1,33 @@
 @import url("https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap");
-
 @import "tailwindcss";
 
 /*
-  Muni-Muni Beach Resort PMS
-  Monochrome black / white base.
-  Accent #1470af for primary buttons and sparse highlights only.
+  Muni-Muni Beach Resort PMS design tokens.
+  Tailwind utilities are the primary styling API; these semantic tokens are the
+  single source of truth for colors and typography.
 */
-
-:root {
-  --font-body: "Figtree", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-
-  --bg: #f5f5f5;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --ink: #0a0a0a;
-  --ink-soft: #3d3d3d;
-  --muted: #737373;
-  --border: #e5e5e5;
-  --border-soft: #f0f0f0;
-
-  --accent: #1470af;
-  --accent-soft: #e8f2f9;
-  --accent-hover: #0f5a8c;
-
-  /* Aliases used across components/views */
-  --ocean: #0a0a0a;
-  --ocean-mid: #262626;
-  --ocean-deep: #000000;
-  --teal: #1470af;
-  --teal-soft: #e8f2f9;
-  --aqua: #1470af;
-  --shell: #525252;
-  --shell-soft: #f5f5f5;
-
-  --success: #171717;
-  --success-bg: #f0f0f0;
-  --warning: #404040;
-  --warning-bg: #f5f5f5;
-  --error: #b91c1c;
-  --error-bg: #fef2f2;
-  --info: #1470af;
-  --info-bg: #e8f2f9;
-
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.07);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.12);
-  --focus-ring: 0 0 0 3px rgba(20, 112, 175, 0.28);
-}
-
 @theme {
   --font-body: "Figtree", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-background: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-foreground: #0a0a0a;
+  --color-foreground-soft: #3d3d3d;
+  --color-foreground-muted: #525252;
+  --color-muted-foreground: #737373;
+  --color-border: #e5e5e5;
+  --color-border-soft: #f0f0f0;
+
+  --color-primary: #1470af;
+  --color-primary-hover: #0f5a8c;
+  --color-primary-soft: #e8f2f9;
+  --color-primary-foreground: #ffffff;
+
+  --color-destructive: #b91c1c;
+  --color-destructive-soft: #fef2f2;
+  --color-warning-soft: #fef6e4;
+  --color-status-neutral: #171717;
 }
 
 *,
@@ -70,19 +42,14 @@ html {
 
 body {
   margin: 0;
-  padding: 0;
-  background: #f5f5f5;
-  color: #0a0a0a;
-  font-family: "Figtree", system-ui, sans-serif;
+  min-height: 100vh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-/* Undo Tailwind preflight that zeros button backgrounds */
-button {
-  font-family: inherit;
 }
 
 a {
@@ -96,35 +63,25 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d4;
-  border-radius: 4px;
   border: 2px solid transparent;
+  border-radius: 4px;
+  background: #d4d4d4;
   background-clip: padding-box;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #a3a3a3;
   background-clip: padding-box;
-  border: 2px solid transparent;
-}
-
-.mm-data {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.mm-page {
-  max-width: 1440px;
-  margin: 0 auto;
 }

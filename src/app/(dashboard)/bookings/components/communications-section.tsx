@@ -1,17 +1,9 @@
-"use client";
-
 import { Btn, Table, Card, ActionBtn } from "@/components/ui";
 
 export function CommunicationsSection() {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 16,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:16px]">
         <Btn>+ Create Email Template</Btn>
       </div>
       <Card title="Automated Communications">
@@ -23,9 +15,9 @@ export function CommunicationsSection() {
               "On booking confirmed",
               "Immediately",
               "Your reservation at Muni-Muni is confirmed!",
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 <ActionBtn label="Edit" />
-                <ActionBtn label="Delete" color="#b91c1c" />
+                <ActionBtn label="Delete" tone="destructive" />
               </div>,
             ],
 
@@ -34,9 +26,9 @@ export function CommunicationsSection() {
               "On check-in",
               "1 day before",
               "Your stay begins tomorrow — here's what to expect",
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 <ActionBtn label="Edit" />
-                <ActionBtn label="Delete" color="#b91c1c" />
+                <ActionBtn label="Delete" tone="destructive" />
               </div>,
             ],
 
@@ -45,9 +37,9 @@ export function CommunicationsSection() {
               "On booking request",
               "3 days before",
               "Complete your payment to confirm your reservation",
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 <ActionBtn label="Edit" />
-                <ActionBtn label="Delete" color="#b91c1c" />
+                <ActionBtn label="Delete" tone="destructive" />
               </div>,
             ],
 
@@ -56,9 +48,9 @@ export function CommunicationsSection() {
               "On checkout",
               "1 day before",
               "Tomorrow is check-out day — review your details",
-              <div style={{ display: "flex", gap: 10 }}>
+              <div className="flex [gap:10px]">
                 <ActionBtn label="Edit" />
-                <ActionBtn label="Delete" color="#b91c1c" />
+                <ActionBtn label="Delete" tone="destructive" />
               </div>,
             ],
           ]}

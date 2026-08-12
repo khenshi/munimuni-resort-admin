@@ -56,17 +56,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0, 0, 0, 0.4)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1000,
-        padding: 24,
-        backdropFilter: "blur(2px)",
-      }}
+      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/40 p-6 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -77,38 +67,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        style={{
-          background: "var(--surface)",
-          borderRadius: 16,
-          width: "100%",
-          maxWidth: 560,
-          maxHeight: "90vh",
-          display: "flex",
-          flexDirection: "column",
-          boxShadow: "var(--shadow-lg)",
-          border: "1px solid var(--border)",
-          outline: "none",
-        }}
+        className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none"
       >
-        <div
-          style={{
-            padding: "18px 22px",
-            borderBottom: "1px solid var(--border)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
+        <header className="flex items-center justify-between border-b border-border px-[22px] py-[18px]">
           <h2
             id={titleId}
-            style={{
-              margin: 0,
-              fontSize: 17,
-              fontFamily: "var(--font-body)",
-              fontWeight: 700,
-              color: "var(--ink)",
-              letterSpacing: "-0.02em",
-            }}
+            className="m-0 font-body text-[17px] font-bold tracking-[-0.02em] text-foreground"
           >
             {title}
           </h2>
@@ -116,25 +80,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            style={{
-              background: "var(--bg)",
-              border: "1px solid var(--border)",
-              borderRadius: 8,
-              cursor: "pointer",
-              fontSize: 18,
-              color: "var(--muted)",
-              lineHeight: 1,
-              width: 32,
-              height: 32,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-lg leading-none text-muted-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
             ×
           </button>
-        </div>
-        <div style={{ padding: 22, overflowY: "auto" }}>{children}</div>
+        </header>
+        <div className="overflow-y-auto p-[22px]">{children}</div>
       </div>
     </div>
   );

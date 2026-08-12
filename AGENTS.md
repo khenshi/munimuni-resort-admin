@@ -218,6 +218,22 @@ Do not create shared wrappers solely because an element has several style proper
 
 Likely durable shared primitives include buttons, fields, inputs, selects, dialogs, page headers, and empty states. Generic metrics, status maps, charts, and data tables should be introduced only when real repeated requirements justify them.
 
+### Styling standard
+
+Tailwind CSS v4 is the project's primary styling system.
+
+- Use Tailwind utility classes for layout, spacing, sizing, typography, borders, colors, responsive behavior, and interaction states.
+- Keep global CSS limited to Tailwind setup, design tokens, font definitions, resets, and truly global browser behavior.
+- Use CSS custom properties for stable design tokens and reference them through Tailwind utilities when appropriate.
+- Use inline `style` only for values that are genuinely runtime-calculated or required by a third-party library such as chart geometry.
+- Do not mix an inline declaration and a Tailwind utility for the same property.
+- Do not imperatively mutate styles in `onMouseEnter`, `onMouseLeave`, focus, or blur handlers. Use Tailwind `hover:`, `focus:`, `focus-visible:`, `disabled:`, and `group-*` variants.
+- Do not introduce CSS Modules, styled-components, Emotion, or another styling system without an explicit architecture decision.
+- Prefer reusable class composition over copying long class lists when a real variant-based primitive exists. Use a small class utility such as `clsx` and `tailwind-merge` only when conditional classes become difficult to manage.
+- If component variants become substantial, consider `class-variance-authority`; do not add it for a single button.
+- Preserve the existing visual direction during migration. Styling-system cleanup must not become an unrequested redesign.
+- Migrate only components that survive the data-free skeleton cleanup; do not spend time converting prototype-only metric, chart, table, or status components that will be removed.
+
 ### Layout components
 
 Shared shell components should have distinct responsibilities:

@@ -16,7 +16,7 @@ export function StockInDialog({ setShowStockInModal }: StockInDialogProps) {
           placeholder="Select item"
         />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Quantity" required>
           <Input type="number" placeholder="0" />
         </FormRow>
@@ -24,7 +24,7 @@ export function StockInDialog({ setShowStockInModal }: StockInDialogProps) {
           <Input placeholder="Supplier name" />
         </FormRow>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Purchase Cost">
           <Input placeholder="₱0.00" />
         </FormRow>
@@ -41,14 +41,7 @@ export function StockInDialog({ setShowStockInModal }: StockInDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Optional notes" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowStockInModal(false)}>
           Cancel
         </Btn>

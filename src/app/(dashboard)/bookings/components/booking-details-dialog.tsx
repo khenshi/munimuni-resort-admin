@@ -1,5 +1,3 @@
-"use client";
-
 import { Btn, Modal } from "@/components/ui";
 import { guestList } from "../data";
 
@@ -17,14 +15,7 @@ export function BookingDetailsDialog({
       title={`Booking Details — ${guestList[selectedBooking].id}`}
       onClose={() => setSelectedBooking(null)}
     >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 16,
-          marginBottom: 20,
-        }}
-      >
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:16px] [margin-bottom:20px]">
         {[
           ["Guest", guestList[selectedBooking].name],
           ["Unit", guestList[selectedBooking].unit],
@@ -34,26 +25,16 @@ export function BookingDetailsDialog({
           ["Booking ID", guestList[selectedBooking].id],
         ].map(([label, val]) => (
           <div key={label}>
-            <p
-              style={{
-                margin: 0,
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#737373",
-                textTransform: "uppercase",
-                letterSpacing: "0.05em",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
+            <p className="[margin:0px] [font-size:11px] font-semibold text-muted-foreground [text-transform:uppercase] [letter-spacing:0.05em] font-mono">
               {label}
             </p>
-            <p style={{ margin: "4px 0 0", fontSize: 14, color: "#142428" }}>
+            <p className="[margin:4px_0_0] [font-size:14px] text-foreground">
               {val}
             </p>
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+      <div className="flex [gap:10px] justify-end">
         <Btn variant="secondary">Record Payment</Btn>
         <Btn>Check In</Btn>
       </div>

@@ -7,14 +7,7 @@ interface OperationsPanelsProps {
 
 export function OperationsPanels({ go }: OperationsPanelsProps) {
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1.05fr) minmax(0, 0.95fr)",
-        gap: 16,
-        marginBottom: 16,
-      }}
-    >
+    <div className="grid [grid-template-columns:minmax(0,_1.05fr)_minmax(0,_0.95fr)] [gap:16px] [margin-bottom:16px]">
       <Card
         title="Recent bookings"
         action={
@@ -37,7 +30,7 @@ export function OperationsPanels({ go }: OperationsPanelsProps) {
       </Card>
 
       <Card title="Today's schedule">
-        <div style={{ display: "flex", flexDirection: "column" }}>
+        <div className="flex flex-col">
           {todaySchedule.map((s, i) => (
             <div
               key={i}
@@ -47,18 +40,12 @@ export function OperationsPanels({ go }: OperationsPanelsProps) {
                 gap: 12,
                 padding: "11px 2px",
                 borderBottom:
-                  i < todaySchedule.length - 1 ? "1px solid #f0f0f0" : "none",
+                  i < todaySchedule.length - 1
+                    ? "1px solid var(--color-border-soft)"
+                    : "none",
               }}
             >
-              <span
-                className="mm-data"
-                style={{
-                  fontSize: 11.5,
-                  color: "#737373",
-                  minWidth: 68,
-                  fontWeight: 500,
-                }}
-              >
+              <span className="mm-data [font-size:11.5px] text-muted-foreground [min-width:68px] font-medium">
                 {s.time}
               </span>
               <div
@@ -67,34 +54,19 @@ export function OperationsPanels({ go }: OperationsPanelsProps) {
                   height: 28,
                   borderRadius: 2,
                   background: s.activity.includes("Check-in")
-                    ? "#1470af"
+                    ? "var(--color-primary)"
                     : s.activity.includes("Check-out")
-                      ? "#0a0a0a"
-                      : "#a3a3a3",
+                      ? "var(--color-foreground)"
+                      : "var(--color-neutral-400)",
                   flexShrink: 0,
                 }}
               />
 
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    color: "#0a0a0a",
-                    letterSpacing: "-0.01em",
-                  }}
-                >
+              <div className="flex-1 min-w-0">
+                <p className="[margin:0px] [font-size:13.5px] font-semibold text-foreground [letter-spacing:-0.01em]">
                   {s.guest}
                 </p>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: 12,
-                    color: "#737373",
-                    fontWeight: 500,
-                  }}
-                >
+                <p className="[margin:0px] [font-size:12px] text-muted-foreground font-medium">
                   {s.accommodation} · {s.activity}
                 </p>
               </div>

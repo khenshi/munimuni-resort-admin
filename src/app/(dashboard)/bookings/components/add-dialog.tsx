@@ -13,7 +13,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Guest Name" required>
         <Input placeholder="Full name" />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Check-in Date" required>
           <Input type="date" />
         </FormRow>
@@ -42,14 +42,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
           placeholder="Select method"
         />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
           Cancel
         </Btn>

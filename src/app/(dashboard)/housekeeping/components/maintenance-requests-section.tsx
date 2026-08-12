@@ -12,13 +12,7 @@ export function MaintenanceRequestsSection({
 }: MaintenanceRequestsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 20,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:20px]">
         <Btn onClick={() => setShowMaintenanceModal(true)}>
           + Report Maintenance Issue
         </Btn>
@@ -34,16 +28,14 @@ export function MaintenanceRequestsSection({
             "Actions",
           ]}
           rows={maintenanceRequests.map((m) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {m.id}
-            </span>,
+            <span className="font-mono [font-size:11px]">{m.id}</span>,
             m.accommodation,
             m.issue,
             m.reported,
             <StatusBadge status={m.status} />,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="View" />
-              <ActionBtn label="Update Status" color="#737373" />
+              <ActionBtn label="Update Status" tone="muted" />
             </div>,
           ])}
         />

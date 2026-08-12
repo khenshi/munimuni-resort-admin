@@ -9,7 +9,7 @@ interface AddDialogProps {
 export function AddDialog({ setShowAddModal }: AddDialogProps) {
   return (
     <Modal title="Add New Employee" onClose={() => setShowAddModal(false)}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="First Name" required>
           <Input placeholder="First name" />
         </FormRow>
@@ -26,7 +26,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Address">
         <Input placeholder="Home address" />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Contact Number" required>
           <Input placeholder="+63 9xx xxx xxxx" />
         </FormRow>
@@ -37,7 +37,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Emergency Contact">
         <Input placeholder="Name and number" />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Position" required>
           <Input placeholder="e.g. Housekeeping Staff" />
         </FormRow>
@@ -63,14 +63,7 @@ export function AddDialog({ setShowAddModal }: AddDialogProps) {
       <FormRow label="Employment Type">
         <Select options={["Full-Time", "Part-Time", "Contract"]} />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowAddModal(false)}>
           Cancel
         </Btn>

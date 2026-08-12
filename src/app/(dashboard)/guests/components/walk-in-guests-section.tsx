@@ -11,13 +11,7 @@ export function WalkInGuestsSection({
 }: WalkInGuestsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 20,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:20px]">
         <Btn onClick={() => setShowWalkinModal(true)}>
           + Register Walk-in Guest
         </Btn>
@@ -39,9 +33,9 @@ export function WalkInGuestsSection({
               "Aug 3, 2024",
               "Deluxe Room 3",
               <StatusBadge status="In-House" />,
-              <div style={{ display: "flex", gap: 8 }}>
+              <div className="flex [gap:8px]">
                 <ActionBtn label="View" />
-                <ActionBtn label="Edit" color="#737373" />
+                <ActionBtn label="Edit" tone="muted" />
               </div>,
             ],
 
@@ -51,9 +45,9 @@ export function WalkInGuestsSection({
               "Aug 1, 2024",
               "Glamping Tent 2",
               <StatusBadge status="Checked Out" />,
-              <div style={{ display: "flex", gap: 8 }}>
+              <div className="flex [gap:8px]">
                 <ActionBtn label="View" />
-                <ActionBtn label="Edit" color="#737373" />
+                <ActionBtn label="Edit" tone="muted" />
               </div>,
             ],
           ]}

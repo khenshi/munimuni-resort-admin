@@ -21,8 +21,8 @@ export function AttendanceSection({
 }: AttendanceSectionProps) {
   return (
     <>
-      <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
-        <Input type="date" style={{ maxWidth: 180 }} />
+      <div className="flex [gap:12px] [margin-bottom:20px]">
+        <Input type="date" className="[max-width:180px]" />
         <Select
           options={[
             "All Departments",
@@ -49,30 +49,18 @@ export function AttendanceSection({
             "Status",
           ]}
           rows={attendanceList.map((a) => [
-            <span style={{ fontWeight: 500 }}>{a.employee}</span>,
+            <span className="font-medium">{a.employee}</span>,
             a.date,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {a.timeIn}
-            </span>,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {a.timeOut}
-            </span>,
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {a.totalHours}
-            </span>,
+            <span className="font-mono [font-size:12px]">{a.timeIn}</span>,
+            <span className="font-mono [font-size:12px]">{a.timeOut}</span>,
+            <span className="font-mono [font-size:12px]">{a.totalHours}</span>,
             <StatusBadge status={a.status} />,
           ])}
         />
       </Card>
       <SectionDivider label="Attendance Summary — August 2024" />
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 14,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px]">
         <StatCard label="Days Present" value="17" sub="Average" />
 
         <StatCard label="Days Late" value="3" sub="Total incidents" />

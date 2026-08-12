@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Btn,
   Table,
@@ -16,13 +14,7 @@ import { equipmentList, maintenanceList } from "../data";
 export function MaintenanceSection() {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 20,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:20px]">
         <Btn>+ Report Damage</Btn>
       </div>
       <Card title="Maintenance List">
@@ -41,22 +33,16 @@ export function MaintenanceSection() {
             m.reported,
             <StatusBadge status={m.status} />,
             m.expectedCompletion,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="Update" />
-              <ActionBtn label="Mark Complete" color="#171717" />
+              <ActionBtn label="Mark Complete" tone="neutral" />
             </div>,
           ])}
         />
       </Card>
       <SectionDivider label="Report Damage" />
       <Card>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 12,
-          }}
-        >
+        <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
           <FormRow label="Equipment">
             <Select
               options={equipmentList.map((e) => e.name)}
@@ -73,13 +59,7 @@ export function MaintenanceSection() {
             <Input placeholder="₱0.00" />
           </FormRow>
         </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: 8,
-          }}
-        >
+        <div className="flex justify-end [margin-top:8px]">
           <Btn>Send to Maintenance</Btn>
         </div>
       </Card>

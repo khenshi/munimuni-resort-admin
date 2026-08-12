@@ -12,22 +12,8 @@ export function CheckinDialog({ setShowCheckinModal }: CheckinDialogProps) {
       <FormRow label="Booking ID or Guest Name" required>
         <Input placeholder="Search booking..." />
       </FormRow>
-      <div
-        style={{
-          background: "#e8f2f9",
-          borderRadius: 8,
-          padding: "12px 16px",
-          marginBottom: 16,
-        }}
-      >
-        <p
-          style={{
-            margin: 0,
-            fontSize: 13,
-            color: "#1470af",
-            fontWeight: 500,
-          }}
-        >
+      <div className="bg-primary-soft [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
+        <p className="[margin:0px] [font-size:13px] text-primary font-medium">
           BK-2024-0891 — Maria Santos · Cottage A-3 · Aug 3–5
         </p>
       </div>
@@ -40,14 +26,7 @@ export function CheckinDialog({ setShowCheckinModal }: CheckinDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Any special notes..." />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowCheckinModal(false)}>
           Cancel
         </Btn>

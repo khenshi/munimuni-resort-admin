@@ -12,15 +12,8 @@ export function PayDialog({ setShowPayModal }: PayDialogProps) {
       <FormRow label="Select Booking" required>
         <Input placeholder="Search booking ID or guest name..." />
       </FormRow>
-      <div
-        style={{
-          background: "var(--bg)",
-          borderRadius: 8,
-          padding: "12px 16px",
-          marginBottom: 16,
-        }}
-      >
-        <p style={{ margin: "0 0 8px", fontWeight: 600, fontSize: 13.5 }}>
+      <div className="[background:var(--color-background)] [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
+        <p className="[margin:0_0_8px] font-semibold [font-size:13.5px]">
           Payment Breakdown
         </p>
         {[
@@ -30,30 +23,15 @@ export function PayDialog({ setShowPayModal }: PayDialogProps) {
         ].map(([l, v]) => (
           <div
             key={l}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 13,
-              marginBottom: 4,
-            }}
+            className="flex justify-between [font-size:13px] [margin-bottom:4px]"
           >
-            <span style={{ color: "#737373" }}>{l}</span>
-            <span style={{ fontFamily: "var(--font-mono)" }}>{v}</span>
+            <span className="text-muted-foreground">{l}</span>
+            <span className="font-mono">{v}</span>
           </div>
         ))}
-        <div
-          style={{
-            borderTop: "1px solid #e5e5e5",
-            marginTop: 8,
-            paddingTop: 8,
-            display: "flex",
-            justifyContent: "space-between",
-            fontWeight: 700,
-            fontSize: 14,
-          }}
-        >
+        <div className="border-t border-border [margin-top:8px] [padding-top:8px] flex justify-between font-bold [font-size:14px]">
           <span>Total Amount Due</span>
-          <span style={{ fontFamily: "var(--font-mono)" }}>₱6,900</span>
+          <span className="font-mono">₱6,900</span>
         </div>
       </div>
       <FormRow label="Amount Paid" required>
@@ -74,14 +52,7 @@ export function PayDialog({ setShowPayModal }: PayDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Optional notes" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowPayModal(false)}>
           Cancel
         </Btn>

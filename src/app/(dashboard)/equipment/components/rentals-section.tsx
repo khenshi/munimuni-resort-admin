@@ -17,14 +17,7 @@ interface RentalsSectionProps {
 export function RentalsSection({ setShowRentalModal }: RentalsSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 14,
-          marginBottom: 24,
-        }}
-      >
+      <div className="grid [grid-template-columns:repeat(4,_1fr)] [gap:14px] [margin-bottom:24px]">
         <StatCard label="Active Rentals" value="7" />
         <StatCard label="Due Today" value="3" accent />
         <StatCard label="Overdue" value="1" />
@@ -51,9 +44,7 @@ export function RentalsSection({ setShowRentalModal }: RentalsSectionProps) {
             "Actions",
           ]}
           rows={recentRentals.map((r) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {r.id}
-            </span>,
+            <span className="font-mono [font-size:11px]">{r.id}</span>,
             r.guest,
             r.equipment,
             r.qty.toString(),
@@ -61,10 +52,10 @@ export function RentalsSection({ setShowRentalModal }: RentalsSectionProps) {
             r.returnDue,
             "₱500",
             <StatusBadge status={r.status} />,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="View" />
-              <ActionBtn label="Edit" color="#737373" />
-              <ActionBtn label="Return" color="#171717" />
+              <ActionBtn label="Edit" tone="muted" />
+              <ActionBtn label="Return" tone="neutral" />
             </div>,
           ])}
         />

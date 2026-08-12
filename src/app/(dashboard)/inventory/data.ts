@@ -129,9 +129,9 @@ export const recentActivity = [
 ];
 
 export const stockOverview = [
-  { name: "In Stock", value: 4, color: "#0a0a0a" },
-  { name: "Low Stock", value: 4, color: "#a3a3a3" },
-  { name: "Out of Stock", value: 1, color: "#b91c1c" },
+  { name: "In Stock", value: 4, color: "var(--color-foreground)" },
+  { name: "Low Stock", value: 4, color: "var(--color-neutral-400)" },
+  { name: "Out of Stock", value: 1, color: "var(--color-destructive)" },
 ];
 
 export const categoryChart = [

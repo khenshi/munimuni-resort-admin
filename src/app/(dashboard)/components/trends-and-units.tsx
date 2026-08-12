@@ -20,18 +20,11 @@ export function TrendsAndUnits({
   setTrendFilter,
 }: TrendsAndUnitsProps) {
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-        gap: 16,
-        marginBottom: 16,
-      }}
-    >
+    <div className="grid [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:16px] [margin-bottom:16px]">
       <Card
         title="Booking trends"
         action={
-          <div style={{ display: "flex", gap: 4 }}>
+          <div className="flex [gap:4px]">
             {["Daily", "Weekly", "Monthly"].map((f) => (
               <button
                 key={f}
@@ -41,9 +34,15 @@ export function TrendsAndUnits({
                   fontSize: 11.5,
                   padding: "4px 10px",
                   borderRadius: 7,
-                  border: "1px solid #e5e5e5",
-                  background: trendFilter === f ? "#0a0a0a" : "transparent",
-                  color: trendFilter === f ? "#FFF" : "#737373",
+                  border: "1px solid var(--color-border)",
+                  background:
+                    trendFilter === f
+                      ? "var(--color-foreground)"
+                      : "transparent",
+                  color:
+                    trendFilter === f
+                      ? "var(--color-surface)"
+                      : "var(--color-muted-foreground)",
                   cursor: "pointer",
                   fontFamily: "Figtree, system-ui, sans-serif",
                   fontWeight: 600,
@@ -62,18 +61,29 @@ export function TrendsAndUnits({
           >
             <defs>
               <linearGradient id="bkGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#1470af" stopOpacity={0.18} />
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-primary)"
+                  stopOpacity={0.18}
+                />
 
-                <stop offset="95%" stopColor="#1470af" stopOpacity={0} />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-primary)"
+                  stopOpacity={0}
+                />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke="var(--color-border-soft)"
+            />
 
             <XAxis
               dataKey="day"
               tick={{
                 fontSize: 11,
-                fill: "#737373",
+                fill: "var(--color-muted-foreground)",
                 fontFamily: "Figtree, sans-serif",
               }}
               axisLine={false}
@@ -83,7 +93,7 @@ export function TrendsAndUnits({
             <YAxis
               tick={{
                 fontSize: 11,
-                fill: "#737373",
+                fill: "var(--color-muted-foreground)",
                 fontFamily: "Figtree, sans-serif",
               }}
               axisLine={false}
@@ -94,7 +104,7 @@ export function TrendsAndUnits({
               contentStyle={{
                 fontFamily: "Figtree, sans-serif",
                 fontSize: 12,
-                border: "1px solid #e5e5e5",
+                border: "1px solid var(--color-border)",
                 borderRadius: 9,
                 boxShadow: "0 4px 16px rgba(0,0,0,0.08)",
               }}
@@ -103,7 +113,7 @@ export function TrendsAndUnits({
             <Area
               type="monotone"
               dataKey="bookings"
-              stroke="#1470af"
+              stroke="var(--color-primary)"
               strokeWidth={2}
               fill="url(#bkGrad)"
             />

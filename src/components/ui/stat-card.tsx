@@ -1,92 +1,64 @@
 "use client";
 
-import { FC } from "react";
-
-export const StatCard: FC<{
+interface StatCardProps {
   label: string;
   value: string | number;
   sub?: string;
   accent?: boolean;
   onClick?: () => void;
-}> = ({ label, value, sub, accent, onClick }) => (
-  <div
-    onClick={onClick}
-    role={onClick ? "button" : undefined}
-    tabIndex={onClick ? 0 : undefined}
-    onKeyDown={
-      onClick
-        ? (e) => {
-            if (e.key === "Enter" || e.key === " ") onClick();
-          }
-        : undefined
-    }
-    style={{
-      background: accent ? "#0a0a0a" : "#ffffff",
-      border: `1px solid ${accent ? "#0a0a0a" : "#e5e5e5"}`,
-      borderRadius: 12,
-      padding: "18px 20px",
-      cursor: onClick ? "pointer" : "default",
-      transition: "box-shadow 0.15s, transform 0.15s, border-color 0.15s",
-      boxShadow: accent
-        ? "0 4px 16px rgba(0,0,0,0.08)"
-        : "0 1px 2px rgba(0,0,0,0.04)",
-      minHeight: 96,
-      display: "flex",
-      flexDirection: "column",
-      justifyContent: "center",
-    }}
-    onMouseEnter={(e) => {
-      if (onClick) {
-        e.currentTarget.style.boxShadow = "0 4px 16px rgba(0,0,0,0.08)";
-        e.currentTarget.style.transform = "translateY(-1px)";
+}
+
+export function StatCard({
+  label,
+  value,
+  sub,
+  accent = false,
+  onClick,
+}: StatCardProps) {
+  const interactiveClasses = onClick
+    ? "cursor-pointer hover:-translate-y-px hover:shadow-[0_4px_16px_rgba(0,0,0,0.08)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+    : "cursor-default";
+  const toneClasses = accent
+    ? "border-foreground bg-foreground shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+    : "border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
+
+  return (
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") onClick();
+            }
+          : undefined
       }
-    }}
-    onMouseLeave={(e) => {
-      if (onClick) {
-        e.currentTarget.style.boxShadow = accent
-          ? "0 4px 16px rgba(0,0,0,0.08)"
-          : "0 1px 2px rgba(0,0,0,0.04)";
-        e.currentTarget.style.transform = "none";
-      }
-    }}
-  >
-    <p
-      style={{
-        color: accent ? "rgba(255,255,255,0.65)" : "#737373",
-        fontSize: 12,
-        fontWeight: 600,
-        margin: 0,
-        letterSpacing: "0.01em",
-      }}
-      className="text-[17px]"
+      className={`flex min-h-24 flex-col justify-center rounded-xl border px-5 py-[18px] transition-[box-shadow,transform,border-color] duration-150 ${toneClasses} ${interactiveClasses}`}
     >
-      {label}
-    </p>
-    <p
-      style={{
-        color: accent ? "#FFFFFF" : "#0a0a0a",
-        fontSize: 26,
-        fontWeight: 700,
-        margin: "6px 0 2px",
-        lineHeight: 1.1,
-        letterSpacing: "-0.03em",
-        fontVariantNumeric: "tabular-nums",
-      }}
-      className="text-[rgb(255,_255,_255)]"
-    >
-      {value}
-    </p>
-    {sub && (
       <p
-        style={{
-          color: accent ? "rgba(255,255,255,0.5)" : "#737373",
-          fontSize: 12,
-          margin: 0,
-          fontWeight: 500,
-        }}
+        className={`m-0 text-xs font-semibold tracking-[0.01em] ${
+          accent ? "text-white/65" : "text-muted-foreground"
+        }`}
       >
-        {sub}
+        {label}
       </p>
-    )}
-  </div>
-);
+      <p
+        className={`mt-1.5 mb-0.5 text-[26px] leading-[1.1] font-bold tracking-[-0.03em] tabular-nums ${
+          accent ? "text-white" : "text-foreground"
+        }`}
+      >
+        {value}
+      </p>
+      {sub && (
+        <p
+          className={`m-0 text-xs font-medium ${
+            accent ? "text-white/50" : "text-muted-foreground"
+          }`}
+        >
+          {sub}
+        </p>
+      )}
+    </div>
+  );
+}

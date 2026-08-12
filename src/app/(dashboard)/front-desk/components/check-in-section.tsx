@@ -17,28 +17,20 @@ interface CheckInSectionProps {
 export function CheckInSection({ setShowCheckinModal }: CheckInSectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 20,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:20px]">
         <Btn onClick={() => setShowCheckinModal(true)}>+ New Check-in Form</Btn>
       </div>
       <Card title="Check-in Forms">
         <Table
           headers={["Form ID", "Name", "Fields", "Last Modified", "Actions"]}
           rows={checkInForms.map((f) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {f.id}
-            </span>,
+            <span className="font-mono [font-size:12px]">{f.id}</span>,
             f.name,
             f.fields.toString(),
             f.lastModified,
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               <ActionBtn label="View Forms" />
-              <ActionBtn label="Edit" color="#737373" />
+              <ActionBtn label="Edit" tone="muted" />
             </div>,
           ])}
         />

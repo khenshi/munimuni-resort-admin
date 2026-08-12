@@ -20,17 +20,10 @@ export function GuestDirectorySection({
 }: GuestDirectorySectionProps) {
   return (
     <>
-      <div
-        style={{
-          display: "flex",
-          gap: 10,
-          marginBottom: 20,
-          flexWrap: "wrap",
-        }}
-      >
+      <div className="flex [gap:10px] [margin-bottom:20px] flex-wrap">
         <Input
           placeholder="Search by name, email, contact..."
-          style={{ maxWidth: 300 }}
+          className="[max-width:300px]"
         />
 
         <Select
@@ -58,30 +51,20 @@ export function GuestDirectorySection({
             "Actions",
           ]}
           rows={guestDirectory.map((g, i) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-              {g.id}
-            </span>,
-            <span style={{ fontWeight: 500 }}>{g.name}</span>,
+            <span className="font-mono [font-size:12px]">{g.id}</span>,
+            <span className="font-medium">{g.name}</span>,
             g.contact,
             g.email,
             g.nationality,
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 12,
-                background: "#efebe4",
-                padding: "2px 8px",
-                borderRadius: 4,
-              }}
-            >
+            <span className="font-mono [font-size:12px] bg-border-soft [padding:2px_8px] [border-radius:4px]">
               {g.bookings}
             </span>,
             <StatusBadge status={g.status} />,
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="flex [gap:8px]">
               <ActionBtn label="Profile" onClick={() => setSelectedGuest(i)} />
 
-              <ActionBtn label="Edit" color="#737373" />
-              <ActionBtn label="History" color="#737373" />
+              <ActionBtn label="Edit" tone="muted" />
+              <ActionBtn label="History" tone="muted" />
             </div>,
           ])}
           onRowClick={setSelectedGuest}

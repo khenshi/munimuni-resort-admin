@@ -12,15 +12,8 @@ export function ReturnDialog({ setShowReturnModal }: ReturnDialogProps) {
       <FormRow label="Rental ID" required>
         <Input placeholder="e.g. RNT-2024-0234" />
       </FormRow>
-      <div
-        style={{
-          background: "var(--bg)",
-          borderRadius: 8,
-          padding: "12px 16px",
-          marginBottom: 16,
-        }}
-      >
-        <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>
+      <div className="[background:var(--color-background)] [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
+        <p className="[margin:0px] [font-size:13px] font-medium">
           Kayak (2-person) · James Reyes · Due: Aug 3, 5PM
         </p>
       </div>
@@ -48,14 +41,7 @@ export function ReturnDialog({ setShowReturnModal }: ReturnDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Optional notes" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowReturnModal(false)}>
           Cancel
         </Btn>

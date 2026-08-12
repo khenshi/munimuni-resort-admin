@@ -24,24 +24,14 @@ export function Table({
   }
 
   return (
-    <div style={{ overflowX: "auto", margin: "-4px -4px 0" }}>
-      <table
-        style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}
-      >
+    <div className="-mx-1 mt-[-4px] overflow-x-auto">
+      <table className="w-full border-collapse text-[13.5px]">
         <thead>
-          <tr style={{ borderBottom: "1px solid var(--border)" }}>
+          <tr className="border-b border-border">
             {headers.map((header) => (
               <th
                 key={header}
-                style={{
-                  textAlign: "left",
-                  padding: "10px 14px",
-                  fontWeight: 600,
-                  fontSize: 11.5,
-                  color: "var(--muted)",
-                  whiteSpace: "nowrap",
-                  letterSpacing: "0.01em",
-                }}
+                className="whitespace-nowrap px-3.5 py-2.5 text-left text-[11.5px] font-semibold tracking-[0.01em] text-muted-foreground"
               >
                 {header}
               </th>
@@ -56,32 +46,20 @@ export function Table({
               onKeyDown={(event) => activateRow(event, index)}
               tabIndex={onRowClick ? 0 : undefined}
               aria-label={onRowClick ? `Open row ${index + 1}` : undefined}
-              style={{
-                borderBottom:
-                  index < rows.length - 1
-                    ? "1px solid var(--border-soft)"
-                    : "none",
-                background: "transparent",
-                cursor: onRowClick ? "pointer" : "default",
-                transition: "background 0.1s",
-              }}
-              onMouseEnter={(event) => {
-                if (onRowClick)
-                  event.currentTarget.style.background = "var(--bg)";
-              }}
-              onMouseLeave={(event) => {
-                event.currentTarget.style.background = "transparent";
-              }}
+              className={`border-b border-border-soft bg-transparent transition-colors duration-100 last:border-b-0 ${
+                onRowClick
+                  ? "cursor-pointer hover:bg-background focus-visible:bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+                  : "cursor-default"
+              }`}
             >
               {row.map((cell, cellIndex) => (
                 <td
                   key={cellIndex}
-                  style={{
-                    padding: "12px 14px",
-                    color: cellIndex === 0 ? "var(--ink)" : "var(--ink-soft)",
-                    verticalAlign: "middle",
-                    fontWeight: cellIndex === 0 ? 500 : 400,
-                  }}
+                  className={`px-3.5 py-3 align-middle ${
+                    cellIndex === 0
+                      ? "font-medium text-foreground"
+                      : "font-normal text-foreground-soft"
+                  }`}
                 >
                   {cell}
                 </td>
@@ -91,14 +69,7 @@ export function Table({
         </tbody>
       </table>
       {rows.length === 0 && (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "48px 24px",
-            color: "var(--muted)",
-            fontSize: 14,
-          }}
-        >
+        <div className="px-6 py-12 text-center text-sm text-muted-foreground">
           {emptyMessage}
         </div>
       )}

@@ -18,8 +18,8 @@ interface InventorySectionProps {
 export function InventorySection({ setShowAddModal }: InventorySectionProps) {
   return (
     <>
-      <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
-        <Input placeholder="Search items..." style={{ maxWidth: 300 }} />
+      <div className="flex [gap:12px] [margin-bottom:20px]">
+        <Input placeholder="Search items..." className="[max-width:300px]" />
 
         <Select
           options={[
@@ -57,10 +57,8 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
             "Actions",
           ]}
           rows={inventoryList.map((i) => [
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11 }}>
-              {i.id}
-            </span>,
-            <span style={{ fontWeight: 500 }}>{i.name}</span>,
+            <span className="font-mono [font-size:11px]">{i.id}</span>,
+            <span className="font-medium">{i.name}</span>,
             i.category,
             i.unit,
             <span
@@ -69,10 +67,10 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
                 fontWeight: 600,
                 color:
                   i.status === "Out of Stock"
-                    ? "#b91c1c"
+                    ? "var(--color-destructive)"
                     : i.status === "Low Stock"
-                      ? "#525252"
-                      : "#171717",
+                      ? "var(--color-foreground-muted)"
+                      : "var(--color-status-neutral)",
               }}
             >
               {i.qty}
@@ -82,9 +80,9 @@ export function InventorySection({ setShowAddModal }: InventorySectionProps) {
             i.unitCost,
             i.totalValue,
             <StatusBadge status={i.status} />,
-            <div style={{ display: "flex", gap: 6 }}>
+            <div className="flex [gap:6px]">
               <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" color="#b91c1c" />
+              <ActionBtn label="Delete" tone="destructive" />
             </div>,
           ])}
         />

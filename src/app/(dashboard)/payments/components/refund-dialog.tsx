@@ -21,14 +21,7 @@ export function RefundDialog({ setShowRefundModal }: RefundDialogProps) {
       <FormRow label="Reason" required>
         <Input placeholder="Reason for refund" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowRefundModal(false)}>
           Cancel
         </Btn>

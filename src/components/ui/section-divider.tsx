@@ -1,27 +1,14 @@
-"use client";
+interface SectionDividerProps {
+  label: string;
+}
 
-import { FC } from "react";
-
-export const SectionDivider: FC<{ label: string }> = ({ label }) => (
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: 12,
-      margin: "28px 0 18px",
-    }}
-  >
-    <span
-      style={{
-        fontSize: 12,
-        fontWeight: 600,
-        color: "#737373",
-        whiteSpace: "nowrap",
-        letterSpacing: "0.01em",
-      }}
-    >
-      {label}
-    </span>
-    <div style={{ flex: 1, height: 1, background: "#e5e5e5" }} />
-  </div>
-);
+export function SectionDivider({ label }: SectionDividerProps) {
+  return (
+    <div className="my-[18px] mt-7 flex items-center gap-3">
+      <span className="whitespace-nowrap text-xs font-semibold tracking-[0.01em] text-muted-foreground">
+        {label}
+      </span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  );
+}

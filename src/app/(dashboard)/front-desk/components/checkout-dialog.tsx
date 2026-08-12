@@ -15,22 +15,8 @@ export function CheckoutDialog({ setShowCheckoutModal }: CheckoutDialogProps) {
       <FormRow label="Booking ID or Guest Name" required>
         <Input placeholder="Search booking..." />
       </FormRow>
-      <div
-        style={{
-          background: "#fef6e4",
-          borderRadius: 8,
-          padding: "12px 16px",
-          marginBottom: 16,
-        }}
-      >
-        <p
-          style={{
-            margin: 0,
-            fontSize: 13,
-            color: "#525252",
-            fontWeight: 500,
-          }}
-        >
+      <div className="bg-warning-soft [border-radius:8px] [padding:12px_16px] [margin-bottom:16px]">
+        <p className="[margin:0px] [font-size:13px] text-foreground-muted font-medium">
           BK-2024-0875 — The Cruz Family · Cottage A-2 · Checking out today
         </p>
       </div>
@@ -49,14 +35,7 @@ export function CheckoutDialog({ setShowCheckoutModal }: CheckoutDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Any notes for housekeeping..." />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowCheckoutModal(false)}>
           Cancel
         </Btn>

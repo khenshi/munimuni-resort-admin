@@ -8,7 +8,7 @@ type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
 
 export function Input({
   onChange,
-  style,
+  className = "",
   type = "text",
   ...props
 }: InputProps) {
@@ -17,29 +17,7 @@ export function Input({
       {...props}
       type={type}
       onChange={(event) => onChange?.(event.target.value)}
-      style={{
-        width: "100%",
-        padding: "9px 12px",
-        border: "1px solid var(--border)",
-        borderRadius: 9,
-        fontSize: 13.5,
-        fontFamily: "var(--font-body)",
-        color: "var(--ink)",
-        background: "var(--surface)",
-        outline: "none",
-        transition: "border-color 0.15s, box-shadow 0.15s",
-        ...style,
-      }}
-      onFocus={(event) => {
-        props.onFocus?.(event);
-        event.currentTarget.style.borderColor = "var(--accent)";
-        event.currentTarget.style.boxShadow = "var(--focus-ring)";
-      }}
-      onBlur={(event) => {
-        props.onBlur?.(event);
-        event.currentTarget.style.borderColor = "var(--border)";
-        event.currentTarget.style.boxShadow = "none";
-      }}
+      className={`w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 font-body text-[13.5px] text-foreground outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus:border-primary focus:ring-3 focus:ring-primary/30 ${className}`}
     />
   );
 }

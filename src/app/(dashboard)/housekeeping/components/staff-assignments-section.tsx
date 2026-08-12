@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Btn,
   Table,
@@ -24,7 +22,7 @@ export function StaffAssignmentsSection() {
             "Actions",
           ]}
           rows={staffList.map((s) => [
-            <span style={{ fontWeight: 500 }}>{s.name}</span>,
+            <span className="font-medium">{s.name}</span>,
             s.assigned.toString(),
             s.completed.toString(),
             <StatusBadge status={s.status} />,
@@ -36,14 +34,7 @@ export function StaffAssignmentsSection() {
       </Card>
       <SectionDivider label="Assign Staff" />
       <Card>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr 1fr auto",
-            gap: 12,
-            alignItems: "end",
-          }}
-        >
+        <div className="grid [grid-template-columns:1fr_1fr_1fr_1fr_auto] [gap:12px] [align-items:end]">
           <FormRow label="Select Staff">
             <Select
               options={staffList.map((s) => s.name)}

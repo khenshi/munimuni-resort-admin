@@ -27,7 +27,7 @@ export function LowStockAlert({ go }: LowStockAlertProps) {
         rows={lowStockItems.map((r) => [
           r[0],
           r[1],
-          <DataText key={r[1]} style={{ color: "#b91c1c", fontWeight: 600 }}>
+          <DataText key={r[1]} className="font-semibold text-destructive">
             {r[2]}
           </DataText>,
           r[3],

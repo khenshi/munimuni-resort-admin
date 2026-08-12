@@ -37,7 +37,7 @@ export function TaskDialog({ setShowTaskModal }: TaskDialogProps) {
       <FormRow label="Priority" required>
         <Select options={["Low", "Medium", "High", "Urgent"]} />
       </FormRow>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div className="grid [grid-template-columns:1fr_1fr] [gap:12px]">
         <FormRow label="Due Date">
           <Input type="date" />
         </FormRow>
@@ -48,14 +48,7 @@ export function TaskDialog({ setShowTaskModal }: TaskDialogProps) {
       <FormRow label="Notes">
         <Input placeholder="Optional notes or checklist" />
       </FormRow>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 10,
-          marginTop: 8,
-        }}
-      >
+      <div className="flex justify-end [gap:10px] [margin-top:8px]">
         <Btn variant="secondary" onClick={() => setShowTaskModal(false)}>
           Cancel
         </Btn>

@@ -12,13 +12,7 @@ export function PromotionsSection() {
         onChange={() => {}}
       />
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          marginBottom: 16,
-        }}
-      >
+      <div className="flex justify-end [margin-bottom:16px]">
         <Btn>+ Create Coupon</Btn>
       </div>
       <Card title="Active Promotions">
@@ -33,15 +27,7 @@ export function PromotionsSection() {
             "Actions",
           ]}
           rows={promotions.map((p) => [
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 12,
-                background: "#efebe4",
-                padding: "2px 8px",
-                borderRadius: 4,
-              }}
-            >
+            <span className="font-mono [font-size:12px] bg-border-soft [padding:2px_8px] [border-radius:4px]">
               {p.code}
             </span>,
             p.type,
@@ -49,9 +35,9 @@ export function PromotionsSection() {
             p.expires,
             p.limit,
             p.used,
-            <div style={{ display: "flex", gap: 10 }}>
+            <div className="flex [gap:10px]">
               <ActionBtn label="Edit" />
-              <ActionBtn label="Delete" color="#b91c1c" />
+              <ActionBtn label="Delete" tone="destructive" />
             </div>,
           ])}
         />

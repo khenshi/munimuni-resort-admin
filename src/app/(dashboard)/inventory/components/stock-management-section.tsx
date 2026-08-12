@@ -14,7 +14,7 @@ export function StockManagementSection({
 }: StockManagementSectionProps) {
   return (
     <>
-      <div style={{ display: "flex", gap: 12, marginBottom: 24 }}>
+      <div className="flex [gap:12px] [margin-bottom:24px]">
         <Btn onClick={() => setShowStockInModal(true)}>+ Stock In</Btn>
         <Btn variant="secondary" onClick={() => setShowStockOutModal(true)}>
           Stock Out
@@ -34,8 +34,14 @@ export function StockManagementSection({
                   fontSize: 11,
                   padding: "2px 8px",
                   borderRadius: 4,
-                  background: a.activity === "Stock In" ? "#f0f0f0" : "#fef2f2",
-                  color: a.activity === "Stock In" ? "#171717" : "#b91c1c",
+                  background:
+                    a.activity === "Stock In"
+                      ? "var(--color-border-soft)"
+                      : "var(--color-destructive-soft)",
+                  color:
+                    a.activity === "Stock In"
+                      ? "var(--color-status-neutral)"
+                      : "var(--color-destructive)",
                 }}
               >
                 {a.activity}
@@ -47,16 +53,7 @@ export function StockManagementSection({
             ]),
             [
               "Toilet Paper",
-              <span
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 11,
-                  padding: "2px 8px",
-                  borderRadius: 4,
-                  background: "#e8f2f9",
-                  color: "#1470af",
-                }}
-              >
+              <span className="font-mono [font-size:11px] [padding:2px_8px] [border-radius:4px] bg-primary-soft text-primary">
                 Adjustment
               </span>,
               "+20",

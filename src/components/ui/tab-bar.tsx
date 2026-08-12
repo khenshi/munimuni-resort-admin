@@ -39,17 +39,7 @@ export function TabBar({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      style={{
-        display: "flex",
-        gap: 2,
-        background: "var(--bg)",
-        borderRadius: 10,
-        padding: 3,
-        marginBottom: 22,
-        width: "fit-content",
-        flexWrap: "wrap",
-        border: "1px solid var(--border)",
-      }}
+      className="mb-[22px] flex w-fit flex-wrap gap-0.5 rounded-[10px] border border-border bg-background p-[3px]"
     >
       {tabs.map((tab, index) => {
         const isActive = active === tab;
@@ -65,20 +55,11 @@ export function TabBar({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            style={{
-              padding: "7px 14px",
-              fontSize: 13,
-              fontWeight: isActive ? 600 : 500,
-              borderRadius: 8,
-              border: "none",
-              background: isActive ? "var(--surface)" : "transparent",
-              color: isActive ? "var(--ink)" : "var(--muted)",
-              cursor: "pointer",
-              boxShadow: isActive ? "var(--shadow-sm)" : "none",
-              fontFamily: "var(--font-body)",
-              transition: "all 0.12s",
-              letterSpacing: "-0.01em",
-            }}
+            className={`cursor-pointer rounded-lg border-0 px-3.5 py-[7px] font-body text-[13px] tracking-[-0.01em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
+              isActive
+                ? "bg-surface font-semibold text-foreground shadow-sm"
+                : "bg-transparent font-medium text-muted-foreground"
+            }`}
           >
             {tab}
           </button>

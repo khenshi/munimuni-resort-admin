@@ -1,50 +1,30 @@
-"use client";
+import type { ReactNode } from "react";
 
-import { type ReactNode, type FC, type CSSProperties } from "react";
-
-export const Card: FC<{
+interface CardProps {
   children: ReactNode;
   title?: string;
   action?: ReactNode;
-  style?: CSSProperties;
-}> = ({ children, title, action, style }) => (
-  <div
-    style={{
-      background: "#ffffff",
-      border: "1px solid #e5e5e5",
-      borderRadius: 12,
-      overflow: "hidden",
-      boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-      ...style,
-    }}
-  >
-    {(title || action) && (
-      <div
-        style={{
-          padding: "14px 18px",
-          borderBottom: "1px solid #f0f0f0",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12,
-        }}
-      >
-        {title && (
-          <h3
-            style={{
-              margin: 0,
-              fontSize: 14,
-              fontWeight: 600,
-              color: "#0a0a0a",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            {title}
-          </h3>
-        )}
-        {action}
-      </div>
-    )}
-    <div style={{ padding: title || action ? 16 : 18 }}>{children}</div>
-  </div>
-);
+  className?: string;
+}
+
+export function Card({ children, title, action, className = "" }: CardProps) {
+  const hasHeader = Boolean(title || action);
+
+  return (
+    <section
+      className={`overflow-hidden rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${className}`}
+    >
+      {hasHeader && (
+        <header className="flex items-center justify-between gap-3 border-b border-border-soft px-[18px] py-3.5">
+          {title && (
+            <h3 className="m-0 text-sm font-semibold tracking-[-0.01em] text-foreground">
+              {title}
+            </h3>
+          )}
+          {action}
+        </header>
+      )}
+      <div className={hasHeader ? "p-4" : "p-[18px]"}>{children}</div>
+    </section>
+  );
+}

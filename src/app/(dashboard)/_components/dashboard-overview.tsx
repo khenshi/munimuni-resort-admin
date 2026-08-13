@@ -1,63 +1,42 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { Card, EmptyState, PageHeader } from "@/components/ui";
+import { Button, Card, PageHeader } from "@/components/ui";
 import { navigation } from "@/config/navigation";
-import {
-  PlannedActions,
-  type PlannedAction,
-} from "./components/planned-actions";
 
 const moduleItems = navigation
   .flatMap((group) => group.items)
   .filter(({ key }) => key !== "dashboard");
 
-const actions: PlannedAction[] = [
-  {
-    label: "Walk-in",
-    submitLabel: "Register walk-in",
-    fields: [
-      { label: "Guest name", placeholder: "Enter full name" },
-      {
-        label: "Contact number",
-        type: "tel",
-        placeholder: "Enter contact number",
-      },
-      { label: "Visit type", options: ["Day tour", "Overnight"] },
-    ],
-  },
-  {
-    label: "Check out",
-    submitLabel: "Complete check-out",
-    fields: [
-      { label: "Booking reference", placeholder: "Enter booking reference" },
-      { label: "Departure time", type: "time" },
-      {
-        label: "Balance settlement",
-        options: ["Cash", "GCash", "Bank transfer"],
-      },
-    ],
-  },
-  {
-    label: "Check in",
-    submitLabel: "Complete check-in",
-    fields: [
-      { label: "Booking reference", placeholder: "Enter booking reference" },
-      { label: "Arrival time", type: "time" },
-      { label: "Waiver status", options: ["Pending", "Signed"] },
-    ],
-  },
-];
-
 export function DashboardOverview() {
+  const router = useRouter();
+  const openFrontDeskAction = (action: "walk-in" | "check-out" | "check-in") =>
+    router.push(`/front-desk?action=${action}`);
+
   return (
     <div>
       <PageHeader title="Operations overview">
-        <PlannedActions actions={actions} />
+        <Button
+          variant="secondary"
+          onClick={() => openFrontDeskAction("walk-in")}
+        >
+          Walk-in
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => openFrontDeskAction("check-out")}
+        >
+          Check out
+        </Button>
+        <Button onClick={() => openFrontDeskAction("check-in")}>
+          Check in
+        </Button>
       </PageHeader>
-
       <div className="grid gap-5">
-        <Card title="Planned modules">
-          <nav aria-label="Planned dashboard modules" className="-m-2">
+        <Card title="Modules">
+          <nav aria-label="Dashboard modules" className="-m-2">
             {moduleItems.map(({ href, icon: Icon, key, label }) => (
               <Link
                 key={key}

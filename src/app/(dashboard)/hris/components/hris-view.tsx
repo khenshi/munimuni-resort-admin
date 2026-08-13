@@ -20,7 +20,6 @@ export function HrisView() {
     <div>
       <PageHeader
         title="Staff roster"
-        subtitle="Attendance, leave, and payroll snapshot"
       >
         <Button
           variant="secondary"

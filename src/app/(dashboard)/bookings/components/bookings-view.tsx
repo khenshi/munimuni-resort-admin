@@ -24,7 +24,6 @@ export function BookingsView() {
     <div>
       <PageHeader
         title="Reservations"
-        subtitle="Overnight stays, day tours, and packages"
       >
         <Button variant="secondary" onClick={() => setShowAddDialog(true)}>
           + Add Booking

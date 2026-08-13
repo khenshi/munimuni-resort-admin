@@ -21,7 +21,6 @@ export function PaymentsView() {
     <div>
       <PageHeader
         title="Revenue & collections"
-        subtitle="Payments, outstanding balances, and trends"
       >
         <Button variant="secondary" onClick={() => setShowRefundDialog(true)}>
           Issue Refund

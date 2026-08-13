@@ -21,7 +21,6 @@ export function InventoryView() {
     <div>
       <PageHeader
         title="Stock levels"
-        subtitle="Supplies, F&B, and restock alerts"
       >
         <Button variant="secondary" onClick={() => setShowStockOutDialog(true)}>
           Stock Out

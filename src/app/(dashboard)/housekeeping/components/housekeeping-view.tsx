@@ -20,7 +20,6 @@ export function HousekeepingView() {
     <div>
       <PageHeader
         title="Rooms & tasks"
-        subtitle="Cleaning status and maintenance"
       >
         <Button
           variant="secondary"

@@ -22,7 +22,6 @@ export function GuestsView() {
     <div>
       <PageHeader
         title="Guest directory"
-        subtitle="Profiles, feedback, and stay history"
       >
         <Button variant="secondary" onClick={() => setShowWalkinDialog(true)}>
           Register Walk-in

@@ -17,7 +17,6 @@ export function FrontDeskView() {
     <div>
       <PageHeader
         title="Arrivals & departures"
-        subtitle="Guest movements for today"
       >
         <Button variant="secondary" onClick={() => setShowCheckinDialog(true)}>
           New Check-in

@@ -21,7 +21,6 @@ export function EquipmentView() {
     <div>
       <PageHeader
         title="Rentals & fleet"
-        subtitle="Kayaks, gear, and other guest equipment"
       >
         <Button variant="secondary" onClick={() => setShowAddEquipDialog(true)}>
           + Add Equipment

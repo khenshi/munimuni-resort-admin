@@ -21,7 +21,6 @@ export function DashboardOverview() {
     <div>
       <PageHeader
         title="Operations overview"
-        subtitle="Live snapshot of arrivals, units, and stock for Muni-Muni Beach Resort"
       >
         <Button variant="secondary" onClick={() => go("front-desk")}>
           Walk-in

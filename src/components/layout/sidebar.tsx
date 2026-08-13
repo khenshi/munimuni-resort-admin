@@ -82,6 +82,13 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
                         : "justify-start gap-[11px] px-3 py-[9px]"
                     } ${active ? "bg-primary-soft" : "bg-transparent hover:bg-background"}`}
                   >
+                    <Icon
+                      aria-hidden="true"
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        active ? "text-primary" : "text-muted-foreground"
+                      }`}
+                      strokeWidth={1.7}
+                    />
                     {!collapsed && (
                       <span
                         className={`whitespace-nowrap text-[13.5px] tracking-[-0.01em] ${
@@ -93,13 +100,7 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
                         {item.label}
                       </span>
                     )}
-                    <Icon
-                      aria-hidden="true"
-                      className={`h-[18px] w-[18px] shrink-0 ${
-                        active ? "text-primary" : "text-muted-foreground"
-                      }`}
-                      strokeWidth={1.7}
-                    />
+
                   </Link>
                 );
               })}

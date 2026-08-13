@@ -28,3 +28,6 @@ logs/
 *.pem
 .vercel
 .tmp-*
+
+docs/
+.impeccable

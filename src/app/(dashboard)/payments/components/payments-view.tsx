@@ -1,74 +1,64 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { PaymentsSection } from "./payments-section";
-import { RefundsSection } from "./refunds-section";
-import { FinancialReportsSection } from "./financial-reports-section";
-import { AnalyticsSection } from "./analytics-section";
-import { ExportSection } from "./export-section";
-import { PayDialog } from "./pay-dialog";
-import { RefundDialog } from "./refund-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { PaymentDialog, type PaymentAction } from "./payment-dialog";
+
+const sections = [
+  [
+    "Payments",
+    "Cash, GCash, and bank-transfer records will appear here after ledger integration.",
+  ],
+  [
+    "Verification & Reconciliation",
+    "Verification and reconciliation queues will appear here after accounting integration.",
+  ],
+  [
+    "Revenue & Occupancy",
+    "Revenue and occupancy reports will appear here when reporting data is available.",
+  ],
+  [
+    "Refunds",
+    "Refund records and protected actions will appear here after ledger integration.",
+  ],
+  [
+    "Exports",
+    "Financial exports will appear here after report generation is implemented.",
+  ],
+] as const;
 
 export function PaymentsView() {
-  const [tab, setTab] = useState("Summary");
-  const [subTab, setSubTab] = useState("Monthly");
-  const [showPayDialog, setShowPayDialog] = useState(false);
-  const [showRefundDialog, setShowRefundDialog] = useState(false);
-
+  const [active, setActive] = useState<string>(sections[0][0]);
+  const [action, setAction] = useState<PaymentAction | null>(null);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader
-        title="Revenue & collections"
-      >
-        <Button variant="secondary" onClick={() => setShowRefundDialog(true)}>
-          Issue Refund
+      <PageHeader title="Revenue & collections">
+        <Button variant="secondary" onClick={() => setAction("refund")}>
+          Issue refund
         </Button>
-        <Button variant="secondary">Generate Report</Button>
-        <Button variant="secondary">Export Reports</Button>
-        <Button onClick={() => setShowPayDialog(true)}>Record Payment</Button>
+        <Button variant="secondary" onClick={() => setAction("report")}>
+          Generate report
+        </Button>
+        <Button variant="secondary" onClick={() => setAction("export")}>
+          Export reports
+        </Button>
+        <Button onClick={() => setAction("payment")}>Record payment</Button>
       </PageHeader>
-
       <Tabs
-        tabs={[
-          "Summary",
-          "Payments",
-          "Refunds",
-          "Financial Reports",
-          "Analytics",
-          "Export",
-        ]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="Payment sections"
       />
-
-      {tab === "Summary" && (
-        <SummarySection
-          subTab={subTab}
-          setSubTab={setSubTab}
-          setShowPayDialog={setShowPayDialog}
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
         />
-      )}
-
-      {tab === "Payments" && (
-        <PaymentsSection setShowPayDialog={setShowPayDialog} />
-      )}
-
-      {tab === "Refunds" && (
-        <RefundsSection setShowRefundDialog={setShowRefundDialog} />
-      )}
-
-      {tab === "Financial Reports" && <FinancialReportsSection />}
-
-      {tab === "Analytics" && <AnalyticsSection />}
-
-      {tab === "Export" && <ExportSection />}
-
-      {showPayDialog && <PayDialog setShowPayDialog={setShowPayDialog} />}
-
-      {showRefundDialog && (
-        <RefundDialog setShowRefundDialog={setShowRefundDialog} />
+      </Card>
+      {action && (
+        <PaymentDialog action={action} onClose={() => setAction(null)} />
       )}
     </div>
   );

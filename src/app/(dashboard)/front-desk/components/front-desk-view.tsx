@@ -1,55 +1,64 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { CheckInSection } from "./check-in-section";
-import { CheckOutSection } from "./check-out-section";
-import { CheckinDialog } from "./checkin-dialog";
-import { CheckoutDialog } from "./checkout-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { FrontDeskDialog, type FrontDeskAction } from "./front-desk-dialog";
 
-export function FrontDeskView() {
-  const [tab, setTab] = useState("Summary");
-  const [showCheckinDialog, setShowCheckinDialog] = useState(false);
-  const [showCheckoutDialog, setShowCheckoutDialog] = useState(false);
+const sections = [
+  [
+    "Arrivals",
+    "Expected arrivals and check-in readiness will appear here after reservation integration.",
+  ],
+  [
+    "Departures",
+    "Scheduled departures, balances, and check-out readiness will appear here after integration.",
+  ],
+  [
+    "Walk-in Registration",
+    "Walk-in registration will appear here when guest records can be persisted.",
+  ],
+  [
+    "Registration & Waivers",
+    "Digital registration details and waivers will appear here after document integration.",
+  ],
+] as const;
+
+export function FrontDeskView({
+  initialAction = null,
+}: {
+  initialAction?: FrontDeskAction | null;
+}) {
+  const [active, setActive] = useState<string>(
+    initialAction === "walk-in" ? "Walk-in Registration" : sections[0][0],
+  );
+  const [action, setAction] = useState<FrontDeskAction | null>(initialAction);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
 
   return (
     <div>
-      <PageHeader
-        title="Arrivals & departures"
-      >
-        <Button variant="secondary" onClick={() => setShowCheckinDialog(true)}>
-          New Check-in
+      <PageHeader title="Arrivals & departures">
+        <Button variant="secondary" onClick={() => setAction("walk-in")}>
+          Register walk-in
         </Button>
-        <Button onClick={() => setShowCheckoutDialog(true)}>
-          New Check-out
+        <Button variant="secondary" onClick={() => setAction("check-out")}>
+          New check-out
         </Button>
+        <Button onClick={() => setAction("check-in")}>New check-in</Button>
       </PageHeader>
-
       <Tabs
-        tabs={["Summary", "Check In", "Check Out"]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="Front desk sections"
       />
-
-      {tab === "Summary" && <SummarySection />}
-
-      {tab === "Check In" && (
-        <CheckInSection setShowCheckinDialog={setShowCheckinDialog} />
-      )}
-
-      {tab === "Check Out" && (
-        <CheckOutSection setShowCheckoutDialog={setShowCheckoutDialog} />
-      )}
-
-      {/* Check-in Dialog */}
-      {showCheckinDialog && (
-        <CheckinDialog setShowCheckinDialog={setShowCheckinDialog} />
-      )}
-
-      {/* Check-out Dialog */}
-      {showCheckoutDialog && (
-        <CheckoutDialog setShowCheckoutDialog={setShowCheckoutDialog} />
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
+        />
+      </Card>
+      {action && (
+        <FrontDeskDialog action={action} onClose={() => setAction(null)} />
       )}
     </div>
   );

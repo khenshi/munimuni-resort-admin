@@ -100,7 +100,6 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
                         {item.label}
                       </span>
                     )}
-
                   </Link>
                 );
               })}

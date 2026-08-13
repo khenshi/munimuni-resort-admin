@@ -1,66 +1,57 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { RentalsSection } from "./rentals-section";
-import { EquipmentSection } from "./equipment-section";
-import { MaintenanceSection } from "./maintenance-section";
-import { ReportsSection } from "./reports-section";
-import { RentalDialog } from "./rental-dialog";
-import { ReturnDialog } from "./return-dialog";
-import { AddEquipDialog } from "./add-equip-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { EquipmentDialog, type EquipmentAction } from "./equipment-dialog";
+
+const sections = [
+  [
+    "Equipment Catalog",
+    "Equipment and current availability will appear here after catalog integration.",
+  ],
+  [
+    "Rentals & Returns",
+    "Rental and return logs will appear here after workflow integration.",
+  ],
+  [
+    "Fees & Deposits",
+    "Hourly fees and security deposits will appear here after payment integration.",
+  ],
+  [
+    "Damage & Maintenance",
+    "Damage reports and maintenance states will appear here after maintenance integration.",
+  ],
+] as const;
 
 export function EquipmentView() {
-  const [tab, setTab] = useState("Summary");
-  const [showRentalDialog, setShowRentalDialog] = useState(false);
-  const [showReturnDialog, setShowReturnDialog] = useState(false);
-  const [showAddEquipDialog, setShowAddEquipDialog] = useState(false);
-
+  const [active, setActive] = useState<string>(sections[0][0]);
+  const [action, setAction] = useState<EquipmentAction | null>(null);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader
-        title="Rentals & fleet"
-      >
-        <Button variant="secondary" onClick={() => setShowAddEquipDialog(true)}>
-          + Add Equipment
+      <PageHeader title="Rentals & equipment">
+        <Button variant="secondary" onClick={() => setAction("add")}>
+          Add equipment
         </Button>
-        <Button variant="secondary" onClick={() => setShowReturnDialog(true)}>
-          Return Equipment
+        <Button variant="secondary" onClick={() => setAction("return")}>
+          Return equipment
         </Button>
-        <Button onClick={() => setShowRentalDialog(true)}>+ New Rental</Button>
+        <Button onClick={() => setAction("rental")}>New rental</Button>
       </PageHeader>
-
       <Tabs
-        tabs={["Summary", "Rentals", "Equipment", "Maintenance", "Reports"]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="Equipment sections"
       />
-
-      {tab === "Summary" && <SummarySection />}
-
-      {tab === "Rentals" && (
-        <RentalsSection setShowRentalDialog={setShowRentalDialog} />
-      )}
-
-      {tab === "Equipment" && (
-        <EquipmentSection setShowAddEquipDialog={setShowAddEquipDialog} />
-      )}
-
-      {tab === "Maintenance" && <MaintenanceSection />}
-
-      {tab === "Reports" && <ReportsSection />}
-
-      {showRentalDialog && (
-        <RentalDialog setShowRentalDialog={setShowRentalDialog} />
-      )}
-
-      {showReturnDialog && (
-        <ReturnDialog setShowReturnDialog={setShowReturnDialog} />
-      )}
-
-      {showAddEquipDialog && (
-        <AddEquipDialog setShowAddEquipDialog={setShowAddEquipDialog} />
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
+        />
+      </Card>
+      {action && (
+        <EquipmentDialog action={action} onClose={() => setAction(null)} />
       )}
     </div>
   );

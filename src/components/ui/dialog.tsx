@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { X } from "lucide-react";
 
 interface DialogProps {
   title: string;
@@ -82,7 +83,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
             aria-label="Close"
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-lg leading-none text-muted-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
-            ×
+            <X aria-hidden="true" size={16} />
           </button>
         </header>
         <div className="overflow-y-auto p-[22px]">{children}</div>

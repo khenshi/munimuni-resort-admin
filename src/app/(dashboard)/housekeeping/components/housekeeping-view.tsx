@@ -1,76 +1,63 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { CleaningTasksSection } from "./cleaning-tasks-section";
-import { RoomStatusSection } from "./room-status-section";
-import { StaffAssignmentsSection } from "./staff-assignments-section";
-import { MaintenanceRequestsSection } from "./maintenance-requests-section";
-import { ReportsSection } from "./reports-section";
-import { TaskDialog } from "./task-dialog";
-import { MaintenanceDialog } from "./maintenance-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import {
+  HousekeepingDialog,
+  type HousekeepingAction,
+} from "./housekeeping-dialog";
+
+const sections = [
+  [
+    "Task Queue",
+    "Cleaning tasks and completion state will appear here after housekeeping integration.",
+  ],
+  [
+    "Assignments",
+    "Staff assignments and responsibility tracking will appear here after staff integration.",
+  ],
+  [
+    "Room Readiness",
+    "Room-readiness updates will appear here after accommodation integration.",
+  ],
+  [
+    "Maintenance",
+    "Maintenance reports will appear here after maintenance integration.",
+  ],
+] as const;
 
 export function HousekeepingView() {
-  const [tab, setTab] = useState("Summary");
-  const [showTaskDialog, setShowTaskDialog] = useState(false);
-  const [showMaintenanceDialog, setShowMaintenanceDialog] = useState(false);
-
+  const [active, setActive] = useState<string>(sections[0][0]);
+  const [action, setAction] = useState<HousekeepingAction | null>(null);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader
-        title="Rooms & tasks"
-      >
-        <Button
-          variant="secondary"
-          onClick={() => setShowMaintenanceDialog(true)}
-        >
-          Report Maintenance
+      <PageHeader title="Rooms & tasks">
+        <Button variant="secondary" onClick={() => setAction("maintenance")}>
+          Report maintenance
         </Button>
-        <Button variant="secondary">Assign Staff</Button>
-        <Button variant="secondary">Mark Room Ready</Button>
-        <Button onClick={() => setShowTaskDialog(true)}>
-          + Create Cleaning Task
+        <Button variant="secondary" onClick={() => setAction("assign")}>
+          Assign staff
         </Button>
+        <Button variant="secondary" onClick={() => setAction("ready")}>
+          Mark room ready
+        </Button>
+        <Button onClick={() => setAction("task")}>Create cleaning task</Button>
       </PageHeader>
-
       <Tabs
-        tabs={[
-          "Summary",
-          "Cleaning Tasks",
-          "Room Status",
-          "Staff Assignments",
-          "Maintenance Requests",
-          "Reports",
-        ]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="Housekeeping sections"
       />
-
-      {tab === "Summary" && <SummarySection />}
-
-      {tab === "Cleaning Tasks" && (
-        <CleaningTasksSection setShowTaskDialog={setShowTaskDialog} />
-      )}
-
-      {tab === "Room Status" && <RoomStatusSection />}
-
-      {tab === "Staff Assignments" && <StaffAssignmentsSection />}
-
-      {tab === "Maintenance Requests" && (
-        <MaintenanceRequestsSection
-          setShowMaintenanceDialog={setShowMaintenanceDialog}
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
         />
-      )}
-
-      {tab === "Reports" && <ReportsSection />}
-
-      {showTaskDialog && <TaskDialog setShowTaskDialog={setShowTaskDialog} />}
-
-      {showMaintenanceDialog && (
-        <MaintenanceDialog
-          setShowMaintenanceDialog={setShowMaintenanceDialog}
-        />
+      </Card>
+      {action && (
+        <HousekeepingDialog action={action} onClose={() => setAction(null)} />
       )}
     </div>
   );

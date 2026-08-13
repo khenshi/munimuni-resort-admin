@@ -1,70 +1,63 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { EmployeesSection } from "./employees-section";
-import { AttendanceSection } from "./attendance-section";
-import { WorkScheduleSection } from "./work-schedule-section";
-import { AddDialog } from "./add-dialog";
-import { AttendanceDialog } from "./attendance-dialog";
-import { EmployeeProfileDialog } from "./employee-profile-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { HrisDialog, type HrisAction } from "./hris-dialog";
+
+const sections = [
+  [
+    "Staff Profiles",
+    "Employee profiles and account records will appear here after staff integration.",
+  ],
+  [
+    "Schedules",
+    "Shift schedules will appear here after workforce scheduling integration.",
+  ],
+  [
+    "Attendance",
+    "Clock-in, clock-out, and late-arrival records will appear here after attendance integration.",
+  ],
+  [
+    "Leave",
+    "Leave requests and approval state will appear here after leave integration.",
+  ],
+  [
+    "Payroll",
+    "Bi-weekly payroll and deductions will appear here after payroll integration.",
+  ],
+] as const;
 
 export function HrisView() {
-  const [tab, setTab] = useState("Summary");
-  const [showAddDialog, setShowAddDialog] = useState(false);
-  const [showAttendanceDialog, setShowAttendanceDialog] = useState(false);
-  const [selectedEmployee, setSelectedEmployee] = useState<number | null>(null);
-
+  const [active, setActive] = useState<string>(sections[0][0]);
+  const [action, setAction] = useState<HrisAction | null>(null);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader
-        title="Staff roster"
-      >
-        <Button
-          variant="secondary"
-          onClick={() => setShowAttendanceDialog(true)}
-        >
-          Record Attendance
+      <PageHeader title="Staff & HRIS">
+        <Button variant="secondary" onClick={() => setAction("attendance")}>
+          Record attendance
         </Button>
-        <Button variant="secondary">Approve Leave</Button>
-        <Button variant="secondary">Process Payroll</Button>
-        <Button onClick={() => setShowAddDialog(true)}>+ Add Employee</Button>
+        <Button variant="secondary" onClick={() => setAction("leave")}>
+          Approve leave
+        </Button>
+        <Button variant="secondary" onClick={() => setAction("payroll")}>
+          Process payroll
+        </Button>
+        <Button onClick={() => setAction("employee")}>Add employee</Button>
       </PageHeader>
-
       <Tabs
-        tabs={["Summary", "Employees", "Attendance", "Work Schedule"]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="HRIS sections"
       />
-
-      {tab === "Summary" && <SummarySection />}
-
-      {tab === "Employees" && (
-        <EmployeesSection
-          setShowAddDialog={setShowAddDialog}
-          setSelectedEmployee={setSelectedEmployee}
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
         />
-      )}
-
-      {tab === "Attendance" && (
-        <AttendanceSection setShowAttendanceDialog={setShowAttendanceDialog} />
-      )}
-
-      {tab === "Work Schedule" && <WorkScheduleSection />}
-
-      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
-
-      {showAttendanceDialog && (
-        <AttendanceDialog setShowAttendanceDialog={setShowAttendanceDialog} />
-      )}
-
-      {selectedEmployee !== null && (
-        <EmployeeProfileDialog
-          selectedEmployee={selectedEmployee}
-          setSelectedEmployee={setSelectedEmployee}
-        />
-      )}
+      </Card>
+      {action && <HrisDialog action={action} onClose={() => setAction(null)} />}
     </div>
   );
 }

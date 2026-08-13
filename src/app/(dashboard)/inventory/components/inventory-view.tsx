@@ -1,67 +1,61 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Button, Tabs } from "@/components/ui";
-import { SummarySection } from "./summary-section";
-import { InventorySection } from "./inventory-section";
-import { StockManagementSection } from "./stock-management-section";
-import { AlertsSection } from "./alerts-section";
-import { ReportsSection } from "./reports-section";
-import { AddDialog } from "./add-dialog";
-import { StockInDialog } from "./stock-in-dialog";
-import { StockOutDialog } from "./stock-out-dialog";
+import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import { InventoryDialog, type InventoryAction } from "./inventory-dialog";
+
+const sections = [
+  [
+    "Stock",
+    "Consumables, room assets, and quantities will appear here after inventory integration.",
+  ],
+  [
+    "Movements",
+    "Receipts, withdrawals, transfers, and room asset movements will appear here after ledger integration.",
+  ],
+  [
+    "Expiration",
+    "Expiration dates and related alerts will appear here after batch integration.",
+  ],
+  [
+    "Reconciliation",
+    "Physical stock reconciliation will appear here after workflow integration.",
+  ],
+  [
+    "Alerts",
+    "Low-stock and expiration alerts will appear here when real thresholds are available.",
+  ],
+] as const;
 
 export function InventoryView() {
-  const [tab, setTab] = useState("Summary");
-  const [showAddDialog, setShowAddDialog] = useState(false);
-  const [showStockInDialog, setShowStockInDialog] = useState(false);
-  const [showStockOutDialog, setShowStockOutDialog] = useState(false);
-
+  const [active, setActive] = useState<string>(sections[0][0]);
+  const [action, setAction] = useState<InventoryAction | null>(null);
+  const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader
-        title="Stock levels"
-      >
-        <Button variant="secondary" onClick={() => setShowStockOutDialog(true)}>
-          Stock Out
+      <PageHeader title="Inventory">
+        <Button variant="secondary" onClick={() => setAction("out")}>
+          Stock out
         </Button>
-        <Button variant="secondary" onClick={() => setShowStockInDialog(true)}>
-          Stock In
+        <Button variant="secondary" onClick={() => setAction("in")}>
+          Stock in
         </Button>
-        <Button onClick={() => setShowAddDialog(true)}>+ Add Item</Button>
+        <Button onClick={() => setAction("add")}>Add item</Button>
       </PageHeader>
-
       <Tabs
-        tabs={["Summary", "Inventory", "Stock Management", "Alerts", "Reports"]}
-        active={tab}
-        onChange={setTab}
+        tabs={sections.map(([label]) => label)}
+        active={active}
+        onChange={setActive}
+        ariaLabel="Inventory sections"
       />
-
-      {tab === "Summary" && <SummarySection />}
-
-      {tab === "Inventory" && (
-        <InventorySection setShowAddDialog={setShowAddDialog} />
-      )}
-
-      {tab === "Stock Management" && (
-        <StockManagementSection
-          setShowStockInDialog={setShowStockInDialog}
-          setShowStockOutDialog={setShowStockOutDialog}
+      <Card>
+        <EmptyState
+          title={`${section[0]} is not connected yet`}
+          description={section[1]}
         />
-      )}
-
-      {tab === "Alerts" && <AlertsSection />}
-
-      {tab === "Reports" && <ReportsSection />}
-
-      {showAddDialog && <AddDialog setShowAddDialog={setShowAddDialog} />}
-
-      {showStockInDialog && (
-        <StockInDialog setShowStockInDialog={setShowStockInDialog} />
-      )}
-
-      {showStockOutDialog && (
-        <StockOutDialog setShowStockOutDialog={setShowStockOutDialog} />
+      </Card>
+      {action && (
+        <InventoryDialog action={action} onClose={() => setAction(null)} />
       )}
     </div>
   );

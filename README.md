@@ -12,7 +12,7 @@ The dashboard currently represents these planned areas:
 - Inventory
 - HRIS
 
-See `AGENTS.md` for project rules and `implementation.md` for the integration plan.
+See `AGENTS.md` for project rules.
 
 ## Technology
 
@@ -22,8 +22,6 @@ See `AGENTS.md` for project rules and `implementation.md` for the integration pl
 - Tailwind CSS v4
 - Recharts
 - Lucide React
-
-Tailwind is the primary styling system. Global CSS is limited to semantic design tokens and global browser behavior.
 
 ## Development
 

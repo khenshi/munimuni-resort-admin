@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useAuth } from "@/components/auth/auth-provider";
 import { navigation, type Page } from "@/config/navigation";
+import { canAccess } from "@/lib/auth/permissions";
 
 interface SidebarProps {
   page: Page;
@@ -11,6 +13,18 @@ interface SidebarProps {
 }
 
 export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
+  const { user } = useAuth();
+  const visibleGroups = navigation
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          !item.permission ||
+          canAccess(user, item.permission, item.requiredRole),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
   return (
     <aside
       className={`flex shrink-0 flex-col overflow-hidden border-r border-border bg-surface ${
@@ -52,7 +66,7 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
           collapsed ? "px-2.5 py-3" : "px-3 py-3.5"
         }`}
       >
-        {navigation.map((group) => (
+        {visibleGroups.map((group) => (
           <div
             key={group.label || "root"}
             className={group.label ? "mb-2.5" : "mb-1"}

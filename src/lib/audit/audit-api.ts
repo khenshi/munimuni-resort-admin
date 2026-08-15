@@ -1,0 +1,100 @@
+import { ApiRequestError, apiRequest } from "@/lib/api";
+import {
+  auditActions,
+  type AuditAction,
+  type AuditActor,
+  type AuditLogEntry,
+  type AuditLogList,
+  type AuditLogQuery,
+  type AuditTargetType,
+} from "./types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function invalidResponse(): never {
+  throw new ApiRequestError({
+    status: 502,
+    message: "The server returned an unexpected audit-log response.",
+  });
+}
+
+function isAction(value: unknown): value is AuditAction {
+  return (
+    typeof value === "string" && auditActions.includes(value as AuditAction)
+  );
+}
+
+function isTargetType(value: unknown): value is AuditTargetType {
+  return value === "AUTH_SESSION" || value === "USER";
+}
+
+function parseActor(value: unknown): AuditActor | null {
+  if (value === null) return null;
+  if (!isRecord(value)) invalidResponse();
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.email === "string" &&
+    typeof value.firstName === "string" &&
+    typeof value.lastName === "string";
+  if (!valid) invalidResponse();
+  return value as unknown as AuditActor;
+}
+
+function parseEntry(value: unknown): AuditLogEntry {
+  if (!isRecord(value)) invalidResponse();
+  const valid =
+    typeof value.id === "string" &&
+    isAction(value.action) &&
+    isTargetType(value.targetType) &&
+    (typeof value.targetId === "string" || value.targetId === null) &&
+    (isRecord(value.details) || value.details === null) &&
+    (typeof value.ipAddress === "string" || value.ipAddress === null) &&
+    (typeof value.userAgent === "string" || value.userAgent === null) &&
+    typeof value.createdAt === "string";
+  if (!valid) invalidResponse();
+
+  return {
+    id: value.id as string,
+    actor: parseActor(value.actor),
+    action: value.action as AuditAction,
+    targetType: value.targetType as AuditTargetType,
+    targetId: value.targetId as string | null,
+    details: value.details as Record<string, unknown> | null,
+    ipAddress: value.ipAddress as string | null,
+    userAgent: value.userAgent as string | null,
+    createdAt: value.createdAt as string,
+  };
+}
+
+function parseList(value: unknown): AuditLogList {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.data) ||
+    !isRecord(value.pagination)
+  ) {
+    invalidResponse();
+  }
+  const pagination = value.pagination;
+  const validPagination = ["page", "limit", "total", "totalPages"].every(
+    (key) => typeof pagination[key] === "number",
+  );
+  if (!validPagination) invalidResponse();
+
+  return {
+    data: value.data.map(parseEntry),
+    pagination: pagination as AuditLogList["pagination"],
+  };
+}
+
+export async function listAuditLogs(
+  query: AuditLogQuery,
+): Promise<AuditLogList> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  return parseList(await apiRequest<unknown>(`/audit-logs${suffix}`));
+}

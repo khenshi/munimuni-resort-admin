@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { LoginForm } from "./login-form";
 
@@ -49,7 +50,15 @@ export default function LoginPage() {
           tone="transparent"
           className="border-primary/60 bg-primary/70 shadow-lg backdrop-blur-sm"
         >
-          <LoginForm />
+          <Suspense
+            fallback={
+              <p className="py-8 text-center text-sm text-primary-foreground/80">
+                Restoring your session&hellip;
+              </p>
+            }
+          >
+            <LoginForm />
+          </Suspense>
         </Card>
 
         <p className="mt-6 text-center font-accent text-[11px] font-medium tracking-[0.2em] text-primary-foreground/75 uppercase">

@@ -31,7 +31,7 @@ export default function LoginPage() {
             priority
             className="h-22 w-22 rounded-full border border-border bg-surface object-cover shadow-sm"
           />
-          <p className="mt-4 font-mono text-[10px] font-medium tracking-[0.28em] text-primary-foreground uppercase">
+          <p className="mt-4 font-accent text-[11px] font-semibold tracking-[0.28em] text-primary-foreground uppercase">
             Staff access
           </p>
           <h1
@@ -52,7 +52,7 @@ export default function LoginPage() {
           <LoginForm />
         </Card>
 
-        <p className="mt-6 text-center font-mono text-[10px] tracking-[0.2em] text-primary-foreground/75 uppercase">
+        <p className="mt-6 text-center font-accent text-[11px] font-medium tracking-[0.2em] text-primary-foreground/75 uppercase">
           Muni-Muni Beach Resort · Staff only
         </p>
       </section>

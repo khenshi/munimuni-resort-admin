@@ -7,3 +7,4 @@ export { Input } from "./input";
 export { PageHeader } from "./page-header";
 export { Select } from "./select";
 export { Tabs } from "./tabs";
+export { ThemeToggle } from "./theme-toggle";

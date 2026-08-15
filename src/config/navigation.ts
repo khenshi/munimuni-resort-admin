@@ -38,7 +38,7 @@ export const navigation: NavigationGroup[] = [
       {
         key: "dashboard",
         label: "Dashboard",
-        href: "/",
+        href: "/dashboard",
         icon: LayoutDashboard,
       },
     ],
@@ -118,9 +118,7 @@ export type Page = NavigationItem["key"];
 export function pathToPage(pathname: string): Page {
   const item = navigation
     .flatMap((group) => group.items)
-    .find(({ href }) =>
-      href === "/" ? pathname === "/" : pathname.startsWith(href),
-    );
+    .find(({ href }) => pathname.startsWith(href));
 
   return item?.key ?? "dashboard";
 }

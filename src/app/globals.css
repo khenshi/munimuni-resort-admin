@@ -56,6 +56,20 @@ a {
   text-decoration: none;
 }
 
+input[data-tone="on-primary"]:-webkit-autofill,
+input[data-tone="on-primary"]:-webkit-autofill:hover,
+input[data-tone="on-primary"]:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px
+    color-mix(
+      in srgb,
+      var(--color-primary-foreground) 88%,
+      var(--color-primary)
+    )
+    inset;
+  -webkit-text-fill-color: var(--color-foreground);
+  caret-color: var(--color-foreground);
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

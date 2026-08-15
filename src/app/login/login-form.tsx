@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { Button, Field, Input } from "@/components/ui";
 
 export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
@@ -11,96 +14,77 @@ export function LoginForm() {
       aria-label="Staff login form"
       onSubmit={(event) => event.preventDefault()}
     >
-      <div>
-        <label
-          htmlFor="email"
-          className="mb-1.5 block text-[13px] font-medium text-white"
-        >
-          Email address <span className="text-[#ffdad6]">*</span>
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@muni-muni.com"
-          className="h-11 w-full rounded-[9px] border border-[#c7dff0] bg-white px-3.5 text-[14px] text-[#0a0a0a] outline-none transition-[border-color,box-shadow] placeholder:text-[#737373] focus:border-[#0a0a0a] focus:shadow-[0_0_0_3px_rgba(10,10,10,0.28)]"
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="password"
-          className="mb-1.5 block text-[13px] font-medium text-white"
-        >
-          Password <span className="text-[#ffdad6]">*</span>
-        </label>
-        <div className="relative">
-          <input
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            className="h-11 w-full rounded-[9px] border border-[#c7dff0] bg-white px-3.5 pr-11 text-[14px] text-[#0a0a0a] outline-none transition-[border-color,box-shadow] placeholder:text-[#737373] focus:border-[#0a0a0a] focus:shadow-[0_0_0_3px_rgba(10,10,10,0.28)]"
+      <div className="[&_label]:text-primary-foreground">
+        <Field label="Email address" required>
+          <Input
+            name="email"
+            type="email"
+            tone="on-primary"
+            autoComplete="email"
+            placeholder="you@muni-muni.com"
+            required
           />
-          <button
-            type="button"
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            aria-pressed={showPassword}
-            onClick={() => setShowPassword((value) => !value)}
-            className="absolute inset-y-0 right-2.5 flex items-center rounded-md px-1.5 text-[#737373] transition-colors hover:text-[#0a0a0a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a0a0a]/20"
-          >
-            {showPassword ? (
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path
-                  d="M2 9s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <circle
-                  cx="9"
-                  cy="9"
-                  r="2"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <line
-                  x1="3"
-                  y1="3"
-                  x2="15"
-                  y2="15"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path
-                  d="M2 9s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <circle
-                  cx="9"
-                  cy="9"
-                  r="2"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </svg>
-            )}
-          </button>
-        </div>
+        </Field>
       </div>
 
-      <button
-        type="submit"
-        className="flex h-11 w-full translate-y-0 items-center justify-center rounded-[9px] bg-white px-4 text-[14px] font-semibold tracking-[-0.01em] text-[#0a0a0a] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[transform,box-shadow,background-color,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[#f7f7f7] hover:shadow-[0_10px_18px_rgba(0,0,0,0.12)] active:translate-y-[1px] active:shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-      >
-        Sign in
-      </button>
+      <div className="[&_label]:text-primary-foreground">
+        <Field label="Password" required>
+          <span className="relative block">
+            <Input
+              name="password"
+              type={showPassword ? "text" : "password"}
+              tone="on-primary"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              className="pr-11"
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((value) => !value)}
+              className="absolute inset-y-0 right-2 flex cursor-pointer items-center rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/30"
+            >
+              {showPassword ? (
+                <EyeOff aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <Eye aria-hidden="true" className="h-4 w-4" />
+              )}
+            </button>
+          </span>
+        </Field>
+      </div>
+
+      <div className="space-y-2">
+        <Button
+          type="submit"
+          variant="on-primary"
+          disabled
+          aria-describedby="login-availability"
+          className="h-11 w-full justify-center"
+        >
+          Sign in
+        </Button>
+        <p
+          id="login-availability"
+          className="text-center text-xs leading-5 text-primary-foreground/80"
+        >
+          Sign-in will be available after authentication is connected.
+        </p>
+      </div>
+
+      <div className="border-t border-border-soft pt-4">
+        <p className="mb-2 text-center text-xs text-primary-foreground/80">
+          Development preview
+        </p>
+        <Link
+          href="/dashboard"
+          className="flex h-11 w-full items-center justify-center rounded-[9px] border border-border bg-surface px-4 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-3 focus-visible:ring-primary/30"
+        >
+          Open dashboard
+        </Link>
+      </div>
     </form>
   );
 }

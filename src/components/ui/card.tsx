@@ -5,14 +5,21 @@ interface CardProps {
   title?: string;
   action?: ReactNode;
   className?: string;
+  tone?: "surface" | "transparent";
 }
 
-export function Card({ children, title, action, className = "" }: CardProps) {
+export function Card({
+  children,
+  title,
+  action,
+  className = "",
+  tone = "surface",
+}: CardProps) {
   const hasHeader = Boolean(title || action);
 
   return (
     <section
-      className={`overflow-hidden rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${className}`}
+      className={`overflow-hidden rounded-xl border border-border shadow-[0_1px_2px_rgba(0,0,0,0.04)] ${tone === "surface" ? "bg-surface" : ""} ${className}`}
     >
       {hasHeader && (
         <header className="flex items-center justify-between gap-3 border-b border-border-soft px-[18px] py-3.5">

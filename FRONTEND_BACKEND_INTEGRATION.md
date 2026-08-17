@@ -127,28 +127,6 @@ Temporary passwords require 12–128 characters. Backend validation paths are ma
 
 Edit requests include only changed fields. A backend `404` does not prove a privileged account does not exist because management boundaries may intentionally hide it.
 
-### Known backend limitation
-
-Name and email editing works. Role changes, suspension, and reactivation currently return backend `500` errors.
-
-These operations share the backend advisory-lock query in `users.service.ts`:
-
-```ts
-await transaction.$queryRaw`
-  SELECT pg_advisory_xact_lock(20260814)
-`;
-```
-
-The likely issue is Prisma deserializing PostgreSQL’s `void` result. The backend team should investigate returning a compatible value, for example:
-
-```ts
-await transaction.$queryRaw`
-  SELECT pg_advisory_xact_lock(20260814)::text AS lock_result
-`;
-```
-
-This backend change has not been applied or verified. Do not report role or status operations as working until it is resolved.
-
 ## Audit logs
 
 Connected endpoint:
@@ -199,10 +177,7 @@ Manually verified:
 - Login and session restoration after reload
 - Forced password change and fresh login
 - Permission-aware administration navigation
-- Staff listing and name editing
-
-Known backend failures:
-
+- Staff listing and account editing
 - Staff role changes
 - Staff suspension and reactivation
 
@@ -213,7 +188,7 @@ Known backend failures:
 3. Verify navigation visibility with different permissions.
 4. Test staff list, filters, details, create, name/email edit, and password reset with a disposable account.
 5. Confirm duplicate email produces `409` feedback.
-6. Retest role and status changes only after the backend lock defect is fixed.
+6. Verify role changes, suspension, and reactivation respect backend role boundaries and final-superadmin protection.
 7. Verify audit records, filters, details, and pagination as a superadmin.
 
 The implemented backend scope is represented through Phase 6. Add future resort modules only after contract-backed endpoints are published.

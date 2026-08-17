@@ -51,7 +51,11 @@ export function LoginForm() {
       router.replace(destination);
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {
-        setError(caught.message);
+        setError(
+          caught.status === 401
+            ? "Invalid email or password, or this account has been suspended."
+            : caught.message,
+        );
       } else {
         setError("Sign-in could not be completed. Please try again.");
       }

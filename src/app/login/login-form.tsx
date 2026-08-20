@@ -15,6 +15,8 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const passwordChanged = searchParams.get("passwordChanged") === "true";
+  const automaticLoginFailed =
+    searchParams.get("automaticLoginFailed") === "true";
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -75,7 +77,9 @@ export function LoginForm() {
           role="status"
           className="rounded-lg border border-primary-foreground/30 bg-primary-foreground/15 px-3 py-2 text-sm text-primary-foreground"
         >
-          Password changed. Sign in again with your new password.
+          {automaticLoginFailed
+            ? "Password changed, but automatic sign-in was unavailable. Sign in with your new password."
+            : "Password changed. Sign in with your new password."}
         </p>
       )}
       <div className="[&_label]:text-primary-foreground">

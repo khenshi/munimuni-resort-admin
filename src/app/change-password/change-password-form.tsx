@@ -13,7 +13,7 @@ interface FieldErrors {
 }
 
 export function ChangePasswordForm() {
-  const { status, user, changePassword, logout } = useAuth();
+  const { status, user, login, changePassword, logout } = useAuth();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -58,11 +58,22 @@ export function ChangePasswordForm() {
       return;
     }
 
+    if (!user) {
+      setError("Your session is unavailable. Please sign in again.");
+      return;
+    }
+
     setIsSubmitting(true);
     isCompletingPasswordChange.current = true;
     try {
       await changePassword({ currentPassword, newPassword });
-      router.replace("/login?passwordChanged=true");
+
+      try {
+        await login({ email: user.email, password: newPassword });
+        router.replace("/dashboard");
+      } catch {
+        router.replace("/login?passwordChanged=true&automaticLoginFailed=true");
+      }
     } catch (caught: unknown) {
       isCompletingPasswordChange.current = false;
       if (caught instanceof ApiRequestError) {

@@ -74,7 +74,7 @@ The dashboard shell is protected, displays the authenticated staff member, and p
 
 Users with `mustChangePassword: true` are redirected to `/change-password` and cannot access the dashboard.
 
-The form sends the current password and a new password of 12–128 characters. After a successful `204`, backend sessions and frontend authentication are cleared, and the user must sign in again.
+The form sends the current password and a new password of 12–128 characters. After a successful `204`, the revoked session is cleared and the frontend immediately creates a fresh session through the normal login endpoint using the new password. The user then enters the dashboard without re-entering credentials. If automatic login fails, the user falls back to the login page with confirmation that the password was changed.
 
 ## Permissions and navigation
 
@@ -148,15 +148,15 @@ Failed staff mutations should not create committed audit events when their backe
 
 ## Error handling
 
-| Status | Frontend behavior |
-| --- | --- |
-| `400` | Validation or business-rule feedback |
-| `401` | One refresh attempt, then sign out |
-| `403` | Access denied |
-| `404` | Not found or intentionally hidden resource |
-| `409` | Duplicate or protected lifecycle conflict |
-| `429` | Retry-later feedback |
-| `503` | Temporary backend/database unavailability |
+| Status | Frontend behavior                          |
+| ------ | ------------------------------------------ |
+| `400`  | Validation or business-rule feedback       |
+| `401`  | One refresh attempt, then sign out         |
+| `403`  | Access denied                              |
+| `404`  | Not found or intentionally hidden resource |
+| `409`  | Duplicate or protected lifecycle conflict  |
+| `429`  | Retry-later feedback                       |
+| `503`  | Temporary backend/database unavailability  |
 
 Raw internal errors are not intentionally displayed. Diagnostic request IDs remain available in API error objects.
 
@@ -175,7 +175,7 @@ Changed integration files pass Prettier. Repository-wide `format:check` still re
 Manually verified:
 
 - Login and session restoration after reload
-- Forced password change and fresh login
+- Forced password change and automatic fresh-session login
 - Permission-aware administration navigation
 - Staff listing and account editing
 - Staff role changes

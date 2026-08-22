@@ -1,0 +1,681 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+} from "@/components/ui";
+import {
+  createAccommodationType,
+  getAccommodationType,
+  listAccommodationTypes,
+  listAmenities,
+  updateAccommodationType,
+} from "@/lib/accommodations/accommodations-api";
+import type {
+  AccommodationType,
+  AccommodationTypeStatus,
+  Amenity,
+  CreateAccommodationTypeInput,
+  UpdateAccommodationTypeInput,
+} from "@/lib/accommodations/types";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import { AccommodationSectionNav } from "./accommodation-section-nav";
+
+type StatusFilter = "" | AccommodationTypeStatus;
+type DialogState =
+  | { type: "create" }
+  | { type: "details" | "edit" | "status"; item: AccommodationType };
+
+function getErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The request could not be completed. Please try again.";
+  if (error.status === 403) return "You do not have permission to do that.";
+  if (error.status === 404)
+    return "This accommodation type no longer exists. Refresh the list and try again.";
+  if (error.status === 409)
+    return "An accommodation type with this name already exists.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "The accommodation service is temporarily unavailable.";
+  return error.message;
+}
+
+function getFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
+  return Object.fromEntries(
+    (error.body?.errors ?? [])
+      .filter((issue) => typeof issue.path[0] === "string")
+      .map((issue) => [String(issue.path[0]), issue.message]),
+  );
+}
+
+export function AccommodationTypesView() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<AccommodationType[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const canCreate = hasPermission(user, permissions.accommodationsCreate);
+  const canUpdate = hasPermission(user, permissions.accommodationsUpdate);
+
+  const loadTypes = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await listAccommodationTypes({
+        search: search || undefined,
+        status: status || undefined,
+        page,
+        limit: 20,
+      });
+      setItems(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [page, search, status]);
+
+  useEffect(() => {
+    void loadTypes();
+  }, [loadTypes]);
+
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+
+  async function openDetails(item: AccommodationType) {
+    setError(null);
+    try {
+      setDialog({ type: "details", item: await getAccommodationType(item.id) });
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
+  function afterMutation(message: string) {
+    setDialog(null);
+    setNotice(message);
+    void loadTypes();
+  }
+
+  return (
+    <div>
+      <PageHeader title="Accommodation administration">
+        {canCreate && (
+          <Button onClick={() => setDialog({ type: "create" })}>
+            Add accommodation type
+          </Button>
+        )}
+      </PageHeader>
+
+      <AccommodationSectionNav active="types" />
+
+      <div className="mb-5">
+        <h2 className="text-lg font-bold">Accommodation types</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Define shared capacity and amenities before adding physical units.
+        </p>
+      </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+
+      <Card className="mb-4">
+        <form
+          onSubmit={applySearch}
+          className="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_auto]"
+        >
+          <Input
+            aria-label="Search accommodation types"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            maxLength={100}
+            placeholder="Search accommodation types"
+          />
+          <select
+            aria-label="Filter accommodation types by status"
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value as StatusFilter);
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+      </Card>
+
+      <Card>
+        {error ? (
+          <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void loadTypes()}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : isLoading ? (
+          <p
+            role="status"
+            className="py-20 text-center text-sm text-muted-foreground"
+          >
+            Loading accommodation types…
+          </p>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No accommodation types found"
+            description={
+              search || status
+                ? "No accommodation types match the current filters."
+                : "Create an inactive accommodation type, then add a physical unit before activation."
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="px-3 py-3 font-semibold">Name</th>
+                    <th className="px-3 py-3 font-semibold">Capacity</th>
+                    <th className="px-3 py-3 font-semibold">Units</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="px-3 py-3 text-right font-semibold">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
+                        <p className="font-semibold">{item.name}</p>
+                        <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                          {item.description || "No description"}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {item.maxGuests} guests
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {item.activeUnitCount} active / {item.unitCount} total
+                      </td>
+                      <td className="px-3 py-4">
+                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                          {item.status === "ACTIVE" ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-4">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void openDetails(item)}
+                          >
+                            Details
+                          </Button>
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setDialog({ type: "edit", item })}
+                            >
+                              Edit
+                            </Button>
+                          )}
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ type: "status", item })
+                              }
+                            >
+                              {item.status === "ACTIVE"
+                                ? "Deactivate"
+                                : "Activate"}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+              <p className="text-sm text-muted-foreground">
+                {total} {total === 1 ? "type" : "types"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {Math.max(totalPages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+
+      {dialog?.type === "create" && (
+        <AccommodationTypeFormDialog
+          title="Add accommodation type"
+          onClose={() => setDialog(null)}
+          onSubmit={(input) =>
+            createAccommodationType(input as CreateAccommodationTypeInput)
+          }
+          onSaved={() =>
+            afterMutation("Accommodation type created as inactive.")
+          }
+        />
+      )}
+      {dialog?.type === "edit" && (
+        <AccommodationTypeFormDialog
+          title="Edit accommodation type"
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
+          onSaved={() =>
+            afterMutation("Accommodation type updated successfully.")
+          }
+        />
+      )}
+      {dialog?.type === "details" && (
+        <AccommodationTypeDetailsDialog
+          item={dialog.item}
+          canUpdate={canUpdate}
+          onClose={() => setDialog(null)}
+          onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+        />
+      )}
+      {dialog?.type === "status" && (
+        <AccommodationTypeStatusDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() =>
+            afterMutation(
+              dialog.item.status === "ACTIVE"
+                ? "Accommodation type deactivated."
+                : "Accommodation type activated.",
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function AccommodationTypeFormDialog({
+  title,
+  item,
+  onClose,
+  onSubmit,
+  onSaved,
+}: {
+  title: string;
+  item?: AccommodationType;
+  onClose: () => void;
+  onSubmit: (
+    input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
+  ) => Promise<AccommodationType>;
+  onSaved: () => void;
+}) {
+  const [amenities, setAmenities] = useState<Amenity[]>([]);
+  const [amenityError, setAmenityError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    void listAmenities({ isActive: true, page: 1, limit: 100 })
+      .then((result) => setAmenities(result.data))
+      .catch((caught: unknown) => setAmenityError(getErrorMessage(caught)));
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    const data = new FormData(event.currentTarget);
+    const name = String(data.get("name") || "").trim();
+    const description = String(data.get("description") || "").trim() || null;
+    const maxGuests = Number(data.get("maxGuests"));
+    const amenityIds = data.getAll("amenityIds").map(String);
+    const currentActiveIds = (item?.amenities ?? [])
+      .filter((amenity) => amenity.isActive)
+      .map((amenity) => amenity.id)
+      .sort();
+    const selectedIds = [...amenityIds].sort();
+    const amenitiesChanged =
+      JSON.stringify(currentActiveIds) !== JSON.stringify(selectedIds);
+    const input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput =
+      item
+        ? {
+            ...(name !== item.name && { name }),
+            ...(description !== item.description && { description }),
+            ...(maxGuests !== item.maxGuests && { maxGuests }),
+            ...(amenitiesChanged && { amenityIds }),
+          }
+        : { name, description, maxGuests, amenityIds };
+
+    if (item && Object.keys(input).length === 0) {
+      setError("No accommodation type details were changed.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await onSubmit(input);
+      onSaved();
+    } catch (caught: unknown) {
+      const fields = getFieldErrors(caught);
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const inactiveAssigned =
+    item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Field label="Name" required>
+          <Input
+            name="name"
+            defaultValue={item?.name}
+            minLength={1}
+            maxLength={100}
+            required
+          />
+          <FieldError message={fieldErrors.name} />
+        </Field>
+        <Field label="Description">
+          <textarea
+            name="description"
+            defaultValue={item?.description ?? ""}
+            maxLength={1000}
+            rows={4}
+            className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          />
+          <FieldError message={fieldErrors.description} />
+        </Field>
+        <Field label="Maximum guests" required>
+          <Input
+            name="maxGuests"
+            type="number"
+            defaultValue={item?.maxGuests}
+            min={1}
+            max={100}
+            step={1}
+            required
+          />
+          <FieldError message={fieldErrors.maxGuests} />
+        </Field>
+        <fieldset>
+          <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
+            Active amenities
+          </legend>
+          {amenityError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {amenityError}
+            </p>
+          ) : amenities.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No active amenities are available.
+            </p>
+          ) : (
+            <div className="grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
+              {amenities.map((amenity) => (
+                <label
+                  key={amenity.id}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    name="amenityIds"
+                    type="checkbox"
+                    value={amenity.id}
+                    defaultChecked={item?.amenities.some(
+                      (assigned) => assigned.id === amenity.id,
+                    )}
+                  />
+                  {amenity.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {inactiveAssigned.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Inactive assignments are preserved unless you change the amenity
+              selection: {inactiveAssigned.map(({ name }) => name).join(", ")}.
+            </p>
+          )}
+          <FieldError message={fieldErrors.amenityIds} />
+        </fieldset>
+        {!item && (
+          <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
+            New accommodation types are created as inactive. Add an active
+            physical unit before activation.
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={isSubmitting || Boolean(amenityError)}
+          >
+            {isSubmitting ? "Saving…" : item ? "Save changes" : "Create type"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function AccommodationTypeDetailsDialog({
+  item,
+  canUpdate,
+  onClose,
+  onEdit,
+}: {
+  item: AccommodationType;
+  canUpdate: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <Dialog title="Accommodation type details" onClose={onClose}>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <Detail label="Name" value={item.name} />
+        <Detail
+          label="Status"
+          value={item.status === "ACTIVE" ? "Active" : "Inactive"}
+        />
+        <Detail label="Maximum guests" value={String(item.maxGuests)} />
+        <Detail
+          label="Physical units"
+          value={`${item.activeUnitCount} active / ${item.unitCount} total`}
+        />
+        <div className="sm:col-span-2">
+          <Detail
+            label="Description"
+            value={item.description || "No description"}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-xs font-semibold text-muted-foreground">
+            Amenities
+          </dt>
+          <dd className="mt-2">
+            {item.amenities.length ? (
+              <ul className="flex flex-wrap gap-2">
+                {item.amenities.map((amenity) => (
+                  <li
+                    key={amenity.id}
+                    className="rounded-full bg-background px-2.5 py-1 text-xs"
+                  >
+                    {amenity.name}
+                    {!amenity.isActive && " (inactive)"}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              "None assigned"
+            )}
+          </dd>
+        </div>
+      </dl>
+      {canUpdate && (
+        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
+          <Button onClick={onEdit}>Edit type</Button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function AccommodationTypeStatusDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: AccommodationType;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const nextStatus: AccommodationTypeStatus =
+    item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await updateAccommodationType(item.id, { status: nextStatus });
+      onSaved();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  return (
+    <Dialog
+      title={
+        nextStatus === "ACTIVE"
+          ? "Activate accommodation type"
+          : "Deactivate accommodation type"
+      }
+      onClose={onClose}
+    >
+      <p className="text-sm leading-6 text-muted-foreground">
+        {nextStatus === "ACTIVE"
+          ? `${item.name} needs at least one active physical unit before activation.`
+          : `Deactivate ${item.name}? Active package dependencies may prevent this change.`}
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
+          disabled={isSubmitting}
+          onClick={() => void submit()}
+        >
+          {isSubmitting
+            ? "Saving…"
+            : nextStatus === "ACTIVE"
+              ? "Activate"
+              : "Deactivate"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  return message ? (
+    <span className="mt-1.5 block text-xs font-normal text-destructive">
+      {message}
+    </span>
+  ) : null;
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-foreground">{value}</dd>
+    </div>
+  );
+}

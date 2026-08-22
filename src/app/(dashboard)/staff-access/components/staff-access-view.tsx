@@ -1,0 +1,730 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  createStaff,
+  getStaff,
+  listRoles,
+  listStaff,
+  resetStaffPassword,
+  updateStaff,
+  updateStaffStatus,
+} from "@/lib/staff/staff-api";
+import type {
+  CreateStaffInput,
+  RoleOption,
+  StaffRole,
+  StaffStatus,
+  StaffUser,
+} from "@/lib/staff/types";
+
+type DialogState =
+  | { type: "create" }
+  | { type: "details" | "edit" | "status" | "reset"; user: StaffUser };
+
+const roleLabels: Record<StaffRole, string> = {
+  SUPERADMIN: "Superadmin",
+  ADMIN: "Admin",
+  MANAGER: "Manager",
+  FRONT_DESK: "Front desk",
+};
+
+function formatDate(value: string | null): string {
+  if (!value) return "Never";
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof ApiRequestError
+    ? error.message
+    : "The request could not be completed. Please try again.";
+}
+
+function getFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
+  return Object.fromEntries(
+    (error.body?.errors ?? [])
+      .filter((issue) => typeof issue.path[0] === "string")
+      .map((issue) => [String(issue.path[0]), issue.message]),
+  );
+}
+
+export function StaffAccessView() {
+  const { user: currentUser } = useAuth();
+  const [users, setUsers] = useState<StaffUser[]>([]);
+  const [roles, setRoles] = useState<RoleOption[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StaffStatus | "">("");
+  const [role, setRole] = useState<StaffRole | "">("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+
+  const canCreate = hasPermission(currentUser, permissions.usersCreate);
+  const canEdit = hasPermission(currentUser, permissions.usersUpdate);
+  const canSuspend = hasPermission(currentUser, permissions.usersSuspend);
+  const canReset = hasPermission(currentUser, permissions.usersResetPassword);
+  const canReadRoles = hasPermission(currentUser, permissions.rolesRead);
+
+  const loadUsers = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await listStaff({
+        page,
+        limit: 20,
+        search: search || undefined,
+        status: status || undefined,
+        role: role || undefined,
+      });
+      setUsers(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [page, role, search, status]);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  useEffect(() => {
+    if (!canReadRoles) return;
+    void listRoles()
+      .then(setRoles)
+      .catch((caught: unknown) => setError(getErrorMessage(caught)));
+  }, [canReadRoles]);
+
+  async function openDetails(user: StaffUser) {
+    setError(null);
+    try {
+      const detail = await getStaff(user.id);
+      setDialog({ type: "details", user: detail });
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+
+  async function afterMutation(message: string) {
+    setDialog(null);
+    setNotice(message);
+    await loadUsers();
+  }
+
+  return (
+    <div>
+      <PageHeader title="Staff access">
+        {canCreate && canReadRoles && (
+          <Button onClick={() => setDialog({ type: "create" })}>
+            Add staff account
+          </Button>
+        )}
+      </PageHeader>
+
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm text-foreground"
+        >
+          {notice}
+        </p>
+      )}
+
+      <Card className="mb-4">
+        <form
+          className="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_180px_auto]"
+          onSubmit={applyFilters}
+        >
+          <Input
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Search name or email"
+            aria-label="Search staff accounts"
+            maxLength={200}
+          />
+          <Select
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value as StaffStatus | "");
+            }}
+            options={["ACTIVE", "SUSPENDED"]}
+            placeholder="All statuses"
+            aria-label="Filter by status"
+          />
+          <select
+            value={role}
+            onChange={(event) => {
+              setPage(1);
+              setRole(event.target.value as StaffRole | "");
+            }}
+            aria-label="Filter by role"
+            className="w-full cursor-pointer rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All roles</option>
+            {roles.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <Button type="submit" variant="secondary" className="justify-center">
+            Search
+          </Button>
+        </form>
+      </Card>
+
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadUsers()}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
+      <Card>
+        {isLoading ? (
+          <p
+            className="py-16 text-center text-sm text-muted-foreground"
+            role="status"
+          >
+            Loading staff accounts&hellip;
+          </p>
+        ) : users.length === 0 ? (
+          <EmptyState
+            title="No staff accounts found"
+            description="No visible accounts match the current filters. Privileged accounts may also be intentionally hidden by the backend."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-180 border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th className="px-3 py-3 font-semibold">Staff member</th>
+                  <th className="px-3 py-3 font-semibold">Role</th>
+                  <th className="px-3 py-3 font-semibold">Status</th>
+                  <th className="px-3 py-3 font-semibold">Last login</th>
+                  <th className="px-3 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => (
+                  <tr
+                    key={user.id}
+                    className="border-b border-border-soft last:border-0"
+                  >
+                    <td className="px-3 py-3">
+                      <p className="font-semibold text-foreground">
+                        {user.firstName} {user.lastName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">{roleLabels[user.role]}</td>
+                    <td className="px-3 py-3">
+                      <span className="font-medium">
+                        {user.status === "ACTIVE" ? "Active" : "Suspended"}
+                      </span>
+                      {user.mustChangePassword && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          Password change required
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-muted-foreground">
+                      {formatDate(user.lastLoginAt)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <Button
+                        variant="link"
+                        onClick={() => void openDetails(user)}
+                      >
+                        View details
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!isLoading && users.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4 text-sm text-muted-foreground">
+            <span>
+              {total} visible account{total === 1 ? "" : "s"}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((value) => value - 1)}
+              >
+                Previous
+              </Button>
+              <span>
+                Page {page} of {Math.max(totalPages, 1)}
+              </span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {dialog?.type === "create" && (
+        <StaffFormDialog
+          title="Add staff account"
+          roles={roles}
+          onClose={() => setDialog(null)}
+          onSubmit={async (input) => {
+            await createStaff(input as CreateStaffInput);
+            await afterMutation(
+              "Staff account created. A password change will be required at first login.",
+            );
+          }}
+        />
+      )}
+
+      {dialog?.type === "details" && (
+        <StaffDetailsDialog
+          user={dialog.user}
+          canEdit={canEdit && canReadRoles}
+          canSuspend={canSuspend}
+          canReset={canReset}
+          onClose={() => setDialog(null)}
+          onAction={(type) => setDialog({ type, user: dialog.user })}
+        />
+      )}
+
+      {dialog?.type === "edit" && (
+        <StaffFormDialog
+          title="Edit staff account"
+          roles={roles}
+          user={dialog.user}
+          onClose={() => setDialog(null)}
+          onSubmit={async (input) => {
+            await updateStaff(dialog.user.id, input);
+            await afterMutation("Staff account updated.");
+          }}
+        />
+      )}
+
+      {dialog?.type === "status" && (
+        <StatusDialog
+          user={dialog.user}
+          onClose={() => setDialog(null)}
+          onSubmit={async (nextStatus) => {
+            await updateStaffStatus(dialog.user.id, nextStatus);
+            await afterMutation(
+              nextStatus === "ACTIVE"
+                ? "Staff account reactivated."
+                : "Staff account suspended.",
+            );
+          }}
+        />
+      )}
+
+      {dialog?.type === "reset" && (
+        <ResetPasswordDialog
+          user={dialog.user}
+          onClose={() => setDialog(null)}
+          onSubmit={async (password) => {
+            await resetStaffPassword(dialog.user.id, password);
+            await afterMutation(
+              "Temporary password assigned. Existing sessions were revoked.",
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+interface StaffFormDialogProps {
+  title: string;
+  roles: RoleOption[];
+  user?: StaffUser;
+  onClose: () => void;
+  onSubmit: (
+    input: CreateStaffInput | Partial<CreateStaffInput>,
+  ) => Promise<void>;
+}
+
+function StaffFormDialog({
+  title,
+  roles,
+  user,
+  onClose,
+  onSubmit,
+}: StaffFormDialogProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") || "").trim();
+    const firstName = String(data.get("firstName") || "").trim();
+    const lastName = String(data.get("lastName") || "").trim();
+    const role = String(data.get("role") || "") as StaffRole;
+    let input: CreateStaffInput | Partial<CreateStaffInput>;
+
+    if (user) {
+      input = {
+        ...(email !== user.email && { email }),
+        ...(firstName !== user.firstName && { firstName }),
+        ...(lastName !== user.lastName && { lastName }),
+        ...(role !== user.role && { role }),
+      };
+
+      if (Object.keys(input).length === 0) {
+        setError("No account details were changed.");
+        return;
+      }
+    } else {
+      input = {
+        email,
+        firstName,
+        lastName,
+        role,
+        temporaryPassword: String(data.get("temporaryPassword") || ""),
+      };
+    }
+
+    setIsSubmitting(true);
+    try {
+      await onSubmit(input);
+    } catch (caught: unknown) {
+      const fields = getFieldErrors(caught);
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Field label="Email" required>
+          <Input
+            name="email"
+            type="email"
+            defaultValue={user?.email}
+            required
+          />
+          <FieldError message={fieldErrors.email} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="First name" required>
+            <Input
+              name="firstName"
+              defaultValue={user?.firstName}
+              maxLength={100}
+              required
+            />
+            <FieldError message={fieldErrors.firstName} />
+          </Field>
+          <Field label="Last name" required>
+            <Input
+              name="lastName"
+              defaultValue={user?.lastName}
+              maxLength={100}
+              required
+            />
+            <FieldError message={fieldErrors.lastName} />
+          </Field>
+        </div>
+        <Field label="Role" required>
+          <select
+            name="role"
+            defaultValue={user?.role ?? ""}
+            required
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="" disabled>
+              Select a role
+            </option>
+            {roles.map((role) => (
+              <option key={role.key} value={role.key}>
+                {role.name}
+              </option>
+            ))}
+          </select>
+          <FieldError message={fieldErrors.role} />
+        </Field>
+        {!user && (
+          <Field label="Temporary password" required>
+            <Input
+              name="temporaryPassword"
+              type="password"
+              minLength={12}
+              maxLength={128}
+              required
+            />
+            <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+              Use 12 to 128 characters.
+            </span>
+            <FieldError message={fieldErrors.temporaryPassword} />
+          </Field>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function StaffDetailsDialog({
+  user,
+  canEdit,
+  canSuspend,
+  canReset,
+  onClose,
+  onAction,
+}: {
+  user: StaffUser;
+  canEdit: boolean;
+  canSuspend: boolean;
+  canReset: boolean;
+  onClose: () => void;
+  onAction: (type: "edit" | "status" | "reset") => void;
+}) {
+  return (
+    <Dialog title="Staff account details" onClose={onClose}>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <Detail label="Name" value={`${user.firstName} ${user.lastName}`} />
+        <Detail label="Email" value={user.email} />
+        <Detail label="Role" value={roleLabels[user.role]} />
+        <Detail
+          label="Status"
+          value={user.status === "ACTIVE" ? "Active" : "Suspended"}
+        />
+        <Detail label="Last login" value={formatDate(user.lastLoginAt)} />
+        <Detail label="Created" value={formatDate(user.createdAt)} />
+      </dl>
+      <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4">
+        {canReset && (
+          <Button variant="secondary" onClick={() => onAction("reset")}>
+            Reset password
+          </Button>
+        )}
+        {canSuspend && (
+          <Button variant="secondary" onClick={() => onAction("status")}>
+            {user.status === "ACTIVE" ? "Suspend" : "Reactivate"}
+          </Button>
+        )}
+        {canEdit && (
+          <Button onClick={() => onAction("edit")}>Edit account</Button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function StatusDialog({
+  user,
+  onClose,
+  onSubmit,
+}: {
+  user: StaffUser;
+  onClose: () => void;
+  onSubmit: (status: StaffStatus) => Promise<void>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const nextStatus: StaffStatus =
+    user.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+  async function submit() {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await onSubmit(nextStatus);
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  return (
+    <Dialog
+      title={nextStatus === "ACTIVE" ? "Reactivate account" : "Suspend account"}
+      onClose={onClose}
+    >
+      <p className="text-sm leading-6 text-muted-foreground">
+        {nextStatus === "ACTIVE"
+          ? "Restore access for"
+          : "Revoke active sessions and suspend"}{" "}
+        {user.firstName} {user.lastName}?
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
+          onClick={() => void submit()}
+          disabled={isSubmitting}
+        >
+          {isSubmitting
+            ? "Saving…"
+            : nextStatus === "ACTIVE"
+              ? "Reactivate"
+              : "Suspend"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function ResetPasswordDialog({
+  user,
+  onClose,
+  onSubmit,
+}: {
+  user: StaffUser;
+  onClose: () => void;
+  onSubmit: (password: string) => Promise<void>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = String(
+      new FormData(event.currentTarget).get("temporaryPassword") || "",
+    );
+    setError(null);
+    setFieldError(null);
+    setIsSubmitting(true);
+    try {
+      await onSubmit(password);
+    } catch (caught: unknown) {
+      const fields = getFieldErrors(caught);
+      setFieldError(fields.temporaryPassword ?? null);
+      if (!fields.temporaryPassword) setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  return (
+    <Dialog title="Reset staff password" onClose={onClose}>
+      <p className="mb-4 text-sm leading-6 text-muted-foreground">
+        Assign a temporary password to {user.firstName} {user.lastName}. Their
+        active sessions will be revoked.
+      </p>
+      <form onSubmit={submit} className="space-y-4">
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Field label="Temporary password" required>
+          <Input
+            name="temporaryPassword"
+            type="password"
+            minLength={12}
+            maxLength={128}
+            required
+          />
+          <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+            Use 12 to 128 characters.
+          </span>
+          <FieldError message={fieldError ?? undefined} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Resetting…" : "Reset password"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  return message ? (
+    <span className="mt-1.5 block text-xs font-normal text-destructive">
+      {message}
+    </span>
+  ) : null;
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-foreground">{value}</dd>
+    </div>
+  );
+}

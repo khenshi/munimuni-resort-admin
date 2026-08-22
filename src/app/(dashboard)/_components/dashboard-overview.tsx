@@ -3,15 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Card, PageHeader } from "@/components/ui";
 import { navigation } from "@/config/navigation";
+import { canAccess } from "@/lib/auth/permissions";
 
 const moduleItems = navigation
   .flatMap((group) => group.items)
   .filter(({ key }) => key !== "dashboard");
 
 export function DashboardOverview() {
+  const { user } = useAuth();
   const router = useRouter();
+  const visibleModules = moduleItems.filter(
+    (item) =>
+      !item.permission || canAccess(user, item.permission, item.requiredRole),
+  );
   const openFrontDeskAction = (action: "walk-in" | "check-out" | "check-in") =>
     router.push(`/front-desk?action=${action}`);
 
@@ -37,7 +44,7 @@ export function DashboardOverview() {
       <div className="grid gap-5">
         <Card title="Modules">
           <nav aria-label="Dashboard modules" className="-m-2">
-            {moduleItems.map(({ href, icon: Icon, key, label }) => (
+            {visibleModules.map(({ href, icon: Icon, key, label }) => (
               <Link
                 key={key}
                 href={href}
@@ -50,7 +57,9 @@ export function DashboardOverview() {
                   {label}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Not connected
+                  {key === "staff-access" || key === "audit-logs"
+                    ? "Connected"
+                    : "Not connected"}
                 </span>
                 <ArrowRight
                   aria-hidden="true"

@@ -27,6 +27,35 @@
   --color-destructive-soft: #fef2f2;
   --color-warning-soft: #fef6e4;
   --color-status-neutral: #171717;
+  --color-image-overlay: #0a0a0a;
+  --color-on-light-surface: #0a0a0a;
+  --color-on-light-muted: #525252;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --color-background: #101418;
+  --color-surface: #171c21;
+  --color-foreground: #f4f6f8;
+  --color-foreground-soft: #d3d9df;
+  --color-foreground-muted: #b3bdc7;
+  --color-muted-foreground: #8e9aa6;
+  --color-border: #2c343c;
+  --color-border-soft: #222a31;
+
+  --color-primary: #2d7cab;
+  --color-primary-hover: #3b8dbc;
+  --color-primary-soft: #172a38;
+  --color-primary-foreground: #ffffff;
+
+  --color-destructive: #f08b8b;
+  --color-destructive-soft: #3b1d20;
+  --color-warning-soft: #352c18;
+  --color-status-neutral: #e5e7eb;
 }
 
 *,
@@ -66,8 +95,8 @@ input[data-tone="on-primary"]:-webkit-autofill:focus {
       var(--color-primary)
     )
     inset;
-  -webkit-text-fill-color: var(--color-foreground);
-  caret-color: var(--color-foreground);
+  -webkit-text-fill-color: var(--color-on-light-surface);
+  caret-color: var(--color-on-light-surface);
 }
 
 button:focus-visible,
@@ -90,11 +119,11 @@ textarea:focus-visible {
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 4px;
-  background: #d4d4d4;
+  background: var(--color-border);
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a3a3a3;
+  background: var(--color-muted-foreground);
   background-clip: padding-box;
 }

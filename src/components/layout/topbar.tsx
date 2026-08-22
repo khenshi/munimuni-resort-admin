@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button } from "@/components/ui";
+import { Button, ThemeToggle } from "@/components/ui";
 
 interface TopbarProps {
   todayLabel: string;
@@ -38,17 +38,23 @@ export function Topbar({ todayLabel }: TopbarProps) {
         </span>
       </p>
 
-      <div className="flex shrink-0 items-center gap-2.5">
-        <div className="hidden text-right sm:block">
-          <p className="m-0 text-[12.5px] leading-4 font-semibold text-foreground">
-            {name}
-          </p>
-          <p className="m-0 font-accent text-[10.5px] leading-4 font-medium tracking-[0.08em] text-muted-foreground uppercase">
-            {user?.role.replaceAll("_", " ")}
-          </p>
-        </div>
-        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-primary/20 bg-primary-soft text-primary">
-          <UserRound aria-hidden="true" className="h-4.5 w-4.5" />
+      <div className="flex shrink-0 items-center gap-2">
+        <ThemeToggle />
+        <div
+          className="flex items-center gap-2.5 border-l border-border pl-3"
+          aria-label={`Current user: ${name}${user ? `, ${user.role.replaceAll("_", " ")}` : ""}`}
+        >
+          <div className="hidden text-right sm:block">
+            <p className="m-0 text-[12.5px] leading-4 font-semibold text-foreground">
+              {name}
+            </p>
+            <p className="m-0 font-accent text-[10.5px] leading-4 font-medium tracking-[0.08em] text-muted-foreground uppercase">
+              {user?.role.replaceAll("_", " ")}
+            </p>
+          </div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-primary/20 bg-primary-soft text-primary">
+            <UserRound aria-hidden="true" className="h-4.5 w-4.5" />
+          </div>
         </div>
         <Button
           variant="ghost"

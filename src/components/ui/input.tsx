@@ -8,7 +8,7 @@ const toneClasses: Record<NonNullable<InputProps["tone"]>, string> = {
   default:
     "border-border bg-surface text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary/30",
   "on-primary":
-    "border-primary-foreground/45 bg-primary-foreground/85 text-foreground placeholder:text-foreground-muted focus:border-primary-foreground/90 focus:bg-primary-foreground/95 focus:ring-primary-foreground/25",
+    "border-primary-foreground/45 bg-primary-foreground/85 text-on-light-surface placeholder:text-on-light-muted focus:border-primary-foreground/90 focus:bg-primary-foreground/95 focus:ring-primary-foreground/25",
 };
 
 export function Input({

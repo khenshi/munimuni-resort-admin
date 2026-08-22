@@ -17,7 +17,10 @@ export default function LoginPage() {
           "url(https://images.squarespace-cdn.com/content/v1/675fa9231ba5d05cbb28c56a/da212aae-f5a7-4d38-b8da-cf86dd9b8faa/2023-12-11+%281%29.jpg?format=1500w)",
       }}
     >
-      <div aria-hidden="true" className="absolute inset-0 bg-foreground/55" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-image-overlay/55"
+      />
 
       <section
         className="relative w-full max-w-md"

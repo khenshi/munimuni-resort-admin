@@ -3,7 +3,7 @@ export {
   setUnauthorizedHandler,
   type ApiRequestOptions,
 } from "./client";
-export { API_URL } from "./config";
+export { API_PROXY_PATH } from "./config";
 export {
   ApiRequestError,
   type ApiErrorBody,

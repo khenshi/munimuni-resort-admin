@@ -18,22 +18,58 @@ Swagger JSON: http://localhost:3001/api/v1/docs-json
 Frontend `.env.local`:
 
 ```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:3001/api/v1
+BACKEND_API_URL=http://localhost:3001/api/v1
 ```
 
-The backend must allow the exact frontend origin:
+`BACKEND_API_URL` is required in every environment. It is server-only and must
+not use the `NEXT_PUBLIC_` prefix.
+Browser requests use the same-origin `/api/backend/*` route, which the Next.js
+server forwards to the configured backend:
+
+```text
+Browser:  http://localhost:3000/api/backend/auth/refresh
+Backend:  http://localhost:3001/api/v1/auth/refresh
+```
+
+The browser no longer connects to the backend origin directly, so it does not
+depend on cross-origin CORS response headers. The proxy deliberately preserves
+the browser's `Origin` header, however, so the backend's CSRF/origin validation
+must still allow the exact public frontend origin (`http://localhost:3000` in
+local development). Restart the relevant application after changing environment
+variables. Never commit credentials, tokens, database URLs, or authentication
+secrets.
+
+## Deployment configuration
+
+In production, set `BACKEND_API_URL` to an address reachable only from the
+deployed Next.js server, for example:
 
 ```dotenv
-CORS_ORIGINS=http://localhost:3000
+BACKEND_API_URL=http://munimuni-api.internal:3001/api/v1
 ```
 
-Restart the relevant application after changing environment variables. Never commit credentials, tokens, database URLs, or authentication secrets.
+The deployment platform must place the Next.js server and backend on the same
+private network, VPC, service mesh, or equivalent network. If the frontend runs
+on serverless infrastructure, confirm that its runtime can resolve and connect
+to the private backend address. The public browser-facing origin should use
+HTTPS, while backend ingress should be restricted to the frontend service or
+private network where practical.
+
+The proxy preserves request methods, query strings, bodies, bearer headers,
+cookies, response status codes, and diagnostic request IDs. Backend cookie
+domains are removed and cookie paths are rewritten for `/api/backend`, allowing
+the backend-managed `HttpOnly` refresh cookie to remain same-origin from the
+browser's perspective. Proxy failures return a sanitized `502` without exposing
+the private backend address. Configure the backend's production origin allowlist
+with the public HTTPS frontend origin even though the backend itself remains
+private.
 
 ## Integration architecture
 
 The API foundation is under `src/lib/api`:
 
 - Centralized environment-based base URL
+- Same-origin browser requests through the server-side backend proxy
 - Cookie requests using `credentials: "include"`
 - In-memory access-token storage
 - Automatic bearer headers

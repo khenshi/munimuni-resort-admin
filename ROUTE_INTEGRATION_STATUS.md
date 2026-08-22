@@ -87,11 +87,17 @@ This document tracks which backend API routes are connected to the frontend and 
 | `POST`  | `/equipment-assets`          | Create an asset for an individual profile             |
 | `PATCH` | `/equipment-assets/:id`      | Edit asset identity, condition, and lifecycle status  |
 
-All API paths are relative to the configured base URL, normally:
+All browser API paths are relative to the same-origin proxy:
 
 ```text
-http://localhost:3001/api/v1
+/api/backend
 ```
+
+The Next.js server forwards those paths to the server-only
+`BACKEND_API_URL`. Local development configures it as
+`http://localhost:3001/api/v1`; deployment must configure a private backend
+address reachable from the Next.js runtime. The backend address is not included
+in browser bundles.
 
 ## Backend routes not currently used by the frontend
 

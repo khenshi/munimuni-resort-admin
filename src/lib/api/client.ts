@@ -1,5 +1,5 @@
 import { getAccessToken } from "./auth-token";
-import { API_URL } from "./config";
+import { API_PROXY_PATH } from "./config";
 import {
   ApiRequestError,
   getApiErrorMessage,
@@ -22,7 +22,7 @@ export function setUnauthorizedHandler(
 }
 
 function getRequestUrl(path: string): string {
-  return `${API_URL}/${path.replace(/^\/+/, "")}`;
+  return `${API_PROXY_PATH}/${path.replace(/^\/+/, "")}`;
 }
 
 async function readJson(response: Response): Promise<unknown> {

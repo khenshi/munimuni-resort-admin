@@ -8,6 +8,15 @@ export const permissions = {
   usersResetPassword: "users:reset-password",
   rolesRead: "roles:read",
   auditRead: "audit:read",
+  accommodationsRead: "accommodations:read",
+  accommodationsCreate: "accommodations:create",
+  accommodationsUpdate: "accommodations:update",
+  packagesRead: "packages:read",
+  packagesCreate: "packages:create",
+  packagesUpdate: "packages:update",
+  equipmentRead: "equipment:read",
+  equipmentCreate: "equipment:create",
+  equipmentUpdate: "equipment:update",
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];

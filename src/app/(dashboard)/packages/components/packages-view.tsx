@@ -1,0 +1,823 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+} from "@/components/ui";
+import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
+import type { AccommodationType } from "@/lib/accommodations/types";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import { formatPackagePrice } from "@/lib/catalog/public-catalog-api";
+import {
+  createPackage,
+  getPackage,
+  listPackages,
+  updatePackage,
+} from "@/lib/packages/packages-api";
+import type {
+  CreatePackageInput,
+  PackageStatus,
+  PackageType,
+  StaffPackage,
+  UpdatePackageInput,
+} from "@/lib/packages/types";
+
+type DialogState =
+  | { type: "create" }
+  | { type: "details" | "edit" | "status"; item: StaffPackage };
+
+const statusLabels: Record<PackageStatus, string> = {
+  DRAFT: "Draft",
+  ACTIVE: "Active",
+  INACTIVE: "Inactive",
+};
+
+function getErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The request could not be completed. Please try again.";
+  if (error.status === 403) return "You do not have permission to do that.";
+  if (error.status === 404)
+    return "This package no longer exists. Refresh the list and try again.";
+  if (error.status === 409)
+    return "A package with this name or slug already exists.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "The package service is temporarily unavailable.";
+  return error.message;
+}
+
+function getFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
+  return Object.fromEntries(
+    (error.body?.errors ?? [])
+      .filter((issue) => typeof issue.path[0] === "string")
+      .map((issue) => [String(issue.path[0]), issue.message]),
+  );
+}
+
+export function PackagesView() {
+  const { user } = useAuth();
+  const [packages, setPackages] = useState<StaffPackage[]>([]);
+  const [typeOptions, setTypeOptions] = useState<AccommodationType[]>([]);
+  const [typeOptionsError, setTypeOptionsError] = useState<string | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [packageType, setPackageType] = useState<PackageType | "">("");
+  const [status, setStatus] = useState<PackageStatus | "">("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const canCreate = hasPermission(user, permissions.packagesCreate);
+  const canUpdate = hasPermission(user, permissions.packagesUpdate);
+
+  const loadPackages = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await listPackages({
+        search: search || undefined,
+        type: packageType || undefined,
+        status: status || undefined,
+        page,
+        limit: 20,
+      });
+      setPackages(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [packageType, page, search, status]);
+
+  useEffect(() => {
+    void loadPackages();
+  }, [loadPackages]);
+  useEffect(() => {
+    void listAccommodationTypes({ page: 1, limit: 100 })
+      .then((result) => setTypeOptions(result.data))
+      .catch((caught: unknown) => setTypeOptionsError(getErrorMessage(caught)));
+  }, []);
+
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+  async function openDetails(item: StaffPackage) {
+    setError(null);
+    try {
+      setDialog({ type: "details", item: await getPackage(item.id) });
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    }
+  }
+  function afterMutation(message: string) {
+    setDialog(null);
+    setNotice(message);
+    void loadPackages();
+  }
+
+  return (
+    <div>
+      <PageHeader title="Package administration">
+        {canCreate && (
+          <Button onClick={() => setDialog({ type: "create" })}>
+            Add package
+          </Button>
+        )}
+      </PageHeader>
+      <p className="mb-5 text-sm text-muted-foreground">
+        Manage customer-facing day-tour and overnight offers. Reservations and
+        date availability are not part of this workflow.
+      </p>
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+      {typeOptionsError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-destructive/20 px-4 py-3 text-sm text-destructive"
+        >
+          Accommodation choices could not be loaded: {typeOptionsError}
+        </p>
+      )}
+      <Card className="mb-4">
+        <form
+          onSubmit={applySearch}
+          className="grid gap-3 lg:grid-cols-[minmax(200px,1fr)_180px_180px_auto]"
+        >
+          <Input
+            aria-label="Search packages"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            maxLength={150}
+            placeholder="Search name or slug"
+          />
+          <select
+            aria-label="Filter package type"
+            value={packageType}
+            onChange={(event) => {
+              setPage(1);
+              setPackageType(event.target.value as PackageType | "");
+            }}
+            className={selectClasses}
+          >
+            <option value="">All types</option>
+            <option value="DAY_TOUR">Day tour</option>
+            <option value="OVERNIGHT">Overnight</option>
+          </select>
+          <select
+            aria-label="Filter package status"
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value as PackageStatus | "");
+            }}
+            className={selectClasses}
+          >
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+      </Card>
+      <Card>
+        {error ? (
+          <ErrorState message={error} onRetry={() => void loadPackages()} />
+        ) : isLoading ? (
+          <p
+            role="status"
+            className="py-20 text-center text-sm text-muted-foreground"
+          >
+            Loading packages…
+          </p>
+        ) : packages.length === 0 ? (
+          <EmptyState
+            title="No packages found"
+            description={
+              search || packageType || status
+                ? "No packages match the current filters."
+                : "Create a draft package to begin configuring an offer."
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="px-3 py-3 font-semibold">Package</th>
+                    <th className="px-3 py-3 font-semibold">Type</th>
+                    <th className="px-3 py-3 font-semibold">Price</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="px-3 py-3 text-right font-semibold">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {packages.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
+                        <p className="font-semibold">{item.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          /{item.slug}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {formatPackagePrice(item.basePrice, item.pricingMode)}
+                      </td>
+                      <td className="px-3 py-4">
+                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                          {statusLabels[item.status]}
+                        </span>
+                      </td>
+                      <td className="px-3 py-4">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void openDetails(item)}
+                          >
+                            Details
+                          </Button>
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setDialog({ type: "edit", item })}
+                            >
+                              Edit
+                            </Button>
+                          )}
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ type: "status", item })
+                              }
+                            >
+                              Change status
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+              <p className="text-sm text-muted-foreground">
+                {total} {total === 1 ? "package" : "packages"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {Math.max(totalPages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+      {dialog?.type === "create" && (
+        <PackageFormDialog
+          title="Add package"
+          typeOptions={typeOptions}
+          typeOptionsError={typeOptionsError}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => createPackage(input as CreatePackageInput)}
+          onSaved={() => afterMutation("Draft package created successfully.")}
+        />
+      )}
+      {dialog?.type === "edit" && (
+        <PackageFormDialog
+          title="Edit package"
+          item={dialog.item}
+          typeOptions={typeOptions}
+          typeOptionsError={typeOptionsError}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => updatePackage(dialog.item.id, input)}
+          onSaved={() => afterMutation("Package updated successfully.")}
+        />
+      )}
+      {dialog?.type === "details" && (
+        <PackageDetailsDialog
+          item={dialog.item}
+          canUpdate={canUpdate}
+          onClose={() => setDialog(null)}
+          onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+        />
+      )}
+      {dialog?.type === "status" && (
+        <PackageStatusDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={(next) =>
+            afterMutation(
+              `Package status changed to ${statusLabels[next].toLowerCase()}.`,
+            )
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function PackageFormDialog({
+  title,
+  item,
+  typeOptions,
+  typeOptionsError,
+  onClose,
+  onSubmit,
+  onSaved,
+}: {
+  title: string;
+  item?: StaffPackage;
+  typeOptions: AccommodationType[];
+  typeOptionsError: string | null;
+  onClose: () => void;
+  onSubmit: (
+    input: CreatePackageInput | UpdatePackageInput,
+  ) => Promise<StaffPackage>;
+  onSaved: () => void;
+}) {
+  const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    const data = new FormData(event.currentTarget);
+    const inclusions = String(data.get("inclusions") || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (
+      inclusions.length > 100 ||
+      inclusions.some((line) => line.length > 300)
+    ) {
+      setError(
+        "Use at most 100 inclusions, with no more than 300 characters per line.",
+      );
+      return;
+    }
+    const requirements =
+      type === "OVERNIGHT"
+        ? typeOptions
+            .map((option) => ({
+              accommodationTypeId: option.id,
+              quantity: Number(data.get(`requirement:${option.id}`) || 0),
+            }))
+            .filter(({ quantity }) => quantity > 0)
+        : [];
+    const common = {
+      name: String(data.get("name") || "").trim(),
+      slug: String(data.get("slug") || "").trim(),
+      shortDescription:
+        String(data.get("shortDescription") || "").trim() || null,
+      description: String(data.get("description") || "").trim() || null,
+      type,
+      pricingMode:
+        type === "DAY_TOUR" ? ("PER_PERSON" as const) : ("FIXED" as const),
+      basePrice: String(data.get("basePrice") || "").trim(),
+      maxGuests: Number(data.get("maxGuests")),
+      requirements,
+      inclusions,
+    };
+    const input: CreatePackageInput | UpdatePackageInput = item
+      ? {
+          ...common,
+          includedGuests:
+            type === "OVERNIGHT" ? Number(data.get("includedGuests")) : null,
+        }
+      : {
+          ...common,
+          ...(type === "OVERNIGHT" && {
+            includedGuests: Number(data.get("includedGuests")),
+          }),
+        };
+    setIsSubmitting(true);
+    try {
+      await onSubmit(input);
+      onSaved();
+    } catch (caught: unknown) {
+      const fields = getFieldErrors(caught);
+      setFieldErrors(fields);
+      if (!Object.keys(fields).length) setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" required>
+            <Input
+              name="name"
+              defaultValue={item?.name}
+              minLength={1}
+              maxLength={150}
+              required
+            />
+            <FieldError message={fieldErrors.name} />
+          </Field>
+          <Field label="Slug" required>
+            <Input
+              name="slug"
+              defaultValue={item?.slug}
+              minLength={1}
+              maxLength={160}
+              required
+            />
+            <FieldError message={fieldErrors.slug} />
+          </Field>
+        </div>
+        <Field label="Short description">
+          <Input
+            name="shortDescription"
+            defaultValue={item?.shortDescription ?? ""}
+            maxLength={300}
+          />
+          <FieldError message={fieldErrors.shortDescription} />
+        </Field>
+        <Field label="Description">
+          <textarea
+            name="description"
+            defaultValue={item?.description ?? ""}
+            maxLength={3000}
+            rows={4}
+            className={textareaClasses}
+          />
+          <FieldError message={fieldErrors.description} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Package type" required>
+            <select
+              value={type}
+              onChange={(event) => setType(event.target.value as PackageType)}
+              className={selectClasses}
+            >
+              <option value="DAY_TOUR">Day tour</option>
+              <option value="OVERNIGHT">Overnight</option>
+            </select>
+          </Field>
+          <Field label="Pricing mode">
+            <Input
+              value={type === "DAY_TOUR" ? "Per person" : "Fixed package"}
+              readOnly
+            />
+          </Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Base price" required>
+            <Input
+              name="basePrice"
+              defaultValue={item?.basePrice}
+              inputMode="decimal"
+              pattern="\d{1,10}(\.\d{1,2})?"
+              placeholder="0.00"
+              required
+            />
+            <FieldError message={fieldErrors.basePrice} />
+          </Field>
+          <Field label="Maximum guests" required>
+            <Input
+              name="maxGuests"
+              type="number"
+              defaultValue={item?.maxGuests}
+              min={1}
+              max={1000}
+              required
+            />
+            <FieldError message={fieldErrors.maxGuests} />
+          </Field>
+        </div>
+        {type === "OVERNIGHT" && (
+          <>
+            <Field label="Included guests" required>
+              <Input
+                name="includedGuests"
+                type="number"
+                defaultValue={item?.includedGuests ?? ""}
+                min={1}
+                max={1000}
+                required
+              />
+              <FieldError message={fieldErrors.includedGuests} />
+            </Field>
+            <fieldset>
+              <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
+                Accommodation requirements
+              </legend>
+              {typeOptionsError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {typeOptionsError}
+                </p>
+              ) : typeOptions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No accommodation types are available.
+                </p>
+              ) : (
+                <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+                  {typeOptions.map((option) => (
+                    <label
+                      key={option.id}
+                      className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
+                    >
+                      <span>
+                        {option.name} ·{" "}
+                        {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
+                        {option.maxGuests} guests each
+                      </span>
+                      <Input
+                        name={`requirement:${option.id}`}
+                        type="number"
+                        min={0}
+                        max={100}
+                        defaultValue={
+                          item?.requirements.find(
+                            (requirement) =>
+                              requirement.accommodationType.id === option.id,
+                          )?.quantity ?? 0
+                        }
+                        aria-label={`${option.name} quantity`}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+              <FieldError message={fieldErrors.requirements} />
+            </fieldset>
+          </>
+        )}
+        <Field label="Inclusions">
+          <textarea
+            name="inclusions"
+            defaultValue={item?.inclusions.join("\n") ?? ""}
+            rows={5}
+            className={textareaClasses}
+            placeholder="Enter one inclusion per line"
+          />
+          <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+            One inclusion per line. Saving replaces the complete inclusion list.
+          </span>
+          <FieldError message={fieldErrors.inclusions} />
+        </Field>
+        {!item && (
+          <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
+            New packages are created as drafts. Activate only after the complete
+            configuration is valid.
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={
+              isSubmitting ||
+              (type === "OVERNIGHT" && Boolean(typeOptionsError))
+            }
+          >
+            {isSubmitting ? "Saving…" : item ? "Save package" : "Create draft"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function PackageDetailsDialog({
+  item,
+  canUpdate,
+  onClose,
+  onEdit,
+}: {
+  item: StaffPackage;
+  canUpdate: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <Dialog title="Package details" onClose={onClose}>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <Detail label="Name" value={item.name} />
+        <Detail label="Status" value={statusLabels[item.status]} />
+        <Detail label="Slug" value={item.slug} />
+        <Detail
+          label="Type"
+          value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
+        />
+        <Detail
+          label="Price"
+          value={formatPackagePrice(item.basePrice, item.pricingMode)}
+        />
+        <Detail label="Maximum guests" value={String(item.maxGuests)} />
+        {item.includedGuests !== null && (
+          <Detail label="Included guests" value={String(item.includedGuests)} />
+        )}
+        <div className="sm:col-span-2">
+          <Detail
+            label="Description"
+            value={
+              item.description || item.shortDescription || "No description"
+            }
+          />
+        </div>
+      </dl>
+      <section className="mt-5">
+        <h3 className="text-sm font-semibold">Accommodation requirements</h3>
+        {item.requirements.length ? (
+          <ul className="mt-2 space-y-1 text-sm text-foreground-muted">
+            {item.requirements.map((requirement) => (
+              <li key={requirement.accommodationType.id}>
+                {requirement.quantity} × {requirement.accommodationType.name} (
+                {requirement.accommodationType.status.toLowerCase()})
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">None</p>
+        )}
+      </section>
+      <section className="mt-5">
+        <h3 className="text-sm font-semibold">Inclusions</h3>
+        {item.inclusions.length ? (
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
+            {item.inclusions.map((inclusion, index) => (
+              <li key={`${index}-${inclusion}`}>{inclusion}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">None</p>
+        )}
+      </section>
+      {canUpdate && (
+        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
+          <Button onClick={onEdit}>Edit package</Button>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function PackageStatusDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: StaffPackage;
+  onClose: () => void;
+  onSaved: (status: PackageStatus) => void;
+}) {
+  const [nextStatus, setNextStatus] = useState<PackageStatus>(item.status);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  async function submit() {
+    if (nextStatus === item.status) return;
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await updatePackage(item.id, { status: nextStatus });
+      onSaved(nextStatus);
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  return (
+    <Dialog title="Change package status" onClose={onClose}>
+      <p className="mb-4 text-sm leading-6 text-muted-foreground">
+        Activation requires valid pricing, guest coverage, active accommodation
+        types, sufficient active units, and adequate combined capacity.
+      </p>
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <Field label="Status" required>
+        <select
+          value={nextStatus}
+          onChange={(event) =>
+            setNextStatus(event.target.value as PackageStatus)
+          }
+          className={selectClasses}
+        >
+          <option value="DRAFT">Draft</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </Field>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          disabled={isSubmitting || nextStatus === item.status}
+          onClick={() => void submit()}
+        >
+          {isSubmitting ? "Saving…" : "Change status"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+const selectClasses =
+  "w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30";
+const textareaClasses =
+  "w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30";
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">
+      <p role="alert" className="text-sm text-destructive">
+        {message}
+      </p>
+      <Button size="sm" variant="secondary" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+function FieldError({ message }: { message?: string }) {
+  return message ? (
+    <span className="mt-1.5 block text-xs font-normal text-destructive">
+      {message}
+    </span>
+  ) : null;
+}
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-foreground">{value}</dd>
+    </div>
+  );
+}

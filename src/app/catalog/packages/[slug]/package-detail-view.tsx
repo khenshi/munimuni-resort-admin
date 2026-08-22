@@ -1,0 +1,176 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, BedDouble, Check, UsersRound } from "lucide-react";
+import { Button, Card } from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import {
+  formatPackagePrice,
+  getPublicPackage,
+} from "@/lib/catalog/public-catalog-api";
+import type { PublicPackage } from "@/lib/catalog/types";
+
+export function PackageDetailView({ slug }: { slug: string }) {
+  const [item, setItem] = useState<PublicPackage | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadPackage = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setItem(await getPublicPackage(slug));
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiRequestError
+          ? caught.message
+          : "The package could not be loaded. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    void loadPackage();
+  }, [loadPackage]);
+
+  return (
+    <main className="mx-auto max-w-250 px-4 py-10 sm:px-6">
+      <Link
+        href="/catalog"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+      >
+        <ArrowLeft aria-hidden="true" size={16} />
+        Back to catalog
+      </Link>
+
+      {isLoading ? (
+        <Card className="mt-6">
+          <p
+            className="py-20 text-center text-sm text-muted-foreground"
+            role="status"
+          >
+            Loading package&hellip;
+          </p>
+        </Card>
+      ) : error ? (
+        <Card className="mt-6">
+          <div className="flex min-h-56 flex-col items-center justify-center gap-4 px-5 text-center">
+            <h1 className="text-xl font-bold">Package unavailable</h1>
+            <p role="alert" className="max-w-lg text-sm text-destructive">
+              {error}
+            </p>
+            <Button variant="secondary" onClick={() => void loadPackage()}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      ) : item ? (
+        <article className="mt-6 space-y-5">
+          <Card>
+            <div className="flex flex-wrap items-start justify-between gap-5">
+              <div className="max-w-2xl">
+                <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
+                  {item.type === "DAY_TOUR" ? "Day tour" : "Overnight package"}
+                </p>
+                <h1 className="mt-2 text-3xl font-bold tracking-[-0.04em]">
+                  {item.name}
+                </h1>
+                {item.description && (
+                  <p className="mt-4 text-sm leading-7 text-foreground-muted">
+                    {item.description}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-xl bg-primary-soft px-5 py-4 text-right">
+                <p className="text-lg font-bold text-primary">
+                  {formatPackagePrice(item.basePrice, item.pricingMode)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Maximum {item.maxGuests} guests
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card title="Package inclusions">
+              {item.inclusions.length > 0 ? (
+                <ul className="space-y-3">
+                  {item.inclusions.map((inclusion, index) => (
+                    <li
+                      key={`${index}-${inclusion}`}
+                      className="flex gap-3 text-sm leading-6"
+                    >
+                      <Check
+                        aria-hidden="true"
+                        size={17}
+                        className="mt-1 shrink-0 text-primary"
+                      />
+                      <span>{inclusion}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No inclusions are listed.
+                </p>
+              )}
+            </Card>
+
+            <Card title="Guest coverage">
+              <div className="space-y-4 text-sm">
+                <p className="flex items-center gap-3">
+                  <UsersRound
+                    aria-hidden="true"
+                    size={18}
+                    className="text-primary"
+                  />
+                  Up to {item.maxGuests} guests
+                </p>
+                {item.includedGuests !== null && (
+                  <p className="text-foreground-muted">
+                    Entrance for {item.includedGuests} guests is included in the
+                    fixed package price.
+                  </p>
+                )}
+              </div>
+            </Card>
+          </div>
+
+          {item.requirements.length > 0 && (
+            <Card title="Accommodation composition">
+              <ul className="grid gap-3 md:grid-cols-2">
+                {item.requirements.map((requirement) => (
+                  <li
+                    key={requirement.accommodationType.id}
+                    className="flex items-center gap-3 rounded-lg bg-background p-3 text-sm"
+                  >
+                    <BedDouble
+                      aria-hidden="true"
+                      size={18}
+                      className="shrink-0 text-primary"
+                    />
+                    <span className="flex-1 font-medium">
+                      {requirement.accommodationType.name}
+                    </span>
+                    <span className="text-muted-foreground">
+                      × {requirement.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm leading-6 text-muted-foreground">
+            This catalog does not confirm availability for specific dates.
+            Online reservations and availability checking are not connected yet.
+          </p>
+        </article>
+      ) : null}
+    </main>
+  );
+}

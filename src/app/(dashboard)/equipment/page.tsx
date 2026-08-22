@@ -1,5 +1,5 @@
-import { EquipmentView } from "./components/equipment-view";
+import { EquipmentCategoriesView } from "./components/equipment-categories-view";
 
 export default function Page() {
-  return <EquipmentView />;
+  return <EquipmentCategoriesView />;
 }

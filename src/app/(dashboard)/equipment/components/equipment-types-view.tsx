@@ -1,0 +1,645 @@
+"use client";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  createEquipmentType,
+  getEquipmentType,
+  listEquipmentCategories,
+  listEquipmentTypes,
+  updateEquipmentStock,
+  updateEquipmentType,
+} from "@/lib/equipment/equipment-api";
+import type {
+  EquipmentCategory,
+  EquipmentPricingMode,
+  EquipmentTrackingMode,
+  EquipmentType,
+  EquipmentTypeInput,
+} from "@/lib/equipment/types";
+import { EquipmentSectionNav } from "./equipment-section-nav";
+
+type DialogState =
+  | { type: "create" }
+  | { type: "details" | "edit" | "stock" | "status"; item: EquipmentType };
+const selectClass =
+  "w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30";
+function message(error: unknown) {
+  if (!(error instanceof ApiRequestError))
+    return "The request could not be completed.";
+  if (error.status === 409)
+    return "An equipment profile with this name already exists.";
+  return error.message;
+}
+function fields(error: unknown) {
+  return error instanceof ApiRequestError
+    ? Object.fromEntries(
+        (error.body?.errors ?? [])
+          .filter((x) => typeof x.path[0] === "string")
+          .map((x) => [String(x.path[0]), x.message]),
+      )
+    : {};
+}
+
+export function EquipmentTypesView() {
+  const { user } = useAuth();
+  const canCreate = hasPermission(user, permissions.equipmentCreate);
+  const canUpdate = hasPermission(user, permissions.equipmentUpdate);
+  const [items, setItems] = useState<EquipmentType[]>([]);
+  const [categories, setCategories] = useState<EquipmentCategory[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [mode, setMode] = useState<EquipmentTrackingMode | "">("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listEquipmentTypes({
+        search: search || undefined,
+        trackingMode: mode || undefined,
+        page,
+        limit: 20,
+      });
+      setItems(result.data);
+      setTotalPages(result.pagination.totalPages);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [mode, page, search]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => {
+    void listEquipmentCategories({ isActive: true, limit: 100 })
+      .then((x) => setCategories(x.data))
+      .catch((e) => setError(message(e)));
+  }, []);
+  async function details(item: EquipmentType) {
+    try {
+      setDialog({ type: "details", item: await getEquipmentType(item.id) });
+    } catch (e) {
+      setError(message(e));
+    }
+  }
+  function done(text: string) {
+    setDialog(null);
+    setNotice(text);
+    void load();
+  }
+  return (
+    <div>
+      <PageHeader title="Equipment catalog">
+        {canCreate && (
+          <Button
+            disabled={!categories.length}
+            onClick={() => setDialog({ type: "create" })}
+          >
+            Add equipment profile
+          </Button>
+        )}
+      </PageHeader>
+      <EquipmentSectionNav active="types" />
+      <p className="mb-5 text-sm text-muted-foreground">
+        Profiles define tracking, capacity, rental policy, and calculated
+        inventory.
+      </p>
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+      <Card className="mb-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setSearch(searchInput.trim());
+          }}
+          className="grid gap-3 md:grid-cols-[1fr_190px_auto]"
+        >
+          <Input
+            aria-label="Search profiles"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search profiles"
+            maxLength={150}
+          />
+          <select
+            value={mode}
+            onChange={(e) => {
+              setPage(1);
+              setMode(e.target.value as EquipmentTrackingMode | "");
+            }}
+            className={selectClass}
+          >
+            <option value="">All tracking modes</option>
+            <option value="QUANTITY">Quantity</option>
+            <option value="INDIVIDUAL">Individual</option>
+          </select>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+      </Card>
+      <Card>
+        {error ? (
+          <ErrorState text={error} retry={() => void load()} />
+        ) : loading ? (
+          <p className="py-20 text-center text-sm text-muted-foreground">
+            Loading equipment profiles…
+          </p>
+        ) : !items.length ? (
+          <EmptyState
+            title="No equipment profiles found"
+            description="Create a profile under an active category."
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="p-3">Profile</th>
+                    <th className="p-3">Tracking</th>
+                    <th className="p-3">Stock</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id} className="border-b border-border-soft">
+                      <td className="p-3">
+                        <b>{item.name}</b>
+                        <p className="text-xs text-muted-foreground">
+                          {item.category.name}
+                        </p>
+                      </td>
+                      <td className="p-3">
+                        {item.trackingMode === "QUANTITY"
+                          ? "Quantity"
+                          : "Individual"}
+                      </td>
+                      <td className="p-3">
+                        {item.stock.available} available / {item.stock.total}{" "}
+                        total
+                      </td>
+                      <td className="p-3">
+                        {item.status === "ACTIVE" ? "Active" : "Inactive"}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void details(item)}
+                          >
+                            Details
+                          </Button>
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setDialog({ type: "edit", item })}
+                            >
+                              Edit
+                            </Button>
+                          )}
+                          {canUpdate && item.trackingMode === "QUANTITY" && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setDialog({ type: "stock", item })}
+                            >
+                              Set stock
+                            </Button>
+                          )}
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ type: "status", item })
+                              }
+                            >
+                              {item.status === "ACTIVE"
+                                ? "Deactivate"
+                                : "Activate"}
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pager page={page} total={totalPages} setPage={setPage} />
+          </>
+        )}
+      </Card>
+      {dialog?.type === "create" && (
+        <TypeForm
+          categories={categories}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => createEquipmentType(input as EquipmentTypeInput)}
+          onSaved={() => done("Equipment profile created as inactive.")}
+        />
+      )}
+      {dialog?.type === "edit" && (
+        <TypeForm
+          item={dialog.item}
+          categories={categories}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) => updateEquipmentType(dialog.item.id, input)}
+          onSaved={() => done("Equipment profile updated.")}
+        />
+      )}
+      {dialog?.type === "details" && (
+        <TypeDetails item={dialog.item} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.type === "stock" && (
+        <StockDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() => done("Quantity stock updated.")}
+        />
+      )}
+      {dialog?.type === "status" && (
+        <StatusDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() => done("Equipment profile status updated.")}
+        />
+      )}
+    </div>
+  );
+}
+
+function TypeForm({
+  item,
+  categories,
+  onClose,
+  onSubmit,
+  onSaved,
+}: {
+  item?: EquipmentType;
+  categories: EquipmentCategory[];
+  onClose: () => void;
+  onSubmit: (
+    input: EquipmentTypeInput | Parameters<typeof updateEquipmentType>[1],
+  ) => Promise<EquipmentType>;
+  onSaved: () => void;
+}) {
+  const [trackingMode, setTrackingMode] = useState<EquipmentTrackingMode>(
+    item?.trackingMode ?? "QUANTITY",
+  );
+  const [rentable, setRentable] = useState(item?.isRentable ?? false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    const input = {
+      categoryId: String(d.get("categoryId")),
+      name: String(d.get("name") || "").trim(),
+      description: String(d.get("description") || "").trim() || null,
+      ...(!item && { trackingMode }),
+      capacity: d.get("capacity") ? Number(d.get("capacity")) : null,
+      isRentable: rentable,
+      rentalPrice: rentable ? String(d.get("rentalPrice") || "") : null,
+      pricingMode: rentable
+        ? (String(d.get("pricingMode")) as EquipmentPricingMode)
+        : null,
+    };
+    setSaving(true);
+    setError(null);
+    try {
+      await onSubmit(input);
+      onSaved();
+    } catch (x) {
+      const f = fields(x);
+      setFieldErrors(f);
+      if (!Object.keys(f).length) setError(message(x));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Dialog
+      title={item ? "Edit equipment profile" : "Add equipment profile"}
+      onClose={onClose}
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Field label="Category" required>
+          <select
+            name="categoryId"
+            defaultValue={item?.category.id ?? ""}
+            required
+            className={selectClass}
+          >
+            <option value="" disabled>
+              Select category
+            </option>
+            {categories.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <Err value={fieldErrors.categoryId} />
+        </Field>
+        <Field label="Name" required>
+          <Input
+            name="name"
+            defaultValue={item?.name}
+            maxLength={150}
+            required
+          />
+          <Err value={fieldErrors.name} />
+        </Field>
+        <Field label="Description">
+          <textarea
+            name="description"
+            defaultValue={item?.description ?? ""}
+            maxLength={1000}
+            rows={3}
+            className={selectClass}
+          />
+        </Field>
+        {!item && (
+          <Field label="Tracking mode" required>
+            <select
+              value={trackingMode}
+              onChange={(e) =>
+                setTrackingMode(e.target.value as EquipmentTrackingMode)
+              }
+              className={selectClass}
+            >
+              <option value="QUANTITY">Quantity</option>
+              <option value="INDIVIDUAL">Individual assets</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              Tracking mode cannot be changed later.
+            </span>
+          </Field>
+        )}
+        <Field label="Capacity per item">
+          <Input
+            name="capacity"
+            type="number"
+            min={1}
+            max={1000}
+            defaultValue={item?.capacity ?? ""}
+          />
+        </Field>
+        <label className="flex gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={rentable}
+            onChange={(e) => setRentable(e.target.checked)}
+          />
+          Rentable
+        </label>
+        {rentable && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Rental price" required>
+              <Input
+                name="rentalPrice"
+                defaultValue={item?.rentalPrice ?? ""}
+                pattern="\d{1,10}(\.\d{1,2})?"
+                required
+              />
+              <Err value={fieldErrors.rentalPrice} />
+            </Field>
+            <Field label="Pricing mode" required>
+              <select
+                name="pricingMode"
+                defaultValue={item?.pricingMode ?? "PER_USE"}
+                className={selectClass}
+              >
+                <option value="PER_USE">Per use</option>
+                <option value="PER_HOUR">Per hour</option>
+                <option value="PER_DAY">Per day</option>
+              </select>
+            </Field>
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save profile"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+function TypeDetails({
+  item,
+  onClose,
+}: {
+  item: EquipmentType;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog title="Equipment profile details" onClose={onClose}>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <Detail k="Name" v={item.name} />
+        <Detail k="Category" v={item.category.name} />
+        <Detail k="Tracking" v={item.trackingMode} />
+        <Detail k="Status" v={item.status} />
+        <Detail
+          k="Stock"
+          v={`${item.stock.available} available / ${item.stock.total} total`}
+        />
+        <Detail
+          k="Rental"
+          v={
+            item.isRentable
+              ? `${item.rentalPrice} · ${item.pricingMode}`
+              : "Not rentable"
+          }
+        />
+      </dl>
+    </Dialog>
+  );
+}
+function StockDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: EquipmentType;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    try {
+      await updateEquipmentStock(item.id, {
+        totalQuantity: Number(d.get("total")),
+        unavailableQuantity: Number(d.get("unavailable")),
+      });
+      onSaved();
+    } catch (x) {
+      setError(message(x));
+    }
+  }
+  return (
+    <Dialog title="Set quantity stock" onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Field label="Total quantity" required>
+          <Input
+            name="total"
+            type="number"
+            min={0}
+            defaultValue={item.stock.total}
+            required
+          />
+        </Field>
+        <Field label="Unavailable quantity" required>
+          <Input
+            name="unavailable"
+            type="number"
+            min={0}
+            defaultValue={item.stock.unavailable}
+            required
+          />
+        </Field>
+        <p className="text-xs text-muted-foreground">
+          Available stock is calculated by the backend.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Set stock</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+function StatusDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: EquipmentType;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const next = item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+  async function save() {
+    try {
+      await updateEquipmentType(item.id, { status: next });
+      onSaved();
+    } catch (x) {
+      setError(message(x));
+    }
+  }
+  return (
+    <Dialog
+      title={`${next === "ACTIVE" ? "Activate" : "Deactivate"} equipment profile`}
+      onClose={onClose}
+    >
+      <p className="text-sm text-muted-foreground">
+        Activation requires usable inventory in the profile’s tracking mode.
+      </p>
+      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={() => void save()}>
+          {next === "ACTIVE" ? "Activate" : "Deactivate"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+function Pager({
+  page,
+  total,
+  setPage,
+}: {
+  page: number;
+  total: number;
+  setPage: (value: number | ((v: number) => number)) => void;
+}) {
+  return (
+    <div className="mt-4 flex justify-end gap-2">
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={page <= 1}
+        onClick={() => setPage((v) => v - 1)}
+      >
+        Previous
+      </Button>
+      <span className="py-2 text-sm">
+        Page {page} of {Math.max(total, 1)}
+      </span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={page >= total}
+        onClick={() => setPage((v) => v + 1)}
+      >
+        Next
+      </Button>
+    </div>
+  );
+}
+function ErrorState({ text, retry }: { text: string; retry: () => void }) {
+  return (
+    <div className="py-20 text-center">
+      <p className="text-sm text-destructive">{text}</p>
+      <Button className="mt-3" size="sm" variant="secondary" onClick={retry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+function Err({ value }: { value?: string }) {
+  return value ? (
+    <span className="mt-1 block text-xs text-destructive">{value}</span>
+  ) : null;
+}
+function Detail({ k, v }: { k: string; v: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{k}</dt>
+      <dd className="mt-1">{v}</dd>
+    </div>
+  );
+}

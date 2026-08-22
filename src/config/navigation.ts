@@ -6,7 +6,9 @@ import {
   House,
   LayoutDashboard,
   LifeBuoy,
+  Hotel,
   Package,
+  Tags,
   ScrollText,
   ShieldCheck,
   UserRound,
@@ -22,6 +24,8 @@ export interface NavigationItem {
     | "guests"
     | "payments"
     | "equipment"
+    | "accommodations"
+    | "packages"
     | "inventory"
     | "housekeeping"
     | "hris"
@@ -88,10 +92,25 @@ export const navigation: NavigationGroup[] = [
     label: "Property",
     items: [
       {
+        key: "accommodations",
+        label: "Accommodations",
+        href: "/accommodations",
+        icon: Hotel,
+        permission: permissions.accommodationsRead,
+      },
+      {
+        key: "packages",
+        label: "Packages",
+        href: "/packages",
+        icon: Tags,
+        permission: permissions.packagesRead,
+      },
+      {
         key: "equipment",
         label: "Equipment",
         href: "/equipment",
         icon: LifeBuoy,
+        permission: permissions.equipmentRead,
       },
       {
         key: "inventory",

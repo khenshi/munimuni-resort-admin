@@ -57,7 +57,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/40 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-1000 flex items-center justify-center bg-black/40 p-3 backdrop-blur-[2px] sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -68,9 +68,9 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none"
+        className="flex max-h-[94vh] w-full max-w-[560px] flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh]"
       >
-        <header className="flex items-center justify-between border-b border-border px-[22px] py-[18px]">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
           <h2
             id={titleId}
             className="m-0 font-body text-[17px] font-bold tracking-[-0.02em] text-foreground"
@@ -86,7 +86,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
             <X aria-hidden="true" size={16} />
           </button>
         </header>
-        <div className="overflow-y-auto p-[22px]">{children}</div>
+        <div className="overflow-y-auto p-4 sm:p-[22px]">{children}</div>
       </div>
     </div>
   );

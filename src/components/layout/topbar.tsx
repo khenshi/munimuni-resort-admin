@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Menu, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, ThemeToggle } from "@/components/ui";
 
 interface TopbarProps {
   todayLabel: string;
+  onMenuClick: () => void;
 }
 
-export function Topbar({ todayLabel }: TopbarProps) {
+export function Topbar({ todayLabel, onMenuClick }: TopbarProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -30,13 +31,25 @@ export function Topbar({ todayLabel }: TopbarProps) {
 
   return (
     <header className="flex h-15 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-7">
-      <p className="m-0 truncate text-[13px] font-medium text-muted-foreground">
-        {todayLabel}
-        <span className="hidden sm:inline">
-          <span className="mx-2 text-border">·</span>
-          Aundanao, Samal Island
-        </span>
-      </p>
+      <div className="flex min-w-0 items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onMenuClick}
+          aria-label="Open navigation"
+          title="Open navigation"
+          className="px-2 md:hidden"
+        >
+          <Menu aria-hidden="true" className="h-4 w-4" />
+        </Button>
+        <p className="m-0 truncate text-[13px] font-medium text-muted-foreground">
+          {todayLabel}
+          <span className="hidden sm:inline">
+            <span className="mx-2 text-border">·</span>
+            Aundanao, Samal Island
+          </span>
+        </p>
+      </div>
 
       <div className="flex shrink-0 items-center gap-2">
         <ThemeToggle />

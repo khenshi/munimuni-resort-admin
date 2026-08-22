@@ -10,6 +10,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const page = pathToPage(pathname);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const todayLabel = new Date().toLocaleDateString("en-PH", {
     timeZone: "Asia/Manila",
@@ -25,11 +26,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         page={page}
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Topbar todayLabel={todayLabel} />
-        <div className="flex-1 overflow-y-auto px-7 pt-6 pb-10">
+        <Topbar
+          todayLabel={todayLabel}
+          onMenuClick={() => setMobileSidebarOpen(true)}
+        />
+        <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-7 sm:pt-6 sm:pb-10">
           <div className="mx-auto max-w-360">{children}</div>
         </div>
       </main>

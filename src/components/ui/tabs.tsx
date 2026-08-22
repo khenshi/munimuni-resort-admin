@@ -39,7 +39,7 @@ export function Tabs({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="mb-[22px] flex w-fit flex-wrap gap-0.5 rounded-[10px] border border-border bg-background p-[3px]"
+      className="mb-[22px] flex max-w-full w-fit flex-wrap gap-0.5 overflow-x-auto rounded-[10px] border border-border bg-background p-[3px]"
     >
       {tabs.map((tab, index) => {
         const isActive = active === tab;

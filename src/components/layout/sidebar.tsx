@@ -10,9 +10,17 @@ interface SidebarProps {
   page: Page;
   collapsed: boolean;
   onToggle: () => void;
+  mobileOpen: boolean;
+  onMobileClose: () => void;
 }
 
-export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
+export function Sidebar({
+  page,
+  collapsed,
+  onToggle,
+  mobileOpen,
+  onMobileClose,
+}: SidebarProps) {
   const { user } = useAuth();
   const visibleGroups = navigation
     .map((group) => ({
@@ -26,11 +34,20 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
     .filter((group) => group.items.length > 0);
 
   return (
-    <aside
-      className={`flex shrink-0 flex-col overflow-hidden border-r border-border bg-surface ${
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={onMobileClose}
+          className="fixed inset-0 z-30 cursor-pointer bg-black/40 md:hidden"
+        />
+      )}
+      <aside
+        className={`${mobileOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-63 shrink-0 flex-col overflow-hidden border-r border-border bg-surface md:static md:flex ${
         collapsed ? "w-19" : "w-63"
       }`}
-    >
+      >
       <div
         className={`flex min-h-18 items-center border-b border-border ${
           collapsed
@@ -88,6 +105,7 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
                   <Link
                     key={item.key}
                     href={item.href}
+                    onClick={onMobileClose}
                     title={item.label}
                     aria-current={active ? "page" : undefined}
                     className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
@@ -137,6 +155,7 @@ export function Sidebar({ page, collapsed, onToggle }: SidebarProps) {
           {!collapsed && "Collapse"}
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

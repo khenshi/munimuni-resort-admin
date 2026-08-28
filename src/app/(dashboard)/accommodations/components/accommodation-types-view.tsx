@@ -9,6 +9,7 @@ import {
   EmptyState,
   Field,
   Input,
+  MediaImageView,
   PageHeader,
 } from "@/components/ui";
 import {
@@ -25,6 +26,7 @@ import type {
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
+import { selectCoverImage } from "@/lib/media/types";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
@@ -230,10 +232,19 @@ export function AccommodationTypesView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">{item.name}</p>
-                        <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                          {item.description || "No description"}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <MediaImageView
+                            image={selectCoverImage(item.images)}
+                            fallbackLabel={item.name}
+                            className="h-12 w-16 shrink-0 rounded-lg"
+                          />
+                          <div>
+                            <p className="font-semibold">{item.name}</p>
+                            <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                              {item.description || "No description"}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-4 text-foreground-muted">
                         {item.maxGuests} guests

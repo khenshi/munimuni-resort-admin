@@ -1,4 +1,5 @@
 import type { AccommodationTypeStatus } from "@/lib/accommodations/types";
+import type { MediaImage } from "@/lib/media/types";
 
 export type PackageType = "DAY_TOUR" | "OVERNIGHT";
 export type PackagePricingMode = "PER_PERSON" | "FIXED";
@@ -10,6 +11,7 @@ export interface PackageRequirement {
     name: string;
     maxGuests: number;
     status: AccommodationTypeStatus;
+    images: MediaImage[];
   };
   quantity: number;
 }
@@ -30,6 +32,7 @@ export interface StaffPackage {
   status: PackageStatus;
   requirements: PackageRequirement[];
   inclusions: string[];
+  images: MediaImage[];
   createdAt: string;
   updatedAt: string;
 }

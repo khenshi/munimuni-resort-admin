@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isMediaImage } from "@/lib/media/types";
 import type {
   PackagePricingMode,
   PackageType,
@@ -45,7 +46,13 @@ function parseAmenity(value: unknown): PublicAmenity {
 }
 
 function parseAccommodation(value: unknown): PublicAccommodationType {
-  if (!isRecord(value) || !Array.isArray(value.amenities)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.amenities) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   const valid =
     typeof value.id === "string" &&
     typeof value.name === "string" &&
@@ -60,6 +67,7 @@ function parseAccommodation(value: unknown): PublicAccommodationType {
     maxGuests: value.maxGuests as number,
     amenities: value.amenities.map(parseAmenity),
     activeUnitCount: value.activeUnitCount as number,
+    images: value.images,
   };
 }
 
@@ -70,6 +78,8 @@ function parseRequirement(value: unknown): PublicPackageRequirement {
     typeof accommodationType.id === "string" &&
     typeof accommodationType.name === "string" &&
     typeof accommodationType.maxGuests === "number" &&
+    Array.isArray(accommodationType.images) &&
+    accommodationType.images.every(isMediaImage) &&
     typeof value.quantity === "number";
   if (!valid) invalidResponse();
   return {
@@ -77,6 +87,8 @@ function parseRequirement(value: unknown): PublicPackageRequirement {
       id: accommodationType.id as string,
       name: accommodationType.name as string,
       maxGuests: accommodationType.maxGuests as number,
+      images:
+        accommodationType.images as PublicPackageRequirement["accommodationType"]["images"],
     },
     quantity: value.quantity as number,
   };
@@ -86,7 +98,9 @@ function parsePackage(value: unknown): PublicPackage {
   if (
     !isRecord(value) ||
     !Array.isArray(value.requirements) ||
-    !Array.isArray(value.inclusions)
+    !Array.isArray(value.inclusions) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
   ) {
     invalidResponse();
   }
@@ -124,6 +138,7 @@ function parsePackage(value: unknown): PublicPackage {
     maxGuests: value.maxGuests as number | null,
     requirements: value.requirements.map(parseRequirement),
     inclusions: value.inclusions as string[],
+    images: value.images,
   };
 }
 

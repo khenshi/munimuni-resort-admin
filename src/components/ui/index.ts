@@ -4,6 +4,7 @@ export { Dialog } from "./dialog";
 export { EmptyState } from "./empty-state";
 export { Field } from "./field";
 export { Input } from "./input";
+export { MediaImageView } from "./media-image";
 export { PageHeader } from "./page-header";
 export { Select } from "./select";
 export { Tabs } from "./tabs";

@@ -8,6 +8,7 @@ import {
   EmptyState,
   Field,
   Input,
+  MediaImageView,
   PageHeader,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
@@ -27,6 +28,7 @@ import type {
   EquipmentType,
   EquipmentTypeInput,
 } from "@/lib/equipment/types";
+import { selectCoverImage } from "@/lib/media/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
 
 type DialogState =
@@ -191,10 +193,19 @@ export function EquipmentTypesView() {
                   {items.map((item) => (
                     <tr key={item.id} className="border-b border-border-soft">
                       <td className="p-3">
-                        <b>{item.name}</b>
-                        <p className="text-xs text-muted-foreground">
-                          {item.category.name}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <MediaImageView
+                            image={selectCoverImage(item.images)}
+                            fallbackLabel={item.name}
+                            className="h-12 w-16 shrink-0 rounded-lg"
+                          />
+                          <div>
+                            <b>{item.name}</b>
+                            <p className="text-xs text-muted-foreground">
+                              {item.category.name}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3">
                         {item.trackingMode === "QUANTITY"

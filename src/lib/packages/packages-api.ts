@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isMediaImage } from "@/lib/media/types";
 import type {
   CreatePackageInput,
   PackageList,
@@ -40,6 +41,8 @@ function parseRequirement(value: unknown): PackageRequirement {
     typeof type.name === "string" &&
     typeof type.maxGuests === "number" &&
     (type.status === "ACTIVE" || type.status === "INACTIVE") &&
+    Array.isArray(type.images) &&
+    type.images.every(isMediaImage) &&
     typeof value.quantity === "number";
   if (!valid) invalidResponse();
   return value as unknown as PackageRequirement;
@@ -49,7 +52,9 @@ function parsePackage(value: unknown): StaffPackage {
   if (
     !isRecord(value) ||
     !Array.isArray(value.requirements) ||
-    !Array.isArray(value.inclusions)
+    !Array.isArray(value.inclusions) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
   )
     invalidResponse();
   const valid =

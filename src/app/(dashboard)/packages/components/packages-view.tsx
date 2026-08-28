@@ -9,6 +9,7 @@ import {
   EmptyState,
   Field,
   Input,
+  MediaImageView,
   PageHeader,
 } from "@/components/ui";
 import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
@@ -29,6 +30,7 @@ import type {
   StaffPackage,
   UpdatePackageInput,
 } from "@/lib/packages/types";
+import { selectPackageCoverImage } from "@/lib/media/types";
 
 type DialogState =
   | { type: "create" }
@@ -246,10 +248,22 @@ export function PackagesView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">{item.name}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          /{item.slug}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <MediaImageView
+                            image={selectPackageCoverImage(
+                              item.images,
+                              item.requirements,
+                            )}
+                            fallbackLabel={item.name}
+                            className="h-12 w-16 shrink-0 rounded-lg"
+                          />
+                          <div>
+                            <p className="font-semibold">{item.name}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              /{item.slug}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-4 text-foreground-muted">
                         {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}

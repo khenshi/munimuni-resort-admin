@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BedDouble, PackageOpen, UsersRound } from "lucide-react";
-import { Button, Card, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState, MediaImageView } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
   formatPackagePricing,
@@ -15,6 +15,7 @@ import type {
   PublicAccommodationType,
   PublicPackage,
 } from "@/lib/catalog/types";
+import { selectCoverImage, selectPackageCoverImage } from "@/lib/media/types";
 
 function getErrorMessage(error: unknown): string {
   return error instanceof ApiRequestError
@@ -140,6 +141,14 @@ export function CatalogView() {
               {packages.map((item) => (
                 <Card key={item.id} className="h-full">
                   <article className="flex h-full flex-col">
+                    <MediaImageView
+                      image={selectPackageCoverImage(
+                        item.images,
+                        item.requirements,
+                      )}
+                      fallbackLabel={item.name}
+                      className="mb-4 w-full rounded-lg"
+                    />
                     <div className="flex items-start justify-between gap-3">
                       <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
                         <PackageOpen aria-hidden="true" size={19} />
@@ -237,6 +246,11 @@ export function CatalogView() {
               {accommodations.map((item) => (
                 <Card key={item.id} className="h-full">
                   <article>
+                    <MediaImageView
+                      image={selectCoverImage(item.images)}
+                      fallbackLabel={item.name}
+                      className="mb-4 w-full rounded-lg"
+                    />
                     <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
                       <BedDouble aria-hidden="true" size={19} />
                     </span>

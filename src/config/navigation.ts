@@ -35,6 +35,7 @@ export interface NavigationItem {
   href: string;
   icon: LucideIcon;
   permission?: Permission;
+  anyOf?: readonly Permission[];
   requiredRole?: string;
 }
 
@@ -62,6 +63,7 @@ export const navigation: NavigationGroup[] = [
         label: "Bookings",
         href: "/bookings",
         icon: CalendarDays,
+        permission: permissions.reservationsRead,
       },
       {
         key: "front-desk",
@@ -74,6 +76,7 @@ export const navigation: NavigationGroup[] = [
         label: "Guests",
         href: "/guests",
         icon: UsersRound,
+        permission: permissions.guestsRead,
       },
     ],
   },
@@ -85,6 +88,7 @@ export const navigation: NavigationGroup[] = [
         label: "Payments",
         href: "/payments",
         icon: CreditCard,
+        anyOf: [permissions.paymentsRead, permissions.paymentsReview],
       },
     ],
   },

@@ -17,6 +17,16 @@ export const permissions = {
   equipmentRead: "equipment:read",
   equipmentCreate: "equipment:create",
   equipmentUpdate: "equipment:update",
+  reservationsRead: "reservations:read",
+  reservationsUpdate: "reservations:update",
+  reservationsAssign: "reservations:assign",
+  guestsRead: "guests:read",
+  guestsUpdate: "guests:update",
+  paymentsRead: "payments:read",
+  paymentsCreate: "payments:create",
+  paymentsRefund: "payments:refund",
+  paymentsVoid: "payments:void",
+  paymentsReview: "payments:review",
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];
@@ -26,6 +36,15 @@ export function hasPermission(
   permission: Permission,
 ): boolean {
   return Boolean(user?.permissions.includes(permission));
+}
+
+export function hasAnyPermission(
+  user: CurrentUser | null,
+  requiredPermissions: readonly Permission[],
+): boolean {
+  return requiredPermissions.some((permission) =>
+    hasPermission(user, permission),
+  );
 }
 
 export function canAccess(

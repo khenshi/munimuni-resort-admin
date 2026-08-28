@@ -47,3 +47,26 @@ export interface UpdateGuestProfileInput {
   phone?: string;
   address?: string | null;
 }
+
+export type OccupantCategory = "ADULT" | "MINOR";
+export interface ReservationOccupantInput {
+  firstName: string;
+  lastName: string;
+  category: OccupantCategory;
+  dateOfBirth?: string | null;
+  email?: string | null;
+  phone?: string | null;
+}
+export interface ReservationOccupant extends ReservationOccupantInput {
+  id: string;
+  dateOfBirth: string | null;
+  email: string | null;
+  phone: string | null;
+}
+export interface OccupantRegistration {
+  bookingReference: string;
+  expectedCount: number;
+  registeredCount: number;
+  complete: boolean;
+  occupants: ReservationOccupant[];
+}

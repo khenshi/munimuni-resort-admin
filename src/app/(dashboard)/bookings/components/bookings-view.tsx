@@ -20,6 +20,7 @@ import type {
   StaffReservation,
 } from "@/lib/reservations/types";
 import { ReservationActions } from "./reservation-actions";
+import { ReservationOccupants } from "./reservation-occupants";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -496,6 +497,10 @@ function ReservationDialog({
           {reservation.internalNotes ?? "No internal notes."}
         </p>
       </section>
+      <ReservationOccupants
+        reservation={reservation}
+        onReservationUpdated={onUpdated}
+      />
       <ReservationActions reservation={reservation} onUpdated={onUpdated} />
     </Dialog>
   );

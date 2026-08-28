@@ -6,6 +6,10 @@ import type {
   GuestProfile,
   GuestProfileDetail,
   GuestReservationHistory,
+  OccupantCategory,
+  OccupantRegistration,
+  ReservationOccupant,
+  ReservationOccupantInput,
   UpdateGuestProfileInput,
 } from "./types";
 
@@ -102,5 +106,54 @@ export async function updateGuest(
       method: "PATCH",
       body: JSON.stringify(input),
     }),
+  );
+}
+
+function category(value: unknown): value is OccupantCategory {
+  return value === "ADULT" || value === "MINOR";
+}
+function occupant(value: unknown): value is ReservationOccupant {
+  return (
+    record(value) &&
+    typeof value.id === "string" &&
+    typeof value.firstName === "string" &&
+    typeof value.lastName === "string" &&
+    category(value.category) &&
+    nullable(value.dateOfBirth) &&
+    nullable(value.email) &&
+    nullable(value.phone)
+  );
+}
+function registration(value: unknown): OccupantRegistration {
+  if (
+    !record(value) ||
+    typeof value.bookingReference !== "string" ||
+    typeof value.expectedCount !== "number" ||
+    typeof value.registeredCount !== "number" ||
+    typeof value.complete !== "boolean" ||
+    !Array.isArray(value.occupants) ||
+    !value.occupants.every(occupant)
+  )
+    invalid();
+  return value as unknown as OccupantRegistration;
+}
+export async function getReservationOccupants(
+  reservationId: string,
+): Promise<OccupantRegistration> {
+  return registration(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/occupants`,
+    ),
+  );
+}
+export async function replaceReservationOccupants(
+  reservationId: string,
+  occupants: ReservationOccupantInput[],
+): Promise<OccupantRegistration> {
+  return registration(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/occupants`,
+      { method: "PUT", body: JSON.stringify({ occupants }) },
+    ),
   );
 }

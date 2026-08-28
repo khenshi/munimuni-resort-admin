@@ -1,0 +1,130 @@
+import { ApiRequestError, apiRequest } from "@/lib/api";
+import type {
+  PaymentMethod,
+  PaymentSubmissionList,
+  PaymentSubmissionListQuery,
+  PaymentSubmissionStatus,
+  StaffPaymentSubmission,
+} from "./types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function nullableString(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
+}
+function invalidResponse(): never {
+  throw new ApiRequestError({
+    status: 502,
+    message: "The server returned an unexpected payment-proof response.",
+  });
+}
+function isMethod(value: unknown): value is PaymentMethod {
+  return ["CASH", "BANK_TRANSFER", "E_WALLET", "CARD", "OTHER"].includes(
+    String(value),
+  );
+}
+function isStatus(value: unknown): value is PaymentSubmissionStatus {
+  return ["PENDING", "APPROVED", "REJECTED"].includes(String(value));
+}
+
+function parseSubmission(value: unknown): StaffPaymentSubmission {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.proof) ||
+    !isRecord(value.reservation)
+  )
+    invalidResponse();
+  const reviewer = value.reviewedBy;
+  const validReviewer =
+    reviewer === null ||
+    (isRecord(reviewer) &&
+      typeof reviewer.id === "string" &&
+      typeof reviewer.firstName === "string" &&
+      typeof reviewer.lastName === "string" &&
+      typeof reviewer.email === "string");
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.amount === "string" &&
+    isMethod(value.method) &&
+    nullableString(value.externalReference) &&
+    isStatus(value.status) &&
+    typeof value.submittedAt === "string" &&
+    nullableString(value.reviewedAt) &&
+    nullableString(value.rejectionReason) &&
+    typeof value.proof.url === "string" &&
+    typeof value.proof.expiresAt === "string" &&
+    typeof value.reservation.id === "string" &&
+    typeof value.reservation.bookingReference === "string" &&
+    typeof value.reservation.contactName === "string" &&
+    typeof value.reservation.contactEmail === "string" &&
+    typeof value.reservation.totalAmount === "string" &&
+    typeof value.reservation.requiredDepositAmount === "string" &&
+    typeof value.reservation.paymentDeadline === "string" &&
+    validReviewer &&
+    nullableString(value.paymentId);
+  if (!valid) invalidResponse();
+  return value as unknown as StaffPaymentSubmission;
+}
+
+function parseList(value: unknown): PaymentSubmissionList {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.data) ||
+    !isRecord(value.pagination)
+  )
+    invalidResponse();
+  const pagination = value.pagination;
+  if (
+    !["page", "limit", "total", "totalPages"].every(
+      (key) => typeof pagination[key] === "number",
+    )
+  )
+    invalidResponse();
+  return {
+    data: value.data.map(parseSubmission),
+    pagination: pagination as unknown as PaymentSubmissionList["pagination"],
+  };
+}
+
+export async function listPaymentSubmissions(
+  query: PaymentSubmissionListQuery = {},
+): Promise<PaymentSubmissionList> {
+  const params = new URLSearchParams();
+  if (query.status) params.set("status", query.status);
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return parseList(await apiRequest<unknown>(`/payment-submissions${suffix}`));
+}
+export async function getPaymentSubmission(
+  id: string,
+): Promise<StaffPaymentSubmission> {
+  return parseSubmission(
+    await apiRequest<unknown>(`/payment-submissions/${encodeURIComponent(id)}`),
+  );
+}
+export async function approvePaymentSubmission(
+  id: string,
+): Promise<StaffPaymentSubmission> {
+  return parseSubmission(
+    await apiRequest<unknown>(
+      `/payment-submissions/${encodeURIComponent(id)}/approve`,
+      { method: "POST" },
+    ),
+  );
+}
+export async function rejectPaymentSubmission(
+  id: string,
+  reason: string,
+): Promise<StaffPaymentSubmission> {
+  return parseSubmission(
+    await apiRequest<unknown>(
+      `/payment-submissions/${encodeURIComponent(id)}/reject`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      },
+    ),
+  );
+}

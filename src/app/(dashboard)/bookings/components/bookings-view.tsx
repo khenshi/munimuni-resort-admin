@@ -19,6 +19,7 @@ import type {
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
+import { ReservationActions } from "./reservation-actions";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -356,6 +357,10 @@ export function BookingsView() {
         <ReservationDialog
           reservation={selected}
           onClose={() => setSelected(null)}
+          onUpdated={(reservation) => {
+            setSelected(reservation);
+            void load();
+          }}
         />
       )}
     </div>
@@ -365,9 +370,11 @@ export function BookingsView() {
 function ReservationDialog({
   reservation,
   onClose,
+  onUpdated,
 }: {
   reservation: StaffReservation;
   onClose: () => void;
+  onUpdated: (reservation: StaffReservation) => void;
 }) {
   const missing = Math.max(
     requiredUnits(reservation) - reservation.unitAssignments.length,
@@ -489,6 +496,7 @@ function ReservationDialog({
           {reservation.internalNotes ?? "No internal notes."}
         </p>
       </section>
+      <ReservationActions reservation={reservation} onUpdated={onUpdated} />
     </Dialog>
   );
 }

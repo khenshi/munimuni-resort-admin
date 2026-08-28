@@ -1,0 +1,106 @@
+import { ApiRequestError, apiRequest } from "@/lib/api";
+import type { ReservationStatus } from "@/lib/reservations/types";
+import type {
+  GuestList,
+  GuestListQuery,
+  GuestProfile,
+  GuestProfileDetail,
+  GuestReservationHistory,
+  UpdateGuestProfileInput,
+} from "./types";
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function nullable(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
+}
+function status(value: unknown): value is ReservationStatus {
+  return ["PENDING", "CONFIRMED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
+    String(value),
+  );
+}
+function invalid(): never {
+  throw new ApiRequestError({
+    status: 502,
+    message: "The server returned an unexpected guest response.",
+  });
+}
+function profile(value: unknown): GuestProfile {
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    typeof value.firstName !== "string" ||
+    typeof value.lastName !== "string" ||
+    typeof value.email !== "string" ||
+    typeof value.phone !== "string" ||
+    !nullable(value.address) ||
+    typeof value.reservationCount !== "number" ||
+    !nullable(value.lastReservationAt) ||
+    typeof value.createdAt !== "string" ||
+    typeof value.updatedAt !== "string"
+  )
+    invalid();
+  return value as unknown as GuestProfile;
+}
+function history(value: unknown): value is GuestReservationHistory {
+  return (
+    record(value) &&
+    typeof value.id === "string" &&
+    typeof value.bookingReference === "string" &&
+    typeof value.packageName === "string" &&
+    typeof value.startDate === "string" &&
+    typeof value.endDate === "string" &&
+    typeof value.guestCount === "number" &&
+    status(value.status) &&
+    typeof value.totalAmount === "string" &&
+    typeof value.createdAt === "string"
+  );
+}
+function detail(value: unknown): GuestProfileDetail {
+  const base = profile(value);
+  if (
+    !record(value) ||
+    !Array.isArray(value.reservations) ||
+    !value.reservations.every(history)
+  )
+    invalid();
+  return { ...base, reservations: value.reservations };
+}
+export async function listGuests(
+  query: GuestListQuery = {},
+): Promise<GuestList> {
+  const params = new URLSearchParams();
+  if (query.search?.trim()) params.set("search", query.search.trim());
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const suffix = params.size ? `?${params.toString()}` : "";
+  const value = await apiRequest<unknown>(`/guests${suffix}`);
+  if (!record(value) || !Array.isArray(value.data)) invalid();
+  const pagination = value.pagination;
+  if (
+    !record(pagination) ||
+    !["page", "limit", "total", "totalPages"].every(
+      (key) => typeof pagination[key] === "number",
+    )
+  )
+    invalid();
+  return {
+    data: value.data.map(profile),
+    pagination: pagination as unknown as GuestList["pagination"],
+  };
+}
+export async function getGuest(id: string): Promise<GuestProfileDetail> {
+  return detail(await apiRequest<unknown>(`/guests/${encodeURIComponent(id)}`));
+}
+export async function updateGuest(
+  id: string,
+  input: UpdateGuestProfileInput,
+): Promise<GuestProfile> {
+  return profile(
+    await apiRequest<unknown>(`/guests/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  );
+}

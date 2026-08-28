@@ -24,6 +24,7 @@ import type {
 } from "@/lib/payments/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { PaymentLedgerView } from "./payment-ledger-view";
 
 const statusLabels: Record<PaymentSubmissionStatus, string> = {
   PENDING: "Pending review",
@@ -76,6 +77,42 @@ function assignmentNeeded(reservation: StaffReservation): boolean {
 }
 
 export function PaymentsView() {
+  const { user } = useAuth();
+  const canRead = hasPermission(user, permissions.paymentsRead);
+  const canReview = hasPermission(user, permissions.paymentsReview);
+  const [active, setActive] = useState<"ledger" | "proofs">(
+    canReview ? "proofs" : "ledger",
+  );
+
+  return (
+    <div>
+      <PageHeader title="Revenue & collections" />
+      {canRead && canReview && (
+        <div className="mb-5 flex gap-2 border-b border-border pb-3">
+          <Button
+            variant={active === "ledger" ? "primary" : "ghost"}
+            onClick={() => setActive("ledger")}
+          >
+            Payment ledger
+          </Button>
+          <Button
+            variant={active === "proofs" ? "primary" : "ghost"}
+            onClick={() => setActive("proofs")}
+          >
+            Proof review
+          </Button>
+        </div>
+      )}
+      {active === "ledger" && canRead ? (
+        <PaymentLedgerView />
+      ) : (
+        <PaymentProofReviewView />
+      )}
+    </div>
+  );
+}
+
+function PaymentProofReviewView() {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.paymentsReview);
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
@@ -130,22 +167,11 @@ export function PaymentsView() {
     void load();
   }
 
-  if (!canReview)
-    return (
-      <div>
-        <PageHeader title="Revenue & collections" />
-        <Card>
-          <EmptyState
-            title="Payment ledger integration is not available here yet"
-            description="Your account can access payments, but the transaction-history and manual ledger workspace will be connected in a later implementation part."
-          />
-        </Card>
-      </div>
-    );
+  if (!canReview) return null;
 
   return (
     <div>
-      <PageHeader title="Payment-proof review" />
+      <h2 className="mb-2 text-lg font-bold">Payment-proof review</h2>
       <p className="mb-5 text-sm text-muted-foreground">
         Review private customer payment claims. Approval records a verified
         payment and may automatically confirm the reservation.

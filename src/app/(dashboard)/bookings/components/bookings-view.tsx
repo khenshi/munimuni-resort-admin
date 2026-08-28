@@ -1,57 +1,512 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
-import { AddReservationDialog } from "./add-reservation-dialog";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Input,
+  PageHeader,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import {
+  getReservation,
+  listReservations,
+} from "@/lib/reservations/reservations-api";
+import type {
+  ReservationStatus,
+  ReservationType,
+  StaffReservation,
+} from "@/lib/reservations/types";
 
-const sections = [
-  [
-    "Reservations",
-    "Online, administrative, overnight, day-tour, cancellation, and walk-in reservations will appear here after booking integration.",
-  ],
-  [
-    "Accommodations & Rates",
-    "Contract-backed accommodation availability and rates will appear here after catalog integration.",
-  ],
-  [
-    "Add-ons & Packages",
-    "Available packages and reservation add-ons will appear here after package integration.",
-  ],
-  [
-    "Payment Status",
-    "Reservation payment initiation and status will appear here after payment integration.",
-  ],
-  [
-    "Communications",
-    "Reservation messages and delivery history will appear here after communications integration.",
-  ],
-] as const;
+type StatusFilter = "" | ReservationStatus;
+type TypeFilter = "" | ReservationType;
+const statusLabels: Record<ReservationStatus, string> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+  EXPIRED: "Expired",
+};
+
+function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Reservations could not be loaded. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to view reservations.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "The reservation service is temporarily unavailable.";
+  return error.message;
+}
+function money(value: string): string {
+  const [whole, decimals = "00"] = value.split(".");
+  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+function date(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeZone: "Asia/Manila",
+  }).format(new Date(`${value}T00:00:00+08:00`));
+}
+function requiredUnits(reservation: StaffReservation): number {
+  return reservation.package.accommodationRequirements.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+}
+function needsAssignment(reservation: StaffReservation): boolean {
+  return (
+    reservation.status === "PENDING" &&
+    reservation.deposit.satisfied &&
+    reservation.package.type === "OVERNIGHT" &&
+    reservation.unitAssignments.length < requiredUnits(reservation)
+  );
+}
 
 export function BookingsView() {
-  const [active, setActive] = useState<string>(sections[0][0]);
-  const [showDialog, setShowDialog] = useState(false);
-  const section = sections.find(([label]) => label === active) ?? sections[0];
+  const [items, setItems] = useState<StaffReservation[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("");
+  const [type, setType] = useState<TypeFilter>("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [selected, setSelected] = useState<StaffReservation | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listReservations({
+        search: search || undefined,
+        status: status || undefined,
+        type: type || undefined,
+        from: from || undefined,
+        to: to || undefined,
+        page,
+        limit: 20,
+      });
+      setItems(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [from, page, search, status, to, type]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function applySearch(event: FormEvent) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setStatus("");
+    setType("");
+    setFrom("");
+    setTo("");
+    setPage(1);
+  }
+  async function openDetails(reservation: StaffReservation) {
+    setLoadingDetails(reservation.id);
+    setError(null);
+    try {
+      setSelected(await getReservation(reservation.id));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoadingDetails(null);
+    }
+  }
 
   return (
     <div>
-      <PageHeader title="Reservations">
-        <Button onClick={() => setShowDialog(true)}>Add reservation</Button>
-      </PageHeader>
-      <Tabs
-        tabs={sections.map(([label]) => label)}
-        active={active}
-        onChange={setActive}
-        ariaLabel="Reservation sections"
-      />
-      <Card>
-        <EmptyState
-          title={`${section[0]} is not connected yet`}
-          description={section[1]}
-        />
+      <PageHeader title="Reservations" />
+      <p className="mb-5 text-sm text-muted-foreground">
+        Review booking status, deposit deadlines, guest-list progress, and
+        physical-unit assignment outcomes.
+      </p>
+      <Card className="mb-4">
+        <form className="space-y-3" onSubmit={applySearch}>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Reference, package, or guest"
+              aria-label="Search reservations"
+              maxLength={100}
+              className="xl:col-span-2"
+            />
+            <select
+              value={status}
+              onChange={(e) => {
+                setPage(1);
+                setStatus(e.target.value as StatusFilter);
+              }}
+              aria-label="Filter by status"
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All statuses</option>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={type}
+              onChange={(e) => {
+                setPage(1);
+                setType(e.target.value as TypeFilter);
+              }}
+              aria-label="Filter by booking type"
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All booking types</option>
+              <option value="DAY_TOUR">Day tour</option>
+              <option value="OVERNIGHT">Overnight</option>
+            </select>
+            <Button
+              type="submit"
+              variant="secondary"
+              className="justify-center"
+            >
+              Search
+            </Button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Input
+              value={from}
+              onChange={(e) => {
+                setPage(1);
+                setFrom(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date from"
+            />
+            <Input
+              value={to}
+              min={from || undefined}
+              onChange={(e) => {
+                setPage(1);
+                setTo(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date to"
+            />
+            <Button type="button" variant="ghost" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
+        </form>
       </Card>
-      {showDialog && (
-        <AddReservationDialog onClose={() => setShowDialog(false)} />
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      <Card>
+        {loading ? (
+          <p
+            role="status"
+            className="py-20 text-center text-sm text-muted-foreground"
+          >
+            Loading reservations&hellip;
+          </p>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No reservations found"
+            description={
+              search || status || type || from || to
+                ? "No reservations match the current filters."
+                : "Reservations created through the connected booking service will appear here."
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-240 border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Stay</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="px-3 py-3 font-semibold">Deposit</th>
+                    <th className="px-3 py-3 font-semibold">Balance</th>
+                    <th className="px-3 py-3 text-right font-semibold">
+                      Details
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
+                        <p className="font-semibold">{item.bookingReference}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.contact.firstName} {item.contact.lastName} ·{" "}
+                          {item.package.name}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-4">
+                        <p>{date(item.stay.startDate)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.package.type === "OVERNIGHT"
+                            ? `Checkout ${date(item.stay.endDate)}`
+                            : "Day tour"}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4">
+                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                          {statusLabels[item.status]}
+                        </span>
+                        {needsAssignment(item) && (
+                          <p className="mt-2 max-w-44 text-xs font-medium text-destructive">
+                            Deposit verified; unit assignment needed
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-4">
+                        <p className="font-medium">
+                          {item.deposit.satisfied ? "Satisfied" : "Outstanding"}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {money(item.deposit.requiredAmount)} required
+                        </p>
+                      </td>
+                      <td className="px-3 py-4">
+                        <p className="font-medium">
+                          {money(item.paymentSummary.balanceDue)}
+                        </p>
+                        <p className="mt-1 text-xs capitalize text-muted-foreground">
+                          {item.paymentSummary.state
+                            .replaceAll("_", " ")
+                            .toLowerCase()}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={loadingDetails === item.id}
+                          onClick={() => void openDetails(item)}
+                        >
+                          {loadingDetails === item.id ? "Loading…" : "View"}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
+              <p className="text-sm text-muted-foreground">
+                {total} {total === 1 ? "reservation" : "reservations"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((v) => v - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {Math.max(totalPages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((v) => v + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+      {selected && (
+        <ReservationDialog
+          reservation={selected}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
+  );
+}
+
+function ReservationDialog({
+  reservation,
+  onClose,
+}: {
+  reservation: StaffReservation;
+  onClose: () => void;
+}) {
+  const missing = Math.max(
+    requiredUnits(reservation) - reservation.unitAssignments.length,
+    0,
+  );
+  return (
+    <Dialog
+      title={`Reservation ${reservation.bookingReference}`}
+      onClose={onClose}
+    >
+      {needsAssignment(reservation) && (
+        <div
+          role="status"
+          className="mb-5 rounded-lg border border-destructive/25 bg-destructive-soft px-4 py-3 text-sm"
+        >
+          <p className="font-semibold text-destructive">
+            Unit assignment follow-up required
+          </p>
+          <p className="mt-1 text-foreground-muted">
+            The deposit is verified, but {missing} required physical{" "}
+            {missing === 1 ? "unit is" : "units are"} still unassigned. Do not
+            request another payment.
+          </p>
+        </div>
+      )}
+      {reservation.status === "EXPIRED" && (
+        <div className="mb-5 rounded-lg border border-border bg-background px-4 py-3 text-sm">
+          <p className="font-semibold">Reservation expired</p>
+          <p className="mt-1 text-muted-foreground">
+            This unpaid hold is terminal and no longer consumes availability.
+          </p>
+        </div>
+      )}
+      <Details
+        title="Booking"
+        rows={[
+          ["Status", statusLabels[reservation.status]],
+          ["Package", reservation.package.name],
+          ["Arrival", date(reservation.stay.startDate)],
+          [
+            reservation.package.type === "OVERNIGHT"
+              ? "Checkout"
+              : "Booking type",
+            reservation.package.type === "OVERNIGHT"
+              ? date(reservation.stay.endDate)
+              : "Day tour",
+          ],
+          ["Guests", String(reservation.stay.guestCount)],
+          [
+            "Guest list",
+            `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
+          ],
+        ]}
+      />
+      <Details
+        title="Contact"
+        rows={[
+          [
+            "Name",
+            `${reservation.contact.firstName} ${reservation.contact.lastName}`,
+          ],
+          ["Phone", reservation.contact.phone],
+          ["Email", reservation.contact.email],
+          ["Special requests", reservation.specialRequests ?? "None"],
+        ]}
+      />
+      <Details
+        title="Deposit and balance"
+        rows={[
+          ["Reservation total", money(reservation.pricing.totalAmount)],
+          ["Balance due", money(reservation.paymentSummary.balanceDue)],
+          [
+            `Required deposit (${reservation.deposit.percentage}%)`,
+            money(reservation.deposit.requiredAmount),
+          ],
+          [
+            "Deposit state",
+            reservation.deposit.satisfied ? "Satisfied" : "Outstanding",
+          ],
+          [
+            "Payment deadline",
+            new Intl.DateTimeFormat("en-PH", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "Asia/Manila",
+            }).format(new Date(reservation.deposit.paymentDeadline)),
+          ],
+          [
+            "Payment state",
+            reservation.paymentSummary.state.replaceAll("_", " "),
+          ],
+        ]}
+      />
+      {reservation.package.type === "OVERNIGHT" && (
+        <section className="mt-6 border-t border-border-soft pt-5">
+          <h3 className="text-sm font-semibold">Physical units</h3>
+          {reservation.unitAssignments.length ? (
+            <ul className="mt-3 space-y-2">
+              {reservation.unitAssignments.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-lg bg-background px-3 py-2 text-sm"
+                >
+                  <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
+                  {item.accommodationType.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No physical units are assigned.
+            </p>
+          )}
+        </section>
+      )}
+      <section className="mt-6 border-t border-border-soft pt-5">
+        <h3 className="text-sm font-semibold">Internal notes</h3>
+        <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
+          {reservation.internalNotes ?? "No internal notes."}
+        </p>
+      </section>
+    </Dialog>
+  );
+}
+
+function Details({ title, rows }: { title: string; rows: string[][] }) {
+  return (
+    <section className="mt-6 first:mt-0 first:border-0 border-t border-border-soft pt-5 first:pt-0">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs font-semibold text-muted-foreground">
+              {label}
+            </dt>
+            <dd className="mt-1 break-words text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

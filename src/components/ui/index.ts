@@ -3,6 +3,7 @@ export { Card } from "./card";
 export { Dialog } from "./dialog";
 export { EmptyState } from "./empty-state";
 export { Field } from "./field";
+export { GalleryManager } from "./gallery-manager";
 export { Input } from "./input";
 export { MediaImageView } from "./media-image";
 export { PageHeader } from "./page-header";

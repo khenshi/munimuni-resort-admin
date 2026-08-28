@@ -8,6 +8,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  GalleryManager,
   Input,
   MediaImageView,
   PageHeader,
@@ -354,6 +355,7 @@ export function AccommodationTypesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+          onGalleryChanged={() => void loadTypes()}
         />
       )}
       {dialog?.type === "status" && (
@@ -552,11 +554,13 @@ function AccommodationTypeDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onGalleryChanged,
 }: {
   item: AccommodationType;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onGalleryChanged: () => void;
 }) {
   return (
     <Dialog title="Accommodation type details" onClose={onClose}>
@@ -600,6 +604,15 @@ function AccommodationTypeDetailsDialog({
           </dd>
         </div>
       </dl>
+      {canUpdate && (
+        <GalleryManager
+          resource="accommodation-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={10}
+          onChanged={onGalleryChanged}
+        />
+      )}
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <Button onClick={onEdit}>Edit type</Button>

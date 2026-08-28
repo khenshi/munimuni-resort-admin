@@ -7,6 +7,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  GalleryManager,
   Input,
   MediaImageView,
   PageHeader,
@@ -288,7 +289,12 @@ export function EquipmentTypesView() {
         />
       )}
       {dialog?.type === "details" && (
-        <TypeDetails item={dialog.item} onClose={() => setDialog(null)} />
+        <TypeDetails
+          item={dialog.item}
+          canUpdate={canUpdate}
+          onClose={() => setDialog(null)}
+          onGalleryChanged={() => void load()}
+        />
       )}
       {dialog?.type === "stock" && (
         <StockDialog
@@ -473,10 +479,14 @@ function TypeForm({
 }
 function TypeDetails({
   item,
+  canUpdate,
   onClose,
+  onGalleryChanged,
 }: {
   item: EquipmentType;
+  canUpdate: boolean;
   onClose: () => void;
+  onGalleryChanged: () => void;
 }) {
   return (
     <Dialog title="Equipment profile details" onClose={onClose}>
@@ -498,6 +508,15 @@ function TypeDetails({
           }
         />
       </dl>
+      {canUpdate && (
+        <GalleryManager
+          resource="equipment-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={5}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }

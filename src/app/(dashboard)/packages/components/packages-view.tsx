@@ -15,7 +15,7 @@ import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api"
 import type { AccommodationType } from "@/lib/accommodations/types";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
-import { formatPackagePrice } from "@/lib/catalog/public-catalog-api";
+import { formatPackagePricing } from "@/lib/catalog/public-catalog-api";
 import {
   createPackage,
   getPackage,
@@ -255,7 +255,7 @@ export function PackagesView() {
                         {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
                       </td>
                       <td className="px-3 py-4 text-foreground-muted">
-                        {formatPackagePrice(item.basePrice, item.pricingMode)}
+                        {formatPackagePricing(item)}
                       </td>
                       <td className="px-3 py-4">
                         <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
@@ -391,6 +391,9 @@ function PackageFormDialog({
   onSaved: () => void;
 }) {
   const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
+  const [pricingMode, setPricingMode] = useState(
+    item?.pricingMode ?? "PER_PERSON",
+  );
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -428,23 +431,43 @@ function PackageFormDialog({
         String(data.get("shortDescription") || "").trim() || null,
       description: String(data.get("description") || "").trim() || null,
       type,
-      pricingMode:
-        type === "DAY_TOUR" ? ("PER_PERSON" as const) : ("FIXED" as const),
-      basePrice: String(data.get("basePrice") || "").trim(),
-      maxGuests: Number(data.get("maxGuests")),
+      pricingMode,
       requirements,
       inclusions,
     };
+    const basePrice = String(data.get("basePrice") || "").trim();
+    const weekdayPricePerGuest = String(
+      data.get("weekdayPricePerGuest") || "",
+    ).trim();
+    const weekendPricePerGuest = String(
+      data.get("weekendPricePerGuest") || "",
+    ).trim();
     const input: CreatePackageInput | UpdatePackageInput = item
       ? {
           ...common,
+          basePrice: pricingMode === "FIXED" ? basePrice : null,
+          weekdayPricePerGuest:
+            pricingMode === "PER_PERSON" ? weekdayPricePerGuest : null,
+          weekendPricePerGuest:
+            pricingMode === "PER_PERSON" ? weekendPricePerGuest : null,
           includedGuests:
-            type === "OVERNIGHT" ? Number(data.get("includedGuests")) : null,
+            type === "DAY_TOUR" && pricingMode === "FIXED"
+              ? Number(data.get("includedGuests"))
+              : null,
+          maxGuests:
+            type === "OVERNIGHT" ? Number(data.get("maxGuests")) : null,
         }
       : {
           ...common,
+          ...(pricingMode === "FIXED"
+            ? { basePrice }
+            : { weekdayPricePerGuest, weekendPricePerGuest }),
+          ...(type === "DAY_TOUR" &&
+            pricingMode === "FIXED" && {
+              includedGuests: Number(data.get("includedGuests")),
+            }),
           ...(type === "OVERNIGHT" && {
-            includedGuests: Number(data.get("includedGuests")),
+            maxGuests: Number(data.get("maxGuests")),
           }),
         };
     setIsSubmitting(true);
@@ -511,25 +534,63 @@ function PackageFormDialog({
           <Field label="Package type" required>
             <select
               value={type}
-              onChange={(event) => setType(event.target.value as PackageType)}
+              onChange={(event) => {
+                const nextType = event.target.value as PackageType;
+                setType(nextType);
+                if (nextType === "OVERNIGHT") setPricingMode("FIXED");
+              }}
               className={selectClasses}
             >
               <option value="DAY_TOUR">Day tour</option>
               <option value="OVERNIGHT">Overnight</option>
             </select>
           </Field>
-          <Field label="Pricing mode">
-            <Input
-              value={type === "DAY_TOUR" ? "Per person" : "Fixed package"}
-              readOnly
-            />
+          <Field label="Pricing mode" required>
+            <select
+              value={pricingMode}
+              onChange={(event) =>
+                setPricingMode(event.target.value as "PER_PERSON" | "FIXED")
+              }
+              disabled={type === "OVERNIGHT"}
+              className={selectClasses}
+            >
+              {type === "DAY_TOUR" && (
+                <option value="PER_PERSON">Per person</option>
+              )}
+              <option value="FIXED">Fixed package</option>
+            </select>
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        {pricingMode === "PER_PERSON" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Weekday price per guest" required>
+              <Input
+                name="weekdayPricePerGuest"
+                defaultValue={item?.weekdayPricePerGuest ?? ""}
+                inputMode="decimal"
+                pattern="\d{1,10}(\.\d{1,2})?"
+                placeholder="0.00"
+                required
+              />
+              <FieldError message={fieldErrors.weekdayPricePerGuest} />
+            </Field>
+            <Field label="Weekend price per guest" required>
+              <Input
+                name="weekendPricePerGuest"
+                defaultValue={item?.weekendPricePerGuest ?? ""}
+                inputMode="decimal"
+                pattern="\d{1,10}(\.\d{1,2})?"
+                placeholder="0.00"
+                required
+              />
+              <FieldError message={fieldErrors.weekendPricePerGuest} />
+            </Field>
+          </div>
+        ) : (
           <Field label="Base price" required>
             <Input
               name="basePrice"
-              defaultValue={item?.basePrice}
+              defaultValue={item?.basePrice ?? ""}
               inputMode="decimal"
               pattern="\d{1,10}(\.\d{1,2})?"
               placeholder="0.00"
@@ -537,31 +598,35 @@ function PackageFormDialog({
             />
             <FieldError message={fieldErrors.basePrice} />
           </Field>
+        )}
+        {type === "OVERNIGHT" && (
           <Field label="Maximum guests" required>
             <Input
               name="maxGuests"
               type="number"
-              defaultValue={item?.maxGuests}
+              defaultValue={item?.maxGuests ?? ""}
               min={1}
               max={1000}
               required
             />
             <FieldError message={fieldErrors.maxGuests} />
           </Field>
-        </div>
+        )}
+        {type === "DAY_TOUR" && pricingMode === "FIXED" && (
+          <Field label="Included guests (good for)" required>
+            <Input
+              name="includedGuests"
+              type="number"
+              defaultValue={item?.includedGuests ?? ""}
+              min={1}
+              max={1000}
+              required
+            />
+            <FieldError message={fieldErrors.includedGuests} />
+          </Field>
+        )}
         {type === "OVERNIGHT" && (
           <>
-            <Field label="Included guests" required>
-              <Input
-                name="includedGuests"
-                type="number"
-                defaultValue={item?.includedGuests ?? ""}
-                min={1}
-                max={1000}
-                required
-              />
-              <FieldError message={fieldErrors.includedGuests} />
-            </Field>
             <fieldset>
               <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
                 Accommodation requirements
@@ -666,11 +731,10 @@ function PackageDetailsDialog({
           label="Type"
           value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
         />
-        <Detail
-          label="Price"
-          value={formatPackagePrice(item.basePrice, item.pricingMode)}
-        />
-        <Detail label="Maximum guests" value={String(item.maxGuests)} />
+        <Detail label="Price" value={formatPackagePricing(item)} />
+        {item.maxGuests !== null && (
+          <Detail label="Maximum guests" value={String(item.maxGuests)} />
+        )}
         {item.includedGuests !== null && (
           <Detail label="Included guests" value={String(item.includedGuests)} />
         )}

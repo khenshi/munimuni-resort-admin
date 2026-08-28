@@ -99,10 +99,14 @@ function parsePackage(value: unknown): PublicPackage {
     (typeof value.description === "string" || value.description === null) &&
     isPackageType(value.type) &&
     isPricingMode(value.pricingMode) &&
-    typeof value.basePrice === "string" &&
+    (typeof value.basePrice === "string" || value.basePrice === null) &&
+    (typeof value.weekdayPricePerGuest === "string" ||
+      value.weekdayPricePerGuest === null) &&
+    (typeof value.weekendPricePerGuest === "string" ||
+      value.weekendPricePerGuest === null) &&
     (typeof value.includedGuests === "number" ||
       value.includedGuests === null) &&
-    typeof value.maxGuests === "number" &&
+    (typeof value.maxGuests === "number" || value.maxGuests === null) &&
     value.inclusions.every((item) => typeof item === "string");
   if (!valid) invalidResponse();
   return {
@@ -113,9 +117,11 @@ function parsePackage(value: unknown): PublicPackage {
     description: value.description as string | null,
     type: value.type as PackageType,
     pricingMode: value.pricingMode as PackagePricingMode,
-    basePrice: value.basePrice as string,
+    basePrice: value.basePrice as string | null,
+    weekdayPricePerGuest: value.weekdayPricePerGuest as string | null,
+    weekendPricePerGuest: value.weekendPricePerGuest as string | null,
     includedGuests: value.includedGuests as number | null,
-    maxGuests: value.maxGuests as number,
+    maxGuests: value.maxGuests as number | null,
     requirements: value.requirements.map(parseRequirement),
     inclusions: value.inclusions as string[],
   };
@@ -178,13 +184,28 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
 }
 
 export function formatPackagePrice(
-  amount: string,
+  amount: string | null,
   pricingMode: PackagePricingMode,
 ): string {
+  if (amount === null) return "Price unavailable";
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
   if (!match) return `₱${amount}`;
   const whole = match[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = (match[2] ?? "").padEnd(2, "0").slice(0, 2);
   const suffix = pricingMode === "PER_PERSON" ? " per person" : " per package";
   return `₱${whole}.${fraction}${suffix}`;
+}
+
+export function formatPackagePricing(
+  item: Pick<
+    PublicPackage,
+    | "pricingMode"
+    | "basePrice"
+    | "weekdayPricePerGuest"
+    | "weekendPricePerGuest"
+  >,
+): string {
+  if (item.pricingMode === "FIXED")
+    return formatPackagePrice(item.basePrice, item.pricingMode);
+  return `${formatPackagePrice(item.weekdayPricePerGuest, "PER_PERSON")} weekday · ${formatPackagePrice(item.weekendPricePerGuest, "PER_PERSON")} weekend`;
 }

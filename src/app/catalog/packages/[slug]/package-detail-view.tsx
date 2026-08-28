@@ -6,7 +6,7 @@ import { ArrowLeft, BedDouble, Check, UsersRound } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
-  formatPackagePrice,
+  formatPackagePricing,
   getPublicPackage,
 } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
@@ -86,10 +86,14 @@ export function PackageDetailView({ slug }: { slug: string }) {
               </div>
               <div className="rounded-xl bg-primary-soft px-5 py-4 text-right">
                 <p className="text-lg font-bold text-primary">
-                  {formatPackagePrice(item.basePrice, item.pricingMode)}
+                  {formatPackagePricing(item)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Maximum {item.maxGuests} guests
+                  {item.maxGuests !== null
+                    ? `Maximum ${item.maxGuests} guests`
+                    : item.includedGuests !== null
+                      ? `Good for ${item.includedGuests} guests`
+                      : "Per-guest admission"}
                 </p>
               </div>
             </div>

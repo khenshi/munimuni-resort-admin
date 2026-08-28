@@ -6,7 +6,7 @@ import { BedDouble, PackageOpen, UsersRound } from "lucide-react";
 import { Button, Card, EmptyState } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
-  formatPackagePrice,
+  formatPackagePricing,
   listPublicAccommodations,
   listPublicPackages,
 } from "@/lib/catalog/public-catalog-api";
@@ -157,10 +157,14 @@ export function CatalogView() {
                     <div className="mt-5 flex items-end justify-between gap-3 border-t border-border-soft pt-4">
                       <div>
                         <p className="text-sm font-bold text-primary">
-                          {formatPackagePrice(item.basePrice, item.pricingMode)}
+                          {formatPackagePricing(item)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Up to {item.maxGuests} guests
+                          {item.maxGuests !== null
+                            ? `Up to ${item.maxGuests} guests`
+                            : item.includedGuests !== null
+                              ? `Good for ${item.includedGuests} guests`
+                              : "Per guest"}
                         </p>
                       </div>
                       <Link

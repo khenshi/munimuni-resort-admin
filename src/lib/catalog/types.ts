@@ -34,9 +34,11 @@ export interface PublicPackage {
   description: string | null;
   type: PackageType;
   pricingMode: PackagePricingMode;
-  basePrice: string;
+  basePrice: string | null;
+  weekdayPricePerGuest: string | null;
+  weekendPricePerGuest: string | null;
   includedGuests: number | null;
-  maxGuests: number;
+  maxGuests: number | null;
   requirements: PublicPackageRequirement[];
   inclusions: string[];
 }

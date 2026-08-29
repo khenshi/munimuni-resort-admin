@@ -9,9 +9,11 @@ import {
   EmptyState,
   Field,
   GalleryManager,
+  InitialImagePicker,
   Input,
   MediaImageView,
   PageHeader,
+  type InitialImageUpload,
 } from "@/components/ui";
 import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
 import type { AccommodationType } from "@/lib/accommodations/types";
@@ -32,6 +34,7 @@ import type {
   UpdatePackageInput,
 } from "@/lib/packages/types";
 import { selectPackageCoverImage } from "@/lib/media/types";
+import { uploadGalleryImage } from "@/lib/media/media-api";
 
 type DialogState =
   | { type: "create" }
@@ -349,6 +352,7 @@ export function PackagesView() {
           typeOptionsError={typeOptionsError}
           onClose={() => setDialog(null)}
           onSubmit={(input) => createPackage(input as CreatePackageInput)}
+          onRecordCreated={() => void loadPackages()}
           onSaved={() => afterMutation("Draft package created successfully.")}
         />
       )}
@@ -394,6 +398,7 @@ function PackageFormDialog({
   typeOptionsError,
   onClose,
   onSubmit,
+  onRecordCreated,
   onSaved,
 }: {
   title: string;
@@ -404,6 +409,7 @@ function PackageFormDialog({
   onSubmit: (
     input: CreatePackageInput | UpdatePackageInput,
   ) => Promise<StaffPackage>;
+  onRecordCreated?: () => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
@@ -413,6 +419,47 @@ function PackageFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdItem, setCreatedItem] = useState<StaffPackage | null>(null);
+  const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+
+  function updateImage(id: string, change: Partial<InitialImageUpload>): void {
+    setInitialImages((current) =>
+      current.map((upload) =>
+        upload.id === id ? { ...upload, ...change } : upload,
+      ),
+    );
+  }
+
+  async function uploadInitialImages(owner: StaffPackage): Promise<boolean> {
+    let failed = 0;
+    for (const upload of initialImages.filter(
+      ({ status }) => status !== "uploaded",
+    )) {
+      updateImage(upload.id, { status: "uploading", error: null });
+      try {
+        await uploadGalleryImage("packages", owner.id, {
+          file: upload.file,
+          altText: upload.altText.trim() || undefined,
+          isCover: upload.isCover ? true : undefined,
+        });
+        updateImage(upload.id, { status: "uploaded", error: null });
+      } catch (caught: unknown) {
+        failed += 1;
+        updateImage(upload.id, {
+          status: "failed",
+          error: getErrorMessage(caught),
+        });
+      }
+    }
+    if (failed > 0) {
+      setError(
+        `The draft package was created, but ${failed} ${failed === 1 ? "image" : "images"} failed to upload. Retry to upload only the failed files.`,
+      );
+      return false;
+    }
+    return true;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -485,8 +532,13 @@ function PackageFormDialog({
         };
     setIsSubmitting(true);
     try {
-      await onSubmit(input);
-      onSaved();
+      let owner = createdItem;
+      if (!owner) {
+        owner = await onSubmit(input);
+        setCreatedItem(owner);
+        onRecordCreated?.();
+      }
+      if (await uploadInitialImages(owner)) onSaved();
     } catch (caught: unknown) {
       const fields = getFieldErrors(caught);
       setFieldErrors(fields);
@@ -503,207 +555,230 @@ function PackageFormDialog({
             {error}
           </p>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" required>
-            <Input
-              name="name"
-              defaultValue={item?.name}
-              minLength={1}
-              maxLength={150}
-              required
-            />
-            <FieldError message={fieldErrors.name} />
-          </Field>
-          <Field label="Slug" required>
-            <Input
-              name="slug"
-              defaultValue={item?.slug}
-              minLength={1}
-              maxLength={160}
-              required
-            />
-            <FieldError message={fieldErrors.slug} />
-          </Field>
-        </div>
-        <Field label="Short description">
-          <Input
-            name="shortDescription"
-            defaultValue={item?.shortDescription ?? ""}
-            maxLength={300}
-          />
-          <FieldError message={fieldErrors.shortDescription} />
-        </Field>
-        <Field label="Description">
-          <textarea
-            name="description"
-            defaultValue={item?.description ?? ""}
-            maxLength={3000}
-            rows={4}
-            className={textareaClasses}
-          />
-          <FieldError message={fieldErrors.description} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Package type" required>
-            <select
-              value={type}
-              onChange={(event) => {
-                const nextType = event.target.value as PackageType;
-                setType(nextType);
-                if (nextType === "OVERNIGHT") setPricingMode("FIXED");
-              }}
-              className={selectClasses}
-            >
-              <option value="DAY_TOUR">Day tour</option>
-              <option value="OVERNIGHT">Overnight</option>
-            </select>
-          </Field>
-          <Field label="Pricing mode" required>
-            <select
-              value={pricingMode}
-              onChange={(event) =>
-                setPricingMode(event.target.value as "PER_PERSON" | "FIXED")
-              }
-              disabled={type === "OVERNIGHT"}
-              className={selectClasses}
-            >
-              {type === "DAY_TOUR" && (
-                <option value="PER_PERSON">Per person</option>
-              )}
-              <option value="FIXED">Fixed package</option>
-            </select>
-          </Field>
-        </div>
-        {pricingMode === "PER_PERSON" ? (
+        {createdItem && (
+          <p
+            role="status"
+            className="rounded-lg bg-primary-soft px-3 py-2 text-sm"
+          >
+            Draft package created. Its details will not be submitted again;
+            retry any failed image uploads below.
+          </p>
+        )}
+        <fieldset
+          disabled={Boolean(createdItem) || isSubmitting}
+          className="contents"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Weekday price per guest" required>
+            <Field label="Name" required>
               <Input
-                name="weekdayPricePerGuest"
-                defaultValue={item?.weekdayPricePerGuest ?? ""}
-                inputMode="decimal"
-                pattern="\d{1,10}(\.\d{1,2})?"
-                placeholder="0.00"
+                name="name"
+                defaultValue={item?.name}
+                minLength={1}
+                maxLength={150}
                 required
               />
-              <FieldError message={fieldErrors.weekdayPricePerGuest} />
+              <FieldError message={fieldErrors.name} />
             </Field>
-            <Field label="Weekend price per guest" required>
+            <Field label="Slug" required>
               <Input
-                name="weekendPricePerGuest"
-                defaultValue={item?.weekendPricePerGuest ?? ""}
-                inputMode="decimal"
-                pattern="\d{1,10}(\.\d{1,2})?"
-                placeholder="0.00"
+                name="slug"
+                defaultValue={item?.slug}
+                minLength={1}
+                maxLength={160}
                 required
               />
-              <FieldError message={fieldErrors.weekendPricePerGuest} />
+              <FieldError message={fieldErrors.slug} />
             </Field>
           </div>
-        ) : (
-          <Field label="Base price" required>
+          <Field label="Short description">
             <Input
-              name="basePrice"
-              defaultValue={item?.basePrice ?? ""}
-              inputMode="decimal"
-              pattern="\d{1,10}(\.\d{1,2})?"
-              placeholder="0.00"
-              required
+              name="shortDescription"
+              defaultValue={item?.shortDescription ?? ""}
+              maxLength={300}
             />
-            <FieldError message={fieldErrors.basePrice} />
+            <FieldError message={fieldErrors.shortDescription} />
           </Field>
-        )}
-        {type === "OVERNIGHT" && (
-          <Field label="Maximum guests" required>
-            <Input
-              name="maxGuests"
-              type="number"
-              defaultValue={item?.maxGuests ?? ""}
-              min={1}
-              max={1000}
-              required
+          <Field label="Description">
+            <textarea
+              name="description"
+              defaultValue={item?.description ?? ""}
+              maxLength={3000}
+              rows={4}
+              className={textareaClasses}
             />
-            <FieldError message={fieldErrors.maxGuests} />
+            <FieldError message={fieldErrors.description} />
           </Field>
-        )}
-        {type === "DAY_TOUR" && pricingMode === "FIXED" && (
-          <Field label="Included guests (good for)" required>
-            <Input
-              name="includedGuests"
-              type="number"
-              defaultValue={item?.includedGuests ?? ""}
-              min={1}
-              max={1000}
-              required
-            />
-            <FieldError message={fieldErrors.includedGuests} />
-          </Field>
-        )}
-        <fieldset>
-          <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
-            Accommodation requirements
-          </legend>
-          <p className="mb-2 text-xs text-muted-foreground">
-            {type === "DAY_TOUR"
-              ? "Optional for day-use accommodation such as cottages."
-              : "At least one accommodation type is required for overnight packages."}
-          </p>
-          {typeOptionsError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {typeOptionsError}
-            </p>
-          ) : typeOptions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No accommodation types are available.
-            </p>
-          ) : (
-            <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-              {typeOptions.map((option) => (
-                <label
-                  key={option.id}
-                  className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
-                >
-                  <span>
-                    {option.name} ·{" "}
-                    {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
-                    {option.maxGuests} guests each
-                  </span>
-                  <Input
-                    name={`requirement:${option.id}`}
-                    type="number"
-                    min={0}
-                    max={100}
-                    defaultValue={
-                      item?.requirements.find(
-                        (requirement) =>
-                          requirement.accommodationType.id === option.id,
-                      )?.quantity ?? 0
-                    }
-                    aria-label={`${option.name} quantity`}
-                  />
-                </label>
-              ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Package type" required>
+              <select
+                value={type}
+                onChange={(event) => {
+                  const nextType = event.target.value as PackageType;
+                  setType(nextType);
+                  if (nextType === "OVERNIGHT") setPricingMode("FIXED");
+                }}
+                className={selectClasses}
+              >
+                <option value="DAY_TOUR">Day tour</option>
+                <option value="OVERNIGHT">Overnight</option>
+              </select>
+            </Field>
+            <Field label="Pricing mode" required>
+              <select
+                value={pricingMode}
+                onChange={(event) =>
+                  setPricingMode(event.target.value as "PER_PERSON" | "FIXED")
+                }
+                disabled={type === "OVERNIGHT"}
+                className={selectClasses}
+              >
+                {type === "DAY_TOUR" && (
+                  <option value="PER_PERSON">Per person</option>
+                )}
+                <option value="FIXED">Fixed package</option>
+              </select>
+            </Field>
+          </div>
+          {pricingMode === "PER_PERSON" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Weekday price per guest" required>
+                <Input
+                  name="weekdayPricePerGuest"
+                  defaultValue={item?.weekdayPricePerGuest ?? ""}
+                  inputMode="decimal"
+                  pattern="\d{1,10}(\.\d{1,2})?"
+                  placeholder="0.00"
+                  required
+                />
+                <FieldError message={fieldErrors.weekdayPricePerGuest} />
+              </Field>
+              <Field label="Weekend price per guest" required>
+                <Input
+                  name="weekendPricePerGuest"
+                  defaultValue={item?.weekendPricePerGuest ?? ""}
+                  inputMode="decimal"
+                  pattern="\d{1,10}(\.\d{1,2})?"
+                  placeholder="0.00"
+                  required
+                />
+                <FieldError message={fieldErrors.weekendPricePerGuest} />
+              </Field>
             </div>
+          ) : (
+            <Field label="Base price" required>
+              <Input
+                name="basePrice"
+                defaultValue={item?.basePrice ?? ""}
+                inputMode="decimal"
+                pattern="\d{1,10}(\.\d{1,2})?"
+                placeholder="0.00"
+                required
+              />
+              <FieldError message={fieldErrors.basePrice} />
+            </Field>
           )}
-          <FieldError message={fieldErrors.requirements} />
+          {type === "OVERNIGHT" && (
+            <Field label="Maximum guests" required>
+              <Input
+                name="maxGuests"
+                type="number"
+                defaultValue={item?.maxGuests ?? ""}
+                min={1}
+                max={1000}
+                required
+              />
+              <FieldError message={fieldErrors.maxGuests} />
+            </Field>
+          )}
+          {type === "DAY_TOUR" && pricingMode === "FIXED" && (
+            <Field label="Included guests (good for)" required>
+              <Input
+                name="includedGuests"
+                type="number"
+                defaultValue={item?.includedGuests ?? ""}
+                min={1}
+                max={1000}
+                required
+              />
+              <FieldError message={fieldErrors.includedGuests} />
+            </Field>
+          )}
+          <fieldset>
+            <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
+              Accommodation requirements
+            </legend>
+            <p className="mb-2 text-xs text-muted-foreground">
+              {type === "DAY_TOUR"
+                ? "Optional for day-use accommodation such as cottages."
+                : "At least one accommodation type is required for overnight packages."}
+            </p>
+            {typeOptionsError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {typeOptionsError}
+              </p>
+            ) : typeOptions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No accommodation types are available.
+              </p>
+            ) : (
+              <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+                {typeOptions.map((option) => (
+                  <label
+                    key={option.id}
+                    className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
+                  >
+                    <span>
+                      {option.name} ·{" "}
+                      {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
+                      {option.maxGuests} guests each
+                    </span>
+                    <Input
+                      name={`requirement:${option.id}`}
+                      type="number"
+                      min={0}
+                      max={100}
+                      defaultValue={
+                        item?.requirements.find(
+                          (requirement) =>
+                            requirement.accommodationType.id === option.id,
+                        )?.quantity ?? 0
+                      }
+                      aria-label={`${option.name} quantity`}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            <FieldError message={fieldErrors.requirements} />
+          </fieldset>
+          <Field label="Inclusions">
+            <textarea
+              name="inclusions"
+              defaultValue={item?.inclusions.join("\n") ?? ""}
+              rows={5}
+              className={textareaClasses}
+              placeholder="Enter one inclusion per line"
+            />
+            <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+              One inclusion per line. Saving replaces the complete inclusion
+              list.
+            </span>
+            <FieldError message={fieldErrors.inclusions} />
+          </Field>
+          {!item && (
+            <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
+              New packages are created as drafts. Activate only after the
+              complete configuration is valid.
+            </p>
+          )}
         </fieldset>
-        <Field label="Inclusions">
-          <textarea
-            name="inclusions"
-            defaultValue={item?.inclusions.join("\n") ?? ""}
-            rows={5}
-            className={textareaClasses}
-            placeholder="Enter one inclusion per line"
-          />
-          <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
-            One inclusion per line. Saving replaces the complete inclusion list.
-          </span>
-          <FieldError message={fieldErrors.inclusions} />
-        </Field>
         {!item && (
-          <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
-            New packages are created as drafts. Activate only after the complete
-            configuration is valid.
-          </p>
+          <InitialImagePicker
+            uploads={initialImages}
+            onChange={setInitialImages}
+            maxImages={10}
+            disabled={isSubmitting}
+          />
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -716,7 +791,13 @@ function PackageFormDialog({
               (type === "OVERNIGHT" && Boolean(typeOptionsError))
             }
           >
-            {isSubmitting ? "Saving…" : item ? "Save package" : "Create draft"}
+            {isSubmitting
+              ? "Saving…"
+              : createdItem
+                ? "Retry failed uploads"
+                : item
+                  ? "Save package"
+                  : "Create draft"}
           </Button>
         </div>
       </form>

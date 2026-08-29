@@ -5,6 +5,11 @@ export { EmptyState } from "./empty-state";
 export { Field } from "./field";
 export { GalleryManager } from "./gallery-manager";
 export { Input } from "./input";
+export {
+  InitialImagePicker,
+  type InitialImageUpload,
+  type InitialImageStatus,
+} from "./initial-image-picker";
 export { MediaImageView } from "./media-image";
 export { PageHeader } from "./page-header";
 export { Select } from "./select";

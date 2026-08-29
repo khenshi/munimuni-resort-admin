@@ -185,7 +185,7 @@ export function GalleryManager({
                     <Input
                       className="mt-1"
                       value={altDrafts[image.id] ?? ""}
-                      maxLength={300}
+                      maxLength={200}
                       disabled={busy}
                       onChange={(event) =>
                         setAltDrafts((current) => ({
@@ -316,7 +316,7 @@ export function GalleryManager({
           Alternative text
           <Input
             name="altText"
-            maxLength={300}
+            maxLength={200}
             disabled={busy}
             className="mt-1"
           />

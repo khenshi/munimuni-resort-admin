@@ -94,7 +94,13 @@ function parseAccommodationTypeList(value: unknown): AccommodationTypeList {
 }
 
 function parseAccommodationUnit(value: unknown): AccommodationUnit {
-  if (!isRecord(value) || !isRecord(value.accommodationType)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !isRecord(value.accommodationType) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   const type = value.accommodationType;
   const valid =
     typeof value.id === "string" &&
@@ -108,8 +114,6 @@ function parseAccommodationUnit(value: unknown): AccommodationUnit {
     typeof type.name === "string" &&
     typeof type.maxGuests === "number" &&
     (type.status === "ACTIVE" || type.status === "INACTIVE") &&
-    Array.isArray(type.images) &&
-    type.images.every(isMediaImage) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string";
   if (!valid) invalidResponse();

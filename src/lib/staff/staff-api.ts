@@ -1,7 +1,9 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   CreateStaffInput,
+  EditableRoleKey,
   Pagination,
+  PermissionOption,
   RoleOption,
   StaffListQuery,
   StaffRole,
@@ -84,6 +86,19 @@ function parseRoles(value: unknown): RoleOption[] {
   });
 }
 
+function parsePermissions(value: unknown): PermissionOption[] {
+  if (!Array.isArray(value)) invalidResponse();
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.key !== "string" ||
+      typeof item.description !== "string"
+    )
+      invalidResponse();
+    return item as unknown as PermissionOption;
+  });
+}
+
 export async function listStaff(query: StaffListQuery): Promise<StaffUserList> {
   const params = new URLSearchParams();
   if (query.page) params.set("page", String(query.page));
@@ -103,6 +118,22 @@ export async function getStaff(id: string): Promise<StaffUser> {
 
 export async function listRoles(): Promise<RoleOption[]> {
   return parseRoles(await apiRequest<unknown>("/roles"));
+}
+
+export async function listPermissions(): Promise<PermissionOption[]> {
+  return parsePermissions(await apiRequest<unknown>("/permissions"));
+}
+
+export async function updateRolePermissions(
+  roleKey: EditableRoleKey,
+  permissionKeys: string[],
+): Promise<RoleOption> {
+  return parseRoles([
+    await apiRequest<unknown>(
+      `/roles/${encodeURIComponent(roleKey)}/permissions`,
+      { method: "PUT", body: JSON.stringify({ permissions: permissionKeys }) },
+    ),
+  ])[0];
 }
 
 export async function createStaff(input: CreateStaffInput): Promise<StaffUser> {

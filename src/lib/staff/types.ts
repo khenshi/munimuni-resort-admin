@@ -33,6 +33,13 @@ export interface RoleOption {
   permissions: string[];
 }
 
+export interface PermissionOption {
+  key: string;
+  description: string;
+}
+
+export type EditableRoleKey = Exclude<StaffRole, "SUPERADMIN">;
+
 export interface StaffListQuery {
   page?: number;
   limit?: number;

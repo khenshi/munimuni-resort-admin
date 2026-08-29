@@ -33,6 +33,8 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | `PATCH` | `/users/:id/status`         | Suspend or reactivate an account          |
 | `POST`  | `/users/:id/reset-password` | Assign a temporary password               |
 | `GET`   | `/roles`                    | Load backend-authorized role options      |
+| `GET`   | `/permissions`              | Load the assignable permission catalog    |
+| `PUT`   | `/roles/:key/permissions`   | Replace a role's complete permission set  |
 | `GET`   | `/audit-logs`               | Audit filters, pagination, and details    |
 
 ### Public catalog

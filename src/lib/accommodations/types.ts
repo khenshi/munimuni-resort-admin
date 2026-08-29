@@ -92,8 +92,9 @@ export interface AccommodationUnit {
   status: AccommodationUnitStatus;
   accommodationType: Pick<
     AccommodationType,
-    "id" | "name" | "maxGuests" | "status" | "images"
+    "id" | "name" | "maxGuests" | "status"
   >;
+  images: MediaImage[];
   createdAt: string;
   updatedAt: string;
 }

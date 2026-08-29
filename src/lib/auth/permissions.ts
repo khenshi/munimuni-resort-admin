@@ -7,6 +7,8 @@ export const permissions = {
   usersSuspend: "users:suspend",
   usersResetPassword: "users:reset-password",
   rolesRead: "roles:read",
+  rolesUpdate: "roles:update",
+  permissionsRead: "permissions:read",
   auditRead: "audit:read",
   accommodationsRead: "accommodations:read",
   accommodationsCreate: "accommodations:create",

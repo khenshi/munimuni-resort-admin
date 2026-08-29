@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
   Card,
@@ -10,6 +11,7 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getReservation,
   listReservations,
@@ -19,6 +21,7 @@ import type {
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
+import { AddReservationDialog } from "./add-reservation-dialog";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 
@@ -69,6 +72,7 @@ function needsAssignment(reservation: StaffReservation): boolean {
 }
 
 export function BookingsView() {
+  const { user } = useAuth();
   const [items, setItems] = useState<StaffReservation[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -80,9 +84,11 @@ export function BookingsView() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffReservation | null>(null);
+  const [adding, setAdding] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const canCreate = hasPermission(user, permissions.reservationsCreate);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -138,7 +144,11 @@ export function BookingsView() {
 
   return (
     <div>
-      <PageHeader title="Reservations" />
+      <PageHeader title="Reservations">
+        {canCreate && (
+          <Button onClick={() => setAdding(true)}>Add reservation</Button>
+        )}
+      </PageHeader>
       <p className="mb-5 text-sm text-muted-foreground">
         Review booking status, deposit deadlines, guest-list progress, and
         physical-unit assignment outcomes.
@@ -359,6 +369,16 @@ export function BookingsView() {
           reservation={selected}
           onClose={() => setSelected(null)}
           onUpdated={(reservation) => {
+            setSelected(reservation);
+            void load();
+          }}
+        />
+      )}
+      {adding && (
+        <AddReservationDialog
+          onClose={() => setAdding(false)}
+          onCreated={(reservation) => {
+            setAdding(false);
             setSelected(reservation);
             void load();
           }}

@@ -1,5 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
+  CreateReservationInput,
   ExtendPaymentDeadlineInput,
   MutableReservationStatus,
   ReservationAssignmentInput,
@@ -165,6 +166,17 @@ export async function listReservations(
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   const suffix = params.size ? `?${params.toString()}` : "";
   return parseList(await apiRequest<unknown>(`/reservations${suffix}`));
+}
+
+export async function createReservation(
+  input: CreateReservationInput,
+): Promise<StaffReservation> {
+  return parseReservation(
+    await apiRequest<unknown>("/reservations", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
 }
 
 export async function getReservation(id: string): Promise<StaffReservation> {

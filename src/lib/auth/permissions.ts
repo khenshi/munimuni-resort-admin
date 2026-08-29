@@ -18,6 +18,7 @@ export const permissions = {
   equipmentCreate: "equipment:create",
   equipmentUpdate: "equipment:update",
   reservationsRead: "reservations:read",
+  reservationsCreate: "reservations:create",
   reservationsUpdate: "reservations:update",
   reservationsAssign: "reservations:assign",
   guestsRead: "guests:read",

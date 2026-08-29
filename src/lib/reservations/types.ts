@@ -98,6 +98,18 @@ export interface ReservationList {
   };
 }
 
+export interface CreateReservationInput {
+  packageId: string;
+  startDate: string;
+  endDate?: string;
+  guestCount: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  specialRequests: string | null;
+}
+
 export interface ReservationAssignmentInput {
   accommodationTypeId: string;
   unitIds: string[];

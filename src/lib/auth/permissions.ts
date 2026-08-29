@@ -30,6 +30,8 @@ export const permissions = {
   paymentsRefund: "payments:refund",
   paymentsVoid: "payments:void",
   paymentsReview: "payments:review",
+  settingsRead: "settings:read",
+  settingsUpdate: "settings:update",
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];

@@ -144,6 +144,13 @@ Ledger and proof mutations reload reservation/payment state so automatic
 confirmation and assignment results come from the backend response rather than
 frontend assumptions.
 
+### Resort settings
+
+| Method  | API route   | Frontend usage                                          |
+| ------- | ----------- | ------------------------------------------------------- |
+| `GET`   | `/settings` | Load authoritative resort operational policies          |
+| `PATCH` | `/settings` | Submit only changed capacity, deposit, or window values |
+
 ## Contract routes not currently connected
 
 These routes are documented by the integration guide but have no production
@@ -183,6 +190,7 @@ not application workflows.
 | `/change-password`        | Required password change                                        |
 | `/staff-access`           | Staff and role administration                                   |
 | `/audit-logs`             | Permission-guarded audit history                                |
+| `/settings`               | Permission-guarded resort operational settings                  |
 | `/accommodations`         | Amenity administration                                          |
 | `/accommodations/types`   | Type administration and galleries                               |
 | `/accommodations/units`   | Physical-unit administration                                    |

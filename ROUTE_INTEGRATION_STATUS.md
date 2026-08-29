@@ -14,12 +14,13 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Authentication
 
-| Method | API route               | Frontend usage                                                   |
-| ------ | ----------------------- | ---------------------------------------------------------------- |
-| `POST` | `/auth/login`           | Staff login and automatic login after a required password change |
-| `POST` | `/auth/refresh`         | Startup session restoration and one-time `401` recovery          |
-| `POST` | `/auth/logout`          | Current-session logout                                           |
-| `POST` | `/auth/change-password` | Required temporary-password replacement                          |
+| Method  | API route               | Frontend usage                                                   |
+| ------- | ----------------------- | ---------------------------------------------------------------- |
+| `POST`  | `/auth/login`           | Staff login and automatic login after a required password change |
+| `POST`  | `/auth/refresh`         | Startup session restoration and one-time `401` recovery          |
+| `POST`  | `/auth/logout`          | Current-session logout                                           |
+| `POST`  | `/auth/change-password` | Required temporary-password replacement                          |
+| `PATCH` | `/auth/me`              | Update the signed-in staff member's first and last name          |
 
 ### Staff administration and audit
 

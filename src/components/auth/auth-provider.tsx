@@ -15,11 +15,13 @@ import {
   login as loginRequest,
   logout as logoutRequest,
   refreshSession,
+  updateOwnProfile as updateOwnProfileRequest,
 } from "@/lib/auth/auth-api";
 import type {
   ChangePasswordInput,
   CurrentUser,
   LoginCredentials,
+  UpdateOwnProfileInput,
 } from "@/lib/auth/types";
 
 type AuthStatus = "bootstrapping" | "authenticated" | "signed-out";
@@ -29,6 +31,7 @@ interface AuthContextValue {
   user: CurrentUser | null;
   login: (credentials: LoginCredentials) => Promise<CurrentUser>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;
+  updateOwnProfile: (input: UpdateOwnProfileInput) => Promise<CurrentUser>;
   logout: () => Promise<void>;
 }
 
@@ -93,9 +96,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearSession],
   );
 
+  const updateOwnProfile = useCallback(async (input: UpdateOwnProfileInput) => {
+    const updated = await updateOwnProfileRequest(input);
+    setUser(updated);
+    return updated;
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user, login, changePassword, logout }),
-    [status, user, login, changePassword, logout],
+    () => ({ status, user, login, changePassword, updateOwnProfile, logout }),
+    [status, user, login, changePassword, updateOwnProfile, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

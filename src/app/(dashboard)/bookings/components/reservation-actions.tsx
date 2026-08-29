@@ -218,7 +218,7 @@ export function ReservationActions({
           </Button>
         )}
         {canAssign &&
-          reservation.package.type === "OVERNIGHT" &&
+          reservation.package.accommodationRequirements.length > 0 &&
           (reservation.status === "PENDING" ||
             reservation.status === "CONFIRMED") && (
             <Button
@@ -273,8 +273,8 @@ export function ReservationActions({
           </Field>
           {status === "CONFIRMED" && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Confirmation requires a verified deposit. Overnight reservations
-              must also have every required unit available.
+              Confirmation requires a verified deposit. Reservations with
+              accommodation must also have every required unit available.
             </p>
           )}
           <ActionButtons

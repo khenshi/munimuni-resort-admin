@@ -66,7 +66,7 @@ function needsAssignment(reservation: StaffReservation): boolean {
   return (
     reservation.status === "PENDING" &&
     reservation.deposit.satisfied &&
-    reservation.package.type === "OVERNIGHT" &&
+    reservation.package.accommodationRequirements.length > 0 &&
     reservation.unitAssignments.length < requiredUnits(reservation)
   );
 }
@@ -489,7 +489,7 @@ function ReservationDialog({
           ],
         ]}
       />
-      {reservation.package.type === "OVERNIGHT" && (
+      {reservation.package.accommodationRequirements.length > 0 && (
         <section className="mt-6 border-t border-border-soft pt-5">
           <h3 className="text-sm font-semibold">Physical units</h3>
           {reservation.unitAssignments.length ? (

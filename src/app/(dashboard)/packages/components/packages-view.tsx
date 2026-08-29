@@ -431,15 +431,12 @@ function PackageFormDialog({
       );
       return;
     }
-    const requirements =
-      type === "OVERNIGHT"
-        ? typeOptions
-            .map((option) => ({
-              accommodationTypeId: option.id,
-              quantity: Number(data.get(`requirement:${option.id}`) || 0),
-            }))
-            .filter(({ quantity }) => quantity > 0)
-        : [];
+    const requirements = typeOptions
+      .map((option) => ({
+        accommodationTypeId: option.id,
+        quantity: Number(data.get(`requirement:${option.id}`) || 0),
+      }))
+      .filter(({ quantity }) => quantity > 0);
     const common = {
       name: String(data.get("name") || "").trim(),
       slug: String(data.get("slug") || "").trim(),
@@ -641,53 +638,54 @@ function PackageFormDialog({
             <FieldError message={fieldErrors.includedGuests} />
           </Field>
         )}
-        {type === "OVERNIGHT" && (
-          <>
-            <fieldset>
-              <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
-                Accommodation requirements
-              </legend>
-              {typeOptionsError ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {typeOptionsError}
-                </p>
-              ) : typeOptions.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No accommodation types are available.
-                </p>
-              ) : (
-                <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-                  {typeOptions.map((option) => (
-                    <label
-                      key={option.id}
-                      className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
-                    >
-                      <span>
-                        {option.name} ·{" "}
-                        {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
-                        {option.maxGuests} guests each
-                      </span>
-                      <Input
-                        name={`requirement:${option.id}`}
-                        type="number"
-                        min={0}
-                        max={100}
-                        defaultValue={
-                          item?.requirements.find(
-                            (requirement) =>
-                              requirement.accommodationType.id === option.id,
-                          )?.quantity ?? 0
-                        }
-                        aria-label={`${option.name} quantity`}
-                      />
-                    </label>
-                  ))}
-                </div>
-              )}
-              <FieldError message={fieldErrors.requirements} />
-            </fieldset>
-          </>
-        )}
+        <fieldset>
+          <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
+            Accommodation requirements
+          </legend>
+          <p className="mb-2 text-xs text-muted-foreground">
+            {type === "DAY_TOUR"
+              ? "Optional for day-use accommodation such as cottages."
+              : "At least one accommodation type is required for overnight packages."}
+          </p>
+          {typeOptionsError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {typeOptionsError}
+            </p>
+          ) : typeOptions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No accommodation types are available.
+            </p>
+          ) : (
+            <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+              {typeOptions.map((option) => (
+                <label
+                  key={option.id}
+                  className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
+                >
+                  <span>
+                    {option.name} ·{" "}
+                    {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
+                    {option.maxGuests} guests each
+                  </span>
+                  <Input
+                    name={`requirement:${option.id}`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    defaultValue={
+                      item?.requirements.find(
+                        (requirement) =>
+                          requirement.accommodationType.id === option.id,
+                      )?.quantity ?? 0
+                    }
+                    aria-label={`${option.name} quantity`}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          <FieldError message={fieldErrors.requirements} />
+        </fieldset>
         <Field label="Inclusions">
           <textarea
             name="inclusions"

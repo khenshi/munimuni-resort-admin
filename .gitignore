@@ -1,33 +1,47 @@
-# dependencies
+# Dependencies
 node_modules/
 .pnp
-.pnp.js
+.pnp.*
 
-# next.js
+# Framework and build output
 .next/
 out/
-
-# build
 dist/
 build/
-
-# env
-.env
-.env*.local
-
-# debug / cache
-.cache/
+coverage/
 *.tsbuildinfo
 next-env.d.ts
-*-debug.log*
+
+# Environment and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases and data
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Logs, caches, and temporary files
+.cache/
+.turbo/
 *.log
 logs/
-
-# misc
-.DS_Store
-*.pem
-.vercel
 .tmp-*
+tmp/
 
-docs/
+# Machine and service-specific files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.vercel/
 .impeccable
+
+# Local-only documentation with credentials or obsolete working notes
+docs/test-accounts.md
+docs/dashboard.md

@@ -1,36 +1,20 @@
-# Muni-Muni Resort Management Dashboard
+# Muni-Muni Resort Admin
 
-Frontend skeleton for the planned Muni-Muni Beach Resort management system. It defines the application shell, module navigation, visual language, and interaction patterns that will later be connected to contract-backed services.
+Next.js administrative frontend for Muni-Muni Beach Resort. It integrates resort catalog, reservation, guest, payment, equipment, staff, role, and settings workflows with the backend while retaining honest skeletons for modules that do not yet have complete contracts.
 
-The dashboard currently represents these planned areas:
+## Local setup
 
-- Booking and reservations
-- Front desk and guest management
-- Equipment rental and tracking
-- Payments and financial reporting
-- Housekeeping and maintenance
-- Inventory
-- HRIS
-
-See `AGENTS.md` for project rules.
-
-## Technology
-
-- Next.js 15 App Router
-- React 19
-- TypeScript
-- Tailwind CSS v4
-- Recharts
-- Lucide React
-
-## Development
+Prerequisites: Node.js 20.9 or newer and npm.
 
 ```bash
-npm install
+git clone <repository-url>
+cd munimuni-resort-admin
+npm ci
+cp .env.example .env
 npm run dev
 ```
 
-The development server runs at `http://localhost:3000`.
+Set `BACKEND_API_URL` in `.env` to the backend API base URL. The development app runs at `http://localhost:3000`.
 
 ## Verification
 
@@ -41,24 +25,12 @@ npm run lint
 npm run build
 ```
 
-## Source organization
+## Project context
 
-```text
-src/
-  app/
-    (dashboard)/       # Dashboard routes and route-local components
-    globals.css        # Tailwind theme tokens and global behavior
-    layout.tsx         # Root metadata and fonts
-  components/
-    layout/            # App shell, sidebar, and top bar
-    ui/                # Small, reusable interaction primitives
-  config/              # Application navigation
-```
+- Agent workflow: `AGENTS.md`
+- Current implementation: `docs/PROJECT_STATE.md`
+- Stable design: `docs/ARCHITECTURE.md`
+- Significant decisions: `docs/DECISIONS.md`
+- Detailed API coverage: `ROUTE_INTEGRATION_STATUS.md`
 
-Route-specific presentation stays with its route. Shared components are introduced only when they provide repeated behavior, accessibility, or a stable design-system contract.
-
-## Current status
-
-This repository is a frontend skeleton, not a production-connected dashboard. Planned modules remain visible to communicate the complete approved scope, but unfinished functionality must not pretend that records were loaded or operations were persisted.
-
-Future integration should use a generated or contract-checked API client. Production business data must not be hardcoded into the frontend.
+The repository is the source of truth. Keep secrets and local credentials out of Git, and update the relevant context document when implementation state or architecture changes.

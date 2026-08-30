@@ -133,7 +133,13 @@ function parseType(value: unknown): EquipmentType {
   return value as unknown as EquipmentType;
 }
 function parseAsset(value: unknown): EquipmentAsset {
-  if (!isRecord(value) || !isRecord(value.equipmentType)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !isRecord(value.equipmentType) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   if (!(
     typeof value.id === "string" &&
     typeof value.equipmentType.id === "string" &&
@@ -142,8 +148,6 @@ function parseAsset(value: unknown): EquipmentAsset {
       value.equipmentType.trackingMode === "QUANTITY") &&
     (value.equipmentType.status === "ACTIVE" ||
       value.equipmentType.status === "INACTIVE") &&
-    Array.isArray(value.equipmentType.images) &&
-    value.equipmentType.images.every(isMediaImage) &&
     typeof value.code === "string" &&
     ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"].includes(
       String(value.condition),

@@ -76,10 +76,8 @@ export type EquipmentAssetStatus = "AVAILABLE" | "MAINTENANCE" | "RETIRED";
 
 export interface EquipmentAsset {
   id: string;
-  equipmentType: Pick<
-    EquipmentType,
-    "id" | "name" | "trackingMode" | "status" | "images"
-  >;
+  equipmentType: Pick<EquipmentType, "id" | "name" | "trackingMode" | "status">;
+  images: MediaImage[];
   code: string;
   condition: EquipmentAssetCondition;
   status: EquipmentAssetStatus;

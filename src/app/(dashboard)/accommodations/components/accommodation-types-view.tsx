@@ -348,6 +348,7 @@ export function AccommodationTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
+          onGalleryChanged={() => void loadTypes()}
           onSaved={() =>
             afterMutation("Accommodation type updated successfully.")
           }
@@ -385,6 +386,7 @@ function AccommodationTypeFormDialog({
   onClose,
   onSubmit,
   onRecordCreated,
+  onGalleryChanged,
   onSaved,
 }: {
   title: string;
@@ -394,6 +396,7 @@ function AccommodationTypeFormDialog({
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
   ) => Promise<AccommodationType>;
   onRecordCreated?: () => void;
+  onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
@@ -629,6 +632,15 @@ function AccommodationTypeFormDialog({
           </Button>
         </div>
       </form>
+      {item && (
+        <GalleryManager
+          resource="accommodation-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={10}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }

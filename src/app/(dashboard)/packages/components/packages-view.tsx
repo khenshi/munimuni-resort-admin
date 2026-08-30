@@ -364,6 +364,7 @@ export function PackagesView() {
           typeOptionsError={typeOptionsError}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updatePackage(dialog.item.id, input)}
+          onGalleryChanged={() => void loadPackages()}
           onSaved={() => afterMutation("Package updated successfully.")}
         />
       )}
@@ -399,6 +400,7 @@ function PackageFormDialog({
   onClose,
   onSubmit,
   onRecordCreated,
+  onGalleryChanged,
   onSaved,
 }: {
   title: string;
@@ -410,6 +412,7 @@ function PackageFormDialog({
     input: CreatePackageInput | UpdatePackageInput,
   ) => Promise<StaffPackage>;
   onRecordCreated?: () => void;
+  onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
@@ -801,6 +804,15 @@ function PackageFormDialog({
           </Button>
         </div>
       </form>
+      {item && (
+        <GalleryManager
+          resource="packages"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={10}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }

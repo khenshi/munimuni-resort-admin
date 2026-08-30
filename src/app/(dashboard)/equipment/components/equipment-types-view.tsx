@@ -285,6 +285,7 @@ export function EquipmentTypesView() {
           categories={categories}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateEquipmentType(dialog.item.id, input)}
+          onGalleryChanged={() => void load()}
           onSaved={() => done("Equipment profile updated.")}
         />
       )}
@@ -319,6 +320,7 @@ function TypeForm({
   categories,
   onClose,
   onSubmit,
+  onGalleryChanged,
   onSaved,
 }: {
   item?: EquipmentType;
@@ -327,6 +329,7 @@ function TypeForm({
   onSubmit: (
     input: EquipmentTypeInput | Parameters<typeof updateEquipmentType>[1],
   ) => Promise<EquipmentType>;
+  onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
   const [trackingMode, setTrackingMode] = useState<EquipmentTrackingMode>(
@@ -474,6 +477,15 @@ function TypeForm({
           </Button>
         </div>
       </form>
+      {item && (
+        <GalleryManager
+          resource="equipment-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={5}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }

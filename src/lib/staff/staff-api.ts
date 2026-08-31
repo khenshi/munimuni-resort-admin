@@ -169,6 +169,12 @@ export async function updateStaffStatus(
   );
 }
 
+export async function deleteStaff(id: string): Promise<void> {
+  await apiRequest<unknown>(`/users/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
 export async function resetStaffPassword(
   id: string,
   temporaryPassword: string,

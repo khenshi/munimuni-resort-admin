@@ -101,6 +101,12 @@ export async function updateEquipmentCategory(
   );
 }
 
+export async function deleteEquipmentCategory(id: string): Promise<void> {
+  await apiRequest<unknown>(`/equipment-categories/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
 function parseType(value: unknown): EquipmentType {
   if (!isRecord(value) || !isRecord(value.category) || !isRecord(value.stock))
     invalidResponse();
@@ -224,6 +230,12 @@ export async function updateEquipmentType(
       body: JSON.stringify(input),
     }),
   );
+}
+
+export async function deleteEquipmentType(id: string): Promise<void> {
+  await apiRequest<unknown>(`/equipment-types/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 export async function updateEquipmentStock(
   id: string,

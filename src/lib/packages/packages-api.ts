@@ -146,3 +146,9 @@ export async function updatePackage(
     }),
   );
 }
+
+export async function deletePackage(id: string): Promise<void> {
+  await apiRequest<unknown>(`/packages/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}

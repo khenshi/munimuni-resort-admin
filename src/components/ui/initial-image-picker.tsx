@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "./button";
 import { Input } from "./input";
 
@@ -32,6 +32,7 @@ export function InitialImagePicker({
 }) {
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
 
   function addFiles(files: FileList | null) {
     if (!files) return;
@@ -71,11 +72,14 @@ export function InitialImagePicker({
     );
   }
 
-  function selectCover(id: string) {
+  function toggleCover(id: string) {
+    const isSelected = uploads.some(
+      (upload) => upload.id === id && upload.isCover,
+    );
     onChange(
       uploads.map((upload) => ({
         ...upload,
-        isCover: upload.id === id,
+        isCover: isSelected ? false : upload.id === id,
       })),
     );
   }
@@ -148,11 +152,10 @@ export function InitialImagePicker({
                 </label>
                 <label className="mt-2 flex items-center gap-2 text-sm">
                   <input
-                    type="radio"
-                    name="initialCoverImage"
+                    type="checkbox"
                     checked={upload.isCover}
                     disabled={disabled || persisted}
-                    onChange={() => selectCover(upload.id)}
+                    onChange={() => toggleCover(upload.id)}
                   />
                   Use as cover image
                 </label>
@@ -161,15 +164,25 @@ export function InitialImagePicker({
           })}
         </ul>
       )}
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        accept="image/jpeg,image/png,image/webp"
-        disabled={disabled || uploads.length >= maxImages}
-        onChange={(event) => addFiles(event.target.files)}
-        className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:py-2 file:font-semibold disabled:opacity-50"
-      />
+      <div>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          disabled={disabled || uploads.length >= maxImages}
+          onChange={(event) => addFiles(event.target.files)}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor={inputId}
+          aria-disabled={disabled || uploads.length >= maxImages}
+          className="inline-flex cursor-pointer items-center rounded-[9px] border border-border bg-surface px-3 py-2 text-[13.5px] font-semibold transition-[background,border-color,box-shadow] duration-150 hover:border-primary peer-focus-visible:ring-3 peer-focus-visible:ring-primary/30 peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
+        >
+          Choose images
+        </label>
+      </div>
       <p className="text-xs text-muted-foreground">
         JPEG, PNG, or WebP; maximum 5 MB each; up to {maxImages} images.
       </p>

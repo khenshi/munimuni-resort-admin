@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import {
   createAccommodationUnit,
+  deleteAccommodationUnit,
   getAccommodationUnit,
   listAccommodationTypes,
   listAccommodationUnits,
@@ -32,7 +33,7 @@ import { AccommodationSectionNav } from "./accommodation-section-nav";
 type StatusFilter = "" | AccommodationUnitStatus;
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status"; unit: AccommodationUnit };
+  | { type: "details" | "edit" | "status" | "delete"; unit: AccommodationUnit };
 
 const statusLabels: Record<AccommodationUnitStatus, string> = {
   ACTIVE: "Active",
@@ -369,6 +370,7 @@ export function AccommodationUnitsView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", unit: dialog.unit })}
+          onDelete={() => setDialog({ type: "delete", unit: dialog.unit })}
         />
       )}
       {dialog?.type === "status" && (
@@ -379,6 +381,15 @@ export function AccommodationUnitsView() {
             afterMutation(
               `Unit status changed to ${statusLabels[nextStatus].toLowerCase()}.`,
             )
+          }
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <AccommodationUnitDeleteDialog
+          unit={dialog.unit}
+          onClose={() => setDialog(null)}
+          onSaved={() =>
+            afterMutation("Accommodation unit deleted permanently.")
           }
         />
       )}
@@ -559,11 +570,13 @@ function AccommodationUnitDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onDelete,
 }: {
   unit: AccommodationUnit;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onDelete: () => void;
 }) {
   return (
     <Dialog title="Physical unit details" onClose={onClose}>
@@ -588,9 +601,71 @@ function AccommodationUnitDetailsDialog({
       </dl>
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <Button onClick={onEdit}>Edit unit</Button>
+          <div className="flex flex-wrap gap-2">
+            {unit.status !== "ACTIVE" && (
+              <Button type="button" variant="danger" onClick={onDelete}>
+                Delete permanently
+              </Button>
+            )}
+            <Button type="button" onClick={onEdit}>
+              Edit unit
+            </Button>
+          </div>
         </div>
       )}
+    </Dialog>
+  );
+}
+
+function AccommodationUnitDeleteDialog({
+  unit,
+  onClose,
+  onSaved,
+}: {
+  unit: AccommodationUnit;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await deleteAccommodationUnit(unit.id);
+      onSaved();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete accommodation unit" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete <span className="font-semibold">{unit.name}</span>?
+        This cannot be undone. Deactivate the unit first if it is still active.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={isSubmitting}
+          onClick={() => void submit()}
+        >
+          {isSubmitting ? "Deleting..." : "Delete permanently"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

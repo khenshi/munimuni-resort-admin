@@ -22,6 +22,7 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { formatPackagePricing } from "@/lib/catalog/public-catalog-api";
 import {
   createPackage,
+  deletePackage,
   getPackage,
   listPackages,
   updatePackage,
@@ -38,7 +39,7 @@ import { uploadGalleryImage } from "@/lib/media/media-api";
 
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status"; item: StaffPackage };
+  | { type: "details" | "edit" | "status" | "delete"; item: StaffPackage };
 
 const statusLabels: Record<PackageStatus, string> = {
   DRAFT: "Draft",
@@ -374,6 +375,7 @@ export function PackagesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
           onGalleryChanged={() => void loadPackages()}
         />
       )}
@@ -386,6 +388,13 @@ export function PackagesView() {
               `Package status changed to ${statusLabels[next].toLowerCase()}.`,
             )
           }
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <PackageDeleteDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() => afterMutation("Package deleted permanently.")}
         />
       )}
     </div>
@@ -832,12 +841,14 @@ function PackageDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onDelete,
   onGalleryChanged,
 }: {
   item: StaffPackage;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onDelete: () => void;
   onGalleryChanged: () => void;
 }) {
   return (
@@ -904,9 +915,72 @@ function PackageDetailsDialog({
       )}
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <Button onClick={onEdit}>Edit package</Button>
+          <div className="flex flex-wrap gap-2">
+            {item.status !== "ACTIVE" && (
+              <Button type="button" variant="danger" onClick={onDelete}>
+                Delete permanently
+              </Button>
+            )}
+            <Button type="button" onClick={onEdit}>
+              Edit package
+            </Button>
+          </div>
         </div>
       )}
+    </Dialog>
+  );
+}
+
+function PackageDeleteDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: StaffPackage;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await deletePackage(item.id);
+      onSaved();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete package" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete <span className="font-semibold">{item.name}</span>?
+        This cannot be undone. If the package is still active, deactivate it
+        first.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={isSubmitting}
+          onClick={() => void submit()}
+        >
+          {isSubmitting ? "Deleting..." : "Delete permanently"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

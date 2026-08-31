@@ -53,7 +53,7 @@ function getErrorMessage(error: unknown): string {
   if (error.status === 404)
     return "This package no longer exists. Refresh the list and try again.";
   if (error.status === 409)
-    return "A package with this name or slug already exists.";
+    return "A package with this name or package code already exists.";
   if (error.status === 429)
     return "Too many requests. Please wait before trying again.";
   if (error.status === 503)
@@ -177,7 +177,7 @@ export function PackagesView() {
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             maxLength={150}
-            placeholder="Search name or slug"
+            placeholder="Search name or package code"
           />
           <select
             aria-label="Filter package type"
@@ -582,7 +582,7 @@ function PackageFormDialog({
               />
               <FieldError message={fieldErrors.name} />
             </Field>
-            <Field label="Slug" required>
+            <Field label="Package code" required>
               <Input
                 name="slug"
                 defaultValue={item?.slug}
@@ -845,7 +845,7 @@ function PackageDetailsDialog({
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Name" value={item.name} />
         <Detail label="Status" value={statusLabels[item.status]} />
-        <Detail label="Slug" value={item.slug} />
+        <Detail label="Package code" value={item.slug} />
         <Detail
           label="Type"
           value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}

@@ -412,16 +412,47 @@ function TypeForm({
         </Field>
         {!item && (
           <Field label="Tracking mode" required>
-            <select
-              value={trackingMode}
-              onChange={(e) =>
-                setTrackingMode(e.target.value as EquipmentTrackingMode)
-              }
-              className={selectClass}
+            <div
+              className="grid gap-2"
+              role="radiogroup"
+              aria-label="Tracking mode"
             >
-              <option value="QUANTITY">Quantity</option>
-              <option value="INDIVIDUAL">Individual assets</option>
-            </select>
+              <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input
+                  type="radio"
+                  name="trackingMode"
+                  value="QUANTITY"
+                  checked={trackingMode === "QUANTITY"}
+                  onChange={() => setTrackingMode("QUANTITY")}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium">Quantity</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Track total available count only.
+                  </span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input
+                  type="radio"
+                  name="trackingMode"
+                  value="INDIVIDUAL"
+                  checked={trackingMode === "INDIVIDUAL"}
+                  onChange={() => setTrackingMode("INDIVIDUAL")}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="block text-sm font-medium">
+                    Individual assets
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Track specific units, maintenance history, and serial/asset
+                    numbers.
+                  </span>
+                </span>
+              </label>
+            </div>
             <span className="mt-1 block text-xs text-muted-foreground">
               Tracking mode cannot be changed later.
             </span>

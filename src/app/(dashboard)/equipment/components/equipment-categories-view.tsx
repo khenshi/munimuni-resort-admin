@@ -15,6 +15,7 @@ import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createEquipmentCategory,
+  deleteEquipmentCategory,
   getEquipmentCategory,
   listEquipmentCategories,
   updateEquipmentCategory,
@@ -29,7 +30,10 @@ import { EquipmentSectionNav } from "./equipment-section-nav";
 type ActiveFilter = "" | "true" | "false";
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status"; category: EquipmentCategory };
+  | {
+      type: "details" | "edit" | "status" | "delete";
+      category: EquipmentCategory;
+    };
 
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -330,6 +334,9 @@ export function EquipmentCategoriesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", category: dialog.category })}
+          onDelete={() =>
+            setDialog({ type: "delete", category: dialog.category })
+          }
         />
       )}
       {dialog?.type === "status" && (
@@ -342,6 +349,15 @@ export function EquipmentCategoriesView() {
                 ? "Equipment category deactivated."
                 : "Equipment category activated.",
             )
+          }
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <CategoryDeleteDialog
+          category={dialog.category}
+          onClose={() => setDialog(null)}
+          onSaved={() =>
+            afterMutation("Equipment category deleted permanently.")
           }
         />
       )}
@@ -450,11 +466,13 @@ function CategoryDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onDelete,
 }: {
   category: EquipmentCategory;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onDelete: () => void;
 }) {
   return (
     <Dialog title="Equipment category details" onClose={onClose}>
@@ -474,9 +492,72 @@ function CategoryDetailsDialog({
       </dl>
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <Button onClick={onEdit}>Edit category</Button>
+          <div className="flex flex-wrap gap-2">
+            {!category.isActive && (
+              <Button type="button" variant="danger" onClick={onDelete}>
+                Delete permanently
+              </Button>
+            )}
+            <Button type="button" onClick={onEdit}>
+              Edit category
+            </Button>
+          </div>
         </div>
       )}
+    </Dialog>
+  );
+}
+
+function CategoryDeleteDialog({
+  category,
+  onClose,
+  onSaved,
+}: {
+  category: EquipmentCategory;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await deleteEquipmentCategory(category.id);
+      onSaved();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete equipment category" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete{" "}
+        <span className="font-semibold">{category.name}</span>? This cannot be
+        undone. Deactivate the category first if it is still active.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={isSubmitting}
+          onClick={() => void submit()}
+        >
+          {isSubmitting ? "Deleting..." : "Delete permanently"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

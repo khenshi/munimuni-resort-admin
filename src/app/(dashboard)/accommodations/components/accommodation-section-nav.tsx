@@ -6,7 +6,6 @@ export function AccommodationSectionNav({
   active: "amenities" | "types" | "units";
 }) {
   const items = [
-    { key: "amenities", label: "Amenities", href: "/accommodations" },
     {
       key: "types",
       label: "Accommodation types",
@@ -16,6 +15,11 @@ export function AccommodationSectionNav({
       key: "units",
       label: "Physical units",
       href: "/accommodations/units",
+    },
+    {
+      key: "amenities",
+      label: "Amenities",
+      href: "/accommodations",
     },
   ] as const;
 

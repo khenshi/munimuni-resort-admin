@@ -1,5 +1,5 @@
-import { AmenitiesView } from "./components/amenities-view";
+import { AccommodationTypesView } from "./components/accommodation-types-view";
 
 export default function Page() {
-  return <AmenitiesView />;
+  return <AccommodationTypesView />;
 }

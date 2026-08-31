@@ -3,13 +3,13 @@ import Link from "next/link";
 export function AccommodationSectionNav({
   active,
 }: {
-  active: "amenities" | "types" | "units";
+  active: "types" | "units" | "amenities";
 }) {
   const items = [
     {
       key: "types",
       label: "Accommodation types",
-      href: "/accommodations/types",
+      href: "/accommodations",
     },
     {
       key: "units",
@@ -19,7 +19,7 @@ export function AccommodationSectionNav({
     {
       key: "amenities",
       label: "Amenities",
-      href: "/accommodations",
+      href: "/accommodations/amenities",
     },
   ] as const;
 

@@ -543,7 +543,12 @@ function PackageFormDialog({
               type="number"
               defaultValue={item?.maxGuests}
               min={1}
-              max={1000}
+              max={100}
+              onInput={(event) => {
+                if (event.currentTarget.valueAsNumber > 100) {
+                  event.currentTarget.value = "100";
+                }
+              }}
               required
             />
             <FieldError message={fieldErrors.maxGuests} />
@@ -557,7 +562,12 @@ function PackageFormDialog({
                 type="number"
                 defaultValue={item?.includedGuests ?? ""}
                 min={1}
-                max={1000}
+                max={100}
+                onInput={(event) => {
+                  if (event.currentTarget.valueAsNumber > 100) {
+                    event.currentTarget.value = "100";
+                  }
+                }}
                 required
               />
               <FieldError message={fieldErrors.includedGuests} />

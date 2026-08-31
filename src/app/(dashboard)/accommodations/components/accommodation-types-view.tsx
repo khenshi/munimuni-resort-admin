@@ -553,6 +553,11 @@ function AccommodationTypeFormDialog({
               defaultValue={item?.maxGuests}
               min={1}
               max={100}
+              onInput={(event) => {
+                if (event.currentTarget.valueAsNumber > 100) {
+                  event.currentTarget.value = "100";
+                }
+              }}
               step={1}
               required
             />

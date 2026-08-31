@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isMediaImage } from "@/lib/media/types";
 import type {
   CreateEquipmentCategoryInput,
   EquipmentCategory,
@@ -120,6 +121,8 @@ function parseType(value: unknown): EquipmentType {
       value.pricingMode === "PER_DAY" ||
       value.pricingMode === null) &&
     (value.status === "ACTIVE" || value.status === "INACTIVE") &&
+    Array.isArray(value.images) &&
+    value.images.every(isMediaImage) &&
     typeof value.stock.total === "number" &&
     typeof value.stock.unavailable === "number" &&
     typeof value.stock.available === "number" &&
@@ -130,7 +133,13 @@ function parseType(value: unknown): EquipmentType {
   return value as unknown as EquipmentType;
 }
 function parseAsset(value: unknown): EquipmentAsset {
-  if (!isRecord(value) || !isRecord(value.equipmentType)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !isRecord(value.equipmentType) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   if (!(
     typeof value.id === "string" &&
     typeof value.equipmentType.id === "string" &&

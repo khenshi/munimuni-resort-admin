@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BedDouble, Check, UsersRound } from "lucide-react";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, MediaImageView } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
-  formatPackagePrice,
+  formatPackagePricing,
   getPublicPackage,
 } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
+import { selectPackageCoverImage } from "@/lib/media/types";
 
 export function PackageDetailView({ slug }: { slug: string }) {
   const [item, setItem] = useState<PublicPackage | null>(null);
@@ -70,6 +71,12 @@ export function PackageDetailView({ slug }: { slug: string }) {
       ) : item ? (
         <article className="mt-6 space-y-5">
           <Card>
+            <MediaImageView
+              image={selectPackageCoverImage(item.images, item.requirements)}
+              fallbackLabel={item.name}
+              className="mb-5 max-h-96 w-full rounded-xl"
+              priority
+            />
             <div className="flex flex-wrap items-start justify-between gap-5">
               <div className="max-w-2xl">
                 <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
@@ -86,10 +93,14 @@ export function PackageDetailView({ slug }: { slug: string }) {
               </div>
               <div className="rounded-xl bg-primary-soft px-5 py-4 text-right">
                 <p className="text-lg font-bold text-primary">
-                  {formatPackagePrice(item.basePrice, item.pricingMode)}
+                  {formatPackagePricing(item)}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Maximum {item.maxGuests} guests
+                  {item.maxGuests !== null
+                    ? `Maximum ${item.maxGuests} guests`
+                    : item.includedGuests !== null
+                      ? `Good for ${item.includedGuests} guests`
+                      : "Per-guest admission"}
                 </p>
               </div>
             </div>

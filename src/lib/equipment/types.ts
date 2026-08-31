@@ -1,3 +1,5 @@
+import type { MediaImage } from "@/lib/media/types";
+
 export interface EquipmentCategory {
   id: string;
   name: string;
@@ -52,6 +54,7 @@ export interface EquipmentType {
   pricingMode: EquipmentPricingMode | null;
   status: EquipmentTypeStatus;
   stock: { total: number; unavailable: number; available: number };
+  images: MediaImage[];
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +77,7 @@ export type EquipmentAssetStatus = "AVAILABLE" | "MAINTENANCE" | "RETIRED";
 export interface EquipmentAsset {
   id: string;
   equipmentType: Pick<EquipmentType, "id" | "name" | "trackingMode" | "status">;
+  images: MediaImage[];
   code: string;
   condition: EquipmentAssetCondition;
   status: EquipmentAssetStatus;

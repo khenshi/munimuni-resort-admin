@@ -17,14 +17,18 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createStaff,
   getStaff,
+  listPermissions,
   listRoles,
   listStaff,
   resetStaffPassword,
   updateStaff,
   updateStaffStatus,
+  updateRolePermissions,
 } from "@/lib/staff/staff-api";
 import type {
   CreateStaffInput,
+  EditableRoleKey,
+  PermissionOption,
   RoleOption,
   StaffRole,
   StaffStatus,
@@ -70,6 +74,9 @@ export function StaffAccessView() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [roles, setRoles] = useState<RoleOption[]>([]);
+  const [permissionOptions, setPermissionOptions] = useState<
+    PermissionOption[]
+  >([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
@@ -81,12 +88,18 @@ export function StaffAccessView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
 
   const canCreate = hasPermission(currentUser, permissions.usersCreate);
   const canEdit = hasPermission(currentUser, permissions.usersUpdate);
   const canSuspend = hasPermission(currentUser, permissions.usersSuspend);
   const canReset = hasPermission(currentUser, permissions.usersResetPassword);
   const canReadRoles = hasPermission(currentUser, permissions.rolesRead);
+  const canReadPermissions = hasPermission(
+    currentUser,
+    permissions.permissionsRead,
+  );
+  const canUpdateRoles = hasPermission(currentUser, permissions.rolesUpdate);
 
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
@@ -120,6 +133,13 @@ export function StaffAccessView() {
       .catch((caught: unknown) => setError(getErrorMessage(caught)));
   }, [canReadRoles]);
 
+  useEffect(() => {
+    if (!canReadPermissions) return;
+    void listPermissions()
+      .then(setPermissionOptions)
+      .catch((caught: unknown) => setError(getErrorMessage(caught)));
+  }, [canReadPermissions]);
+
   async function openDetails(user: StaffUser) {
     setError(null);
     try {
@@ -145,6 +165,18 @@ export function StaffAccessView() {
   return (
     <div>
       <PageHeader title="Staff access">
+        {canReadRoles && canReadPermissions && canUpdateRoles && (
+          <Button
+            variant="secondary"
+            disabled={
+              permissionOptions.length === 0 ||
+              roles.every((role) => role.key === "SUPERADMIN")
+            }
+            onClick={() => setPermissionsOpen(true)}
+          >
+            Manage role permissions
+          </Button>
+        )}
         {canCreate && canReadRoles && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add staff account
@@ -384,7 +416,183 @@ export function StaffAccessView() {
           }}
         />
       )}
+      {permissionsOpen && (
+        <RolePermissionsDialog
+          roles={roles}
+          permissionOptions={permissionOptions}
+          onClose={() => setPermissionsOpen(false)}
+          onSaved={(updatedRole) => {
+            setRoles((current) =>
+              current.map((role) =>
+                role.key === updatedRole.key ? updatedRole : role,
+              ),
+            );
+            setPermissionsOpen(false);
+            setNotice(
+              `${updatedRole.name} permissions updated. Existing sessions for that role were revoked.`,
+            );
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function RolePermissionsDialog({
+  roles,
+  permissionOptions,
+  onClose,
+  onSaved,
+}: {
+  roles: RoleOption[];
+  permissionOptions: PermissionOption[];
+  onClose: () => void;
+  onSaved: (role: RoleOption) => void;
+}) {
+  const editableRoles = roles.filter(
+    (role): role is RoleOption & { key: EditableRoleKey } =>
+      role.key !== "SUPERADMIN",
+  );
+  const [roleKey, setRoleKey] = useState<EditableRoleKey | "">(
+    editableRoles[0]?.key ?? "",
+  );
+  const selectedRole = editableRoles.find((role) => role.key === roleKey);
+  const [selected, setSelected] = useState<string[]>(
+    selectedRole?.permissions ?? [],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function selectRole(nextRoleKey: EditableRoleKey) {
+    setRoleKey(nextRoleKey);
+    setSelected(
+      editableRoles.find((role) => role.key === nextRoleKey)?.permissions ?? [],
+    );
+    setError(null);
+  }
+
+  function toggle(permissionKey: string, checked: boolean) {
+    setSelected((current) =>
+      checked
+        ? [...current, permissionKey]
+        : current.filter((key) => key !== permissionKey),
+    );
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!roleKey || !selectedRole) return;
+    const next = [...new Set(selected)].sort();
+    const current = [...selectedRole.permissions].sort();
+    if (JSON.stringify(next) === JSON.stringify(current)) {
+      setError("No role permissions were changed.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      onSaved(await updateRolePermissions(roleKey, next));
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const unknownAssigned = selected.filter(
+    (key) => !permissionOptions.some((permission) => permission.key === key),
+  );
+
+  return (
+    <Dialog title="Manage role permissions" onClose={onClose}>
+      <form className="space-y-4" onSubmit={submit}>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Field label="Role" required>
+          <select
+            value={roleKey}
+            required
+            onChange={(event) =>
+              selectRole(event.target.value as EditableRoleKey)
+            }
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            {editableRoles.map((role) => (
+              <option key={role.key} value={role.key}>
+                {role.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <fieldset>
+          <legend className="text-sm font-semibold">
+            Assigned permissions
+          </legend>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Saving replaces the role&apos;s complete permission set and revokes
+            existing sessions for staff assigned to that role.
+          </p>
+          {permissionOptions.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              No assignable permissions are available.
+            </p>
+          ) : (
+            <div className="mt-3 max-h-80 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+              {permissionOptions.map((permission) => (
+                <label
+                  key={permission.key}
+                  className="flex items-start gap-3 rounded-lg p-2 hover:bg-background"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(permission.key)}
+                    disabled={submitting}
+                    onChange={(event) =>
+                      toggle(permission.key, event.target.checked)
+                    }
+                    className="mt-1"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">
+                      {permission.key}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {permission.description}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {unknownAssigned.map((key) => (
+                <label key={key} className="flex items-start gap-3 p-2">
+                  <input type="checkbox" checked disabled className="mt-1" />
+                  <span className="text-sm">
+                    {key}
+                    <span className="block text-xs text-muted-foreground">
+                      Currently assigned but absent from the permission catalog;
+                      preserved automatically.
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={submitting || !roleKey || permissionOptions.length === 0}
+          >
+            {submitting ? "Saving…" : "Replace permissions"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

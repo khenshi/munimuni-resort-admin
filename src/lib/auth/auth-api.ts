@@ -7,7 +7,9 @@ import {
 import type {
   AuthResponse,
   ChangePasswordInput,
+  CurrentUser,
   LoginCredentials,
+  UpdateOwnProfileInput,
 } from "./types";
 
 let refreshPromise: Promise<AuthResponse | null> | null = null;
@@ -24,19 +26,11 @@ function parseAuthResponse(value: unknown): AuthResponse {
     });
   }
 
-  const { user } = value;
+  const user = parseCurrentUser(value.user);
   const valid =
     typeof value.accessToken === "string" &&
     value.tokenType === "Bearer" &&
-    typeof value.expiresIn === "number" &&
-    typeof user.id === "string" &&
-    typeof user.email === "string" &&
-    typeof user.firstName === "string" &&
-    typeof user.lastName === "string" &&
-    typeof user.role === "string" &&
-    Array.isArray(user.permissions) &&
-    user.permissions.every((permission) => typeof permission === "string") &&
-    typeof user.mustChangePassword === "boolean";
+    typeof value.expiresIn === "number";
 
   if (!valid) {
     throw new ApiRequestError({
@@ -45,7 +39,32 @@ function parseAuthResponse(value: unknown): AuthResponse {
     });
   }
 
-  return value as unknown as AuthResponse;
+  return { ...value, user } as AuthResponse;
+}
+
+function parseCurrentUser(value: unknown): CurrentUser {
+  if (!isRecord(value)) {
+    throw new ApiRequestError({
+      status: 502,
+      message: "The server returned an unexpected staff profile response.",
+    });
+  }
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.email === "string" &&
+    typeof value.firstName === "string" &&
+    typeof value.lastName === "string" &&
+    typeof value.role === "string" &&
+    Array.isArray(value.permissions) &&
+    value.permissions.every((permission) => typeof permission === "string") &&
+    typeof value.mustChangePassword === "boolean";
+  if (!valid) {
+    throw new ApiRequestError({
+      status: 502,
+      message: "The server returned an unexpected staff profile response.",
+    });
+  }
+  return value as unknown as CurrentUser;
 }
 
 function applyAuthResponse(value: unknown): AuthResponse {
@@ -111,4 +130,15 @@ export async function changePassword(
   });
 
   clearAccessToken();
+}
+
+export async function updateOwnProfile(
+  input: UpdateOwnProfileInput,
+): Promise<CurrentUser> {
+  return parseCurrentUser(
+    await apiRequest<unknown>("/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  );
 }

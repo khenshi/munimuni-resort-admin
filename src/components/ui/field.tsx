@@ -4,9 +4,10 @@ interface FieldProps {
   label: string;
   children: ReactNode;
   required?: boolean;
+  error?: string;
 }
 
-export function Field({ label, children, required }: FieldProps) {
+export function Field({ label, children, required, error }: FieldProps) {
   return (
     <label className="block text-[12.5px] font-semibold text-foreground-soft">
       <span className="mb-1.5 block">
@@ -18,6 +19,14 @@ export function Field({ label, children, required }: FieldProps) {
         )}
       </span>
       {children}
+      {error && (
+        <span
+          role="alert"
+          className="mt-1.5 block font-normal text-destructive"
+        >
+          {error}
+        </span>
+      )}
     </label>
   );
 }

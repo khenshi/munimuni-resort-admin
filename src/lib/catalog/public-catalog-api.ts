@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isMediaImage } from "@/lib/media/types";
 import type {
   PackagePricingMode,
   PackageType,
@@ -45,7 +46,13 @@ function parseAmenity(value: unknown): PublicAmenity {
 }
 
 function parseAccommodation(value: unknown): PublicAccommodationType {
-  if (!isRecord(value) || !Array.isArray(value.amenities)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.amenities) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   const valid =
     typeof value.id === "string" &&
     typeof value.name === "string" &&
@@ -60,6 +67,7 @@ function parseAccommodation(value: unknown): PublicAccommodationType {
     maxGuests: value.maxGuests as number,
     amenities: value.amenities.map(parseAmenity),
     activeUnitCount: value.activeUnitCount as number,
+    images: value.images,
   };
 }
 
@@ -70,6 +78,8 @@ function parseRequirement(value: unknown): PublicPackageRequirement {
     typeof accommodationType.id === "string" &&
     typeof accommodationType.name === "string" &&
     typeof accommodationType.maxGuests === "number" &&
+    Array.isArray(accommodationType.images) &&
+    accommodationType.images.every(isMediaImage) &&
     typeof value.quantity === "number";
   if (!valid) invalidResponse();
   return {
@@ -77,6 +87,8 @@ function parseRequirement(value: unknown): PublicPackageRequirement {
       id: accommodationType.id as string,
       name: accommodationType.name as string,
       maxGuests: accommodationType.maxGuests as number,
+      images:
+        accommodationType.images as PublicPackageRequirement["accommodationType"]["images"],
     },
     quantity: value.quantity as number,
   };
@@ -86,7 +98,9 @@ function parsePackage(value: unknown): PublicPackage {
   if (
     !isRecord(value) ||
     !Array.isArray(value.requirements) ||
-    !Array.isArray(value.inclusions)
+    !Array.isArray(value.inclusions) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
   ) {
     invalidResponse();
   }
@@ -99,10 +113,14 @@ function parsePackage(value: unknown): PublicPackage {
     (typeof value.description === "string" || value.description === null) &&
     isPackageType(value.type) &&
     isPricingMode(value.pricingMode) &&
-    typeof value.basePrice === "string" &&
+    (typeof value.basePrice === "string" || value.basePrice === null) &&
+    (typeof value.weekdayPricePerGuest === "string" ||
+      value.weekdayPricePerGuest === null) &&
+    (typeof value.weekendPricePerGuest === "string" ||
+      value.weekendPricePerGuest === null) &&
     (typeof value.includedGuests === "number" ||
       value.includedGuests === null) &&
-    typeof value.maxGuests === "number" &&
+    (typeof value.maxGuests === "number" || value.maxGuests === null) &&
     value.inclusions.every((item) => typeof item === "string");
   if (!valid) invalidResponse();
   return {
@@ -113,11 +131,14 @@ function parsePackage(value: unknown): PublicPackage {
     description: value.description as string | null,
     type: value.type as PackageType,
     pricingMode: value.pricingMode as PackagePricingMode,
-    basePrice: value.basePrice as string,
+    basePrice: value.basePrice as string | null,
+    weekdayPricePerGuest: value.weekdayPricePerGuest as string | null,
+    weekendPricePerGuest: value.weekendPricePerGuest as string | null,
     includedGuests: value.includedGuests as number | null,
-    maxGuests: value.maxGuests as number,
+    maxGuests: value.maxGuests as number | null,
     requirements: value.requirements.map(parseRequirement),
     inclusions: value.inclusions as string[],
+    images: value.images,
   };
 }
 
@@ -178,13 +199,28 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
 }
 
 export function formatPackagePrice(
-  amount: string,
+  amount: string | null,
   pricingMode: PackagePricingMode,
 ): string {
+  if (amount === null) return "Price unavailable";
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
   if (!match) return `₱${amount}`;
   const whole = match[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = (match[2] ?? "").padEnd(2, "0").slice(0, 2);
   const suffix = pricingMode === "PER_PERSON" ? " per person" : " per package";
   return `₱${whole}.${fraction}${suffix}`;
+}
+
+export function formatPackagePricing(
+  item: Pick<
+    PublicPackage,
+    | "pricingMode"
+    | "basePrice"
+    | "weekdayPricePerGuest"
+    | "weekendPricePerGuest"
+  >,
+): string {
+  if (item.pricingMode === "FIXED")
+    return formatPackagePrice(item.basePrice, item.pricingMode);
+  return `${formatPackagePrice(item.weekdayPricePerGuest, "PER_PERSON")} weekday · ${formatPackagePrice(item.weekendPricePerGuest, "PER_PERSON")} weekend`;
 }

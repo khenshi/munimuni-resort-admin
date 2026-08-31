@@ -8,8 +8,12 @@ import {
   Dialog,
   EmptyState,
   Field,
+  GalleryManager,
+  InitialImagePicker,
   Input,
+  MediaImageView,
   PageHeader,
+  type InitialImageUpload,
 } from "@/components/ui";
 import {
   createAccommodationType,
@@ -25,6 +29,8 @@ import type {
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
+import { selectCoverImage } from "@/lib/media/types";
+import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
@@ -230,10 +236,19 @@ export function AccommodationTypesView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">{item.name}</p>
-                        <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                          {item.description || "No description"}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <MediaImageView
+                            image={selectCoverImage(item.images)}
+                            fallbackLabel={item.name}
+                            className="h-12 w-16 shrink-0 rounded-lg"
+                          />
+                          <div>
+                            <p className="font-semibold">{item.name}</p>
+                            <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                              {item.description || "No description"}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-4 text-foreground-muted">
                         {item.maxGuests} guests
@@ -321,6 +336,7 @@ export function AccommodationTypesView() {
           onSubmit={(input) =>
             createAccommodationType(input as CreateAccommodationTypeInput)
           }
+          onRecordCreated={() => void loadTypes()}
           onSaved={() =>
             afterMutation("Accommodation type created as inactive.")
           }
@@ -332,6 +348,7 @@ export function AccommodationTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
+          onGalleryChanged={() => void loadTypes()}
           onSaved={() =>
             afterMutation("Accommodation type updated successfully.")
           }
@@ -343,6 +360,7 @@ export function AccommodationTypesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+          onGalleryChanged={() => void loadTypes()}
         />
       )}
       {dialog?.type === "status" && (
@@ -367,6 +385,8 @@ function AccommodationTypeFormDialog({
   item,
   onClose,
   onSubmit,
+  onRecordCreated,
+  onGalleryChanged,
   onSaved,
 }: {
   title: string;
@@ -375,6 +395,8 @@ function AccommodationTypeFormDialog({
   onSubmit: (
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
   ) => Promise<AccommodationType>;
+  onRecordCreated?: () => void;
+  onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
@@ -382,12 +404,56 @@ function AccommodationTypeFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdItem, setCreatedItem] = useState<AccommodationType | null>(
+    null,
+  );
+  const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
 
   useEffect(() => {
     void listAmenities({ isActive: true, page: 1, limit: 100 })
       .then((result) => setAmenities(result.data))
       .catch((caught: unknown) => setAmenityError(getErrorMessage(caught)));
   }, []);
+
+  function updateImage(id: string, change: Partial<InitialImageUpload>): void {
+    setInitialImages((current) =>
+      current.map((upload) =>
+        upload.id === id ? { ...upload, ...change } : upload,
+      ),
+    );
+  }
+
+  async function uploadInitialImages(
+    owner: AccommodationType,
+  ): Promise<boolean> {
+    let failed = 0;
+    for (const upload of initialImages.filter(
+      ({ status }) => status !== "uploaded",
+    )) {
+      updateImage(upload.id, { status: "uploading", error: null });
+      try {
+        await uploadGalleryImage("accommodation-types", owner.id, {
+          file: upload.file,
+          altText: upload.altText.trim() || undefined,
+          isCover: upload.isCover ? true : undefined,
+        });
+        updateImage(upload.id, { status: "uploaded", error: null });
+      } catch (caught: unknown) {
+        failed += 1;
+        updateImage(upload.id, {
+          status: "failed",
+          error: getErrorMessage(caught),
+        });
+      }
+    }
+    if (failed > 0) {
+      setError(
+        `The accommodation type was created, but ${failed} ${failed === 1 ? "image" : "images"} failed to upload. Retry to upload only the failed files.`,
+      );
+      return false;
+    }
+    return true;
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -421,8 +487,13 @@ function AccommodationTypeFormDialog({
     }
     setIsSubmitting(true);
     try {
-      await onSubmit(input);
-      onSaved();
+      let owner = createdItem;
+      if (!owner) {
+        owner = await onSubmit(input);
+        setCreatedItem(owner);
+        onRecordCreated?.();
+      }
+      if (await uploadInitialImages(owner)) onSaved();
     } catch (caught: unknown) {
       const fields = getFieldErrors(caught);
       setFieldErrors(fields);
@@ -442,88 +513,111 @@ function AccommodationTypeFormDialog({
             {error}
           </p>
         )}
-        <Field label="Name" required>
-          <Input
-            name="name"
-            defaultValue={item?.name}
-            minLength={1}
-            maxLength={100}
-            required
-          />
-          <FieldError message={fieldErrors.name} />
-        </Field>
-        <Field label="Description">
-          <textarea
-            name="description"
-            defaultValue={item?.description ?? ""}
-            maxLength={1000}
-            rows={4}
-            className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          />
-          <FieldError message={fieldErrors.description} />
-        </Field>
-        <Field label="Maximum guests" required>
-          <Input
-            name="maxGuests"
-            type="number"
-            defaultValue={item?.maxGuests}
-            min={1}
-            max={100}
-            onInput={(event) => {
-              if (event.currentTarget.valueAsNumber > 100) {
-                event.currentTarget.value = "100";
-              }
-            }}
-            step={1}
-            required
-          />
-          <FieldError message={fieldErrors.maxGuests} />
-        </Field>
-        <fieldset>
-          <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
-            Active amenities
-          </legend>
-          {amenityError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {amenityError}
+        {createdItem && (
+          <p
+            role="status"
+            className="rounded-lg bg-primary-soft px-3 py-2 text-sm"
+          >
+            Inactive accommodation type created. Its details will not be
+            submitted again; retry any failed image uploads below.
+          </p>
+        )}
+        <fieldset
+          disabled={Boolean(createdItem) || isSubmitting}
+          className="contents"
+        >
+          <Field label="Name" required>
+            <Input
+              name="name"
+              defaultValue={item?.name}
+              minLength={1}
+              maxLength={100}
+              required
+            />
+            <FieldError message={fieldErrors.name} />
+          </Field>
+          <Field label="Description">
+            <textarea
+              name="description"
+              defaultValue={item?.description ?? ""}
+              maxLength={1000}
+              rows={4}
+              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+            <FieldError message={fieldErrors.description} />
+          </Field>
+          <Field label="Maximum guests" required>
+            <Input
+              name="maxGuests"
+              type="number"
+              defaultValue={item?.maxGuests}
+              min={1}
+              max={100}
+              onInput={(event) => {
+                if (event.currentTarget.valueAsNumber > 100) {
+                  event.currentTarget.value = "100";
+                }
+              }}
+              step={1}
+              required
+            />
+            <FieldError message={fieldErrors.maxGuests} />
+          </Field>
+          <fieldset>
+            <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
+              Active amenities
+            </legend>
+            {amenityError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {amenityError}
+              </p>
+            ) : amenities.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No active amenities are available.
+              </p>
+            ) : (
+              <div className="grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
+                {amenities.map((amenity) => (
+                  <label
+                    key={amenity.id}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      name="amenityIds"
+                      type="checkbox"
+                      value={amenity.id}
+                      defaultChecked={item?.amenities.some(
+                        (assigned) => assigned.id === amenity.id,
+                      )}
+                    />
+                    {amenity.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            {inactiveAssigned.length > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Inactive assignments are preserved unless you change the amenity
+                selection: {inactiveAssigned.map(({ name }) => name).join(", ")}
+                .
+              </p>
+            )}
+            <FieldError message={fieldErrors.amenityIds} />
+          </fieldset>
+          {!item && (
+            <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
+              New accommodation types are created as inactive. Add an active
+              physical unit before activation.
             </p>
-          ) : amenities.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No active amenities are available.
-            </p>
-          ) : (
-            <div className="grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
-              {amenities.map((amenity) => (
-                <label
-                  key={amenity.id}
-                  className="flex items-center gap-2 text-sm"
-                >
-                  <input
-                    name="amenityIds"
-                    type="checkbox"
-                    value={amenity.id}
-                    defaultChecked={item?.amenities.some(
-                      (assigned) => assigned.id === amenity.id,
-                    )}
-                  />
-                  {amenity.name}
-                </label>
-              ))}
-            </div>
           )}
-          {inactiveAssigned.length > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Inactive assignments are preserved unless you change the amenity
-              selection: {inactiveAssigned.map(({ name }) => name).join(", ")}.
-            </p>
-          )}
-          <FieldError message={fieldErrors.amenityIds} />
         </fieldset>
         {!item && (
-          <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
-            New accommodation types are created as inactive. Add an active
-            physical unit before activation.
-          </p>
+          <InitialImagePicker
+            uploads={initialImages}
+            onChange={setInitialImages}
+            maxImages={10}
+            disabled={isSubmitting}
+          />
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -533,10 +627,25 @@ function AccommodationTypeFormDialog({
             type="submit"
             disabled={isSubmitting || Boolean(amenityError)}
           >
-            {isSubmitting ? "Saving…" : item ? "Save changes" : "Create type"}
+            {isSubmitting
+              ? "Saving…"
+              : createdItem
+                ? "Retry failed uploads"
+                : item
+                  ? "Save changes"
+                  : "Create type"}
           </Button>
         </div>
       </form>
+      {item && (
+        <GalleryManager
+          resource="accommodation-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={10}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }
@@ -546,11 +655,13 @@ function AccommodationTypeDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onGalleryChanged,
 }: {
   item: AccommodationType;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onGalleryChanged: () => void;
 }) {
   return (
     <Dialog title="Accommodation type details" onClose={onClose}>
@@ -594,6 +705,15 @@ function AccommodationTypeDetailsDialog({
           </dd>
         </div>
       </dl>
+      {canUpdate && (
+        <GalleryManager
+          resource="accommodation-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={10}
+          onChanged={onGalleryChanged}
+        />
+      )}
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <Button onClick={onEdit}>Edit type</Button>

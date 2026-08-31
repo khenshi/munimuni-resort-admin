@@ -7,7 +7,9 @@ import {
   Dialog,
   EmptyState,
   Field,
+  GalleryManager,
   Input,
+  MediaImageView,
   PageHeader,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
@@ -27,6 +29,7 @@ import type {
   EquipmentType,
   EquipmentTypeInput,
 } from "@/lib/equipment/types";
+import { selectCoverImage } from "@/lib/media/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
 
 type DialogState =
@@ -191,10 +194,19 @@ export function EquipmentTypesView() {
                   {items.map((item) => (
                     <tr key={item.id} className="border-b border-border-soft">
                       <td className="p-3">
-                        <b>{item.name}</b>
-                        <p className="text-xs text-muted-foreground">
-                          {item.category.name}
-                        </p>
+                        <div className="flex items-center gap-3">
+                          <MediaImageView
+                            image={selectCoverImage(item.images)}
+                            fallbackLabel={item.name}
+                            className="h-12 w-16 shrink-0 rounded-lg"
+                          />
+                          <div>
+                            <b>{item.name}</b>
+                            <p className="text-xs text-muted-foreground">
+                              {item.category.name}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3">
                         {item.trackingMode === "QUANTITY"
@@ -273,11 +285,17 @@ export function EquipmentTypesView() {
           categories={categories}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateEquipmentType(dialog.item.id, input)}
+          onGalleryChanged={() => void load()}
           onSaved={() => done("Equipment profile updated.")}
         />
       )}
       {dialog?.type === "details" && (
-        <TypeDetails item={dialog.item} onClose={() => setDialog(null)} />
+        <TypeDetails
+          item={dialog.item}
+          canUpdate={canUpdate}
+          onClose={() => setDialog(null)}
+          onGalleryChanged={() => void load()}
+        />
       )}
       {dialog?.type === "stock" && (
         <StockDialog
@@ -302,6 +320,7 @@ function TypeForm({
   categories,
   onClose,
   onSubmit,
+  onGalleryChanged,
   onSaved,
 }: {
   item?: EquipmentType;
@@ -310,6 +329,7 @@ function TypeForm({
   onSubmit: (
     input: EquipmentTypeInput | Parameters<typeof updateEquipmentType>[1],
   ) => Promise<EquipmentType>;
+  onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
   const [trackingMode, setTrackingMode] = useState<EquipmentTrackingMode>(
@@ -457,15 +477,28 @@ function TypeForm({
           </Button>
         </div>
       </form>
+      {item && (
+        <GalleryManager
+          resource="equipment-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={5}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }
 function TypeDetails({
   item,
+  canUpdate,
   onClose,
+  onGalleryChanged,
 }: {
   item: EquipmentType;
+  canUpdate: boolean;
   onClose: () => void;
+  onGalleryChanged: () => void;
 }) {
   return (
     <Dialog title="Equipment profile details" onClose={onClose}>
@@ -487,6 +520,15 @@ function TypeDetails({
           }
         />
       </dl>
+      {canUpdate && (
+        <GalleryManager
+          resource="equipment-types"
+          resourceId={item.id}
+          initialImages={item.images}
+          maxImages={5}
+          onChanged={onGalleryChanged}
+        />
+      )}
     </Dialog>
   );
 }

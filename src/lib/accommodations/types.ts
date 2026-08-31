@@ -1,3 +1,5 @@
+import type { MediaImage } from "@/lib/media/types";
+
 export interface Pagination {
   page: number;
   limit: number;
@@ -48,6 +50,7 @@ export interface AccommodationType {
   amenities: Amenity[];
   unitCount: number;
   activeUnitCount: number;
+  images: MediaImage[];
   createdAt: string;
   updatedAt: string;
 }
@@ -91,6 +94,7 @@ export interface AccommodationUnit {
     AccommodationType,
     "id" | "name" | "maxGuests" | "status"
   >;
+  images: MediaImage[];
   createdAt: string;
   updatedAt: string;
 }

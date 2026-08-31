@@ -1,19 +1,28 @@
 # Route Integration Status
 
-This document tracks which backend API routes are connected to the frontend and which frontend modules remain unavailable.
+Last reconciled: August 29, 2026
 
-## Connected API routes
+This document tracks frontend usage of the backend routes documented in
+`frontend-integration-guide.md`. A route is **connected** only when production
+frontend code calls it and exposes an honest user workflow. Route visibility
+and actions remain permission-driven, and the backend remains authoritative.
+
+All browser API requests use the same-origin `/api/backend` proxy. The Next.js
+server forwards them to the server-only `BACKEND_API_URL`.
+
+## Connected backend routes
 
 ### Authentication
 
-| Method | API route               | Frontend usage                                                   |
-| ------ | ----------------------- | ---------------------------------------------------------------- |
-| `POST` | `/auth/login`           | Staff login and automatic login after a required password change |
-| `POST` | `/auth/refresh`         | Startup session restoration and one-time `401` recovery          |
-| `POST` | `/auth/logout`          | Current-session logout                                           |
-| `POST` | `/auth/change-password` | Required temporary-password replacement                          |
+| Method  | API route               | Frontend usage                                                   |
+| ------- | ----------------------- | ---------------------------------------------------------------- |
+| `POST`  | `/auth/login`           | Staff login and automatic login after a required password change |
+| `POST`  | `/auth/refresh`         | Startup session restoration and one-time `401` recovery          |
+| `POST`  | `/auth/logout`          | Current-session logout                                           |
+| `POST`  | `/auth/change-password` | Required temporary-password replacement                          |
+| `PATCH` | `/auth/me`              | Update the signed-in staff member's first and last name          |
 
-### Staff administration
+### Staff administration and audit
 
 | Method  | API route                   | Frontend usage                            |
 | ------- | --------------------------- | ----------------------------------------- |
@@ -24,12 +33,9 @@ This document tracks which backend API routes are connected to the frontend and 
 | `PATCH` | `/users/:id/status`         | Suspend or reactivate an account          |
 | `POST`  | `/users/:id/reset-password` | Assign a temporary password               |
 | `GET`   | `/roles`                    | Load backend-authorized role options      |
-
-### Audit logs
-
-| Method | API route     | Frontend usage                                        |
-| ------ | ------------- | ----------------------------------------------------- |
-| `GET`  | `/audit-logs` | Audit history, filters, pagination, and event details |
+| `GET`   | `/permissions`              | Load the assignable permission catalog    |
+| `PUT`   | `/roles/:key/permissions`   | Replace a role's complete permission set  |
+| `GET`   | `/audit-logs`               | Audit filters, pagination, and details    |
 
 ### Public catalog
 
@@ -39,158 +45,186 @@ This document tracks which backend API routes are connected to the frontend and 
 | `GET`  | `/public/packages`            | Filtered and paginated active package catalog |
 | `GET`  | `/public/packages/:slug`      | Public package details by slug                |
 
-> Runtime verification on August 22, 2026: the frontend requests are connected,
-> but the running backend returned `500 Internal server error` for both public
-> list endpoints. Check the backend logs and confirm its database migrations are
-> current, then restart it and repeat the catalog smoke test.
-
 ### Accommodation administration
 
-| Method  | API route                  | Frontend usage                                                  |
-| ------- | -------------------------- | --------------------------------------------------------------- |
-| `GET`   | `/amenities`               | Searchable, filterable, and paginated staff amenity list        |
-| `POST`  | `/amenities`               | Permission-aware amenity creation with field-level validation   |
-| `PATCH` | `/amenities/:id`           | Permission-aware editing, activation, and deactivation          |
-| `GET`   | `/accommodation-types`     | Searchable, filterable, and paginated type list                 |
-| `GET`   | `/accommodation-types/:id` | Accommodation type details                                      |
-| `POST`  | `/accommodation-types`     | Create an inactive type with active amenity assignments         |
-| `PATCH` | `/accommodation-types/:id` | Edit details, replace amenity assignments, and manage lifecycle |
-| `GET`   | `/accommodation-units`     | Searchable, filterable, and paginated physical-unit list        |
-| `GET`   | `/accommodation-units/:id` | Physical accommodation unit details                             |
-| `POST`  | `/accommodation-units`     | Create a unit under a backend accommodation type                |
-| `PATCH` | `/accommodation-units/:id` | Edit unit details and manage operational status                 |
+| Method   | API route                                  | Frontend usage                              |
+| -------- | ------------------------------------------ | ------------------------------------------- |
+| `GET`    | `/amenities`                               | Search, filter, and paginate amenities      |
+| `POST`   | `/amenities`                               | Create an amenity                           |
+| `PATCH`  | `/amenities/:id`                           | Edit or change amenity lifecycle            |
+| `GET`    | `/accommodation-types`                     | Search, filter, and paginate types          |
+| `GET`    | `/accommodation-types/:id`                 | Type details and gallery refresh            |
+| `POST`   | `/accommodation-types`                     | Create an inactive type                     |
+| `PATCH`  | `/accommodation-types/:id`                 | Edit details, amenities, and lifecycle      |
+| `POST`   | `/accommodation-types/:id/images`          | Upload one type image                       |
+| `PUT`    | `/accommodation-types/:id/images/order`    | Replace the complete gallery order          |
+| `PATCH`  | `/accommodation-types/:id/images/:imageId` | Edit alt text or select a cover             |
+| `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation           |
+| `GET`    | `/accommodation-units`                     | Search, filter, and paginate physical units |
+| `GET`    | `/accommodation-units/:id`                 | Physical-unit details                       |
+| `POST`   | `/accommodation-units`                     | Create a physical unit                      |
+| `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status     |
 
 ### Package administration
 
-| Method  | API route       | Frontend usage                                           |
-| ------- | --------------- | -------------------------------------------------------- |
-| `GET`   | `/packages`     | Searchable, filterable, and paginated staff package list |
-| `GET`   | `/packages/:id` | Package details and complete composition                 |
-| `POST`  | `/packages`     | Create a draft day-tour or overnight package             |
-| `PATCH` | `/packages/:id` | Edit complete package composition and manage lifecycle   |
+| Method   | API route                       | Frontend usage                           |
+| -------- | ------------------------------- | ---------------------------------------- |
+| `GET`    | `/packages`                     | Search, filter, and paginate packages    |
+| `GET`    | `/packages/:id`                 | Package details and gallery refresh      |
+| `POST`   | `/packages`                     | Create a draft package                   |
+| `PATCH`  | `/packages/:id`                 | Edit composition, pricing, and lifecycle |
+| `POST`   | `/packages/:id/images`          | Upload one package image                 |
+| `PUT`    | `/packages/:id/images/order`    | Replace the complete gallery order       |
+| `PATCH`  | `/packages/:id/images/:imageId` | Edit alt text or select a cover          |
+| `DELETE` | `/packages/:id/images/:imageId` | Delete an image with confirmation        |
 
 ### Equipment administration
 
-| Method  | API route                    | Frontend usage                                        |
-| ------- | ---------------------------- | ----------------------------------------------------- |
-| `GET`   | `/equipment-categories`      | Searchable, filterable, and paginated category list   |
-| `GET`   | `/equipment-categories/:id`  | Equipment category details                            |
-| `POST`  | `/equipment-categories`      | Create an equipment category                          |
-| `PATCH` | `/equipment-categories/:id`  | Edit and activate or deactivate an equipment category |
-| `GET`   | `/equipment-types`           | Filterable equipment profiles with calculated stock   |
-| `GET`   | `/equipment-types/:id`       | Equipment profile details                             |
-| `POST`  | `/equipment-types`           | Create an inactive quantity or individual profile     |
-| `PATCH` | `/equipment-types/:id`       | Edit profile policy and lifecycle status              |
-| `PATCH` | `/equipment-types/:id/stock` | Set quantity-tracked total and unavailable stock      |
-| `GET`   | `/equipment-assets`          | List individually tracked assets                      |
-| `GET`   | `/equipment-assets/:id`      | Individual asset details                              |
-| `POST`  | `/equipment-assets`          | Create an asset for an individual profile             |
-| `PATCH` | `/equipment-assets/:id`      | Edit asset identity, condition, and lifecycle status  |
+| Method   | API route                              | Frontend usage                               |
+| -------- | -------------------------------------- | -------------------------------------------- |
+| `GET`    | `/equipment-categories`                | Search, filter, and paginate categories      |
+| `GET`    | `/equipment-categories/:id`            | Category details                             |
+| `POST`   | `/equipment-categories`                | Create a category                            |
+| `PATCH`  | `/equipment-categories/:id`            | Edit or change category lifecycle            |
+| `GET`    | `/equipment-types`                     | Filter profiles and display calculated stock |
+| `GET`    | `/equipment-types/:id`                 | Profile details and gallery refresh          |
+| `POST`   | `/equipment-types`                     | Create an inactive profile                   |
+| `PATCH`  | `/equipment-types/:id`                 | Edit profile policy or lifecycle             |
+| `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                   |
+| `POST`   | `/equipment-types/:id/images`          | Upload one type image                        |
+| `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order           |
+| `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover              |
+| `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation            |
+| `GET`    | `/equipment-assets`                    | List individually tracked assets             |
+| `GET`    | `/equipment-assets/:id`                | Individual asset details                     |
+| `POST`   | `/equipment-assets`                    | Create an individual asset                   |
+| `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle       |
 
-All browser API paths are relative to the same-origin proxy:
+### Reservations and unit assignment
 
-```text
-/api/backend
-```
+| Method  | API route                            | Frontend usage                                     |
+| ------- | ------------------------------------ | -------------------------------------------------- |
+| `POST`  | `/reservations`                      | Create a pending reservation for a customer        |
+| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings |
+| `GET`   | `/reservations/:id`                  | Full reservation, deposit, and expiration details  |
+| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                  |
+| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                    |
+| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set  |
+| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason    |
 
-The Next.js server forwards those paths to the server-only
-`BACKEND_API_URL`. Local development configures it as
-`http://localhost:3001/api/v1`; deployment must configure a private backend
-address reachable from the Next.js runtime. The backend address is not included
-in browser bundles.
+Automatic expiration and deposit-triggered confirmation/unit assignment are
+displayed from refreshed backend reservation responses; the frontend does not
+attempt to reproduce those backend state transitions.
 
-## Backend routes not currently used by the frontend
+### Guests and occupants
 
-These routes exist in the backend contract but do not yet have a dedicated frontend workflow.
+| Method  | API route                     | Frontend usage                              |
+| ------- | ----------------------------- | ------------------------------------------- |
+| `GET`   | `/guests`                     | Search and paginate canonical guest records |
+| `GET`   | `/guests/:id`                 | Guest profile and reservation history       |
+| `PATCH` | `/guests/:id`                 | Correct canonical guest information         |
+| `GET`   | `/reservations/:id/occupants` | Load the reservation's full guest list      |
+| `PUT`   | `/reservations/:id/occupants` | Replace the complete guest list             |
 
-| Method | API route          | Current status                                                                  |
-| ------ | ------------------ | ------------------------------------------------------------------------------- |
-| `GET`  | `/health/live`     | Used for manual backend diagnostics only                                        |
-| `GET`  | `/health/ready`    | Used for manual database-readiness diagnostics only                             |
-| `GET`  | `/auth/me`         | Not needed by the current startup flow because refresh returns the current user |
-| `POST` | `/auth/logout-all` | No “log out all devices” control yet                                            |
+### Payments and proof review
 
-### Newly documented staff catalog routes
+| Method | API route                          | Frontend usage                              |
+| ------ | ---------------------------------- | ------------------------------------------- |
+| `GET`  | `/reservations/:id/payments`       | Balance and verified transaction history    |
+| `POST` | `/reservations/:id/payments`       | Record an externally collected payment      |
+| `POST` | `/payments/:id/refunds`            | Record a refund with idempotency            |
+| `POST` | `/payments/:id/void`               | Void an incorrect payment                   |
+| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                    |
+| `GET`  | `/payment-submissions`             | Paginated payment-proof review queue        |
+| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access  |
+| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment |
+| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason         |
 
-The updated contract also exposes the routes below. They are intentionally queued
-for later increments rather than being represented as connected before their
-staff workflows and permission states are implemented.
+Ledger and proof mutations reload reservation/payment state so automatic
+confirmation and assignment results come from the backend response rather than
+frontend assumptions.
 
-No newly documented staff catalog routes remain disconnected.
+### Resort settings
 
-Swagger documentation routes are development references, not application workflows:
+| Method  | API route   | Frontend usage                                          |
+| ------- | ----------- | ------------------------------------------------------- |
+| `GET`   | `/settings` | Load authoritative resort operational policies          |
+| `PATCH` | `/settings` | Submit only changed capacity, deposit, or window values |
 
-```text
-GET /docs
-GET /docs-json
-```
+## Contract routes not currently connected
+
+These routes are documented by the integration guide but have no production
+frontend workflow yet.
+
+### Public reservation workflow
+
+| Method | API route                                         | Current frontend status                      |
+| ------ | ------------------------------------------------- | -------------------------------------------- |
+| `GET`  | `/public/packages/:slug/availability`             | Package detail shows an unavailable notice   |
+| `POST` | `/public/reservations`                            | Reservation creation is not implemented      |
+| `POST` | `/public/reservations/lookup`                     | Public lookup is not implemented             |
+| `POST` | `/public/reservations/occupants/lookup`           | Public guest-list lookup is not implemented  |
+| `PUT`  | `/public/reservations/occupants`                  | Public guest registration is not implemented |
+| `POST` | `/public/reservations/payment-submissions`        | Proof upload is not implemented              |
+| `POST` | `/public/reservations/payment-submissions/lookup` | Proof tracking is not implemented            |
+
+### Authentication and diagnostics
+
+| Method | API route          | Current frontend status                           |
+| ------ | ------------------ | ------------------------------------------------- |
+| `GET`  | `/auth/me`         | Not used; refresh restores the authenticated user |
+| `POST` | `/auth/logout-all` | No “log out all devices” control                  |
+| `GET`  | `/health/live`     | Manual diagnostics only                           |
+| `GET`  | `/health/ready`    | Manual database-readiness diagnostics only        |
+
+Swagger routes (`GET /docs` and `GET /docs-json`) are development references,
+not application workflows.
 
 ## Frontend application routes
 
-### Connected routes
+### Connected to backend data
 
-| Frontend route            | Status                                                                  |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `/login`                  | Connected to staff authentication                                       |
-| `/change-password`        | Connected to required password changes and automatic reauthentication   |
-| `/dashboard`              | Protected authenticated overview                                        |
-| `/staff-access`           | Connected to staff and role APIs; permission guarded                    |
-| `/audit-logs`             | Connected to audit API; restricted to authorized superadmins            |
-| `/accommodations`         | Connected to amenity management; permission guarded                     |
-| `/accommodations/types`   | Connected to accommodation-type administration; permission guarded      |
-| `/accommodations/units`   | Connected to physical-unit administration; permission guarded           |
-| `/packages`               | Connected to staff package administration; permission guarded           |
-| `/equipment`              | Connected to category administration; later equipment increments queued |
-| `/equipment/types`        | Connected to equipment profiles and quantity stock management           |
-| `/equipment/assets`       | Connected to individually tracked asset management                      |
-| `/catalog`                | Public accommodation and package browsing                               |
-| `/catalog/packages/:slug` | Public package details                                                  |
+| Frontend route            | Integration status                                              |
+| ------------------------- | --------------------------------------------------------------- |
+| `/login`                  | Staff authentication                                            |
+| `/change-password`        | Required password change                                        |
+| `/staff-access`           | Staff and role administration                                   |
+| `/audit-logs`             | Permission-guarded audit history                                |
+| `/settings`               | Permission-guarded resort operational settings                  |
+| `/accommodations`         | Amenity administration                                          |
+| `/accommodations/types`   | Type administration and galleries                               |
+| `/accommodations/units`   | Physical-unit administration                                    |
+| `/packages`               | Package administration and galleries                            |
+| `/equipment`              | Equipment-category administration                               |
+| `/equipment/types`        | Profile, stock, and gallery administration                      |
+| `/equipment/assets`       | Individually tracked asset administration                       |
+| `/bookings`               | Create and manage reservations, occupants, and unit assignments |
+| `/guests`                 | Guest directory, profiles, history, and corrections             |
+| `/payments`               | Payment ledger and payment-proof review                         |
+| `/catalog`                | Public accommodation and package browsing                       |
+| `/catalog/packages/:slug` | Public package details; availability remains disconnected       |
 
-### Skeleton routes without backend APIs
+`/dashboard` is an authenticated shell overview but does not invent or load
+unsupported operational metrics.
 
-These pages intentionally remain visible but do not load or persist business records.
+### Honest skeleton routes
 
-| Frontend route  | Missing backend capability                                     |
-| --------------- | -------------------------------------------------------------- |
-| `/bookings`     | Reservations, availability, assignment, and checkout pricing   |
-| `/front-desk`   | Arrivals, departures, walk-ins, registration, and waivers      |
-| `/guests`       | Guest profiles, stay history, feedback, and communication      |
-| `/payments`     | Payments, verification, reconciliation, refunds, and reporting |
-| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation       |
-| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports    |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll    |
+| Frontend route  | Backend capability not covered by the current guide               |
+| --------------- | ----------------------------------------------------------------- |
+| `/front-desk`   | Check-in/out, arrivals, departures, walk-ins, waivers, settlement |
+| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation          |
+| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports       |
+| `/hris`         | Employee records, schedules, attendance, leave, and payroll       |
 
-## Integration rule
+## Comparison rule
 
-Do not create API calls for skeleton routes until the backend publishes their contracts through Swagger or backend integration documentation. Keep unavailable actions disabled or hidden and do not substitute mock records or frontend-only persistence.
+When comparing this file with live Swagger:
 
-## Suggested backend enhancement
-
-### Last active unit entering maintenance
-
-The backend currently rejects changing the final active physical unit of an
-active accommodation type to `MAINTENANCE` or `INACTIVE`. A proposed workflow
-is to handle this as one atomic backend transaction:
-
-1. Detect that the unit is the accommodation type's final active unit.
-2. Check whether active packages depend on the accommodation type.
-3. Change the accommodation type to `INACTIVE`.
-4. Change the physical unit to the requested status.
-5. Record audit events for both changes.
-6. Commit both changes together or roll back both if either operation fails.
-
-The frontend should not implement this as two separate API calls because the
-second request could fail after the first succeeds, leaving partially updated
-state.
-
-Before implementing the backend change, decide how active dependent packages
-should be handled:
-
-- Reject the maintenance change until staff deactivate the dependent packages;
-  or
-- Automatically deactivate the dependent packages in the same transaction.
-
-Automatic package deactivation has broader operational consequences and should
-require an explicit backend product decision. Until this contract changes, the
-frontend must display the current backend rejection rather than pretending the
-unit status was updated.
+- A route in **Connected backend routes** should exist with the documented
+  method, path, authentication, permission, request, and response schema.
+- A route in **Contract routes not currently connected** exists in the agreed
+  contract but still needs a frontend workflow.
+- A backend route absent from both sections is not represented in the current
+  frontend contract and should be reviewed before integration.
+- Do not infer frontend support merely because a similarly named page or
+  disabled control exists.

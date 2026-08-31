@@ -11,6 +11,7 @@ import {
   Tags,
   ScrollText,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -30,11 +31,13 @@ export interface NavigationItem {
     | "housekeeping"
     | "hris"
     | "staff-access"
+    | "settings"
     | "audit-logs";
   label: string;
   href: string;
   icon: LucideIcon;
   permission?: Permission;
+  anyOf?: readonly Permission[];
   requiredRole?: string;
 }
 
@@ -62,6 +65,7 @@ export const navigation: NavigationGroup[] = [
         label: "Bookings",
         href: "/bookings",
         icon: CalendarDays,
+        permission: permissions.reservationsRead,
       },
       {
         key: "front-desk",
@@ -74,6 +78,7 @@ export const navigation: NavigationGroup[] = [
         label: "Guests",
         href: "/guests",
         icon: UsersRound,
+        permission: permissions.guestsRead,
       },
     ],
   },
@@ -85,6 +90,7 @@ export const navigation: NavigationGroup[] = [
         label: "Payments",
         href: "/payments",
         icon: CreditCard,
+        anyOf: [permissions.paymentsRead, permissions.paymentsReview],
       },
     ],
   },
@@ -146,6 +152,13 @@ export const navigation: NavigationGroup[] = [
         href: "/staff-access",
         icon: ShieldCheck,
         permission: permissions.usersRead,
+      },
+      {
+        key: "settings",
+        label: "Resort settings",
+        href: "/settings",
+        icon: SlidersHorizontal,
+        permission: permissions.settingsRead,
       },
       {
         key: "audit-logs",

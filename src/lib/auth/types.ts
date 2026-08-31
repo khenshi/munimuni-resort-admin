@@ -24,3 +24,8 @@ export interface ChangePasswordInput {
   currentPassword: string;
   newPassword: string;
 }
+
+export interface UpdateOwnProfileInput {
+  firstName?: string;
+  lastName?: string;
+}

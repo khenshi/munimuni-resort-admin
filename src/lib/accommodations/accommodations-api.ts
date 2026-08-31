@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isMediaImage } from "@/lib/media/types";
 import type {
   AccommodationType,
   AccommodationTypeList,
@@ -60,7 +61,13 @@ function parseAmenityList(value: unknown): AmenityList {
 }
 
 function parseAccommodationType(value: unknown): AccommodationType {
-  if (!isRecord(value) || !Array.isArray(value.amenities)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.amenities) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   const valid =
     typeof value.id === "string" &&
     typeof value.name === "string" &&
@@ -87,7 +94,13 @@ function parseAccommodationTypeList(value: unknown): AccommodationTypeList {
 }
 
 function parseAccommodationUnit(value: unknown): AccommodationUnit {
-  if (!isRecord(value) || !isRecord(value.accommodationType)) invalidResponse();
+  if (
+    !isRecord(value) ||
+    !isRecord(value.accommodationType) ||
+    !Array.isArray(value.images) ||
+    !value.images.every(isMediaImage)
+  )
+    invalidResponse();
   const type = value.accommodationType;
   const valid =
     typeof value.id === "string" &&

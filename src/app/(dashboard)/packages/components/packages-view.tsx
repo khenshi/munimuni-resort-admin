@@ -33,7 +33,7 @@ import type {
   StaffPackage,
   UpdatePackageInput,
 } from "@/lib/packages/types";
-import { selectPackageCoverImage } from "@/lib/media/types";
+import { selectPackageCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 
 type DialogState =
@@ -135,6 +135,14 @@ export function PackagesView() {
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
+    void loadPackages();
+  }
+
+  function afterGalleryMutation(images: MediaImage[]) {
+    setDialog((current) => {
+      if (!current || current.type === "create") return current;
+      return { ...current, item: { ...current.item, images } };
+    });
     void loadPackages();
   }
 
@@ -364,7 +372,7 @@ export function PackagesView() {
           typeOptionsError={typeOptionsError}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updatePackage(dialog.item.id, input)}
-          onGalleryChanged={() => void loadPackages()}
+          onGalleryChanged={afterGalleryMutation}
           onSaved={() => afterMutation("Package updated successfully.")}
         />
       )}
@@ -374,7 +382,7 @@ export function PackagesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
-          onGalleryChanged={() => void loadPackages()}
+          onGalleryChanged={afterGalleryMutation}
         />
       )}
       {dialog?.type === "status" && (
@@ -412,7 +420,7 @@ function PackageFormDialog({
     input: CreatePackageInput | UpdatePackageInput,
   ) => Promise<StaffPackage>;
   onRecordCreated?: () => void;
-  onGalleryChanged?: () => void;
+  onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
@@ -838,7 +846,7 @@ function PackageDetailsDialog({
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onGalleryChanged: () => void;
+  onGalleryChanged: (images: MediaImage[]) => void;
 }) {
   return (
     <Dialog title="Package details" onClose={onClose}>

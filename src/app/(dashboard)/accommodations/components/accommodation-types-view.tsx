@@ -29,7 +29,7 @@ import type {
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
-import { selectCoverImage } from "@/lib/media/types";
+import { selectCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -122,6 +122,14 @@ export function AccommodationTypesView() {
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
+    void loadTypes();
+  }
+
+  function afterGalleryMutation(images: MediaImage[]) {
+    setDialog((current) => {
+      if (!current || current.type === "create") return current;
+      return { ...current, item: { ...current.item, images } };
+    });
     void loadTypes();
   }
 
@@ -348,7 +356,7 @@ export function AccommodationTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
-          onGalleryChanged={() => void loadTypes()}
+          onGalleryChanged={afterGalleryMutation}
           onSaved={() =>
             afterMutation("Accommodation type updated successfully.")
           }
@@ -360,7 +368,7 @@ export function AccommodationTypesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
-          onGalleryChanged={() => void loadTypes()}
+          onGalleryChanged={afterGalleryMutation}
         />
       )}
       {dialog?.type === "status" && (
@@ -396,7 +404,7 @@ function AccommodationTypeFormDialog({
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
   ) => Promise<AccommodationType>;
   onRecordCreated?: () => void;
-  onGalleryChanged?: () => void;
+  onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: () => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
@@ -661,7 +669,7 @@ function AccommodationTypeDetailsDialog({
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onGalleryChanged: () => void;
+  onGalleryChanged: (images: MediaImage[]) => void;
 }) {
   return (
     <Dialog title="Accommodation type details" onClose={onClose}>

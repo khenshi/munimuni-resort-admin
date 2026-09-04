@@ -90,7 +90,9 @@ export function InitialImagePicker({
         Initial images
       </legend>
       <p className="text-xs text-muted-foreground">
-        Optional. Images upload one at a time after the record is created.
+        Optional. Images upload one at a time after the record is created. The
+        cover image is the primary image shown for this item, and only one can
+        be selected.
       </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -104,13 +106,24 @@ export function InitialImagePicker({
             return (
               <li
                 key={upload.id}
-                className="rounded-lg border border-border p-3"
+                className={`rounded-lg border p-3 ${
+                  upload.isCover
+                    ? "border-primary bg-primary-soft/30"
+                    : "border-border"
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      {upload.file.name}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold">
+                        {upload.file.name}
+                      </p>
+                      {upload.isCover && (
+                        <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">
+                          Cover image
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {upload.status === "pending" && "Ready to upload"}
                       {upload.status === "uploading" && "Uploading…"}

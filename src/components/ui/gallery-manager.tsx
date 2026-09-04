@@ -39,7 +39,7 @@ interface GalleryManagerProps {
   resourceId: string;
   initialImages: MediaImage[];
   maxImages: number;
-  onChanged?: () => void;
+  onChanged?: (images: MediaImage[]) => void;
 }
 
 export function GalleryManager({
@@ -70,8 +70,9 @@ export function GalleryManager({
   }, [images]);
 
   async function refresh(): Promise<void> {
-    setImages(await getGalleryImages(resource, resourceId));
-    onChanged?.();
+    const refreshedImages = await getGalleryImages(resource, resourceId);
+    setImages(refreshedImages);
+    onChanged?.(refreshedImages);
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -133,14 +134,13 @@ export function GalleryManager({
       reordered[currentIndex],
     ];
     void run(async () => {
-      setImages(
-        await reorderGalleryImages(
-          resource,
-          resourceId,
-          reordered.map((image) => image.id),
-        ),
+      const refreshedImages = await reorderGalleryImages(
+        resource,
+        resourceId,
+        reordered.map((image) => image.id),
       );
-      onChanged?.();
+      setImages(refreshedImages);
+      onChanged?.(refreshedImages);
     });
   }
 
@@ -152,6 +152,10 @@ export function GalleryManager({
           {images.length} / {maxImages}
         </span>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        The cover image is the primary image shown for this item. Only one image
+        can be the cover.
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
@@ -243,9 +247,7 @@ export function GalleryManager({
                           resource,
                           resourceId,
                           image.id,
-                          {
-                            isCover: true,
-                          },
+                          { isCover: true },
                         );
                         await refresh();
                       })

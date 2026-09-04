@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Last reconciled: August 29, 2026
+Last reconciled: September 4, 2026
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -191,8 +191,10 @@ not application workflows.
 | `/staff-access`           | Staff and role administration                                   |
 | `/audit-logs`             | Permission-guarded audit history                                |
 | `/settings`               | Permission-guarded resort operational settings                  |
-| `/accommodations`         | Amenity administration                                          |
-| `/accommodations/types`   | Type administration and galleries                               |
+| `/accommodations`         | Accommodation-type administration and galleries                 |
+| `/accommodations/types`   | Accommodation-type administration and galleries                 |
+| `/accommodations/amenities` | Amenity administration                                        |
+| `/amenities`              | Redirect alias for accommodation amenity administration         |
 | `/accommodations/units`   | Physical-unit administration                                    |
 | `/packages`               | Package administration and galleries                            |
 | `/equipment`              | Equipment-category administration                               |

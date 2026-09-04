@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-08-31
+Last updated: 2026-09-04
 
 ## Current status
 
@@ -17,6 +17,7 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Guest profiles and stay history
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
 - Resort settings and public catalog reads
+- Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, a custom 404 page, and page-aware physical-unit grouping
 
 ## Current milestone
 
@@ -28,6 +29,7 @@ Contract reconciliation and reliability: keep response validation aligned with t
 - Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
 - There is no automated test suite for critical authentication and operational workflows.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
+- Seasonal package pricing is not supported by the current backend contract or reservation-pricing model.
 
 ## Next planned tasks
 

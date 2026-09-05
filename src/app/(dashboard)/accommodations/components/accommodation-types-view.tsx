@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import {
   createAccommodationType,
+  deleteAccommodationType,
   getAccommodationType,
   listAccommodationTypes,
   listAmenities,
@@ -38,7 +39,7 @@ import { AccommodationSectionNav } from "./accommodation-section-nav";
 type StatusFilter = "" | AccommodationTypeStatus;
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status"; item: AccommodationType };
+  | { type: "details" | "edit" | "status" | "delete"; item: AccommodationType };
 
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -360,6 +361,7 @@ export function AccommodationTypesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
           onGalleryChanged={() => void loadTypes()}
         />
       )}
@@ -373,6 +375,15 @@ export function AccommodationTypesView() {
                 ? "Accommodation type deactivated."
                 : "Accommodation type activated.",
             )
+          }
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <AccommodationTypeDeleteDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() =>
+            afterMutation("Accommodation type deleted permanently.")
           }
         />
       )}
@@ -655,12 +666,14 @@ function AccommodationTypeDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
+  onDelete,
   onGalleryChanged,
 }: {
   item: AccommodationType;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
+  onDelete: () => void;
   onGalleryChanged: () => void;
 }) {
   return (
@@ -716,9 +729,72 @@ function AccommodationTypeDetailsDialog({
       )}
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <Button onClick={onEdit}>Edit type</Button>
+          <div className="flex flex-wrap gap-2">
+            {item.status === "INACTIVE" && (
+              <Button type="button" variant="danger" onClick={onDelete}>
+                Delete permanently
+              </Button>
+            )}
+            <Button type="button" onClick={onEdit}>
+              Edit type
+            </Button>
+          </div>
         </div>
       )}
+    </Dialog>
+  );
+}
+
+function AccommodationTypeDeleteDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: AccommodationType;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await deleteAccommodationType(item.id);
+      onSaved();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete accommodation type" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete <span className="font-semibold">{item.name}</span>?
+        This cannot be undone. The accommodation type should already be inactive
+        before you remove it.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          onClick={() => void submit()}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? "Deleting..." : "Delete permanently"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

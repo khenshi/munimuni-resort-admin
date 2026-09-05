@@ -16,6 +16,7 @@ import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createEquipmentType,
+  deleteEquipmentType,
   getEquipmentType,
   listEquipmentCategories,
   listEquipmentTypes,
@@ -34,7 +35,10 @@ import { EquipmentSectionNav } from "./equipment-section-nav";
 
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "stock" | "status"; item: EquipmentType };
+  | {
+      type: "details" | "edit" | "stock" | "status" | "delete";
+      item: EquipmentType;
+    };
 const selectClass =
   "w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30";
 function message(error: unknown) {
@@ -294,6 +298,7 @@ export function EquipmentTypesView() {
           item={dialog.item}
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
+          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
           onGalleryChanged={() => void load()}
         />
       )}
@@ -309,6 +314,13 @@ export function EquipmentTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSaved={() => done("Equipment profile status updated.")}
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <DeleteDialog
+          item={dialog.item}
+          onClose={() => setDialog(null)}
+          onSaved={() => done("Equipment profile deleted permanently.")}
         />
       )}
     </div>
@@ -524,11 +536,13 @@ function TypeDetails({
   item,
   canUpdate,
   onClose,
+  onDelete,
   onGalleryChanged,
 }: {
   item: EquipmentType;
   canUpdate: boolean;
   onClose: () => void;
+  onDelete: () => void;
   onGalleryChanged: () => void;
 }) {
   return (
@@ -552,14 +566,75 @@ function TypeDetails({
         />
       </dl>
       {canUpdate && (
-        <GalleryManager
-          resource="equipment-types"
-          resourceId={item.id}
-          initialImages={item.images}
-          maxImages={5}
-          onChanged={onGalleryChanged}
-        />
+        <>
+          <GalleryManager
+            resource="equipment-types"
+            resourceId={item.id}
+            initialImages={item.images}
+            maxImages={5}
+            onChanged={onGalleryChanged}
+          />
+          <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
+            <div className="flex flex-wrap gap-2">
+              {item.status !== "ACTIVE" && (
+                <Button type="button" variant="danger" onClick={onDelete}>
+                  Delete permanently
+                </Button>
+              )}
+            </div>
+          </div>
+        </>
       )}
+    </Dialog>
+  );
+}
+
+function DeleteDialog({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: EquipmentType;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await deleteEquipmentType(item.id);
+      onSaved();
+    } catch (caught: unknown) {
+      setError(message(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete equipment profile" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete <span className="font-semibold">{item.name}</span>?
+        This cannot be undone. Deactivate the profile first if it is still
+        active.
+      </p>
+      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={isSubmitting}
+          onClick={() => void submit()}
+        >
+          {isSubmitting ? "Deleting..." : "Delete permanently"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

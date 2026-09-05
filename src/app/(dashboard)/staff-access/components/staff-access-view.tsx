@@ -16,6 +16,7 @@ import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createStaff,
+  deleteStaff,
   getStaff,
   listPermissions,
   listRoles,
@@ -37,7 +38,10 @@ import type {
 
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status" | "reset"; user: StaffUser };
+  | {
+      type: "details" | "edit" | "status" | "reset" | "delete";
+      user: StaffUser;
+    };
 
 const roleLabels: Record<StaffRole, string> = {
   SUPERADMIN: "Superadmin",
@@ -371,8 +375,15 @@ export function StaffAccessView() {
           canEdit={canEdit && canReadRoles}
           canSuspend={canSuspend}
           canReset={canReset}
+          canDelete={
+            canEdit &&
+            dialog.user.status === "SUSPENDED" &&
+            dialog.user.role !== "SUPERADMIN" &&
+            dialog.user.id !== currentUser?.id
+          }
           onClose={() => setDialog(null)}
           onAction={(type) => setDialog({ type, user: dialog.user })}
+          onDelete={() => setDialog({ type: "delete", user: dialog.user })}
         />
       )}
 
@@ -413,6 +424,16 @@ export function StaffAccessView() {
             await afterMutation(
               "Temporary password assigned. Existing sessions were revoked.",
             );
+          }}
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <DeleteDialog
+          user={dialog.user}
+          onClose={() => setDialog(null)}
+          onSubmit={async () => {
+            await deleteStaff(dialog.user.id);
+            await afterMutation("Staff account deleted permanently.");
           }}
         />
       )}
@@ -750,15 +771,19 @@ function StaffDetailsDialog({
   canEdit,
   canSuspend,
   canReset,
+  canDelete,
   onClose,
   onAction,
+  onDelete,
 }: {
   user: StaffUser;
   canEdit: boolean;
   canSuspend: boolean;
   canReset: boolean;
+  canDelete: boolean;
   onClose: () => void;
   onAction: (type: "edit" | "status" | "reset") => void;
+  onDelete: () => void;
 }) {
   return (
     <Dialog title="Staff account details" onClose={onClose}>
@@ -787,6 +812,64 @@ function StaffDetailsDialog({
         {canEdit && (
           <Button onClick={() => onAction("edit")}>Edit account</Button>
         )}
+        {canDelete && (
+          <Button variant="danger" onClick={onDelete}>
+            Delete permanently
+          </Button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function DeleteDialog({
+  user,
+  onClose,
+  onSubmit,
+}: {
+  user: StaffUser;
+  onClose: () => void;
+  onSubmit: () => Promise<void>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onSubmit();
+    } catch (caught: unknown) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog title="Delete staff account" onClose={onClose}>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently delete <span className="font-semibold">{user.email}</span>?
+        This cannot be undone. The account should already be suspended, and
+        superadmin or your own account cannot be removed here.
+      </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={submitting}
+          onClick={() => void submit()}
+        >
+          {submitting ? "Deleting..." : "Delete permanently"}
+        </Button>
       </div>
     </Dialog>
   );

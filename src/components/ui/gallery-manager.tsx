@@ -144,6 +144,11 @@ export function GalleryManager({
     });
   }
 
+  function openFilePicker(): void {
+    if (busy || images.length >= maxImages) return;
+    fileRef.current?.click();
+  }
+
   return (
     <section className="mt-5 border-t border-border-soft pt-5">
       <div className="flex items-center justify-between gap-3">
@@ -299,19 +304,33 @@ export function GalleryManager({
         </ul>
       )}
       <form className="mt-4 space-y-3" onSubmit={submitUpload}>
-        <label className="block text-xs font-semibold">
-          Add image
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy || images.length >= maxImages}
-            onChange={(event) =>
-              setSelectedFile(event.target.files?.item(0) ?? null)
-            }
-            className="mt-1 block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:py-2 file:font-semibold"
-          />
-        </label>
+        <div>
+          <span className="block text-xs font-semibold">Add image</span>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={busy || images.length >= maxImages}
+              onChange={(event) =>
+                setSelectedFile(event.target.files?.item(0) ?? null)
+              }
+              className="sr-only"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy || images.length >= maxImages}
+              onClick={openFilePicker}
+            >
+              Choose file
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              {selectedFile?.name ?? "No file selected"}
+            </span>
+          </div>
+        </div>
         <label className="block text-xs font-semibold">
           Alternative text
           <Input

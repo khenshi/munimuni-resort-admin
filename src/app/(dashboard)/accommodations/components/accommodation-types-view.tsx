@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -416,6 +416,7 @@ function AccommodationTypeFormDialog({
     null,
   );
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const formId = useId();
 
   useEffect(() => {
     void listAmenities({ isActive: true, page: 1, limit: 100 })
@@ -515,7 +516,7 @@ function AccommodationTypeFormDialog({
     item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -627,23 +628,6 @@ function AccommodationTypeFormDialog({
             disabled={isSubmitting}
           />
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting || Boolean(amenityError)}
-          >
-            {isSubmitting
-              ? "Saving…"
-              : createdItem
-                ? "Retry failed uploads"
-                : item
-                  ? "Save changes"
-                  : "Create type"}
-          </Button>
-        </div>
       </form>
       {item && (
         <GalleryManager
@@ -654,6 +638,24 @@ function AccommodationTypeFormDialog({
           onChanged={onGalleryChanged}
         />
       )}
+      <div className="mt-4 flex justify-end gap-2 pt-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          form={formId}
+          type="submit"
+          disabled={isSubmitting || Boolean(amenityError)}
+        >
+          {isSubmitting
+            ? "Saving…"
+            : createdItem
+              ? "Retry failed uploads"
+              : item
+                ? "Save changes"
+                : "Create type"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

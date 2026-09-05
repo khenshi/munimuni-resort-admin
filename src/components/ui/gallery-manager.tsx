@@ -154,7 +154,8 @@ export function GalleryManager({
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         The cover image is the primary image shown for this item. Only one image
-        can be the cover.
+        can be the cover. Gallery changes are saved immediately and separately
+        from the primary save action.
       </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">

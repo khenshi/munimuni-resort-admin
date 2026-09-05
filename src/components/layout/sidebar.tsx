@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { navigation, type Page } from "@/config/navigation";
 import { canAccess, hasAnyPermission } from "@/lib/auth/permissions";
@@ -50,15 +51,13 @@ export function Sidebar({
         />
       )}
       <aside
-        className={`${mobileOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-63 shrink-0 flex-col overflow-hidden border-r border-border bg-surface md:static md:flex ${
-          collapsed ? "w-19" : "w-63"
+        className={`${mobileOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-63 shrink-0 flex-col overflow-hidden border-r border-border bg-surface transition-[width] duration-200 md:static md:flex ${
+          collapsed ? "md:w-19" : "md:w-63"
         }`}
       >
         <div
-          className={`flex min-h-18 items-center border-b border-border ${
-            collapsed
-              ? "justify-center px-3 py-[18px]"
-              : "justify-start gap-3 px-4 py-[18px]"
+          className={`flex min-h-18 items-center justify-start gap-3 border-b border-border px-4 py-[18px] ${
+            collapsed ? "md:justify-center md:gap-0 md:px-3" : ""
           }`}
         >
           <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface shadow-[0_0_0_1px_var(--color-border)]">
@@ -71,22 +70,20 @@ export function Sidebar({
               priority
             />
           </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <p className="m-0 text-[14.5px] leading-[1.2] font-bold tracking-[-0.01em] text-foreground">
-                Muni-Muni
-              </p>
-              <p className="mt-0.5 mb-0 text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
-                Beach Resort · PMS
-              </p>
-            </div>
-          )}
+          <div className={`min-w-0 ${collapsed ? "md:hidden" : ""}`}>
+            <p className="m-0 text-[14.5px] leading-[1.2] font-bold tracking-[-0.01em] text-foreground">
+              Muni-Muni
+            </p>
+            <p className="mt-0.5 mb-0 text-[11px] font-medium tracking-[0.02em] text-muted-foreground">
+              Beach Resort · PMS
+            </p>
+          </div>
         </div>
 
         <nav
           aria-label="Main"
-          className={`flex-1 overflow-y-auto overflow-x-hidden ${
-            collapsed ? "px-2.5 py-3" : "px-3 py-3.5"
+          className={`flex-1 overflow-y-auto overflow-x-hidden px-3 py-3.5 ${
+            collapsed ? "md:px-2.5 md:py-3" : ""
           }`}
         >
           {visibleGroups.map((group) => (
@@ -94,13 +91,15 @@ export function Sidebar({
               key={group.label || "root"}
               className={group.label ? "mb-2.5" : "mb-1"}
             >
-              {group.label && !collapsed && (
-                <p className="mx-2 mt-3.5 mb-1.5 text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              {group.label && (
+                <p
+                  className={`mx-2 mt-3.5 mb-1.5 text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase ${collapsed ? "md:hidden" : ""}`}
+                >
                   {group.label}
                 </p>
               )}
               {collapsed && group.label && (
-                <div className="mx-1.5 my-2.5 h-px bg-border" />
+                <div className="mx-1.5 my-2.5 hidden h-px bg-border md:block" />
               )}
               <div className="flex flex-col gap-0.5">
                 {group.items.map((item) => {
@@ -114,10 +113,10 @@ export function Sidebar({
                       onClick={onMobileClose}
                       title={item.label}
                       aria-current={active ? "page" : undefined}
-                      className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
+                      className={`flex w-full items-center justify-start gap-[11px] rounded-[10px] px-3 py-[9px] no-underline transition-colors duration-150 ${
                         collapsed
-                          ? "justify-center px-0 py-[11px]"
-                          : "justify-start gap-[11px] px-3 py-[9px]"
+                          ? "md:justify-center md:gap-0 md:px-0 md:py-[11px]"
+                          : ""
                       } ${active ? "bg-primary-soft" : "bg-transparent hover:bg-background"}`}
                     >
                       <Icon
@@ -127,17 +126,15 @@ export function Sidebar({
                         }`}
                         strokeWidth={1.7}
                       />
-                      {!collapsed && (
-                        <span
-                          className={`whitespace-nowrap text-[13.5px] tracking-[-0.01em] ${
-                            active
-                              ? "font-semibold text-foreground"
-                              : "font-medium text-foreground-soft"
-                          }`}
-                        >
-                          {item.label}
-                        </span>
-                      )}
+                      <span
+                        className={`whitespace-nowrap text-[13.5px] tracking-[-0.01em] ${collapsed ? "md:hidden" : ""} ${
+                          active
+                            ? "font-semibold text-foreground"
+                            : "font-medium text-foreground-soft"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
                     </Link>
                   );
                 })}
@@ -146,19 +143,19 @@ export function Sidebar({
           ))}
         </nav>
 
-        <div
-          className={`border-t border-border ${collapsed ? "px-2.5 py-3" : "p-3"}`}
-        >
+        <div className="hidden border-t border-border p-3 md:block">
           <button
             type="button"
             onClick={onToggle}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background py-2 font-body text-[12.5px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-border-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
-            <span className="text-sm leading-none" aria-hidden="true">
-              {collapsed ? "»" : "«"}
-            </span>
-            {!collapsed && "Collapse"}
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" size={16} />
+            ) : (
+              <PanelLeftClose aria-hidden="true" size={16} />
+            )}
+            {!collapsed && <span>Collapse</span>}
           </button>
         </div>
       </aside>

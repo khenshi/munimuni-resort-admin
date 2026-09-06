@@ -6,6 +6,7 @@ import type {
   PublicAccommodationType,
   PublicAmenity,
   PublicPackage,
+  PublicPackageAvailability,
   PublicPackageList,
   PublicPackageRequirement,
 } from "./types";
@@ -196,6 +197,32 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
       retryOnUnauthorized: false,
     }),
   );
+}
+
+export async function getPublicPackageAvailability(
+  slug: string,
+  date: string,
+): Promise<PublicPackageAvailability> {
+  const response = await apiRequest<unknown>(
+    `/public/packages/${encodeURIComponent(slug)}/availability?date=${encodeURIComponent(date)}`,
+    {
+      authenticated: false,
+      retryOnUnauthorized: false,
+    },
+  );
+  if (!isRecord(response)) invalidResponse();
+  if (
+    typeof response.date !== "string" ||
+    typeof response.remainingCapacity !== "number" ||
+    !Number.isInteger(response.remainingCapacity) ||
+    response.remainingCapacity < 0
+  ) {
+    invalidResponse();
+  }
+  return {
+    date: response.date as string,
+    remainingCapacity: response.remainingCapacity as number,
+  };
 }
 
 export function formatPackagePrice(

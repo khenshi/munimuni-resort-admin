@@ -57,3 +57,8 @@ export interface PublicPackageList {
     totalPages: number;
   };
 }
+
+export interface PublicPackageAvailability {
+  date: string;
+  remainingCapacity: number;
+}

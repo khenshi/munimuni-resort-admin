@@ -2,20 +2,41 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BedDouble, Check, UsersRound } from "lucide-react";
-import { Button, Card, MediaImageView } from "@/components/ui";
+import {
+  ArrowLeft,
+  BedDouble,
+  CalendarDays,
+  Check,
+  UsersRound,
+} from "lucide-react";
+import { Button, Card, Input, MediaImageView } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
   formatPackagePricing,
+  getPublicPackageAvailability,
   getPublicPackage,
 } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
 import { selectPackageCoverImage } from "@/lib/media/types";
 
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function PackageDetailView({ slug }: { slug: string }) {
   const [item, setItem] = useState<PublicPackage | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [availabilityDate, setAvailabilityDate] = useState(today);
+  const [guestCount, setGuestCount] = useState(1);
+  const [remainingCapacity, setRemainingCapacity] = useState<number | null>(
+    null,
+  );
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  );
+  const [capacityError, setCapacityError] = useState<string | null>(null);
 
   const loadPackage = useCallback(async () => {
     setIsLoading(true);
@@ -36,6 +57,50 @@ export function PackageDetailView({ slug }: { slug: string }) {
   useEffect(() => {
     void loadPackage();
   }, [loadPackage]);
+
+  const checkAvailability = useCallback(async () => {
+    if (!item || item.type !== "DAY_TOUR" || !availabilityDate) return;
+    setAvailabilityLoading(true);
+    setAvailabilityError(null);
+    setCapacityError(null);
+    try {
+      const result = await getPublicPackageAvailability(
+        item.slug,
+        availabilityDate,
+      );
+      setRemainingCapacity(result.remainingCapacity);
+      if (guestCount > result.remainingCapacity) {
+        setCapacityError(
+          `Only ${result.remainingCapacity} guest${result.remainingCapacity === 1 ? "" : "s"} can still be accommodated for this date. Please reduce your guest count or select another date.`,
+        );
+      }
+    } catch (caught: unknown) {
+      setRemainingCapacity(null);
+      setAvailabilityError(
+        caught instanceof ApiRequestError
+          ? caught.message
+          : "Availability could not be checked. Please try again.",
+      );
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  }, [availabilityDate, guestCount, item]);
+
+  useEffect(() => {
+    if (item?.type === "DAY_TOUR") void checkAvailability();
+  }, [checkAvailability, item?.type]);
+
+  function updateGuestCount(value: string) {
+    const next = Math.max(1, Number(value) || 1);
+    setGuestCount(next);
+    if (remainingCapacity !== null && next > remainingCapacity) {
+      setCapacityError(
+        `Only ${remainingCapacity} guest${remainingCapacity === 1 ? "" : "s"} can still be accommodated for this date. Please reduce your guest count or select another date.`,
+      );
+    } else {
+      setCapacityError(null);
+    }
+  }
 
   return (
     <main className="mx-auto max-w-250 px-4 py-10 sm:px-6">
@@ -176,10 +241,79 @@ export function PackageDetailView({ slug }: { slug: string }) {
             </Card>
           )}
 
-          <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm leading-6 text-muted-foreground">
-            This catalog does not confirm availability for specific dates.
-            Online reservations and availability checking are not connected yet.
-          </p>
+          {item.type === "DAY_TOUR" ? (
+            <Card title="Check day-tour capacity">
+              <form
+                className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void checkAvailability();
+                }}
+              >
+                <label className="grid gap-2 text-sm font-semibold">
+                  Date
+                  <span className="relative">
+                    <CalendarDays
+                      aria-hidden="true"
+                      size={16}
+                      className="pointer-events-none absolute top-3 left-3 text-muted-foreground"
+                    />
+                    <Input
+                      type="date"
+                      min={today()}
+                      value={availabilityDate}
+                      onChange={(event) => {
+                        setAvailabilityDate(event.target.value);
+                        setRemainingCapacity(null);
+                        setCapacityError(null);
+                      }}
+                      className="pl-9"
+                      required
+                    />
+                  </span>
+                </label>
+                <label className="grid gap-2 text-sm font-semibold">
+                  Number of guests
+                  <Input
+                    type="number"
+                    min={1}
+                    value={guestCount}
+                    onChange={(event) => updateGuestCount(event.target.value)}
+                    required
+                  />
+                </label>
+                <Button type="submit" disabled={availabilityLoading}>
+                  {availabilityLoading ? "Checking..." : "Check capacity"}
+                </Button>
+              </form>
+              {availabilityError && (
+                <p role="alert" className="mt-4 text-sm text-destructive">
+                  {availabilityError}
+                </p>
+              )}
+              {capacityError && (
+                <p role="alert" className="mt-4 text-sm text-destructive">
+                  {capacityError}
+                </p>
+              )}
+              {remainingCapacity !== null && !capacityError && (
+                <p role="status" className="mt-4 text-sm text-foreground-muted">
+                  {remainingCapacity === 0
+                    ? "No guests can be accommodated for this date. Please select another date."
+                    : `${remainingCapacity} guest${remainingCapacity === 1 ? "" : "s"} can still be accommodated for this date.`}
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                Capacity is checked for the selected date. Final reservation
+                confirmation is completed by the booking service.
+              </p>
+            </Card>
+          ) : (
+            <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm leading-6 text-muted-foreground">
+              Date-based availability and online reservations are not connected
+              for this package yet.
+            </p>
+          )}
         </article>
       ) : null}
     </main>

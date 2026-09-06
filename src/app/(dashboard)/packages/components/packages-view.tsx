@@ -9,6 +9,7 @@ import {
   EmptyState,
   Field,
   GalleryManager,
+  GalleryView,
   InitialImagePicker,
   Input,
   MediaImageView,
@@ -376,7 +377,6 @@ export function PackagesView() {
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
           onDelete={() => setDialog({ type: "delete", item: dialog.item })}
-          onGalleryChanged={() => void loadPackages()}
         />
       )}
       {dialog?.type === "status" && (
@@ -842,14 +842,12 @@ function PackageDetailsDialog({
   onClose,
   onEdit,
   onDelete,
-  onGalleryChanged,
 }: {
   item: StaffPackage;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onGalleryChanged: () => void;
 }) {
   return (
     <Dialog title="Package details" onClose={onClose}>
@@ -904,15 +902,7 @@ function PackageDetailsDialog({
           <p className="mt-2 text-sm text-muted-foreground">None</p>
         )}
       </section>
-      {canUpdate && (
-        <GalleryManager
-          resource="packages"
-          resourceId={item.id}
-          initialImages={item.images}
-          maxImages={10}
-          onChanged={onGalleryChanged}
-        />
-      )}
+      <GalleryView images={item.images} />
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">

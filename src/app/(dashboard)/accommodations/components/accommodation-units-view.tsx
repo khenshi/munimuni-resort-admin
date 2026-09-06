@@ -244,14 +244,14 @@ export function AccommodationUnitsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className="w-full min-w-180 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Code</th>
                     <th className="px-3 py-3 font-semibold">Name</th>
                     <th className="px-3 py-3 font-semibold">Type</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 text-right font-semibold">
+                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
                       Actions
                     </th>
                   </tr>
@@ -277,8 +277,8 @@ export function AccommodationUnitsView() {
                           {statusLabels[unit.status]}
                         </span>
                       </td>
-                      <td className="px-3 py-4">
-                        <div className="flex justify-end gap-2">
+                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           <Button
                             size="sm"
                             variant="secondary"

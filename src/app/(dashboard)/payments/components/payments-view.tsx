@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -78,10 +79,18 @@ function assignmentNeeded(reservation: StaffReservation): boolean {
 
 export function PaymentsView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const canRead = hasPermission(user, permissions.paymentsRead);
   const canReview = hasPermission(user, permissions.paymentsReview);
+  const requestedView = searchParams.get("view");
   const [active, setActive] = useState<"ledger" | "proofs">(
-    canReview ? "proofs" : "ledger",
+    requestedView === "ledger" && canRead
+      ? "ledger"
+      : requestedView === "proofs" && canReview
+        ? "proofs"
+        : canReview
+          ? "proofs"
+          : "ledger",
   );
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -97,6 +98,7 @@ function followUp(reservation: StaffReservation | null) {
 
 export function PaymentLedgerView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
   const canRefund = hasPermission(user, permissions.paymentsRefund);
   const canVoid = hasPermission(user, permissions.paymentsVoid);
@@ -165,6 +167,7 @@ export function PaymentLedgerView() {
       <Card className="mb-4">
         <form onSubmit={find} className="flex flex-col gap-3 sm:flex-row">
           <Input
+            autoFocus={searchParams.get("action") === "record"}
             value={reference}
             onChange={(event) => setReference(event.target.value)}
             placeholder={

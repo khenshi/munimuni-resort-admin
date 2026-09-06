@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -146,14 +145,6 @@ export function LoginForm() {
         </Button>
       </div>
 
-      <div className="border-t border-primary-foreground/20 pt-4 text-center">
-        <Link
-          href="/catalog"
-          className="text-sm font-semibold text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary-foreground/30"
-        >
-          Browse accommodations and packages
-        </Link>
-      </div>
     </form>
   );
 }

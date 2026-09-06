@@ -6,6 +6,10 @@ import { ApiRequestError } from "@/lib/api";
 import { listPublicPackages } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
 import { createReservation } from "@/lib/reservations/reservations-api";
+import {
+  requestPhoneVerification,
+  verifyPhoneVerification,
+} from "@/lib/reservations/phone-verification-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 
 function getFieldErrors(error: unknown): Record<string, string> {
@@ -55,6 +59,15 @@ export function AddReservationDialog({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [phoneVerified, setPhoneVerified] = useState(false);
+  const [verificationError, setVerificationError] = useState<string | null>(
+    null,
+  );
+  const [requestingVerification, setRequestingVerification] = useState(false);
+  const [verifyingPhone, setVerifyingPhone] = useState(false);
   const selectedPackage = packages.find((item) => item.id === packageId);
 
   useEffect(() => {
@@ -65,6 +78,57 @@ export function AddReservationDialog({
       .finally(() => setLoadingPackages(false));
   }, []);
 
+  function handlePhoneChange(value: string) {
+    setPhone(value);
+    setPhoneVerified(false);
+    setVerificationId(null);
+    setVerificationCode("");
+    setVerificationError(null);
+  }
+
+  async function requestVerification() {
+    const normalizedPhone = phone.trim();
+    if (normalizedPhone.length < 7) {
+      setVerificationError("Enter a valid phone number first.");
+      return;
+    }
+    setRequestingVerification(true);
+    setVerificationError(null);
+    try {
+      const challenge = await requestPhoneVerification(normalizedPhone);
+      setVerificationId(challenge.verificationId);
+      setPhoneVerified(false);
+      setVerificationCode("");
+    } catch (caught: unknown) {
+      setVerificationError(
+        caught instanceof ApiRequestError
+          ? caught.message
+          : "The verification code could not be sent. Please try again.",
+      );
+    } finally {
+      setRequestingVerification(false);
+    }
+  }
+
+  async function verifyPhone() {
+    if (!verificationId || !verificationCode.trim()) return;
+    setVerifyingPhone(true);
+    setVerificationError(null);
+    try {
+      await verifyPhoneVerification(verificationId, verificationCode.trim());
+      setPhoneVerified(true);
+    } catch (caught: unknown) {
+      setPhoneVerified(false);
+      setVerificationError(
+        caught instanceof ApiRequestError
+          ? caught.message
+          : "The verification code is invalid or expired.",
+      );
+    } finally {
+      setVerifyingPhone(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -72,6 +136,13 @@ export function AddReservationDialog({
     const endDate = String(data.get("endDate"));
     setError(null);
     setFieldErrors({});
+
+    if (!phoneVerified || !verificationId) {
+      setVerificationError(
+        "Verify the phone number before creating the reservation.",
+      );
+      return;
+    }
 
     if (selectedPackage?.type === "OVERNIGHT" && endDate <= startDate) {
       setFieldErrors({ endDate: "Checkout must be after the check-in date." });
@@ -89,6 +160,7 @@ export function AddReservationDialog({
         lastName: String(data.get("lastName") || "").trim(),
         email: String(data.get("email") || "").trim(),
         phone: String(data.get("phone") || "").trim(),
+        phoneVerificationId: verificationId,
         specialRequests:
           String(data.get("specialRequests") || "").trim() || null,
       });
@@ -191,10 +263,72 @@ export function AddReservationDialog({
             type="tel"
             autoComplete="tel"
             maxLength={30}
+            value={phone}
+            onChange={(event) => handlePhoneChange(event.target.value)}
             required
           />
           <FieldError message={fieldErrors.phone} />
         </Field>
+        <div className="sm:col-span-2 rounded-lg border border-border bg-background p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1">
+              <Field label="Phone verification code" required>
+                <Input
+                  value={verificationCode}
+                  onChange={(event) => setVerificationCode(event.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  minLength={4}
+                  maxLength={10}
+                  disabled={!verificationId || phoneVerified}
+                  placeholder="Enter the code sent to the phone"
+                />
+              </Field>
+            </div>
+            {!phoneVerified && verificationId ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void verifyPhone()}
+                disabled={verifyingPhone || !verificationCode.trim()}
+              >
+                {verifyingPhone ? "Verifying..." : "Verify phone"}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void requestVerification()}
+                disabled={
+                  requestingVerification ||
+                  phone.trim().length < 7 ||
+                  phoneVerified
+                }
+              >
+                {requestingVerification
+                  ? "Sending..."
+                  : verificationId
+                    ? "Send new code"
+                    : "Send verification code"}
+              </Button>
+            )}
+          </div>
+          {phoneVerified ? (
+            <p role="status" className="mt-2 text-xs text-primary">
+              Phone number verified.
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">
+              A verification code is required before the reservation can be
+              created.
+            </p>
+          )}
+          {verificationError && (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              {verificationError}
+            </p>
+          )}
+        </div>
         <div className="sm:col-span-2">
           <Field label="Special requests">
             <textarea
@@ -212,7 +346,12 @@ export function AddReservationDialog({
           </Button>
           <Button
             type="submit"
-            disabled={submitting || loadingPackages || Boolean(packageError)}
+            disabled={
+              submitting ||
+              loadingPackages ||
+              Boolean(packageError) ||
+              !phoneVerified
+            }
           >
             {submitting ? "Creating…" : "Create reservation"}
           </Button>

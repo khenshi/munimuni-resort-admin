@@ -107,6 +107,7 @@ export interface CreateReservationInput {
   lastName: string;
   email: string;
   phone: string;
+  phoneVerificationId: string;
   specialRequests: string | null;
 }
 

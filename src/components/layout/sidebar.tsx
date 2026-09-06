@@ -22,6 +22,7 @@ export function Sidebar({
   onMobileClose,
 }: SidebarProps) {
   const { user } = useAuth();
+  const isCollapsed = collapsed && !mobileOpen;
   const visibleGroups = navigation
     .map((group) => ({
       ...group,
@@ -50,13 +51,13 @@ export function Sidebar({
         />
       )}
       <aside
-        className={`${mobileOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-63 shrink-0 flex-col overflow-hidden border-r border-border bg-surface md:static md:flex ${
-          collapsed ? "w-19" : "w-63"
+        className={`${mobileOpen ? "flex" : "hidden"} fixed inset-y-0 left-0 z-40 w-63 shrink-0 flex-col overflow-hidden border-r border-border bg-surface transition-[width] duration-200 md:static md:flex ${
+          collapsed ? "md:w-19" : "md:w-63"
         }`}
       >
         <div
           className={`flex min-h-18 items-center border-b border-border ${
-            collapsed
+            isCollapsed
               ? "justify-center px-3 py-[18px]"
               : "justify-start gap-3 px-4 py-[18px]"
           }`}
@@ -71,7 +72,7 @@ export function Sidebar({
               priority
             />
           </div>
-          {!collapsed && (
+          {!isCollapsed && (
             <div className="min-w-0">
               <p className="m-0 text-[14.5px] leading-[1.2] font-bold tracking-[-0.01em] text-foreground">
                 Muni-Muni
@@ -86,7 +87,7 @@ export function Sidebar({
         <nav
           aria-label="Main"
           className={`flex-1 overflow-y-auto overflow-x-hidden ${
-            collapsed ? "px-2.5 py-3" : "px-3 py-3.5"
+            isCollapsed ? "px-2.5 py-3" : "px-3 py-3.5"
           }`}
         >
           {visibleGroups.map((group) => (
@@ -94,12 +95,12 @@ export function Sidebar({
               key={group.label || "root"}
               className={group.label ? "mb-2.5" : "mb-1"}
             >
-              {group.label && !collapsed && (
+              {group.label && !isCollapsed && (
                 <p className="mx-2 mt-3.5 mb-1.5 text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                   {group.label}
                 </p>
               )}
-              {collapsed && group.label && (
+              {isCollapsed && group.label && (
                 <div className="mx-1.5 my-2.5 h-px bg-border" />
               )}
               <div className="flex flex-col gap-0.5">
@@ -115,7 +116,7 @@ export function Sidebar({
                       title={item.label}
                       aria-current={active ? "page" : undefined}
                       className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
-                        collapsed
+                        isCollapsed
                           ? "justify-center px-0 py-[11px]"
                           : "justify-start gap-[11px] px-3 py-[9px]"
                       } ${active ? "bg-primary-soft" : "bg-transparent hover:bg-background"}`}
@@ -127,7 +128,7 @@ export function Sidebar({
                         }`}
                         strokeWidth={1.7}
                       />
-                      {!collapsed && (
+                      {!isCollapsed && (
                         <span
                           className={`whitespace-nowrap text-[13.5px] tracking-[-0.01em] ${
                             active
@@ -147,18 +148,18 @@ export function Sidebar({
         </nav>
 
         <div
-          className={`border-t border-border ${collapsed ? "px-2.5 py-3" : "p-3"}`}
+          className={`hidden border-t border-border md:block ${isCollapsed ? "px-2.5 py-3" : "p-3"}`}
         >
           <button
             type="button"
             onClick={onToggle}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background py-2 font-body text-[12.5px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-border-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
             <span className="text-sm leading-none" aria-hidden="true">
-              {collapsed ? "»" : "«"}
+              {isCollapsed ? "»" : "«"}
             </span>
-            {!collapsed && "Collapse"}
+            {!isCollapsed && "Collapse"}
           </button>
         </div>
       </aside>

@@ -340,10 +340,11 @@ export function BookingsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-240 border-collapse text-left text-sm">
+              <table className="w-full min-w-280 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
                     <th className="px-3 py-3 font-semibold">Deposit</th>
@@ -362,9 +363,32 @@ export function BookingsView() {
                       <td className="px-3 py-4">
                         <p className="font-semibold">{item.bookingReference}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.contact.firstName} {item.contact.lastName} ·{" "}
-                          {item.package.name}
+                          {item.contact.firstName} {item.contact.lastName}
                         </p>
+                      </td>
+                      <td className="max-w-64 px-3 py-4">
+                        <p className="font-semibold">{item.package.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.package.type === "DAY_TOUR"
+                            ? "Day tour"
+                            : "Overnight"}
+                          {item.package.accommodationRequirements.length > 0
+                            ? ` · ${item.package.accommodationRequirements
+                                .map(
+                                  (requirement) =>
+                                    `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                                )
+                                .join(", ")}`
+                            : " · No accommodation required"}
+                        </p>
+                        {item.unitAssignments.length > 0 && (
+                          <p className="mt-1 truncate text-xs text-foreground-muted">
+                            Assigned:{" "}
+                            {item.unitAssignments
+                              .map((assignment) => assignment.unit.code)
+                              .join(", ")}
+                          </p>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
                         <p>{date(item.stay.startDate)}</p>

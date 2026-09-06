@@ -186,6 +186,7 @@ not application workflows.
 
 | Frontend route            | Integration status                                              |
 | ------------------------- | --------------------------------------------------------------- |
+| `/dashboard`              | Permission-aware reservation and payment operations overview    |
 | `/login`                  | Staff authentication                                            |
 | `/change-password`        | Required password change                                        |
 | `/staff-access`           | Staff and role administration                                   |
@@ -204,8 +205,10 @@ not application workflows.
 | `/catalog`                | Public accommodation and package browsing                       |
 | `/catalog/packages/:slug` | Public package details; availability remains disconnected       |
 
-`/dashboard` is an authenticated shell overview but does not invent or load
-unsupported operational metrics.
+`/dashboard` composes contract-backed reservation and payment queues. Its
+payment-proof total comes from backend pagination metadata; deadline and
+unit-assignment alerts are derived only from the loaded pending-reservation
+page and are labeled as loaded-queue information rather than global metrics.
 
 ### Honest skeleton routes
 

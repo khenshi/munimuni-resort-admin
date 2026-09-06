@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { GripVertical, ImagePlus } from "lucide-react";
 import { ApiRequestError } from "@/lib/api";
 import {
   deleteGalleryImage,
@@ -55,11 +63,25 @@ export function GalleryManager({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(
+    initialImages.find((image) => image.isCover)?.id ??
+      initialImages[0]?.id ??
+      null,
+  );
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setImages(initialImages);
   }, [initialImages]);
+
+  useEffect(() => {
+    if (!images.some((image) => image.id === selectedImageId)) {
+      setSelectedImageId(
+        images.find((image) => image.isCover)?.id ?? images[0]?.id ?? null,
+      );
+    }
+  }, [images, selectedImageId]);
 
   useEffect(() => {
     setAltDrafts(
@@ -122,16 +144,18 @@ export function GalleryManager({
     });
   }
 
-  function move(imageId: string, offset: -1 | 1) {
+  function reorder(imageId: string, targetIndex: number) {
     const currentIndex = images.findIndex((image) => image.id === imageId);
-    const targetIndex = currentIndex + offset;
-    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= images.length)
+    if (
+      currentIndex < 0 ||
+      targetIndex < 0 ||
+      targetIndex >= images.length ||
+      currentIndex === targetIndex
+    )
       return;
     const reordered = [...images];
-    [reordered[currentIndex], reordered[targetIndex]] = [
-      reordered[targetIndex],
-      reordered[currentIndex],
-    ];
+    const [moved] = reordered.splice(currentIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
     void run(async () => {
       setImages(
         await reorderGalleryImages(
@@ -144,6 +168,36 @@ export function GalleryManager({
     });
   }
 
+  function dropOn(event: DragEvent<HTMLLIElement>, targetIndex: number) {
+    event.preventDefault();
+    if (draggedImageId) reorder(draggedImageId, targetIndex);
+    setDraggedImageId(null);
+  }
+
+  function reorderWithKeyboard(
+    event: KeyboardEvent<HTMLDivElement>,
+    imageId: string,
+    index: number,
+  ) {
+    const columns = window.matchMedia("(min-width: 460px)").matches ? 2 : 1;
+    const offset =
+      event.key === "ArrowLeft"
+        ? -1
+        : event.key === "ArrowRight"
+          ? 1
+          : event.key === "ArrowUp"
+            ? -columns
+            : event.key === "ArrowDown"
+              ? columns
+              : 0;
+    if (!offset) return;
+    event.preventDefault();
+    reorder(imageId, Math.max(0, Math.min(images.length - 1, index + offset)));
+  }
+
+  const selectedImage =
+    images.find((image) => image.id === selectedImageId) ?? null;
+
   function openFilePicker(): void {
     if (busy || images.length >= maxImages) return;
     fileRef.current?.click();
@@ -152,10 +206,32 @@ export function GalleryManager({
   return (
     <section className="mt-5 border-t border-border-soft pt-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Gallery</h3>
-        <span className="text-xs text-muted-foreground">
-          {images.length} / {maxImages}
-        </span>
+        <div>
+          <h3 className="text-sm font-semibold">Gallery</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {images.length} of {maxImages} images · JPEG, PNG, or WebP up to 5
+            MB
+          </p>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy || images.length >= maxImages}
+          onChange={(event) =>
+            setSelectedFile(event.target.files?.item(0) ?? null)
+          }
+          className="sr-only"
+        />
+        <Button
+          type="button"
+          size="sm"
+          disabled={busy || images.length >= maxImages}
+          onClick={openFilePicker}
+        >
+          <ImagePlus aria-hidden="true" size={15} />
+          {selectedFile ? "Choose another" : "Add image"}
+        </Button>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
@@ -167,77 +243,111 @@ export function GalleryManager({
           No images have been uploaded.
         </p>
       ) : (
-        <ul className="mt-3 space-y-3">
-          {images.map((image, index) => (
-            <li key={image.id} className="rounded-lg border border-border p-3">
-              <div className="flex gap-3">
-                <MediaImageView
-                  image={image}
-                  fallbackLabel="Gallery image"
-                  className="h-20 w-24 shrink-0 rounded-lg"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>Position {index + 1}</span>
-                    {image.isCover && (
-                      <span className="rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">
-                        Cover
-                      </span>
-                    )}
-                  </div>
-                  <label className="mt-2 block text-xs font-semibold">
-                    Alternative text
-                    <Input
-                      className="mt-1"
-                      value={altDrafts[image.id] ?? ""}
-                      maxLength={200}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setAltDrafts((current) => ({
-                          ...current,
-                          [image.id]: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
+        <>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Drag images to reorder them. Select one to edit its details.
+          </p>
+          <ul className="mt-3 grid grid-cols-2 gap-3">
+            {images.map((image, index) => (
+              <li
+                key={image.id}
+                draggable={!busy}
+                onDragStart={() => setDraggedImageId(image.id)}
+                onDragEnd={() => setDraggedImageId(null)}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => dropOn(event, index)}
+                className={`relative min-w-0 rounded-xl border-2 transition-[border-color,opacity] ${draggedImageId === image.id ? "border-primary opacity-60" : selectedImageId === image.id ? "border-primary" : "border-transparent"}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedImageId(image.id);
+                    setPendingDelete(null);
+                  }}
+                  disabled={busy}
+                  className="block w-full cursor-pointer overflow-hidden rounded-[10px] bg-background text-left focus-visible:ring-3 focus-visible:ring-primary/30"
+                >
+                  <MediaImageView
+                    image={image}
+                    fallbackLabel="Gallery image"
+                    className="aspect-4/3 w-full rounded-none"
+                  />
+                </button>
+                <div
+                  role="button"
+                  tabIndex={busy ? -1 : 0}
+                  aria-label={`Reorder image ${index + 1}. Drag it or use the arrow keys.`}
+                  onKeyDown={(event) =>
+                    reorderWithKeyboard(event, image.id, index)
+                  }
+                  className="absolute top-2 left-2 flex cursor-grab items-center gap-1 rounded-full bg-surface/95 px-2 py-1 text-xs font-semibold text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)] focus-visible:ring-3 focus-visible:ring-primary/30 active:cursor-grabbing"
+                >
+                  <GripVertical aria-hidden="true" size={13} />
+                  {index + 1}
                 </div>
+                {image.isCover && (
+                  <span className="absolute top-2 right-2 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+                    Cover
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {selectedImage && (
+            <div className="mt-4 rounded-xl bg-background p-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold">
+                  Image{" "}
+                  {images.findIndex((image) => image.id === selectedImage.id) +
+                    1}
+                </p>
+                {selectedImage.isCover && (
+                  <span className="text-xs font-semibold text-primary">
+                    Current cover
+                  </span>
+                )}
               </div>
+              <label className="mt-3 block text-xs font-semibold">
+                Alternative text
+                <Input
+                  className="mt-1"
+                  value={altDrafts[selectedImage.id] ?? ""}
+                  maxLength={200}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setAltDrafts((current) => ({
+                      ...current,
+                      [selectedImage.id]: event.target.value,
+                    }))
+                  }
+                />
+              </label>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || index === 0}
-                  onClick={() => move(image.id, -1)}
-                >
-                  Move up
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy || index === images.length - 1}
-                  onClick={() => move(image.id, 1)}
-                >
-                  Move down
-                </Button>
                 <Button
                   size="sm"
                   variant="secondary"
                   disabled={
                     busy ||
-                    (altDrafts[image.id] ?? "") === (image.altText ?? "")
+                    (altDrafts[selectedImage.id] ?? "") ===
+                      (selectedImage.altText ?? "")
                   }
                   onClick={() =>
                     void run(async () => {
-                      await updateGalleryImage(resource, resourceId, image.id, {
-                        altText: altDrafts[image.id]?.trim() || null,
-                      });
+                      await updateGalleryImage(
+                        resource,
+                        resourceId,
+                        selectedImage.id,
+                        {
+                          altText: altDrafts[selectedImage.id]?.trim() || null,
+                        },
+                      );
                       await refresh();
                     })
                   }
                 >
                   Save text
                 </Button>
-                {!image.isCover && (
+                {!selectedImage.isCover && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -247,10 +357,8 @@ export function GalleryManager({
                         await updateGalleryImage(
                           resource,
                           resourceId,
-                          image.id,
-                          {
-                            isCover: true,
-                          },
+                          selectedImage.id,
+                          { isCover: true },
                         );
                         await refresh();
                       })
@@ -259,7 +367,7 @@ export function GalleryManager({
                     Set as cover
                   </Button>
                 )}
-                {pendingDelete === image.id ? (
+                {pendingDelete === selectedImage.id ? (
                   <>
                     <Button
                       size="sm"
@@ -278,7 +386,7 @@ export function GalleryManager({
                           await deleteGalleryImage(
                             resource,
                             resourceId,
-                            image.id,
+                            selectedImage.id,
                           );
                           setPendingDelete(null);
                           await refresh();
@@ -293,67 +401,44 @@ export function GalleryManager({
                     size="sm"
                     variant="danger"
                     disabled={busy}
-                    onClick={() => setPendingDelete(image.id)}
+                    onClick={() => setPendingDelete(selectedImage.id)}
                   >
-                    Delete
+                    Delete image
                   </Button>
                 )}
               </div>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        </>
       )}
-      <form className="mt-4 space-y-3" onSubmit={submitUpload}>
-        <div>
-          <span className="block text-xs font-semibold">Add image</span>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={busy || images.length >= maxImages}
-              onChange={(event) =>
-                setSelectedFile(event.target.files?.item(0) ?? null)
-              }
-              className="sr-only"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={busy || images.length >= maxImages}
-              onClick={openFilePicker}
-            >
-              Choose file
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {selectedFile?.name ?? "No file selected"}
-            </span>
+      <form className="mt-4" onSubmit={submitUpload}>
+        {selectedFile && (
+          <div className="mt-3 rounded-xl bg-background p-3">
+            <p className="truncate text-sm font-medium">{selectedFile.name}</p>
+            <label className="mt-3 block text-xs font-semibold">
+              Alternative text
+              <Input
+                name="altText"
+                maxLength={200}
+                disabled={busy}
+                className="mt-1"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input name="isCover" type="checkbox" disabled={busy} />
+                Use as cover image
+              </label>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={busy || images.length >= maxImages}
+              >
+                {busy ? "Uploading…" : "Upload image"}
+              </Button>
+            </div>
           </div>
-        </div>
-        <label className="block text-xs font-semibold">
-          Alternative text
-          <Input
-            name="altText"
-            maxLength={200}
-            disabled={busy}
-            className="mt-1"
-          />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input name="isCover" type="checkbox" disabled={busy} />
-          Use as cover image
-        </label>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={busy || images.length >= maxImages}
-        >
-          {busy ? "Updating…" : "Upload image"}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          JPEG, PNG, or WebP; one image per upload; maximum 5 MB.
-        </p>
+        )}
       </form>
     </section>
   );

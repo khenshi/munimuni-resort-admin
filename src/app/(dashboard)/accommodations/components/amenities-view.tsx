@@ -189,14 +189,14 @@ export function AmenitiesView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className="w-full min-w-180 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Name</th>
                     <th className="px-3 py-3 font-semibold">Description</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
                     {canUpdate && (
-                      <th className="px-3 py-3 text-right font-semibold">
+                      <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
                         Actions
                       </th>
                     )}
@@ -220,8 +220,8 @@ export function AmenitiesView() {
                         </span>
                       </td>
                       {canUpdate && (
-                        <td className="px-3 py-4">
-                          <div className="flex justify-end gap-2">
+                        <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
                             <Button
                               size="sm"
                               variant="secondary"
@@ -232,6 +232,7 @@ export function AmenitiesView() {
                             <Button
                               size="sm"
                               variant="secondary"
+                              className="w-24 justify-center"
                               onClick={() => setStatusAmenity(amenity)}
                             >
                               {amenity.isActive ? "Deactivate" : "Activate"}

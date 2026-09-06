@@ -16,6 +16,7 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Reservation creation and administration, including deposits, expiry, deadline extensions, notes, occupants, status changes, and unit assignments
 - Guest profiles and stay history
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
+- Permission-aware operations dashboard with today’s reservations, payment-review alerts, deposit deadlines, unit-assignment alerts, and recent reservation activity
 - Resort settings and public catalog reads
 
 ## Current milestone

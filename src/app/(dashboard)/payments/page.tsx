@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { permissions } from "@/lib/auth/permissions";
 import { PaymentsView } from "./components/payments-view";
@@ -7,7 +8,13 @@ export default function Page() {
     <PermissionGuard
       anyOf={[permissions.paymentsRead, permissions.paymentsReview]}
     >
-      <PaymentsView />
+      <Suspense
+        fallback={
+          <p className="text-sm text-muted-foreground">Loading payments…</p>
+        }
+      >
+        <PaymentsView />
+      </Suspense>
     </PermissionGuard>
   );
 }

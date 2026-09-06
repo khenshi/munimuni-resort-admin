@@ -184,20 +184,25 @@ export function EquipmentTypesView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-220 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Profile</th>
-                    <th className="p-3">Tracking</th>
-                    <th className="p-3">Stock</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="px-3 py-3 font-semibold">Profile</th>
+                    <th className="px-3 py-3 font-semibold">Tracking</th>
+                    <th className="px-3 py-3 font-semibold">Stock</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="w-88 px-3 py-3 text-right font-semibold whitespace-nowrap">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
-                    <tr key={item.id} className="border-b border-border-soft">
-                      <td className="p-3">
+                    <tr
+                      key={item.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectCoverImage(item.images)}
@@ -212,20 +217,20 @@ export function EquipmentTypesView() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-3">
+                      <td className="px-3 py-4">
                         {item.trackingMode === "QUANTITY"
                           ? "Quantity"
                           : "Individual"}
                       </td>
-                      <td className="p-3">
+                      <td className="px-3 py-4">
                         {item.stock.available} available / {item.stock.total}{" "}
                         total
                       </td>
-                      <td className="p-3">
+                      <td className="px-3 py-4">
                         {item.status === "ACTIVE" ? "Active" : "Inactive"}
                       </td>
-                      <td className="p-3">
-                        <div className="flex justify-end gap-2">
+                      <td className="w-88 px-3 py-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -255,6 +260,7 @@ export function EquipmentTypesView() {
                             <Button
                               size="sm"
                               variant="secondary"
+                              className="w-24 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", item })
                               }

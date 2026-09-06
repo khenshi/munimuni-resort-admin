@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -27,6 +28,23 @@ import { ReservationOccupants } from "./reservation-occupants";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
+type QueueFilter =
+  | ""
+  | "arrivals"
+  | "departures"
+  | "expiring"
+  | "incomplete-guests"
+  | "assignment"
+  | "balance";
+
+const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
+  arrivals: "Arrivals today",
+  departures: "Departures today",
+  expiring: "Pending reservations expiring soon",
+  "incomplete-guests": "Incomplete guest registrations",
+  assignment: "Awaiting unit assignment",
+  balance: "Outstanding balances",
+};
 const statusLabels: Record<ReservationStatus, string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
@@ -73,13 +91,25 @@ function needsAssignment(reservation: StaffReservation): boolean {
 
 export function BookingsView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const requestedQueue = searchParams.get("queue") as QueueFilter | null;
+  const initialQueue =
+    requestedQueue && requestedQueue in queueLabels ? requestedQueue : "";
+  const initialSearch = searchParams.get("search")?.trim() ?? "";
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
   const [items, setItems] = useState<StaffReservation[]>([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState<StatusFilter>("");
   const [type, setType] = useState<TypeFilter>("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [queue, setQueue] = useState<QueueFilter>(initialQueue);
+  const [from, setFrom] = useState(initialQueue === "arrivals" ? today : "");
+  const [to, setTo] = useState(initialQueue === "arrivals" ? today : "");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -90,28 +120,63 @@ export function BookingsView() {
   const [error, setError] = useState<string | null>(null);
   const canCreate = hasPermission(user, permissions.reservationsCreate);
 
+  useEffect(() => {
+    if (searchParams.get("action") === "create" && canCreate) setAdding(true);
+  }, [canCreate, searchParams]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
+      const derivedQueue = Boolean(queue && queue !== "arrivals");
       const result = await listReservations({
         search: search || undefined,
-        status: status || undefined,
+        status:
+          status ||
+          (queue === "expiring" || queue === "assignment"
+            ? "PENDING"
+            : undefined),
         type: type || undefined,
         from: from || undefined,
         to: to || undefined,
-        page,
-        limit: 20,
+        page: derivedQueue ? 1 : page,
+        limit: derivedQueue ? 100 : 20,
       });
-      setItems(result.data);
-      setTotal(result.pagination.total);
-      setTotalPages(result.pagination.totalPages);
+      const now = Date.now();
+      const filtered = result.data.filter((item) => {
+        if (queue === "departures") return item.stay.endDate === today;
+        if (queue === "expiring") {
+          const deadline = Date.parse(item.deposit.paymentDeadline);
+          return (
+            !item.deposit.satisfied &&
+            deadline >= now &&
+            deadline <= now + 48 * 60 * 60 * 1000
+          );
+        }
+        if (queue === "incomplete-guests") {
+          return (
+            ["PENDING", "CONFIRMED"].includes(item.status) &&
+            !item.occupantRegistration.complete
+          );
+        }
+        if (queue === "assignment") return needsAssignment(item);
+        if (queue === "balance") {
+          return (
+            ["PENDING", "CONFIRMED"].includes(item.status) &&
+            Number(item.paymentSummary.balanceDue) > 0
+          );
+        }
+        return true;
+      });
+      setItems(filtered);
+      setTotal(derivedQueue ? filtered.length : result.pagination.total);
+      setTotalPages(derivedQueue ? 1 : result.pagination.totalPages);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setLoading(false);
     }
-  }, [from, page, search, status, to, type]);
+  }, [from, page, queue, search, status, today, to, type]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -126,6 +191,7 @@ export function BookingsView() {
     setSearch("");
     setStatus("");
     setType("");
+    setQueue("");
     setFrom("");
     setTo("");
     setPage(1);
@@ -154,9 +220,25 @@ export function BookingsView() {
         physical-unit assignment outcomes.
       </p>
       <Card className="mb-4">
+        {queue && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
+            <span className="font-semibold text-primary">
+              Queue: {queueLabels[queue as Exclude<QueueFilter, "">]}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearFilters}
+            >
+              Clear queue
+            </Button>
+          </div>
+        )}
         <form className="space-y-3" onSubmit={applySearch}>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             <Input
+              autoFocus={searchParams.get("action") === "search"}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Reference, package, or guest"
@@ -250,7 +332,7 @@ export function BookingsView() {
           <EmptyState
             title="No reservations found"
             description={
-              search || status || type || from || to
+              search || status || type || queue || from || to
                 ? "No reservations match the current filters."
                 : "Reservations created through the connected booking service will appear here."
             }
@@ -258,10 +340,11 @@ export function BookingsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-240 border-collapse text-left text-sm">
+              <table className="w-full min-w-280 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
                     <th className="px-3 py-3 font-semibold">Deposit</th>
@@ -280,9 +363,32 @@ export function BookingsView() {
                       <td className="px-3 py-4">
                         <p className="font-semibold">{item.bookingReference}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.contact.firstName} {item.contact.lastName} ·{" "}
-                          {item.package.name}
+                          {item.contact.firstName} {item.contact.lastName}
                         </p>
+                      </td>
+                      <td className="max-w-64 px-3 py-4">
+                        <p className="font-semibold">{item.package.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.package.type === "DAY_TOUR"
+                            ? "Day tour"
+                            : "Overnight"}
+                          {item.package.accommodationRequirements.length > 0
+                            ? ` · ${item.package.accommodationRequirements
+                                .map(
+                                  (requirement) =>
+                                    `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                                )
+                                .join(", ")}`
+                            : " · No accommodation required"}
+                        </p>
+                        {item.unitAssignments.length > 0 && (
+                          <p className="mt-1 truncate text-xs text-foreground-muted">
+                            Assigned:{" "}
+                            {item.unitAssignments
+                              .map((assignment) => assignment.unit.code)
+                              .join(", ")}
+                          </p>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
                         <p>{date(item.stay.startDate)}</p>

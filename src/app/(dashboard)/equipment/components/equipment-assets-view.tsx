@@ -181,25 +181,30 @@ export function EquipmentAssetsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-180 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Code</th>
-                    <th className="p-3">Profile</th>
-                    <th className="p-3">Condition</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="px-3 py-3 font-semibold">Code</th>
+                    <th className="px-3 py-3 font-semibold">Profile</th>
+                    <th className="px-3 py-3 font-semibold">Condition</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {assets.map((asset) => (
-                    <tr key={asset.id} className="border-b border-border-soft">
-                      <td className="p-3 font-semibold">{asset.code}</td>
-                      <td className="p-3">{asset.equipmentType.name}</td>
-                      <td className="p-3">{asset.condition}</td>
-                      <td className="p-3">{asset.status}</td>
-                      <td className="p-3">
-                        <div className="flex justify-end gap-2">
+                    <tr
+                      key={asset.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4 font-semibold">{asset.code}</td>
+                      <td className="px-3 py-4">{asset.equipmentType.name}</td>
+                      <td className="px-3 py-4">{asset.condition}</td>
+                      <td className="px-3 py-4">{asset.status}</td>
+                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           <Button
                             size="sm"
                             variant="secondary"

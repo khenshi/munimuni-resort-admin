@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -35,7 +35,7 @@ import type {
   StaffPackage,
   UpdatePackageInput,
 } from "@/lib/packages/types";
-import { selectPackageCoverImage } from "@/lib/media/types";
+import { selectPackageCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 
 type DialogState =
@@ -137,6 +137,20 @@ export function PackagesView() {
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
+    void loadPackages();
+  }
+
+  function afterGalleryMutation(images: MediaImage[]) {
+    setDialog((current) => {
+      if (
+        !current ||
+        current.type === "create" ||
+        current.type === "delete" ||
+        current.type === "status"
+      )
+        return current;
+      return { ...current, item: { ...current.item, images } };
+    });
     void loadPackages();
   }
 
@@ -366,7 +380,7 @@ export function PackagesView() {
           typeOptionsError={typeOptionsError}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updatePackage(dialog.item.id, input)}
-          onGalleryChanged={() => void loadPackages()}
+          onGalleryChanged={afterGalleryMutation}
           onSaved={() => afterMutation("Package updated successfully.")}
         />
       )}
@@ -421,7 +435,7 @@ function PackageFormDialog({
     input: CreatePackageInput | UpdatePackageInput,
   ) => Promise<StaffPackage>;
   onRecordCreated?: () => void;
-  onGalleryChanged?: () => void;
+  onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: () => void;
 }) {
   const [type, setType] = useState<PackageType>(item?.type ?? "DAY_TOUR");
@@ -433,6 +447,7 @@ function PackageFormDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdItem, setCreatedItem] = useState<StaffPackage | null>(null);
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const formId = useId();
 
   function updateImage(id: string, change: Partial<InitialImageUpload>): void {
     setInitialImages((current) =>
@@ -496,6 +511,26 @@ function PackageFormDialog({
         quantity: Number(data.get(`requirement:${option.id}`) || 0),
       }))
       .filter(({ quantity }) => quantity > 0);
+    const excessiveRequirement = requirements.find((requirement) => {
+      const accommodationType = typeOptions.find(
+        (option) => option.id === requirement.accommodationTypeId,
+      );
+      return (
+        !accommodationType ||
+        requirement.quantity > accommodationType.activeUnitCount
+      );
+    });
+    if (excessiveRequirement) {
+      const accommodationType = typeOptions.find(
+        (option) => option.id === excessiveRequirement.accommodationTypeId,
+      );
+      setFieldErrors({
+        requirements: accommodationType
+          ? `${accommodationType.name} can require at most ${accommodationType.activeUnitCount} active ${accommodationType.activeUnitCount === 1 ? "unit" : "units"}.`
+          : "One accommodation requirement is no longer available.",
+      });
+      return;
+    }
     const common = {
       name: String(data.get("name") || "").trim(),
       slug: String(data.get("slug") || "").trim(),
@@ -561,7 +596,7 @@ function PackageFormDialog({
   }
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -752,13 +787,14 @@ function PackageFormDialog({
                     <span>
                       {option.name} ·{" "}
                       {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
-                      {option.maxGuests} guests each
+                      {option.maxGuests} guests each · {option.activeUnitCount}{" "}
+                      active {option.activeUnitCount === 1 ? "unit" : "units"}
                     </span>
                     <Input
                       name={`requirement:${option.id}`}
                       type="number"
                       min={0}
-                      max={100}
+                      max={option.activeUnitCount}
                       defaultValue={
                         item?.requirements.find(
                           (requirement) =>
@@ -802,26 +838,6 @@ function PackageFormDialog({
             disabled={isSubmitting}
           />
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={
-              isSubmitting ||
-              (type === "OVERNIGHT" && Boolean(typeOptionsError))
-            }
-          >
-            {isSubmitting
-              ? "Saving…"
-              : createdItem
-                ? "Retry failed uploads"
-                : item
-                  ? "Save package"
-                  : "Create draft"}
-          </Button>
-        </div>
       </form>
       {item && (
         <GalleryManager
@@ -832,6 +848,26 @@ function PackageFormDialog({
           onChanged={onGalleryChanged}
         />
       )}
+      <div className="mt-4 flex justify-end gap-2 pt-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          form={formId}
+          type="submit"
+          disabled={
+            isSubmitting || (type === "OVERNIGHT" && Boolean(typeOptionsError))
+          }
+        >
+          {isSubmitting
+            ? "Saving…"
+            : createdItem
+              ? "Retry failed uploads"
+              : item
+                ? "Save package"
+                : "Create draft"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

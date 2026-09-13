@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -31,7 +31,7 @@ import type {
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
-import { selectCoverImage } from "@/lib/media/types";
+import { selectCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -124,6 +124,20 @@ export function AccommodationTypesView() {
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
+    void loadTypes();
+  }
+
+  function afterGalleryMutation(images: MediaImage[]) {
+    setDialog((current) => {
+      if (
+        !current ||
+        current.type === "create" ||
+        current.type === "delete" ||
+        current.type === "status"
+      )
+        return current;
+      return { ...current, item: { ...current.item, images } };
+    });
     void loadTypes();
   }
 
@@ -351,7 +365,7 @@ export function AccommodationTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
-          onGalleryChanged={() => void loadTypes()}
+          onGalleryChanged={afterGalleryMutation}
           onSaved={() =>
             afterMutation("Accommodation type updated successfully.")
           }
@@ -408,7 +422,7 @@ function AccommodationTypeFormDialog({
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
   ) => Promise<AccommodationType>;
   onRecordCreated?: () => void;
-  onGalleryChanged?: () => void;
+  onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: () => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
@@ -420,6 +434,7 @@ function AccommodationTypeFormDialog({
     null,
   );
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const formId = useId();
 
   useEffect(() => {
     void listAmenities({ isActive: true, page: 1, limit: 100 })
@@ -519,7 +534,7 @@ function AccommodationTypeFormDialog({
     item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -631,23 +646,6 @@ function AccommodationTypeFormDialog({
             disabled={isSubmitting}
           />
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting || Boolean(amenityError)}
-          >
-            {isSubmitting
-              ? "Saving…"
-              : createdItem
-                ? "Retry failed uploads"
-                : item
-                  ? "Save changes"
-                  : "Create type"}
-          </Button>
-        </div>
       </form>
       {item && (
         <GalleryManager
@@ -658,6 +656,24 @@ function AccommodationTypeFormDialog({
           onChanged={onGalleryChanged}
         />
       )}
+      <div className="mt-4 flex justify-end gap-2 pt-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          form={formId}
+          type="submit"
+          disabled={isSubmitting || Boolean(amenityError)}
+        >
+          {isSubmitting
+            ? "Saving…"
+            : createdItem
+              ? "Retry failed uploads"
+              : item
+                ? "Save changes"
+                : "Create type"}
+        </Button>
+      </div>
     </Dialog>
   );
 }

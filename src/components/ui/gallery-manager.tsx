@@ -47,7 +47,7 @@ interface GalleryManagerProps {
   resourceId: string;
   initialImages: MediaImage[];
   maxImages: number;
-  onChanged?: () => void;
+  onChanged?: (images: MediaImage[]) => void;
 }
 
 export function GalleryManager({
@@ -92,8 +92,9 @@ export function GalleryManager({
   }, [images]);
 
   async function refresh(): Promise<void> {
-    setImages(await getGalleryImages(resource, resourceId));
-    onChanged?.();
+    const refreshedImages = await getGalleryImages(resource, resourceId);
+    setImages(refreshedImages);
+    onChanged?.(refreshedImages);
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -157,14 +158,13 @@ export function GalleryManager({
     const [moved] = reordered.splice(currentIndex, 1);
     reordered.splice(targetIndex, 0, moved);
     void run(async () => {
-      setImages(
-        await reorderGalleryImages(
-          resource,
-          resourceId,
-          reordered.map((image) => image.id),
-        ),
+      const refreshedImages = await reorderGalleryImages(
+        resource,
+        resourceId,
+        reordered.map((image) => image.id),
       );
-      onChanged?.();
+      setImages(refreshedImages);
+      onChanged?.(refreshedImages);
     });
   }
 
@@ -233,6 +233,11 @@ export function GalleryManager({
           {selectedFile ? "Choose another" : "Add image"}
         </Button>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        The cover image is the primary image shown for this item. Only one image
+        can be the cover. Gallery changes are saved immediately and separately
+        from the primary save action.
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}

@@ -7,12 +7,32 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  size?: "default" | "sm" | "md" | "lg" | "xl" | "2xl" | "full";
+  className?: string;
+  footer?: ReactNode;
 }
 
 const focusableSelector =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Dialog({ title, onClose, children }: DialogProps) {
+const sizeClasses: Record<NonNullable<DialogProps["size"]>, string> = {
+  default: "max-w-[560px]",
+  sm: "max-w-md",
+  md: "max-w-xl",
+  lg: "max-w-3xl",
+  xl: "max-w-4xl",
+  "2xl": "max-w-5xl",
+  full: "max-w-[95vw]",
+};
+
+export function Dialog({
+  title,
+  onClose,
+  children,
+  size = "default",
+  className = "",
+  footer,
+}: DialogProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -68,9 +88,9 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[94vh] w-full max-w-[560px] flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh]"
+        className={`flex max-h-[94vh] w-full flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh] ${sizeClasses[size]} ${className}`}
       >
-        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
           <h2
             id={titleId}
             className="m-0 font-body text-[17px] font-bold tracking-[-0.02em] text-foreground"
@@ -86,7 +106,14 @@ export function Dialog({ title, onClose, children }: DialogProps) {
             <X aria-hidden="true" size={16} />
           </button>
         </header>
-        <div className="overflow-y-auto p-4 sm:p-[22px]">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-[22px]">
+          {children}
+        </div>
+        {footer && (
+          <footer className="shrink-0 border-t border-border bg-surface/95 px-4 py-3.5 backdrop-blur-xs sm:px-[22px] sm:py-4">
+            {footer}
+          </footer>
+        )}
       </div>
     </div>
   );

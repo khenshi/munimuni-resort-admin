@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -459,6 +459,7 @@ function AccommodationUnitFormDialog({
   const [selectedTypeId, setSelectedTypeId] = useState(
     unit?.accommodationType.id ?? "",
   );
+  const formId = useId();
   const selectedType = typeOptions.find((type) => type.id === selectedTypeId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -500,13 +501,31 @@ function AccommodationUnitFormDialog({
     }
   }
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button form={formId} type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Saving…" : unit ? "Save changes" : "Create unit"}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         <Field label="Accommodation type" required>
           <select
             name="accommodationTypeId"
@@ -591,14 +610,6 @@ function AccommodationUnitFormDialog({
             <FieldError message={fieldErrors.status} />
           </Field>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Saving…" : unit ? "Save changes" : "Create unit"}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -618,7 +629,30 @@ function AccommodationUnitDetailsDialog({
   onDelete: () => void;
 }) {
   return (
-    <Dialog title="Physical unit details" onClose={onClose}>
+    <Dialog
+      title="Physical unit details"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          {canUpdate && (
+            <div className="flex items-center gap-2">
+              {unit.status !== "ACTIVE" && (
+                <Button type="button" variant="danger" onClick={onDelete}>
+                  Delete permanently
+                </Button>
+              )}
+              <Button type="button" onClick={onEdit}>
+                Edit unit
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+    >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Code" value={unit.code} />
         <Detail label="Status" value={statusLabels[unit.status]} />
@@ -638,20 +672,6 @@ function AccommodationUnitDetailsDialog({
           />
         </div>
       </dl>
-      {canUpdate && (
-        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <div className="flex flex-wrap gap-2">
-            {unit.status !== "ACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
-                Delete permanently
-              </Button>
-            )}
-            <Button type="button" onClick={onEdit}>
-              Edit unit
-            </Button>
-          </div>
-        </div>
-      )}
     </Dialog>
   );
 }

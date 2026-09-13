@@ -448,6 +448,25 @@ function PackageFormDialog({
   const [createdItem, setCreatedItem] = useState<StaffPackage | null>(null);
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
   const formId = useId();
+  const [maxGuestsInput, setMaxGuestsInput] = useState<number>(
+    () => item?.maxGuests ?? 0,
+  );
+  const [requirementQuantities, setRequirementQuantities] = useState<
+    Record<string, number>
+  >(() => {
+    const initial: Record<string, number> = {};
+    if (item?.requirements) {
+      for (const req of item.requirements) {
+        initial[req.accommodationType.id] = req.quantity;
+      }
+    }
+    return initial;
+  });
+
+  const totalCapacity = typeOptions.reduce((sum, option) => {
+    const qty = requirementQuantities[option.id] ?? 0;
+    return sum + option.maxGuests * qty;
+  }, 0);
 
   function updateImage(id: string, change: Partial<InitialImageUpload>): void {
     setInitialImages((current) =>
@@ -626,325 +645,446 @@ function PackageFormDialog({
     }
   }
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form id={formId} className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="xl"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              form={formId}
+              type="submit"
+              disabled={
+                isSubmitting ||
+                (type === "OVERNIGHT" && Boolean(typeOptionsError))
+              }
+            >
+              {isSubmitting
+                ? "Saving…"
+                : createdItem
+                  ? "Retry failed uploads"
+                  : item
+                    ? "Save package"
+                    : "Create draft"}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <form id={formId} onSubmit={submit}>
         {createdItem && (
           <p
             role="status"
-            className="rounded-lg bg-primary-soft px-3 py-2 text-sm"
+            className="mb-4 rounded-lg bg-primary-soft px-3 py-2 text-sm"
           >
             Draft package created. Its details will not be submitted again;
             retry any failed image uploads below.
           </p>
         )}
-        <fieldset
-          disabled={Boolean(createdItem) || isSubmitting}
-          className="contents"
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" required>
-              <Input
-                name="name"
-                defaultValue={item?.name}
-                minLength={1}
-                maxLength={150}
-                required
-              />
-              <FieldError message={fieldErrors.name} />
-            </Field>
-            <Field label="Package code" required>
-              <Input
-                name="slug"
-                defaultValue={item?.slug}
-                minLength={1}
-                maxLength={160}
-                required
-              />
-              <FieldError message={fieldErrors.slug} />
-            </Field>
-          </div>
-          <Field label="Short description">
-            <Input
-              name="shortDescription"
-              defaultValue={item?.shortDescription ?? ""}
-              maxLength={300}
-            />
-            <FieldError message={fieldErrors.shortDescription} />
-          </Field>
-          <Field label="Description">
-            <textarea
-              name="description"
-              defaultValue={item?.description ?? ""}
-              maxLength={3000}
-              rows={4}
-              className={textareaClasses}
-            />
-            <FieldError message={fieldErrors.description} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Package type" required>
-              <select
-                value={type}
-                onChange={(event) => {
-                  const nextType = event.target.value as PackageType;
-                  setType(nextType);
-                  if (nextType === "OVERNIGHT") setPricingMode("FIXED");
-                }}
-                className={selectClasses}
-              >
-                <option value="DAY_TOUR">Day tour</option>
-                <option value="OVERNIGHT">Overnight</option>
-              </select>
-            </Field>
-            <Field label="Pricing mode" required>
-              <select
-                value={pricingMode}
-                onChange={(event) =>
-                  setPricingMode(event.target.value as "PER_PERSON" | "FIXED")
-                }
-                disabled={type === "OVERNIGHT"}
-                className={selectClasses}
-              >
-                {type === "DAY_TOUR" && (
-                  <option value="PER_PERSON">Per person</option>
-                )}
-                <option value="FIXED">Fixed package</option>
-              </select>
-            </Field>
-          </div>
-          {pricingMode === "PER_PERSON" ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Weekday price per guest" required>
-                <Input
-                  name="weekdayPricePerGuest"
-                  defaultValue={item?.weekdayPricePerGuest ?? ""}
-                  inputMode="decimal"
-                  pattern="\d{1,10}(\.\d{1,2})?"
-                  placeholder="0.00"
-                  required
-                />
-                <FieldError message={fieldErrors.weekdayPricePerGuest} />
-              </Field>
-              <Field label="Weekend price per guest" required>
-                <Input
-                  name="weekendPricePerGuest"
-                  defaultValue={item?.weekendPricePerGuest ?? ""}
-                  inputMode="decimal"
-                  pattern="\d{1,10}(\.\d{1,2})?"
-                  placeholder="0.00"
-                  required
-                />
-                <FieldError message={fieldErrors.weekendPricePerGuest} />
-              </Field>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Section 1: Details & Pricing */}
+          <div className="space-y-4">
+            <div className="border-b border-border pb-1.5">
+              <h3 className="text-sm font-semibold text-foreground">
+                Package Details & Pricing
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Core information, pricing rates, and guest limits.
+              </p>
             </div>
-          ) : (
-            <Field label="Base price" required>
-              <Input
-                name="basePrice"
-                defaultValue={item?.basePrice ?? ""}
-                inputMode="decimal"
-                pattern="\d{1,10}(\.\d{1,2})?"
-                placeholder="0.00"
-                required
-              />
-              <FieldError message={fieldErrors.basePrice} />
-            </Field>
-          )}
-          {type === "OVERNIGHT" && (
-            <Field label="Maximum guests" required>
-              <Input
-                name="maxGuests"
-                type="number"
-                defaultValue={item?.maxGuests ?? ""}
-                min={1}
-                max={100}
-                onInput={(event) => {
-                  if (event.currentTarget.valueAsNumber > 100) {
-                    event.currentTarget.value = "100";
-                  }
-                }}
-                required
-              />
-              <FieldError message={fieldErrors.maxGuests} />
-            </Field>
-          )}
-          {type === "DAY_TOUR" && pricingMode === "FIXED" && (
-            <Field label="Included guests (good for)" required>
-              <Input
-                name="includedGuests"
-                type="number"
-                defaultValue={item?.includedGuests ?? ""}
-                min={1}
-                max={100}
-                onInput={(event) => {
-                  if (event.currentTarget.valueAsNumber > 100) {
-                    event.currentTarget.value = "100";
-                  }
-                }}
-                required
-              />
-              <FieldError message={fieldErrors.includedGuests} />
-            </Field>
-          )}
-          <fieldset>
-            <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
-              Accommodation requirements
-            </legend>
-            <p className="mb-2 text-xs text-muted-foreground">
-              {type === "DAY_TOUR"
-                ? "Optional for day-use accommodation such as cottages."
-                : "At least one accommodation type is required for overnight packages. Combined room capacity must be at least the maximum guests count."}
-            </p>
-            {typeOptionsError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {typeOptionsError}
-              </p>
-            ) : typeOptions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No accommodation types are available.
-              </p>
-            ) : (
-              <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-                {typeOptions.map((option) => {
-                  const isAvailable =
-                    option.status === "ACTIVE" && option.activeUnitCount > 0;
-                  const currentQuantity =
-                    item?.requirements.find(
-                      (requirement) =>
-                        requirement.accommodationType.id === option.id,
-                    )?.quantity ?? 0;
-                  const isDisabled = !isAvailable && currentQuantity === 0;
-
-                  return (
-                    <div
-                      key={option.id}
-                      className={`grid grid-cols-[1fr_90px] items-center gap-3 rounded-lg border p-2.5 transition-colors ${
-                        isDisabled
-                          ? "border-dashed border-border/60 bg-muted/20 opacity-60"
-                          : "border-border bg-surface"
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate font-medium text-foreground">
-                            {option.name}
-                          </span>
-                          {option.status !== "ACTIVE" && (
-                            <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
-                              Inactive
-                            </span>
-                          )}
-                          {option.activeUnitCount === 0 && (
-                            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                              0 units available
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {option.maxGuests} guests each
-                          {option.activeUnitCount > 0 &&
-                            ` · ${option.activeUnitCount} active ${
-                              option.activeUnitCount === 1 ? "unit" : "units"
-                            }`}
-                        </p>
-                      </div>
-                      <Input
-                        name={`requirement:${option.id}`}
-                        type="number"
-                        min={0}
-                        max={option.activeUnitCount}
-                        defaultValue={currentQuantity}
-                        disabled={isDisabled}
-                        aria-label={`${option.name} quantity`}
-                        className={
-                          isDisabled
-                            ? "cursor-not-allowed bg-muted/50 opacity-60"
-                            : ""
-                        }
-                        title={
-                          isDisabled
-                            ? option.status !== "ACTIVE"
-                              ? "Cannot assign inactive accommodation type"
-                              : "No active units available for this room type"
-                            : undefined
-                        }
-                      />
-                    </div>
-                  );
-                })}
+            <fieldset
+              disabled={Boolean(createdItem) || isSubmitting}
+              className="space-y-4"
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Name" required>
+                  <Input
+                    name="name"
+                    defaultValue={item?.name}
+                    minLength={1}
+                    maxLength={150}
+                    required
+                  />
+                  <FieldError message={fieldErrors.name} />
+                </Field>
+                <Field label="Package code" required>
+                  <Input
+                    name="slug"
+                    defaultValue={item?.slug}
+                    minLength={1}
+                    maxLength={160}
+                    required
+                  />
+                  <FieldError message={fieldErrors.slug} />
+                </Field>
               </div>
+              <Field label="Short description">
+                <Input
+                  name="shortDescription"
+                  defaultValue={item?.shortDescription ?? ""}
+                  maxLength={300}
+                />
+                <FieldError message={fieldErrors.shortDescription} />
+              </Field>
+              <Field label="Description">
+                <textarea
+                  name="description"
+                  defaultValue={item?.description ?? ""}
+                  maxLength={3000}
+                  rows={3}
+                  className={textareaClasses}
+                />
+                <FieldError message={fieldErrors.description} />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Package type" required>
+                  <select
+                    value={type}
+                    onChange={(event) => {
+                      const nextType = event.target.value as PackageType;
+                      setType(nextType);
+                      if (nextType === "OVERNIGHT") setPricingMode("FIXED");
+                    }}
+                    className={selectClasses}
+                  >
+                    <option value="DAY_TOUR">Day tour</option>
+                    <option value="OVERNIGHT">Overnight</option>
+                  </select>
+                </Field>
+                <Field label="Pricing mode" required>
+                  <select
+                    value={pricingMode}
+                    onChange={(event) =>
+                      setPricingMode(
+                        event.target.value as "PER_PERSON" | "FIXED",
+                      )
+                    }
+                    disabled={type === "OVERNIGHT"}
+                    className={selectClasses}
+                  >
+                    {type === "DAY_TOUR" && (
+                      <option value="PER_PERSON">Per person</option>
+                    )}
+                    <option value="FIXED">Fixed package</option>
+                  </select>
+                </Field>
+              </div>
+              {pricingMode === "PER_PERSON" ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Weekday price per guest" required>
+                    <Input
+                      name="weekdayPricePerGuest"
+                      defaultValue={item?.weekdayPricePerGuest ?? ""}
+                      inputMode="decimal"
+                      pattern="\d{1,10}(\.\d{1,2})?"
+                      placeholder="0.00"
+                      required
+                    />
+                    <FieldError message={fieldErrors.weekdayPricePerGuest} />
+                  </Field>
+                  <Field label="Weekend price per guest" required>
+                    <Input
+                      name="weekendPricePerGuest"
+                      defaultValue={item?.weekendPricePerGuest ?? ""}
+                      inputMode="decimal"
+                      pattern="\d{1,10}(\.\d{1,2})?"
+                      placeholder="0.00"
+                      required
+                    />
+                    <FieldError message={fieldErrors.weekendPricePerGuest} />
+                  </Field>
+                </div>
+              ) : (
+                <Field label="Base price" required>
+                  <Input
+                    name="basePrice"
+                    defaultValue={item?.basePrice ?? ""}
+                    inputMode="decimal"
+                    pattern="\d{1,10}(\.\d{1,2})?"
+                    placeholder="0.00"
+                    required
+                  />
+                  <FieldError message={fieldErrors.basePrice} />
+                </Field>
+              )}
+              {type === "OVERNIGHT" && (
+                <Field label="Maximum guests" required>
+                  <Input
+                    name="maxGuests"
+                    type="number"
+                    defaultValue={item?.maxGuests ?? ""}
+                    min={1}
+                    max={100}
+                    onChange={(event) =>
+                      setMaxGuestsInput(Number(event.target.value) || 0)
+                    }
+                    onInput={(event) => {
+                      if (event.currentTarget.valueAsNumber > 100) {
+                        event.currentTarget.value = "100";
+                        setMaxGuestsInput(100);
+                      }
+                    }}
+                    required
+                  />
+                  <FieldError message={fieldErrors.maxGuests} />
+                </Field>
+              )}
+              {type === "DAY_TOUR" && pricingMode === "FIXED" && (
+                <Field label="Included guests (good for)" required>
+                  <Input
+                    name="includedGuests"
+                    type="number"
+                    defaultValue={item?.includedGuests ?? ""}
+                    min={1}
+                    max={100}
+                    onInput={(event) => {
+                      if (event.currentTarget.valueAsNumber > 100) {
+                        event.currentTarget.value = "100";
+                      }
+                    }}
+                    required
+                  />
+                  <FieldError message={fieldErrors.includedGuests} />
+                </Field>
+              )}
+              <Field label="Inclusions">
+                <textarea
+                  name="inclusions"
+                  defaultValue={item?.inclusions.join("\n") ?? ""}
+                  rows={4}
+                  className={textareaClasses}
+                  placeholder="Enter one inclusion per line"
+                />
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  One inclusion per line. Saving replaces the complete inclusion
+                  list.
+                </span>
+                <FieldError message={fieldErrors.inclusions} />
+              </Field>
+              {!item && (
+                <p className="rounded-lg bg-background p-2.5 text-xs text-muted-foreground">
+                  New packages are created as drafts. Activate only after the
+                  complete configuration is valid.
+                </p>
+              )}
+            </fieldset>
+          </div>
+
+          {/* Section 2: Accommodation & Media */}
+          <div className="space-y-4">
+            <div className="border-b border-border pb-1.5">
+              <h3 className="text-sm font-semibold text-foreground">
+                Room Requirements & Photos
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Required accommodation units and visual media.
+              </p>
+            </div>
+            <fieldset
+              disabled={Boolean(createdItem) || isSubmitting}
+              className="space-y-3"
+            >
+              <div>
+                <label className="text-[12.5px] font-semibold text-foreground-soft">
+                  Accommodation requirements
+                </label>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {type === "DAY_TOUR"
+                    ? "Optional for day-use accommodation such as cottages."
+                    : "At least one accommodation type is required for overnight packages. Combined room capacity must be at least the maximum guests count."}
+                </p>
+              </div>
+
+              {/* Live capacity meter */}
+              {type === "OVERNIGHT" && (
+                <div className="rounded-xl border border-border bg-background/60 p-3">
+                  <div className="grid grid-cols-2 gap-2.5 pb-2.5">
+                    <div className="rounded-lg border border-border bg-surface p-2.5 shadow-xs">
+                      <span className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                        Total Room Capacity
+                      </span>
+                      <p className="mt-1 text-base font-bold text-foreground">
+                        {totalCapacity}{" "}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {totalCapacity === 1 ? "guest" : "guests"}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-border bg-surface p-2.5 shadow-xs">
+                      <span className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                        Max Guests Setting
+                      </span>
+                      <p className="mt-1 text-base font-bold text-foreground">
+                        {maxGuestsInput > 0 ? maxGuestsInput : "—"}{" "}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {maxGuestsInput > 0
+                            ? maxGuestsInput === 1
+                              ? "guest"
+                              : "guests"
+                            : "(not set)"}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border pt-2.5">
+                    {maxGuestsInput <= 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Set the maximum guests count on the left to verify room
+                        capacity.
+                      </p>
+                    ) : totalCapacity >= maxGuestsInput ? (
+                      <div className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-[#064e3b] dark:text-emerald-200">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-bold text-white">
+                          ✓
+                        </span>
+                        <span className="text-[#064e3b] dark:text-emerald-200">
+                          Capacity valid: Accommodates all {maxGuestsInput}{" "}
+                          maximum guests.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-lg border border-amber-600/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[#78350f] dark:text-amber-200">
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-700 text-[10px] font-bold text-white">
+                          !
+                        </span>
+                        <span className="text-[#78350f] dark:text-amber-200">
+                          Capacity shortage: Short by{" "}
+                          {maxGuestsInput - totalCapacity}{" "}
+                          {maxGuestsInput - totalCapacity === 1
+                            ? "guest"
+                            : "guests"}{" "}
+                          (Rooms fit {totalCapacity}, need {maxGuestsInput}).
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {typeOptionsError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {typeOptionsError}
+                </p>
+              ) : typeOptions.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No accommodation types are available.
+                </p>
+              ) : (
+                <div className="max-h-60 space-y-2 overflow-y-auto rounded-lg border border-border p-2.5">
+                  {typeOptions.map((option) => {
+                    const isAvailable =
+                      option.status === "ACTIVE" && option.activeUnitCount > 0;
+                    const currentQuantity =
+                      requirementQuantities[option.id] ?? 0;
+                    const isDisabled = !isAvailable && currentQuantity === 0;
+
+                    return (
+                      <div
+                        key={option.id}
+                        className={`grid grid-cols-[1fr_90px] items-center gap-3 rounded-lg border p-2.5 transition-colors ${
+                          isDisabled
+                            ? "border-dashed border-border/60 bg-muted/20 opacity-60"
+                            : "border-border bg-surface"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-medium text-foreground">
+                              {option.name}
+                            </span>
+                            {option.status !== "ACTIVE" && (
+                              <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
+                                Inactive
+                              </span>
+                            )}
+                            {option.activeUnitCount === 0 && (
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                0 units available
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {option.maxGuests} guests each
+                            {option.activeUnitCount > 0 &&
+                              ` · ${option.activeUnitCount} active ${
+                                option.activeUnitCount === 1 ? "unit" : "units"
+                              }`}
+                          </p>
+                        </div>
+                        <Input
+                          name={`requirement:${option.id}`}
+                          type="number"
+                          min={0}
+                          max={option.activeUnitCount}
+                          defaultValue={currentQuantity}
+                          onChange={(event) => {
+                            const val = Math.max(
+                              0,
+                              Math.min(
+                                option.activeUnitCount,
+                                Number(event.target.value) || 0,
+                              ),
+                            );
+                            setRequirementQuantities((prev) => ({
+                              ...prev,
+                              [option.id]: val,
+                            }));
+                          }}
+                          disabled={isDisabled}
+                          aria-label={`${option.name} quantity`}
+                          className={
+                            isDisabled
+                              ? "cursor-not-allowed bg-muted/50 opacity-60"
+                              : ""
+                          }
+                          title={
+                            isDisabled
+                              ? option.status !== "ACTIVE"
+                                ? "Cannot assign inactive accommodation type"
+                                : "No active units available for this room type"
+                              : undefined
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <FieldError message={fieldErrors.requirements} />
+            </fieldset>
+
+            {!item && (
+              <InitialImagePicker
+                uploads={initialImages}
+                onChange={setInitialImages}
+                maxImages={10}
+                disabled={isSubmitting}
+              />
             )}
-            <FieldError message={fieldErrors.requirements} />
-          </fieldset>
-          <Field label="Inclusions">
-            <textarea
-              name="inclusions"
-              defaultValue={item?.inclusions.join("\n") ?? ""}
-              rows={5}
-              className={textareaClasses}
-              placeholder="Enter one inclusion per line"
-            />
-            <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
-              One inclusion per line. Saving replaces the complete inclusion
-              list.
-            </span>
-            <FieldError message={fieldErrors.inclusions} />
-          </Field>
-          {!item && (
-            <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
-              New packages are created as drafts. Activate only after the
-              complete configuration is valid.
-            </p>
-          )}
-        </fieldset>
-        {!item && (
-          <InitialImagePicker
-            uploads={initialImages}
-            onChange={setInitialImages}
-            maxImages={10}
-            disabled={isSubmitting}
-          />
-        )}
+            {item && (
+              <GalleryManager
+                resource="packages"
+                resourceId={item.id}
+                initialImages={item.images}
+                maxImages={10}
+                onChanged={onGalleryChanged}
+              />
+            )}
+          </div>
+        </div>
       </form>
-      {item && (
-        <GalleryManager
-          resource="packages"
-          resourceId={item.id}
-          initialImages={item.images}
-          maxImages={10}
-          onChanged={onGalleryChanged}
-        />
-      )}
-      {error && (
-        <p role="alert" className="mt-3 text-right text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          form={formId}
-          type="submit"
-          disabled={
-            isSubmitting || (type === "OVERNIGHT" && Boolean(typeOptionsError))
-          }
-        >
-          {isSubmitting
-            ? "Saving…"
-            : createdItem
-              ? "Retry failed uploads"
-              : item
-                ? "Save package"
-                : "Create draft"}
-        </Button>
-      </div>
     </Dialog>
   );
 }

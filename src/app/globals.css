@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
   Muni-Muni Beach Resort PMS design tokens.
   Tailwind utilities are the primary styling API; these semantic tokens are the

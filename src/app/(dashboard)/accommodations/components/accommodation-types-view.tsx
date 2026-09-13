@@ -533,13 +533,41 @@ function AccommodationTypeFormDialog({
   const inactiveAssigned =
     item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              form={formId}
+              type="submit"
+              disabled={isSubmitting || Boolean(amenityError)}
+            >
+              {isSubmitting
+                ? "Saving…"
+                : createdItem
+                  ? "Retry failed uploads"
+                  : item
+                    ? "Save changes"
+                    : "Create type"}
+            </Button>
+          </div>
+        </div>
+      }
+    >
       <form id={formId} className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
         {createdItem && (
           <p
             role="status"
@@ -551,44 +579,46 @@ function AccommodationTypeFormDialog({
         )}
         <fieldset
           disabled={Boolean(createdItem) || isSubmitting}
-          className="contents"
+          className="space-y-4"
         >
-          <Field label="Name" required>
-            <Input
-              name="name"
-              defaultValue={item?.name}
-              minLength={1}
-              maxLength={100}
-              required
-            />
-            <FieldError message={fieldErrors.name} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name" required>
+              <Input
+                name="name"
+                defaultValue={item?.name}
+                minLength={1}
+                maxLength={100}
+                required
+              />
+              <FieldError message={fieldErrors.name} />
+            </Field>
+            <Field label="Maximum guests" required>
+              <Input
+                name="maxGuests"
+                type="number"
+                defaultValue={item?.maxGuests}
+                min={1}
+                max={100}
+                onInput={(event) => {
+                  if (event.currentTarget.valueAsNumber > 100) {
+                    event.currentTarget.value = "100";
+                  }
+                }}
+                step={1}
+                required
+              />
+              <FieldError message={fieldErrors.maxGuests} />
+            </Field>
+          </div>
           <Field label="Description">
             <textarea
               name="description"
               defaultValue={item?.description ?? ""}
               maxLength={1000}
-              rows={4}
+              rows={3}
               className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
             />
             <FieldError message={fieldErrors.description} />
-          </Field>
-          <Field label="Maximum guests" required>
-            <Input
-              name="maxGuests"
-              type="number"
-              defaultValue={item?.maxGuests}
-              min={1}
-              max={100}
-              onInput={(event) => {
-                if (event.currentTarget.valueAsNumber > 100) {
-                  event.currentTarget.value = "100";
-                }
-              }}
-              step={1}
-              required
-            />
-            <FieldError message={fieldErrors.maxGuests} />
           </Field>
           <fieldset>
             <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
@@ -603,7 +633,7 @@ function AccommodationTypeFormDialog({
                 No active amenities are available.
               </p>
             ) : (
-              <div className="grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
                 {amenities.map((amenity) => (
                   <label
                     key={amenity.id}
@@ -656,24 +686,6 @@ function AccommodationTypeFormDialog({
           onChanged={onGalleryChanged}
         />
       )}
-      <div className="mt-4 flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          form={formId}
-          type="submit"
-          disabled={isSubmitting || Boolean(amenityError)}
-        >
-          {isSubmitting
-            ? "Saving…"
-            : createdItem
-              ? "Retry failed uploads"
-              : item
-                ? "Save changes"
-                : "Create type"}
-        </Button>
-      </div>
     </Dialog>
   );
 }
@@ -692,7 +704,30 @@ function AccommodationTypeDetailsDialog({
   onDelete: () => void;
 }) {
   return (
-    <Dialog title="Accommodation type details" onClose={onClose}>
+    <Dialog
+      title="Accommodation type details"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          {canUpdate && (
+            <div className="flex items-center gap-2">
+              {item.status === "INACTIVE" && (
+                <Button type="button" variant="danger" onClick={onDelete}>
+                  Delete permanently
+                </Button>
+              )}
+              <Button type="button" onClick={onEdit}>
+                Edit type
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+    >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Name" value={item.name} />
         <Detail
@@ -734,20 +769,6 @@ function AccommodationTypeDetailsDialog({
         </div>
       </dl>
       <GalleryView images={item.images} />
-      {canUpdate && (
-        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <div className="flex flex-wrap gap-2">
-            {item.status === "INACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
-                Delete permanently
-              </Button>
-            )}
-            <Button type="button" onClick={onEdit}>
-              Edit type
-            </Button>
-          </div>
-        </div>
-      )}
     </Dialog>
   );
 }

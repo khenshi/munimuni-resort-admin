@@ -192,8 +192,10 @@ not application workflows.
 | `/staff-access`           | Staff and role administration                                   |
 | `/audit-logs`             | Permission-guarded audit history                                |
 | `/settings`               | Permission-guarded resort operational settings                  |
-| `/accommodations`         | Amenity administration                                          |
-| `/accommodations/types`   | Type administration and galleries                               |
+| `/accommodations`         | Accommodation-type administration and galleries                 |
+| `/accommodations/types`   | Accommodation-type administration and galleries                 |
+| `/accommodations/amenities` | Amenity administration                                        |
+| `/amenities`              | Redirect alias for accommodation amenity administration         |
 | `/accommodations/units`   | Physical-unit administration                                    |
 | `/packages`               | Package administration and galleries                            |
 | `/equipment`              | Equipment-category administration                               |

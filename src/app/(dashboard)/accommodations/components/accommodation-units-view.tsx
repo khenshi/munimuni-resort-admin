@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -83,6 +83,29 @@ export function AccommodationUnitsView() {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const canCreate = hasPermission(user, permissions.accommodationsCreate);
   const canUpdate = hasPermission(user, permissions.accommodationsUpdate);
+  const unitGroups = Array.from(
+    units
+      .reduce<
+        Map<
+          string,
+          {
+            accommodationType: AccommodationUnit["accommodationType"];
+            units: AccommodationUnit[];
+          }
+        >
+      >((groups, unit) => {
+        const existing = groups.get(unit.accommodationType.id);
+        if (existing) existing.units.push(unit);
+        else {
+          groups.set(unit.accommodationType.id, {
+            accommodationType: unit.accommodationType,
+            units: [unit],
+          });
+        }
+        return groups;
+      }, new Map())
+      .values(),
+  );
 
   const loadUnits = useCallback(async () => {
     setIsLoading(true);
@@ -256,61 +279,77 @@ export function AccommodationUnitsView() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {units.map((unit) => (
-                    <tr
-                      key={unit.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">{unit.code}</td>
-                      <td className="px-3 py-4">
-                        <p className="font-medium">{unit.name}</p>
-                        <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                          {unit.description || "No description"}
-                        </p>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
-                        {unit.accommodationType.name}
-                      </td>
-                      <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
-                          {statusLabels[unit.status]}
+                {unitGroups.map(({ accommodationType, units: groupUnits }) => (
+                  <tbody key={accommodationType.id}>
+                    <tr className="border-b border-border bg-background/70">
+                      <th
+                        scope="rowgroup"
+                        colSpan={5}
+                        className="px-3 py-2.5 text-sm font-semibold text-foreground"
+                      >
+                        {accommodationType.name}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {groupUnits.length} on this page
                         </span>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void openDetails(unit)}
-                          >
-                            Details
-                          </Button>
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", unit })}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setDialog({ type: "status", unit })
-                              }
-                            >
-                              Change status
-                            </Button>
-                          )}
-                        </div>
-                      </td>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
+                    {groupUnits.map((unit) => (
+                      <tr
+                        key={unit.id}
+                        className="border-b border-border-soft last:border-0"
+                      >
+                        <td className="px-3 py-4 font-semibold">{unit.code}</td>
+                        <td className="px-3 py-4">
+                          <p className="font-medium">{unit.name}</p>
+                          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                            {unit.description || "No description"}
+                          </p>
+                        </td>
+                        <td className="px-3 py-4 text-foreground-muted">
+                          {unit.accommodationType.name}
+                        </td>
+                        <td className="px-3 py-4">
+                          <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                            {statusLabels[unit.status]}
+                          </span>
+                        </td>
+                        <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void openDetails(unit)}
+                            >
+                              Details
+                            </Button>
+                            {canUpdate && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() =>
+                                  setDialog({ type: "edit", unit })
+                                }
+                              >
+                                Edit
+                              </Button>
+                            )}
+                            {canUpdate && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() =>
+                                  setDialog({ type: "status", unit })
+                                }
+                              >
+                                Change status
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
               </table>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
@@ -420,6 +459,7 @@ function AccommodationUnitFormDialog({
   const [selectedTypeId, setSelectedTypeId] = useState(
     unit?.accommodationType.id ?? "",
   );
+  const formId = useId();
   const selectedType = typeOptions.find((type) => type.id === selectedTypeId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -461,13 +501,31 @@ function AccommodationUnitFormDialog({
     }
   }
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button form={formId} type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Saving…" : unit ? "Save changes" : "Create unit"}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         <Field label="Accommodation type" required>
           <select
             name="accommodationTypeId"
@@ -552,14 +610,6 @@ function AccommodationUnitFormDialog({
             <FieldError message={fieldErrors.status} />
           </Field>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Saving…" : unit ? "Save changes" : "Create unit"}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -579,7 +629,30 @@ function AccommodationUnitDetailsDialog({
   onDelete: () => void;
 }) {
   return (
-    <Dialog title="Physical unit details" onClose={onClose}>
+    <Dialog
+      title="Physical unit details"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          {canUpdate && (
+            <div className="flex items-center gap-2">
+              {unit.status !== "ACTIVE" && (
+                <Button type="button" variant="danger" onClick={onDelete}>
+                  Delete permanently
+                </Button>
+              )}
+              <Button type="button" onClick={onEdit}>
+                Edit unit
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+    >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Code" value={unit.code} />
         <Detail label="Status" value={statusLabels[unit.status]} />
@@ -599,20 +672,6 @@ function AccommodationUnitDetailsDialog({
           />
         </div>
       </dl>
-      {canUpdate && (
-        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <div className="flex flex-wrap gap-2">
-            {unit.status !== "ACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
-                Delete permanently
-              </Button>
-            )}
-            <Button type="button" onClick={onEdit}>
-              Edit unit
-            </Button>
-          </div>
-        </div>
-      )}
     </Dialog>
   );
 }

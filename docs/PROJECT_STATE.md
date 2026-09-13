@@ -18,6 +18,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
 - Permission-aware operations dashboard with today’s reservations, payment-review alerts, deposit deadlines, unit-assignment alerts, and recent reservation activity
 - Resort settings and public catalog reads
+- Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
+- Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
 
 ## Current milestone
 

@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type DragEvent,
-  type FormEvent,
   type KeyboardEvent,
 } from "react";
 import { GripVertical, ImagePlus } from "lucide-react";
@@ -47,7 +46,7 @@ interface GalleryManagerProps {
   resourceId: string;
   initialImages: MediaImage[];
   maxImages: number;
-  onChanged?: () => void;
+  onChanged?: (images: MediaImage[]) => void;
 }
 
 export function GalleryManager({
@@ -92,8 +91,9 @@ export function GalleryManager({
   }, [images]);
 
   async function refresh(): Promise<void> {
-    setImages(await getGalleryImages(resource, resourceId));
-    onChanged?.();
+    const refreshedImages = await getGalleryImages(resource, resourceId);
+    setImages(refreshedImages);
+    onChanged?.(refreshedImages);
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -115,8 +115,10 @@ export function GalleryManager({
     }
   }
 
-  function submitUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [uploadAltText, setUploadAltText] = useState("");
+  const [uploadIsCover, setUploadIsCover] = useState(false);
+
+  function handleUpload() {
     if (!selectedFile) {
       setError("Choose a JPEG, PNG, or WebP image to upload.");
       return;
@@ -129,17 +131,16 @@ export function GalleryManager({
       setError("Images must be 5 MB or smaller.");
       return;
     }
-    const form = event.currentTarget;
-    const data = new FormData(form);
     void run(async () => {
       await uploadGalleryImage(resource, resourceId, {
         file: selectedFile,
-        altText: String(data.get("altText") || "").trim() || undefined,
-        isCover: data.get("isCover") === "on" ? true : undefined,
+        altText: uploadAltText.trim() || undefined,
+        isCover: uploadIsCover ? true : undefined,
       });
       await refresh();
       setSelectedFile(null);
-      form.reset();
+      setUploadAltText("");
+      setUploadIsCover(false);
       if (fileRef.current) fileRef.current.value = "";
     });
   }
@@ -157,14 +158,13 @@ export function GalleryManager({
     const [moved] = reordered.splice(currentIndex, 1);
     reordered.splice(targetIndex, 0, moved);
     void run(async () => {
-      setImages(
-        await reorderGalleryImages(
-          resource,
-          resourceId,
-          reordered.map((image) => image.id),
-        ),
+      const refreshedImages = await reorderGalleryImages(
+        resource,
+        resourceId,
+        reordered.map((image) => image.id),
       );
-      onChanged?.();
+      setImages(refreshedImages);
+      onChanged?.(refreshedImages);
     });
   }
 
@@ -411,35 +411,40 @@ export function GalleryManager({
           )}
         </>
       )}
-      <form className="mt-4" onSubmit={submitUpload}>
-        {selectedFile && (
-          <div className="mt-3 rounded-xl bg-background p-3">
-            <p className="truncate text-sm font-medium">{selectedFile.name}</p>
-            <label className="mt-3 block text-xs font-semibold">
-              Alternative text
-              <Input
-                name="altText"
-                maxLength={200}
+      {selectedFile && (
+        <div className="mt-4 rounded-xl bg-background p-3">
+          <p className="truncate text-sm font-medium">{selectedFile.name}</p>
+          <label className="mt-3 block text-xs font-semibold">
+            Alternative text
+            <Input
+              value={uploadAltText}
+              onChange={(event) => setUploadAltText(event.target.value)}
+              maxLength={200}
+              disabled={busy}
+              className="mt-1"
+            />
+          </label>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={uploadIsCover}
+                onChange={(event) => setUploadIsCover(event.target.checked)}
                 disabled={busy}
-                className="mt-1"
               />
+              Use as cover image
             </label>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm">
-                <input name="isCover" type="checkbox" disabled={busy} />
-                Use as cover image
-              </label>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={busy || images.length >= maxImages}
-              >
-                {busy ? "Uploading…" : "Upload image"}
-              </Button>
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy || images.length >= maxImages}
+              onClick={handleUpload}
+            >
+              {busy ? "Uploading…" : "Upload image"}
+            </Button>
           </div>
-        )}
-      </form>
+        </div>
+      )}
     </section>
   );
 }

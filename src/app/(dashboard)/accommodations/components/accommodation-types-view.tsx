@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -31,7 +31,7 @@ import type {
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
-import { selectCoverImage } from "@/lib/media/types";
+import { selectCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -124,6 +124,20 @@ export function AccommodationTypesView() {
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
+    void loadTypes();
+  }
+
+  function afterGalleryMutation(images: MediaImage[]) {
+    setDialog((current) => {
+      if (
+        !current ||
+        current.type === "create" ||
+        current.type === "delete" ||
+        current.type === "status"
+      )
+        return current;
+      return { ...current, item: { ...current.item, images } };
+    });
     void loadTypes();
   }
 
@@ -351,7 +365,7 @@ export function AccommodationTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
-          onGalleryChanged={() => void loadTypes()}
+          onGalleryChanged={afterGalleryMutation}
           onSaved={() =>
             afterMutation("Accommodation type updated successfully.")
           }
@@ -408,7 +422,7 @@ function AccommodationTypeFormDialog({
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
   ) => Promise<AccommodationType>;
   onRecordCreated?: () => void;
-  onGalleryChanged?: () => void;
+  onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: () => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
@@ -420,6 +434,7 @@ function AccommodationTypeFormDialog({
     null,
   );
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const formId = useId();
 
   useEffect(() => {
     void listAmenities({ isActive: true, page: 1, limit: 100 })
@@ -518,13 +533,41 @@ function AccommodationTypeFormDialog({
   const inactiveAssigned =
     item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              form={formId}
+              type="submit"
+              disabled={isSubmitting || Boolean(amenityError)}
+            >
+              {isSubmitting
+                ? "Saving…"
+                : createdItem
+                  ? "Retry failed uploads"
+                  : item
+                    ? "Save changes"
+                    : "Create type"}
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <form id={formId} className="space-y-4" onSubmit={submit}>
         {createdItem && (
           <p
             role="status"
@@ -536,44 +579,46 @@ function AccommodationTypeFormDialog({
         )}
         <fieldset
           disabled={Boolean(createdItem) || isSubmitting}
-          className="contents"
+          className="space-y-4"
         >
-          <Field label="Name" required>
-            <Input
-              name="name"
-              defaultValue={item?.name}
-              minLength={1}
-              maxLength={100}
-              required
-            />
-            <FieldError message={fieldErrors.name} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name" required>
+              <Input
+                name="name"
+                defaultValue={item?.name}
+                minLength={1}
+                maxLength={100}
+                required
+              />
+              <FieldError message={fieldErrors.name} />
+            </Field>
+            <Field label="Maximum guests" required>
+              <Input
+                name="maxGuests"
+                type="number"
+                defaultValue={item?.maxGuests}
+                min={1}
+                max={100}
+                onInput={(event) => {
+                  if (event.currentTarget.valueAsNumber > 100) {
+                    event.currentTarget.value = "100";
+                  }
+                }}
+                step={1}
+                required
+              />
+              <FieldError message={fieldErrors.maxGuests} />
+            </Field>
+          </div>
           <Field label="Description">
             <textarea
               name="description"
               defaultValue={item?.description ?? ""}
               maxLength={1000}
-              rows={4}
+              rows={3}
               className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
             />
             <FieldError message={fieldErrors.description} />
-          </Field>
-          <Field label="Maximum guests" required>
-            <Input
-              name="maxGuests"
-              type="number"
-              defaultValue={item?.maxGuests}
-              min={1}
-              max={100}
-              onInput={(event) => {
-                if (event.currentTarget.valueAsNumber > 100) {
-                  event.currentTarget.value = "100";
-                }
-              }}
-              step={1}
-              required
-            />
-            <FieldError message={fieldErrors.maxGuests} />
           </Field>
           <fieldset>
             <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
@@ -588,7 +633,7 @@ function AccommodationTypeFormDialog({
                 No active amenities are available.
               </p>
             ) : (
-              <div className="grid max-h-44 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
                 {amenities.map((amenity) => (
                   <label
                     key={amenity.id}
@@ -631,23 +676,6 @@ function AccommodationTypeFormDialog({
             disabled={isSubmitting}
           />
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={isSubmitting || Boolean(amenityError)}
-          >
-            {isSubmitting
-              ? "Saving…"
-              : createdItem
-                ? "Retry failed uploads"
-                : item
-                  ? "Save changes"
-                  : "Create type"}
-          </Button>
-        </div>
       </form>
       {item && (
         <GalleryManager
@@ -676,7 +704,30 @@ function AccommodationTypeDetailsDialog({
   onDelete: () => void;
 }) {
   return (
-    <Dialog title="Accommodation type details" onClose={onClose}>
+    <Dialog
+      title="Accommodation type details"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          {canUpdate && (
+            <div className="flex items-center gap-2">
+              {item.status === "INACTIVE" && (
+                <Button type="button" variant="danger" onClick={onDelete}>
+                  Delete permanently
+                </Button>
+              )}
+              <Button type="button" onClick={onEdit}>
+                Edit type
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+    >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Name" value={item.name} />
         <Detail
@@ -718,20 +769,6 @@ function AccommodationTypeDetailsDialog({
         </div>
       </dl>
       <GalleryView images={item.images} />
-      {canUpdate && (
-        <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
-          <div className="flex flex-wrap gap-2">
-            {item.status === "INACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
-                Delete permanently
-              </Button>
-            )}
-            <Button type="button" onClick={onEdit}>
-              Edit type
-            </Button>
-          </div>
-        </div>
-      )}
     </Dialog>
   );
 }

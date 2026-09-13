@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { navigation, type Page } from "@/config/navigation";
 import { canAccess, hasAnyPermission } from "@/lib/auth/permissions";
@@ -156,10 +157,12 @@ export function Sidebar({
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background py-2 font-body text-[12.5px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-border-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
           >
-            <span className="text-sm leading-none" aria-hidden="true">
-              {isCollapsed ? "»" : "«"}
-            </span>
-            {!isCollapsed && "Collapse"}
+            {isCollapsed ? (
+              <PanelLeftOpen aria-hidden="true" size={16} />
+            ) : (
+              <PanelLeftClose aria-hidden="true" size={16} />
+            )}
+            {!isCollapsed && <span>Collapse</span>}
           </button>
         </div>
       </aside>

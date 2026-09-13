@@ -144,7 +144,6 @@ export function LoginForm() {
           {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
       </div>
-
     </form>
   );
 }

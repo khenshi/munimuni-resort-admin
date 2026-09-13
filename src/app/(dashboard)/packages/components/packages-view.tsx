@@ -531,6 +531,29 @@ function PackageFormDialog({
       });
       return;
     }
+    if (type === "OVERNIGHT") {
+      if (requirements.length === 0) {
+        setFieldErrors({
+          requirements:
+            "At least one accommodation requirement is required for overnight packages.",
+        });
+        return;
+      }
+      const maxGuests = Number(data.get("maxGuests") || 0);
+      const totalCapacity = requirements.reduce((sum, req) => {
+        const opt = typeOptions.find(
+          (option) => option.id === req.accommodationTypeId,
+        );
+        return sum + (opt ? opt.maxGuests * req.quantity : 0);
+      }, 0);
+      if (maxGuests > totalCapacity) {
+        setFieldErrors({
+          maxGuests: `Maximum guests (${maxGuests}) exceeds total room capacity (${totalCapacity}). Reduce maximum guests or increase room count.`,
+          requirements: `Selected rooms accommodate at most ${totalCapacity} guests, but maximum guests is set to ${maxGuests}.`,
+        });
+        return;
+      }
+    }
     const common = {
       name: String(data.get("name") || "").trim(),
       slug: String(data.get("slug") || "").trim(),
@@ -588,8 +611,16 @@ function PackageFormDialog({
       if (await uploadInitialImages(owner)) onSaved();
     } catch (caught: unknown) {
       const fields = getFieldErrors(caught);
+      const message = getErrorMessage(caught);
+      if (
+        message.toLowerCase().includes("capacity") ||
+        message.toLowerCase().includes("maximum guests exceed")
+      ) {
+        fields.maxGuests = fields.maxGuests || message;
+        fields.requirements = fields.requirements || message;
+      }
       setFieldErrors(fields);
-      if (!Object.keys(fields).length) setError(getErrorMessage(caught));
+      if (!Object.keys(fields).length) setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -767,7 +798,7 @@ function PackageFormDialog({
             <p className="mb-2 text-xs text-muted-foreground">
               {type === "DAY_TOUR"
                 ? "Optional for day-use accommodation such as cottages."
-                : "At least one accommodation type is required for overnight packages."}
+                : "At least one accommodation type is required for overnight packages. Combined room capacity must be at least the maximum guests count."}
             </p>
             {typeOptionsError ? (
               <p role="alert" className="text-sm text-destructive">
@@ -778,33 +809,74 @@ function PackageFormDialog({
                 No accommodation types are available.
               </p>
             ) : (
-              <div className="max-h-52 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-                {typeOptions.map((option) => (
-                  <label
-                    key={option.id}
-                    className="grid grid-cols-[1fr_90px] items-center gap-3 text-sm"
-                  >
-                    <span>
-                      {option.name} ·{" "}
-                      {option.status === "ACTIVE" ? "Active" : "Inactive"} ·{" "}
-                      {option.maxGuests} guests each · {option.activeUnitCount}{" "}
-                      active {option.activeUnitCount === 1 ? "unit" : "units"}
-                    </span>
-                    <Input
-                      name={`requirement:${option.id}`}
-                      type="number"
-                      min={0}
-                      max={option.activeUnitCount}
-                      defaultValue={
-                        item?.requirements.find(
-                          (requirement) =>
-                            requirement.accommodationType.id === option.id,
-                        )?.quantity ?? 0
-                      }
-                      aria-label={`${option.name} quantity`}
-                    />
-                  </label>
-                ))}
+              <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+                {typeOptions.map((option) => {
+                  const isAvailable =
+                    option.status === "ACTIVE" && option.activeUnitCount > 0;
+                  const currentQuantity =
+                    item?.requirements.find(
+                      (requirement) =>
+                        requirement.accommodationType.id === option.id,
+                    )?.quantity ?? 0;
+                  const isDisabled = !isAvailable && currentQuantity === 0;
+
+                  return (
+                    <div
+                      key={option.id}
+                      className={`grid grid-cols-[1fr_90px] items-center gap-3 rounded-lg border p-2.5 transition-colors ${
+                        isDisabled
+                          ? "border-dashed border-border/60 bg-muted/20 opacity-60"
+                          : "border-border bg-surface"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-medium text-foreground">
+                            {option.name}
+                          </span>
+                          {option.status !== "ACTIVE" && (
+                            <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
+                              Inactive
+                            </span>
+                          )}
+                          {option.activeUnitCount === 0 && (
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                              0 units available
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {option.maxGuests} guests each
+                          {option.activeUnitCount > 0 &&
+                            ` · ${option.activeUnitCount} active ${
+                              option.activeUnitCount === 1 ? "unit" : "units"
+                            }`}
+                        </p>
+                      </div>
+                      <Input
+                        name={`requirement:${option.id}`}
+                        type="number"
+                        min={0}
+                        max={option.activeUnitCount}
+                        defaultValue={currentQuantity}
+                        disabled={isDisabled}
+                        aria-label={`${option.name} quantity`}
+                        className={
+                          isDisabled
+                            ? "cursor-not-allowed bg-muted/50 opacity-60"
+                            : ""
+                        }
+                        title={
+                          isDisabled
+                            ? option.status !== "ACTIVE"
+                              ? "Cannot assign inactive accommodation type"
+                              : "No active units available for this room type"
+                            : undefined
+                        }
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
             <FieldError message={fieldErrors.requirements} />
@@ -847,6 +919,11 @@ function PackageFormDialog({
           maxImages={10}
           onChanged={onGalleryChanged}
         />
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-right text-sm text-destructive">
+          {error}
+        </p>
       )}
       <div className="mt-4 flex justify-end gap-2 pt-2">
         <Button type="button" variant="secondary" onClick={onClose}>

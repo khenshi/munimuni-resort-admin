@@ -14,5 +14,6 @@ export {
 export { MediaImageView } from "./media-image";
 export { PageHeader } from "./page-header";
 export { Select } from "./select";
+export { StatusBadge, type StatusTone } from "./status-badge";
 export { Tabs } from "./tabs";
 export { ThemeToggle } from "./theme-toggle";

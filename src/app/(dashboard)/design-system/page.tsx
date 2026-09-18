@@ -23,10 +23,22 @@ const colors = [
 
 const statuses: Array<{ label: string; tone: StatusTone }> = [
   { label: "Confirmed", tone: "success" },
+  { label: "Approved", tone: "success" },
+  { label: "Active", tone: "success" },
+  { label: "Available", tone: "success" },
+  { label: "Paid", tone: "success" },
   { label: "Pending", tone: "warning" },
-  { label: "Rejected", tone: "danger" },
+  { label: "Outstanding", tone: "warning" },
+  { label: "Maintenance", tone: "warning" },
   { label: "Processing", tone: "info" },
-  { label: "Expired", tone: "neutral" },
+  { label: "Assigned", tone: "info" },
+  { label: "Expired", tone: "expired" },
+  { label: "Rejected", tone: "danger" },
+  { label: "Damaged", tone: "danger" },
+  { label: "Suspended", tone: "danger" },
+  { label: "Cancelled", tone: "neutral" },
+  { label: "Inactive", tone: "neutral" },
+  { label: "Retired", tone: "neutral" },
 ];
 
 export default function DesignSystemPage() {
@@ -83,6 +95,11 @@ export default function DesignSystemPage() {
       </Card>
 
       <Card title="Semantic statuses">
+        <p className="mb-4 max-w-2xl text-xs leading-5 text-muted-foreground">
+          Status color communicates operational meaning: amber asks for action,
+          orange marks a lapsed deadline, and slate indicates an intentional
+          closed state.
+        </p>
         <div className="flex flex-wrap gap-3">
           {statuses.map((status) => (
             <StatusBadge key={status.label} tone={status.tone}>
@@ -92,8 +109,9 @@ export default function DesignSystemPage() {
         </div>
         <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">
           Color reinforces meaning but never replaces the written status label.
-          Use green for positive completion, amber for attention, red for
-          failure, blue for active information, and gray for closed states.
+          Use green for positive completion, amber for attention, orange for
+          elapsed deadlines, red for failure, blue for active information, and
+          gray for intentionally closed states.
         </p>
       </Card>
 

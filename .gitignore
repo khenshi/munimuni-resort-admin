@@ -45,3 +45,5 @@ Thumbs.db
 # Local-only documentation with credentials or obsolete working notes
 docs/test-accounts.md
 docs/dashboard.md
+
+me.md

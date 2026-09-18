@@ -10,6 +10,8 @@ import {
   EmptyState,
   Input,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -399,9 +401,9 @@ export function BookingsView() {
                         </p>
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
-                        </span>
+                        </StatusBadge>
                         {needsAssignment(item) && (
                           <p className="mt-2 max-w-44 text-xs font-medium text-destructive">
                             Deposit verified; unit assignment needed
@@ -409,9 +411,11 @@ export function BookingsView() {
                         )}
                       </td>
                       <td className="px-3 py-4">
-                        <p className="font-medium">
+                        <StatusBadge
+                          tone={item.deposit.satisfied ? "success" : "warning"}
+                        >
                           {item.deposit.satisfied ? "Satisfied" : "Outstanding"}
-                        </p>
+                        </StatusBadge>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {money(item.deposit.requiredAmount)} required
                         </p>

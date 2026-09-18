@@ -14,7 +14,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button, Card, PageHeader } from "@/components/ui";
+import {
+  Button,
+  Card,
+  PageHeader,
+  StatusBadge,
+  statusTone,
+} from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
@@ -344,10 +350,14 @@ export function DashboardOverview() {
                             {reservation.contact.firstName}{" "}
                             {reservation.contact.lastName}
                           </p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {reservationStatus[reservation.status]} · Updated{" "}
-                            {displayDateTime(reservation.updatedAt)}
-                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <StatusBadge tone={statusTone(reservation.status)}>
+                              {reservationStatus[reservation.status]}
+                            </StatusBadge>
+                            <span className="text-xs text-muted-foreground">
+                              Updated {displayDateTime(reservation.updatedAt)}
+                            </span>
+                          </div>
                         </div>
                         <Link
                           href={`/bookings?search=${encodeURIComponent(reservation.bookingReference)}`}

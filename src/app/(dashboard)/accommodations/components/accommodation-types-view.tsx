@@ -14,6 +14,7 @@ import {
   Input,
   MediaImageView,
   PageHeader,
+  StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
 import {
@@ -273,9 +274,13 @@ export function AccommodationTypesView() {
                         {item.activeUnitCount} active / {item.unitCount} total
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge
+                          tone={
+                            item.status === "ACTIVE" ? "success" : "neutral"
+                          }
+                        >
                           {item.status === "ACTIVE" ? "Active" : "Inactive"}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">

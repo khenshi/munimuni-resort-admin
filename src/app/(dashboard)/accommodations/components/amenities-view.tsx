@@ -10,6 +10,7 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -215,9 +216,11 @@ export function AmenitiesView() {
                         {amenity.description || "No description"}
                       </td>
                       <td className="px-3 py-4">
-                        <span className="inline-flex rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge
+                          tone={amenity.isActive ? "success" : "neutral"}
+                        >
                           {amenity.isActive ? "Active" : "Inactive"}
-                        </span>
+                        </StatusBadge>
                       </td>
                       {canUpdate && (
                         <td className="w-72 px-3 py-4 text-right whitespace-nowrap">

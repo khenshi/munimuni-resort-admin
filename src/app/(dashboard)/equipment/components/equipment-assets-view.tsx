@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -9,6 +15,8 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -202,7 +210,11 @@ export function EquipmentAssetsView() {
                       <td className="px-3 py-4 font-semibold">{asset.code}</td>
                       <td className="px-3 py-4">{asset.equipmentType.name}</td>
                       <td className="px-3 py-4">{asset.condition}</td>
-                      <td className="px-3 py-4">{asset.status}</td>
+                      <td className="px-3 py-4">
+                        <StatusBadge tone={statusTone(asset.status)}>
+                          {asset.status}
+                        </StatusBadge>
+                      </td>
                       <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
                           <Button
@@ -406,7 +418,14 @@ function AssetDetails({
         <Detail k="Code" v={asset.code} />
         <Detail k="Profile" v={asset.equipmentType.name} />
         <Detail k="Condition" v={asset.condition} />
-        <Detail k="Status" v={asset.status} />
+        <Detail
+          k="Status"
+          v={
+            <StatusBadge tone={statusTone(asset.status)}>
+              {asset.status}
+            </StatusBadge>
+          }
+        />
         <div className="sm:col-span-2">
           <Detail k="Notes" v={asset.notes || "No notes"} />
         </div>
@@ -414,7 +433,7 @@ function AssetDetails({
     </Dialog>
   );
 }
-function Detail({ k, v }: { k: string; v: string }) {
+function Detail({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{k}</dt>

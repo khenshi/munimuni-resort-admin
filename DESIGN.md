@@ -21,6 +21,9 @@ colors:
   destructive-soft: "#fef2f2"
   info: "#075985"
   info-soft: "#f0f9ff"
+  expired: "#c2410c"
+  expired-soft: "#fff7ed"
+  expired-border: "#fed7aa"
   status-neutral: "#475569"
   status-neutral-soft: "#f1f5f9"
 typography:
@@ -107,7 +110,7 @@ The palette is neutral by default, with color reserved for brand actions, select
 ### Secondary
 
 - **Operational Green:** Confirmed, approved, paid, available, and active states.
-- **Attention Amber:** Pending, awaiting review, partial, and deadline-sensitive states.
+- **Attention Amber:** Pending, outstanding, awaiting review, partial, and action-needed states.
 - **Action Red:** Rejected, failed, overdue, destructive, and validation-error states.
 - **Information Blue:** Processing, assigned, and neutral informational states.
 
@@ -116,7 +119,8 @@ The palette is neutral by default, with color reserved for brand actions, select
 - **Workspace Gray:** The application background that separates content surfaces.
 - **Working White:** Cards, dialogs, inputs, and primary working surfaces.
 - **Ink:** Primary text and high-emphasis labels.
-- **Slate:** Expired, cancelled, inactive, and other closed statuses.
+- **Expired Orange:** Lapsed deadlines that are closed but worth distinguishing from an intentional cancellation.
+- **Slate:** Cancelled, inactive, and other intentionally closed statuses.
 - **Divider Gray:** Borders and structural separation.
 
 ### Named Rules
@@ -203,6 +207,7 @@ The sidebar is structurally neutral. Active items use Ocean Wash and primary-col
 ### Do:
 
 - **Do** use semantic status badges consistently across bookings, payments, inventory, equipment, and staff workflows.
+- **Do** use yellow-amber for outstanding or action-needed states, orange for expired deadlines, and slate for intentionally cancelled records.
 - **Do** keep white working surfaces distinct from the tinted application background.
 - **Do** preserve explicit loading, empty, error, forbidden, and disabled states.
 - **Do** maintain readable labels and visible keyboard focus in both light and dark themes.

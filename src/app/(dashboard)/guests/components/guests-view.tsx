@@ -10,6 +10,8 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -303,7 +305,9 @@ function GuestDetails({
                   <b>
                     {item.bookingReference} · {item.packageName}
                   </b>
-                  <span className="text-xs font-semibold">{item.status}</span>
+                  <StatusBadge tone={statusTone(item.status)}>
+                    {item.status}
+                  </StatusBadge>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {date(item.startDate)}

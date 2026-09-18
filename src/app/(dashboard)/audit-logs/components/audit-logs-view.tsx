@@ -117,7 +117,10 @@ export function AuditLogsView() {
 
   return (
     <div>
-      <PageHeader title="Audit logs" />
+      <PageHeader
+        title="Audit logs"
+        description="Review staff actions recorded by the backend."
+      />
 
       <Card className="mb-4">
         <form className="space-y-3" onSubmit={applyFilters}>

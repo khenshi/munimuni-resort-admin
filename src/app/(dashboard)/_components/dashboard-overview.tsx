@@ -224,7 +224,10 @@ export function DashboardOverview() {
 
   return (
     <div>
-      <PageHeader title="Operations overview">
+      <PageHeader
+        title="Operations overview"
+        description="Live reservation and payment queues for today."
+      >
         <Button
           variant="secondary"
           onClick={() => void load()}
@@ -244,18 +247,15 @@ export function DashboardOverview() {
         )}
       </PageHeader>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
-        <p className="text-sm text-muted-foreground">
-          Live reservation and payment queues for today.
-        </p>
-        {!loading && (canReadReservations || canReviewPayments) && (
+      {!loading && (canReadReservations || canReviewPayments) && (
+        <div className="mb-6 flex flex-wrap items-center justify-end gap-3 border-b border-border pb-5">
           <p className="text-sm font-medium text-foreground-muted">
             {attentionCount === 0
               ? "No urgent items in the loaded queues"
               : `${attentionCount} item${attentionCount === 1 ? "" : "s"} need attention`}
           </p>
-        )}
-      </div>
+        </div>
+      )}
 
       {errors.length > 0 && (
         <div

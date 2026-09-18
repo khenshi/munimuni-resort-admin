@@ -46,13 +46,10 @@ export default function DesignSystemPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Design system" />
-
-      <p className="max-w-3xl text-sm leading-6 text-foreground-muted">
-        A development-only reference for the dashboard’s visual foundations and
-        shared interface patterns. This route is intentionally excluded from
-        production and dashboard navigation.
-      </p>
+      <PageHeader
+        title="Design system"
+        description="A development-only reference for the dashboard’s visual foundations and shared interface patterns. This route is intentionally excluded from production and dashboard navigation."
+      />
 
       <Card title="Color foundations">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

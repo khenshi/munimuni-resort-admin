@@ -90,11 +90,10 @@ export function GuestsView() {
   }
   return (
     <div>
-      <PageHeader title="Guest directory" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        View canonical guest profiles and their contract-backed reservation
-        history. Profiles are created by reservation workflows.
-      </p>
+      <PageHeader
+        title="Guest directory"
+        description="View canonical guest profiles and their contract-backed reservation history. Profiles are created by reservation workflows."
+      />
       <Card className="mb-4">
         <form
           onSubmit={(event) => {

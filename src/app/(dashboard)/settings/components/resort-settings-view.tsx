@@ -124,11 +124,10 @@ export function ResortSettingsView() {
 
   return (
     <div>
-      <PageHeader title="Resort settings" />
-      <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
-        Manage capacity, deposit, and payment-window policies. New reservation
-        policies apply only when a reservation is created.
-      </p>
+      <PageHeader
+        title="Resort settings"
+        description="Manage capacity, deposit, and payment-window policies. New reservation policies apply only when a reservation is created."
+      />
       {error && (
         <div
           role="alert"

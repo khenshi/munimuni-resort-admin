@@ -97,7 +97,10 @@ export function PaymentsView() {
 
   return (
     <div>
-      <PageHeader title="Revenue & collections" />
+      <PageHeader
+        title="Revenue & collections"
+        description="Review verified payments and customer payment proofs."
+      />
       {canRead && canReview && (
         <div className="mb-5 flex gap-2 border-b border-border pb-3">
           <Button

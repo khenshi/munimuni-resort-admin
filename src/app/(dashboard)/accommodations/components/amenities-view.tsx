@@ -102,7 +102,10 @@ export function AmenitiesView() {
 
   return (
     <div>
-      <PageHeader title="Accommodation administration">
+      <PageHeader
+        title="Accommodation administration"
+        description="Manage accommodation types, physical units, and amenities."
+      >
         {canCreate && (
           <Button onClick={() => setIsCreateOpen(true)}>Add amenity</Button>
         )}

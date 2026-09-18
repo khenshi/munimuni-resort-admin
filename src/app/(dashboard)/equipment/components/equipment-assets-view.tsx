@@ -114,7 +114,10 @@ export function EquipmentAssetsView() {
   }
   return (
     <div>
-      <PageHeader title="Equipment catalog">
+      <PageHeader
+        title="Equipment catalog"
+        description="Only individually tracked profiles appear here. Quantity-tracked stock is managed from Equipment Profiles."
+      >
         {canCreate && (
           <Button
             disabled={!types.length}
@@ -125,10 +128,6 @@ export function EquipmentAssetsView() {
         )}
       </PageHeader>
       <EquipmentSectionNav active="assets" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Only individually tracked profiles appear here. Quantity-tracked stock
-        is managed from Equipment Profiles.
-      </p>
       {notice && (
         <p
           role="status"

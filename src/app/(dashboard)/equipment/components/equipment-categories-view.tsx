@@ -123,7 +123,10 @@ export function EquipmentCategoriesView() {
 
   return (
     <div>
-      <PageHeader title="Equipment catalog">
+      <PageHeader
+        title="Equipment catalog"
+        description="Organize equipment profiles into categories. Equipment types and tracked inventory are managed in the following sections."
+      >
         {canCreate && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add category
@@ -131,10 +134,6 @@ export function EquipmentCategoriesView() {
         )}
       </PageHeader>
       <EquipmentSectionNav active="categories" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Organize equipment profiles into categories. Equipment types and tracked
-        inventory are the next integration increment.
-      </p>
       {notice && (
         <p
           role="status"

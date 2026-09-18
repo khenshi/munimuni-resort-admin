@@ -121,7 +121,10 @@ export function EquipmentTypesView() {
   }
   return (
     <div>
-      <PageHeader title="Equipment catalog">
+      <PageHeader
+        title="Equipment catalog"
+        description="Profiles define tracking, capacity, rental policy, and calculated inventory."
+      >
         {canCreate && (
           <Button
             disabled={!categories.length}
@@ -132,10 +135,6 @@ export function EquipmentTypesView() {
         )}
       </PageHeader>
       <EquipmentSectionNav active="types" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Profiles define tracking, capacity, rental policy, and calculated
-        inventory.
-      </p>
       {notice && (
         <p
           role="status"

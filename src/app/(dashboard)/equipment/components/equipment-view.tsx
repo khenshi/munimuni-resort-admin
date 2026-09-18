@@ -29,7 +29,10 @@ export function EquipmentView() {
   const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader title="Rentals & equipment">
+      <PageHeader
+        title="Rentals & equipment"
+        description="Issue, return, and track equipment rentals."
+      >
         <Button variant="secondary" onClick={() => setAction("add")}>
           Add equipment
         </Button>

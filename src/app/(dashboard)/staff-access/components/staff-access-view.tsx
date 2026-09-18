@@ -169,7 +169,10 @@ export function StaffAccessView() {
 
   return (
     <div>
-      <PageHeader title="Staff access">
+      <PageHeader
+        title="Staff access"
+        description="Create and manage staff accounts, roles, and permissions."
+      >
         {canReadRoles && canReadPermissions && canUpdateRoles && (
           <Button
             variant="secondary"

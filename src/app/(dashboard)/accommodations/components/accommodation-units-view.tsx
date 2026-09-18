@@ -170,7 +170,10 @@ export function AccommodationUnitsView() {
 
   return (
     <div>
-      <PageHeader title="Accommodation administration">
+      <PageHeader
+        title="Accommodation administration"
+        description="Manage accommodation types, physical units, and amenities."
+      >
         {canCreate && (
           <Button
             disabled={Boolean(typeOptionsError) || typeOptions.length === 0}

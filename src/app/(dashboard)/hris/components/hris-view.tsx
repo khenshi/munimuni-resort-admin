@@ -33,7 +33,10 @@ export function HrisView() {
   const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader title="Staff & HRIS">
+      <PageHeader
+        title="Staff & HRIS"
+        description="Manage employees, attendance, leave, and payroll."
+      >
         <Button variant="secondary" onClick={() => setAction("attendance")}>
           Record attendance
         </Button>

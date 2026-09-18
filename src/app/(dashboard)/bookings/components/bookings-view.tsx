@@ -218,15 +218,14 @@ export function BookingsView() {
 
   return (
     <div>
-      <PageHeader title="Reservations">
+      <PageHeader
+        title="Reservations"
+        description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
+      >
         {canCreate && (
           <Button onClick={() => setAdding(true)}>Add reservation</Button>
         )}
       </PageHeader>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Review booking status, deposit deadlines, guest-list progress, and
-        physical-unit assignment outcomes.
-      </p>
       <Card className="mb-4">
         {queue && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
@@ -351,7 +350,7 @@ export function BookingsView() {
               <table className="w-full min-w-280 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Guest / booking</th>
+                    <th className="px-3 py-3 font-semibold">Guest / Booking</th>
                     <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>

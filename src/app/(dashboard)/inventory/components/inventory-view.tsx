@@ -33,7 +33,10 @@ export function InventoryView() {
   const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader title="Inventory">
+      <PageHeader
+        title="Inventory"
+        description="Track stock levels, movements, and inventory alerts."
+      >
         <Button variant="secondary" onClick={() => setAction("out")}>
           Stock out
         </Button>

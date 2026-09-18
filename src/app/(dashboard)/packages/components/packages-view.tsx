@@ -164,17 +164,16 @@ export function PackagesView() {
 
   return (
     <div>
-      <PageHeader title="Package administration">
+      <PageHeader
+        title="Package administration"
+        description="Manage customer-facing day-tour and overnight offers. Reservations and date availability are not part of this workflow."
+      >
         {canCreate && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add package
           </Button>
         )}
       </PageHeader>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Manage customer-facing day-tour and overnight offers. Reservations and
-        date availability are not part of this workflow.
-      </p>
       {notice && (
         <p
           role="status"

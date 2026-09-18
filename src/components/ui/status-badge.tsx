@@ -32,6 +32,7 @@ export function statusTone(status: string): StatusTone {
       "MAINTENANCE",
       "FAIR",
       "OUTSTANDING",
+      "UNPAID",
       "PROCESSING",
     ].includes(normalized)
   )
@@ -43,7 +44,8 @@ export function statusTone(status: string): StatusTone {
     )
   )
     return "danger";
-  if (["ASSIGNED", "IN_USE", "RENTED"].includes(normalized)) return "info";
+  if (["ASSIGNED", "IN_USE", "RENTED", "REFUNDED"].includes(normalized))
+    return "info";
   return "neutral";
 }
 

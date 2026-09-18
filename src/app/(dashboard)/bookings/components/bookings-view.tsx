@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -522,13 +528,37 @@ function ReservationDialog({
       title={`Reservation ${reservation.bookingReference}`}
       size="2xl"
       onClose={onClose}
+      description={
+        <>
+          <span className="font-medium text-foreground">
+            {reservation.contact.firstName} {reservation.contact.lastName}
+          </span>
+          <StatusBadge tone={statusTone(reservation.status)}>
+            {statusLabels[reservation.status]}
+          </StatusBadge>
+          <span>
+            {reservation.package.type === "OVERNIGHT"
+              ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
+              : date(reservation.stay.startDate)}
+          </span>
+          <span aria-hidden="true" className="text-border">
+            |
+          </span>
+          <span>
+            <span className="text-foreground-muted">Balance</span>{" "}
+            <span className="font-semibold tabular-nums text-foreground">
+              {money(reservation.paymentSummary.balanceDue)}
+            </span>
+          </span>
+        </>
+      }
     >
       {needsAssignment(reservation) && (
         <div
           role="status"
-          className="mb-5 rounded-lg border border-destructive/25 bg-destructive-soft px-4 py-3 text-sm"
+          className="mb-5 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm"
         >
-          <p className="font-semibold text-destructive">
+          <p className="font-semibold text-warning">
             Unit assignment follow-up required
           </p>
           <p className="mt-1 text-foreground-muted">
@@ -546,12 +576,29 @@ function ReservationDialog({
           </p>
         </div>
       )}
+      {reservation.status === "REJECTED" && (
+        <div className="mb-5 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-destructive">Reservation rejected</p>
+          <p className="mt-1 text-foreground-muted">
+            This booking was declined and is no longer active.
+          </p>
+        </div>
+      )}
+      {reservation.status === "CANCELLED" && (
+        <div className="mb-5 rounded-lg border border-status-neutral-border bg-status-neutral-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-status-neutral">
+            Reservation cancelled
+          </p>
+          <p className="mt-1 text-foreground-muted">
+            This booking was closed and no longer consumes availability.
+          </p>
+        </div>
+      )}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]">
         <div className="order-2 min-w-0 lg:order-1">
           <Details
             title="Booking"
             rows={[
-              ["Status", statusLabels[reservation.status]],
               ["Package", reservation.package.name],
               ["Arrival", date(reservation.stay.startDate)],
               [
@@ -572,10 +619,6 @@ function ReservationDialog({
           <Details
             title="Contact"
             rows={[
-              [
-                "Name",
-                `${reservation.contact.firstName} ${reservation.contact.lastName}`,
-              ],
               ["Phone", reservation.contact.phone],
               ["Email", reservation.contact.email],
               ["Special requests", reservation.specialRequests ?? "None"],
@@ -585,14 +628,18 @@ function ReservationDialog({
             title="Deposit and balance"
             rows={[
               ["Reservation total", money(reservation.pricing.totalAmount)],
-              ["Balance due", money(reservation.paymentSummary.balanceDue)],
               [
                 `Required deposit (${reservation.deposit.percentage}%)`,
                 money(reservation.deposit.requiredAmount),
               ],
               [
-                "Deposit state",
-                reservation.deposit.satisfied ? "Satisfied" : "Outstanding",
+                "Deposit",
+                <StatusBadge
+                  key="deposit"
+                  tone={reservation.deposit.satisfied ? "success" : "warning"}
+                >
+                  {reservation.deposit.satisfied ? "Satisfied" : "Outstanding"}
+                </StatusBadge>,
               ],
               [
                 "Payment deadline",
@@ -603,8 +650,13 @@ function ReservationDialog({
                 }).format(new Date(reservation.deposit.paymentDeadline)),
               ],
               [
-                "Payment state",
-                reservation.paymentSummary.state.replaceAll("_", " "),
+                "Payment",
+                <StatusBadge
+                  key="payment"
+                  tone={statusTone(reservation.paymentSummary.state)}
+                >
+                  {reservation.paymentSummary.state.replaceAll("_", " ")}
+                </StatusBadge>,
               ],
             ]}
           />
@@ -630,12 +682,6 @@ function ReservationDialog({
               )}
             </section>
           )}
-          <section className="mt-6 border-t border-border-soft pt-5">
-            <h3 className="text-sm font-semibold">Internal notes</h3>
-            <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-              {reservation.internalNotes ?? "No internal notes."}
-            </p>
-          </section>
         </div>
         <aside className="order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6">
           <ReservationOccupants
@@ -649,7 +695,13 @@ function ReservationDialog({
   );
 }
 
-function Details({ title, rows }: { title: string; rows: string[][] }) {
+function Details({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<[string, ReactNode]>;
+}) {
   return (
     <section className="mt-6 first:mt-0 first:border-0 border-t border-border-soft pt-5 first:pt-0">
       <h3 className="text-sm font-semibold">{title}</h3>

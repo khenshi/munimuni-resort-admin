@@ -171,300 +171,343 @@ export function ReservationActions({
     });
   }
 
-  if (!canUpdate && !canAssign && !canExtend) return null;
+  const requiredUnits = reservation.package.accommodationRequirements.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+  const assignmentNeeded =
+    reservation.status === "PENDING" &&
+    reservation.deposit.satisfied &&
+    reservation.package.accommodationRequirements.length > 0 &&
+    reservation.unitAssignments.length < requiredUnits;
+  const deadlineUrgent =
+    reservation.status === "PENDING" && !reservation.deposit.satisfied;
+  const canAssignUnits =
+    canAssign &&
+    reservation.package.accommodationRequirements.length > 0 &&
+    (reservation.status === "PENDING" || reservation.status === "CONFIRMED");
+  const canShowDeadline = canExtend && reservation.status === "PENDING";
+  const canChangeStatus = canUpdate && transitions.length > 0;
+  const showActionSection =
+    canAssignUnits ||
+    canShowDeadline ||
+    canChangeStatus ||
+    Boolean(notice || error) ||
+    action === "status" ||
+    action === "deadline" ||
+    action === "assignments";
 
   return (
-    <section className="mt-6 border-t border-border-soft pt-5">
-      <h3 className="text-sm font-semibold">Available actions</h3>
-      {notice && (
-        <p
-          role="status"
-          className="mt-3 rounded-lg bg-primary-soft px-3 py-2 text-sm"
-        >
-          {notice}
-        </p>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {canUpdate && transitions.length > 0 && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setAction("status");
-              setError(null);
-            }}
-          >
-            Change status
-          </Button>
-        )}
-        {canUpdate && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setAction("notes");
-              setError(null);
-            }}
-          >
-            Edit notes
-          </Button>
-        )}
-        {canAssign &&
-          reservation.package.accommodationRequirements.length > 0 &&
-          (reservation.status === "PENDING" ||
-            reservation.status === "CONFIRMED") && (
+    <>
+      <section className="mt-6 border-t border-border-soft pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold">Internal notes</h3>
+          {canUpdate && action !== "notes" && (
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => void openAssignments()}
+              onClick={() => {
+                setAction("notes");
+                setError(null);
+              }}
             >
-              Assign units
+              {reservation.internalNotes ? "Edit notes" : "Add notes"}
             </Button>
           )}
-        {canExtend && reservation.status === "PENDING" && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setAction("deadline");
-              setError(null);
+        </div>
+        {action === "notes" ? (
+          <form
+            className="mt-3 rounded-lg bg-background p-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(
+                () =>
+                  updateReservationNotes(reservation.id, notes.trim() || null),
+                "Internal notes updated.",
+              );
             }}
           >
-            Extend deadline
-          </Button>
-        )}
-      </div>
-
-      {action === "status" && (
-        <form
-          className="mt-4 rounded-lg bg-background p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (status)
-              void run(
-                () => updateReservationStatus(reservation.id, status),
-                `Status changed to ${statusLabels[status].toLowerCase()}.`,
-              );
-          }}
-        >
-          <Field label="New status" required>
-            <select
-              value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as MutableReservationStatus | "")
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">Select status</option>
-              {transitions.map((value) => (
-                <option key={value} value={value}>
-                  {statusLabels[value]}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {status === "CONFIRMED" && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Confirmation requires a verified deposit. Reservations with
-              accommodation must also have every required unit available.
+            <Field label="Internal notes">
+              <textarea
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                maxLength={2000}
+                rows={5}
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+            <p className="mt-1 text-right text-xs text-muted-foreground">
+              {notes.length}/2000
             </p>
-          )}
-          <ActionButtons
-            disabled={submitting || !status}
-            onCancel={() => setAction(null)}
-            label="Update status"
-          />
-        </form>
-      )}
-
-      {action === "notes" && (
-        <form
-          className="mt-4 rounded-lg bg-background p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(
-              () =>
-                updateReservationNotes(reservation.id, notes.trim() || null),
-              "Internal notes updated.",
-            );
-          }}
-        >
-          <Field label="Internal notes">
-            <textarea
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              maxLength={2000}
-              rows={5}
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            <ActionButtons
+              disabled={submitting}
+              onCancel={() => setAction(null)}
+              label="Save notes"
             />
-          </Field>
-          <p className="mt-1 text-right text-xs text-muted-foreground">
-            {notes.length}/2000
+          </form>
+        ) : (
+          <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
+            {reservation.internalNotes ?? "No internal notes."}
           </p>
-          <ActionButtons
-            disabled={submitting}
-            onCancel={() => setAction(null)}
-            label="Save notes"
-          />
-        </form>
-      )}
-
-      {action === "deadline" && (
-        <form
-          className="mt-4 space-y-3 rounded-lg bg-background p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(
-              () =>
-                extendPaymentDeadline(reservation.id, {
-                  paymentDeadline: new Date(deadline).toISOString(),
-                  reason: reason.trim(),
-                }),
-              "Payment deadline extended.",
-            );
-          }}
-        >
-          <Field label="New payment deadline" required>
-            <Input
-              type="datetime-local"
-              value={deadline}
-              onChange={(event) => setDeadline(event.target.value)}
-              required
-            />
-          </Field>
-          <Field label="Reason" required>
-            <textarea
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              minLength={1}
-              maxLength={500}
-              rows={3}
-              required
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            />
-          </Field>
-          <p className="text-xs text-muted-foreground">
-            The new deadline must be later than the current deadline and current
-            time, and no more than 30 days away.
-          </p>
-          <ActionButtons
-            disabled={submitting || !deadline || !reason.trim()}
-            onCancel={() => setAction(null)}
-            label="Extend deadline"
-          />
-        </form>
-      )}
-
-      {action === "assignments" && (
-        <form
-          className="mt-4 rounded-lg bg-background p-3"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            const assignments =
-              reservation.package.accommodationRequirements.map((item) => ({
-                accommodationTypeId: item.accommodationTypeId,
-                unitIds: selectedUnits[item.accommodationTypeId] ?? [],
-              }));
-            void run(
-              () => replaceReservationAssignments(reservation.id, assignments),
-              "Physical-unit assignments updated.",
-            );
-          }}
-        >
-          {unitsLoading ? (
+        )}
+      </section>
+      {showActionSection && (
+        <section className="mt-6 border-t border-border-soft pt-5">
+          {notice && (
             <p
               role="status"
-              className="py-6 text-center text-sm text-muted-foreground"
+              className="mb-3 rounded-lg bg-primary-soft px-3 py-2 text-sm"
             >
-              Loading active physical units…
+              {notice}
             </p>
-          ) : (
-            <div className="space-y-4">
-              {reservation.package.accommodationRequirements.map(
-                (requirement) => (
-                  <fieldset key={requirement.accommodationTypeId}>
-                    <legend className="text-sm font-semibold">
-                      {requirement.accommodationTypeName}{" "}
-                      <span className="font-normal text-muted-foreground">
-                        (
-                        {
-                          (selectedUnits[requirement.accommodationTypeId] ?? [])
-                            .length
-                        }{" "}
-                        of {requirement.quantity})
-                      </span>
-                    </legend>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {(units[requirement.accommodationTypeId] ?? []).map(
-                        (unit) => {
-                          const checked = (
-                            selectedUnits[requirement.accommodationTypeId] ?? []
-                          ).includes(unit.id);
-                          const full =
-                            (
-                              selectedUnits[requirement.accommodationTypeId] ??
-                              []
-                            ).length >= requirement.quantity;
-                          return (
-                            <label
-                              key={unit.id}
-                              className="flex items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={!checked && full}
-                                onChange={() =>
-                                  toggleUnit(
-                                    requirement.accommodationTypeId,
-                                    unit.id,
-                                    requirement.quantity,
-                                  )
-                                }
-                                className="mt-0.5"
-                              />
-                              <span>
-                                <b>{unit.code}</b>
-                                <span className="block text-xs text-muted-foreground">
-                                  {unit.name}
-                                </span>
-                              </span>
-                            </label>
-                          );
-                        },
-                      )}
-                      {(units[requirement.accommodationTypeId] ?? []).length ===
-                        0 && (
-                        <p className="text-sm text-muted-foreground">
-                          No active units are available in this type.
-                        </p>
-                      )}
-                    </div>
-                  </fieldset>
-                ),
-              )}
-            </div>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            This replaces the complete assignment set. The backend performs the
-            final overlap and availability check.
-          </p>
-          <ActionButtons
-            disabled={submitting || unitsLoading}
-            onCancel={() => setAction(null)}
-            label="Save assignments"
-          />
-        </form>
+          {error && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {canAssignUnits && (
+              <Button
+                size="sm"
+                variant={assignmentNeeded ? "primary" : "secondary"}
+                onClick={() => void openAssignments()}
+              >
+                Assign units
+              </Button>
+            )}
+            {canShowDeadline && (
+              <Button
+                size="sm"
+                variant={
+                  deadlineUrgent && !assignmentNeeded ? "primary" : "secondary"
+                }
+                onClick={() => {
+                  setAction("deadline");
+                  setError(null);
+                }}
+              >
+                Extend deadline
+              </Button>
+            )}
+            {canChangeStatus && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setAction("status");
+                  setError(null);
+                }}
+              >
+                Change status
+              </Button>
+            )}
+          </div>
+
+          {action === "status" && (
+            <form
+              className="mt-4 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (status)
+                  void run(
+                    () => updateReservationStatus(reservation.id, status),
+                    `Status changed to ${statusLabels[status].toLowerCase()}.`,
+                  );
+              }}
+            >
+              <Field label="New status" required>
+                <select
+                  value={status}
+                  onChange={(event) =>
+                    setStatus(
+                      event.target.value as MutableReservationStatus | "",
+                    )
+                  }
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  <option value="">Select status</option>
+                  {transitions.map((value) => (
+                    <option key={value} value={value}>
+                      {statusLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {status === "CONFIRMED" && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Confirmation requires a verified deposit. Reservations with
+                  accommodation must also have every required unit available.
+                </p>
+              )}
+              <ActionButtons
+                disabled={submitting || !status}
+                onCancel={() => setAction(null)}
+                label="Update status"
+              />
+            </form>
+          )}
+
+          {action === "deadline" && (
+            <form
+              className="mt-4 space-y-3 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(
+                  () =>
+                    extendPaymentDeadline(reservation.id, {
+                      paymentDeadline: new Date(deadline).toISOString(),
+                      reason: reason.trim(),
+                    }),
+                  "Payment deadline extended.",
+                );
+              }}
+            >
+              <Field label="New payment deadline" required>
+                <Input
+                  type="datetime-local"
+                  value={deadline}
+                  onChange={(event) => setDeadline(event.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Reason" required>
+                <textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  minLength={1}
+                  maxLength={500}
+                  rows={3}
+                  required
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              <p className="text-xs text-muted-foreground">
+                The new deadline must be later than the current deadline and
+                current time, and no more than 30 days away.
+              </p>
+              <ActionButtons
+                disabled={submitting || !deadline || !reason.trim()}
+                onCancel={() => setAction(null)}
+                label="Extend deadline"
+              />
+            </form>
+          )}
+
+          {action === "assignments" && (
+            <form
+              className="mt-4 rounded-lg bg-background p-3"
+              onSubmit={(event: FormEvent) => {
+                event.preventDefault();
+                const assignments =
+                  reservation.package.accommodationRequirements.map((item) => ({
+                    accommodationTypeId: item.accommodationTypeId,
+                    unitIds: selectedUnits[item.accommodationTypeId] ?? [],
+                  }));
+                void run(
+                  () =>
+                    replaceReservationAssignments(reservation.id, assignments),
+                  "Physical-unit assignments updated.",
+                );
+              }}
+            >
+              {unitsLoading ? (
+                <p
+                  role="status"
+                  className="py-6 text-center text-sm text-muted-foreground"
+                >
+                  Loading active physical units…
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {reservation.package.accommodationRequirements.map(
+                    (requirement) => (
+                      <fieldset key={requirement.accommodationTypeId}>
+                        <legend className="text-sm font-semibold">
+                          {requirement.accommodationTypeName}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            (
+                            {
+                              (
+                                selectedUnits[
+                                  requirement.accommodationTypeId
+                                ] ?? []
+                              ).length
+                            }{" "}
+                            of {requirement.quantity})
+                          </span>
+                        </legend>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {(units[requirement.accommodationTypeId] ?? []).map(
+                            (unit) => {
+                              const checked = (
+                                selectedUnits[
+                                  requirement.accommodationTypeId
+                                ] ?? []
+                              ).includes(unit.id);
+                              const full =
+                                (
+                                  selectedUnits[
+                                    requirement.accommodationTypeId
+                                  ] ?? []
+                                ).length >= requirement.quantity;
+                              return (
+                                <label
+                                  key={unit.id}
+                                  className="flex items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={!checked && full}
+                                    onChange={() =>
+                                      toggleUnit(
+                                        requirement.accommodationTypeId,
+                                        unit.id,
+                                        requirement.quantity,
+                                      )
+                                    }
+                                    className="mt-0.5"
+                                  />
+                                  <span>
+                                    <b>{unit.code}</b>
+                                    <span className="block text-xs text-muted-foreground">
+                                      {unit.name}
+                                    </span>
+                                  </span>
+                                </label>
+                              );
+                            },
+                          )}
+                          {(units[requirement.accommodationTypeId] ?? [])
+                            .length === 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              No active units are available in this type.
+                            </p>
+                          )}
+                        </div>
+                      </fieldset>
+                    ),
+                  )}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                This replaces the complete assignment set. The backend performs
+                the final overlap and availability check.
+              </p>
+              <ActionButtons
+                disabled={submitting || unitsLoading}
+                onCancel={() => setAction(null)}
+                label="Save assignments"
+              />
+            </form>
+          )}
+        </section>
       )}
-    </section>
+    </>
   );
 }
 

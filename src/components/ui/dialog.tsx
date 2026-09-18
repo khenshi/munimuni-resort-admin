@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 
 interface DialogProps {
   title: string;
+  description?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   size?: "default" | "sm" | "md" | "lg" | "xl" | "2xl" | "full";
@@ -27,6 +28,7 @@ const sizeClasses: Record<NonNullable<DialogProps["size"]>, string> = {
 
 export function Dialog({
   title,
+  description,
   onClose,
   children,
   size = "default",
@@ -34,6 +36,7 @@ export function Dialog({
   footer,
 }: DialogProps) {
   const titleId = useId();
+  const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -87,16 +90,27 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={`flex max-h-[94vh] w-full flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh] ${sizeClasses[size]} ${className}`}
       >
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
-          <h2
-            id={titleId}
-            className="m-0 font-body text-[17px] font-bold tracking-[-0.02em] text-foreground"
-          >
-            {title}
-          </h2>
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className="m-0 font-body text-[17px] font-bold tracking-[-0.02em] text-foreground"
+            >
+              {title}
+            </h2>
+            {description && (
+              <div
+                id={descriptionId}
+                className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground-muted"
+              >
+                {description}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}

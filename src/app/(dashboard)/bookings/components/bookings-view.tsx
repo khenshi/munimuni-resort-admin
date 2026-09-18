@@ -432,17 +432,19 @@ export function BookingsView() {
                             .toLowerCase()}
                         </p>
                       </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="w-20 justify-center"
-                          disabled={loadingDetails === item.id}
-                          aria-busy={loadingDetails === item.id}
-                          onClick={() => void openDetails(item)}
-                        >
-                          {loadingDetails === item.id ? "Loading…" : "View"}
-                        </Button>
+                      <td className="w-28 px-3 py-4">
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="w-20 justify-center"
+                            disabled={loadingDetails === item.id}
+                            aria-busy={loadingDetails === item.id}
+                            onClick={() => void openDetails(item)}
+                          >
+                            {loadingDetails === item.id ? "Loading…" : "View"}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -518,6 +520,7 @@ function ReservationDialog({
   return (
     <Dialog
       title={`Reservation ${reservation.bookingReference}`}
+      size="2xl"
       onClose={onClose}
     >
       {needsAssignment(reservation) && (
@@ -536,106 +539,112 @@ function ReservationDialog({
         </div>
       )}
       {reservation.status === "EXPIRED" && (
-        <div className="mb-5 rounded-lg border border-border bg-background px-4 py-3 text-sm">
-          <p className="font-semibold">Reservation expired</p>
-          <p className="mt-1 text-muted-foreground">
+        <div className="mb-5 rounded-lg border border-expired-border bg-expired-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-expired">Reservation expired</p>
+          <p className="mt-1 text-foreground-muted">
             This unpaid hold is terminal and no longer consumes availability.
           </p>
         </div>
       )}
-      <Details
-        title="Booking"
-        rows={[
-          ["Status", statusLabels[reservation.status]],
-          ["Package", reservation.package.name],
-          ["Arrival", date(reservation.stay.startDate)],
-          [
-            reservation.package.type === "OVERNIGHT"
-              ? "Checkout"
-              : "Booking type",
-            reservation.package.type === "OVERNIGHT"
-              ? date(reservation.stay.endDate)
-              : "Day tour",
-          ],
-          ["Guests", String(reservation.stay.guestCount)],
-          [
-            "Guest list",
-            `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
-          ],
-        ]}
-      />
-      <Details
-        title="Contact"
-        rows={[
-          [
-            "Name",
-            `${reservation.contact.firstName} ${reservation.contact.lastName}`,
-          ],
-          ["Phone", reservation.contact.phone],
-          ["Email", reservation.contact.email],
-          ["Special requests", reservation.specialRequests ?? "None"],
-        ]}
-      />
-      <Details
-        title="Deposit and balance"
-        rows={[
-          ["Reservation total", money(reservation.pricing.totalAmount)],
-          ["Balance due", money(reservation.paymentSummary.balanceDue)],
-          [
-            `Required deposit (${reservation.deposit.percentage}%)`,
-            money(reservation.deposit.requiredAmount),
-          ],
-          [
-            "Deposit state",
-            reservation.deposit.satisfied ? "Satisfied" : "Outstanding",
-          ],
-          [
-            "Payment deadline",
-            new Intl.DateTimeFormat("en-PH", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Asia/Manila",
-            }).format(new Date(reservation.deposit.paymentDeadline)),
-          ],
-          [
-            "Payment state",
-            reservation.paymentSummary.state.replaceAll("_", " "),
-          ],
-        ]}
-      />
-      {reservation.package.accommodationRequirements.length > 0 && (
-        <section className="mt-6 border-t border-border-soft pt-5">
-          <h3 className="text-sm font-semibold">Physical units</h3>
-          {reservation.unitAssignments.length ? (
-            <ul className="mt-3 space-y-2">
-              {reservation.unitAssignments.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg bg-background px-3 py-2 text-sm"
-                >
-                  <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
-                  {item.accommodationType.name}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No physical units are assigned.
-            </p>
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]">
+        <div className="order-2 min-w-0 lg:order-1">
+          <Details
+            title="Booking"
+            rows={[
+              ["Status", statusLabels[reservation.status]],
+              ["Package", reservation.package.name],
+              ["Arrival", date(reservation.stay.startDate)],
+              [
+                reservation.package.type === "OVERNIGHT"
+                  ? "Checkout"
+                  : "Booking type",
+                reservation.package.type === "OVERNIGHT"
+                  ? date(reservation.stay.endDate)
+                  : "Day tour",
+              ],
+              ["Guests", String(reservation.stay.guestCount)],
+              [
+                "Guest list",
+                `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
+              ],
+            ]}
+          />
+          <Details
+            title="Contact"
+            rows={[
+              [
+                "Name",
+                `${reservation.contact.firstName} ${reservation.contact.lastName}`,
+              ],
+              ["Phone", reservation.contact.phone],
+              ["Email", reservation.contact.email],
+              ["Special requests", reservation.specialRequests ?? "None"],
+            ]}
+          />
+          <Details
+            title="Deposit and balance"
+            rows={[
+              ["Reservation total", money(reservation.pricing.totalAmount)],
+              ["Balance due", money(reservation.paymentSummary.balanceDue)],
+              [
+                `Required deposit (${reservation.deposit.percentage}%)`,
+                money(reservation.deposit.requiredAmount),
+              ],
+              [
+                "Deposit state",
+                reservation.deposit.satisfied ? "Satisfied" : "Outstanding",
+              ],
+              [
+                "Payment deadline",
+                new Intl.DateTimeFormat("en-PH", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Manila",
+                }).format(new Date(reservation.deposit.paymentDeadline)),
+              ],
+              [
+                "Payment state",
+                reservation.paymentSummary.state.replaceAll("_", " "),
+              ],
+            ]}
+          />
+          {reservation.package.accommodationRequirements.length > 0 && (
+            <section className="mt-6 border-t border-border-soft pt-5">
+              <h3 className="text-sm font-semibold">Physical units</h3>
+              {reservation.unitAssignments.length ? (
+                <ul className="mt-3 space-y-2">
+                  {reservation.unitAssignments.map((item) => (
+                    <li
+                      key={item.id}
+                      className="rounded-lg bg-background px-3 py-2 text-sm"
+                    >
+                      <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
+                      {item.accommodationType.name}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No physical units are assigned.
+                </p>
+              )}
+            </section>
           )}
-        </section>
-      )}
-      <section className="mt-6 border-t border-border-soft pt-5">
-        <h3 className="text-sm font-semibold">Internal notes</h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-          {reservation.internalNotes ?? "No internal notes."}
-        </p>
-      </section>
-      <ReservationOccupants
-        reservation={reservation}
-        onReservationUpdated={onUpdated}
-      />
-      <ReservationActions reservation={reservation} onUpdated={onUpdated} />
+          <section className="mt-6 border-t border-border-soft pt-5">
+            <h3 className="text-sm font-semibold">Internal notes</h3>
+            <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
+              {reservation.internalNotes ?? "No internal notes."}
+            </p>
+          </section>
+        </div>
+        <aside className="order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6">
+          <ReservationOccupants
+            reservation={reservation}
+            onReservationUpdated={onUpdated}
+          />
+          <ReservationActions reservation={reservation} onUpdated={onUpdated} />
+        </aside>
+      </div>
     </Dialog>
   );
 }

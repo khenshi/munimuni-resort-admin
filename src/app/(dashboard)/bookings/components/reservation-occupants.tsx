@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, CircleAlert, Plus, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Field, Input } from "@/components/ui";
@@ -55,16 +55,39 @@ function message(error: unknown) {
 }
 function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiRequestError)) return {};
-  return Object.fromEntries(
+  const mismatchMessage = "Category and date of birth do not match.";
+  const structured = Object.fromEntries(
     (error.body?.errors ?? []).flatMap((issue) => {
       const [root, index, field] = issue.path;
-      return root === "occupants" &&
-        typeof index === "number" &&
-        typeof field === "string"
-        ? [[`${index}.${field}`, issue.message]]
-        : [];
+      if (
+        root !== "occupants" ||
+        typeof index !== "number" ||
+        typeof field !== "string"
+      )
+        return [];
+
+      const categoryMismatch = /category does not match date of birth/i.test(
+        issue.message,
+      );
+      return [
+        [
+          categoryMismatch ? `${index}._guest` : `${index}.${field}`,
+          categoryMismatch ? mismatchMessage : issue.message,
+        ],
+      ];
     }),
   );
+  if (Object.keys(structured).length) return structured;
+
+  const topLevelMismatch = error.message.match(
+    /occupant\s+(\d+).*category does not match date of birth/i,
+  );
+  if (topLevelMismatch) {
+    const index = Math.max(Number(topLevelMismatch[1]) - 1, 0);
+    return { [`${index}._guest`]: mismatchMessage };
+  }
+
+  return {};
 }
 
 export function ReservationOccupants({
@@ -77,36 +100,44 @@ export function ReservationOccupants({
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.guestsRead);
   const canUpdate = hasPermission(user, permissions.guestsUpdate);
+  const isFinished = !["PENDING", "CONFIRMED"].includes(reservation.status);
+  const canEditOccupants = canUpdate && !isFinished;
   const [registration, setRegistration] = useState<OccupantRegistration | null>(
     null,
   );
   const [editing, setEditing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [values, setValues] = useState<EditableOccupant[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  if (!canRead) return null;
-  async function load(startEditing = false) {
+  useEffect(() => {
+    if (!canRead) return;
+    let active = true;
     setLoading(true);
     setError(null);
-    try {
-      const loaded = await getReservationOccupants(reservation.id);
-      setRegistration(loaded);
-      if (startEditing) {
-        setValues(
-          loaded.occupants.length > 0 ? editableOccupants(loaded) : [blank()],
-        );
-        setErrors({});
-        setEditing(true);
-      }
-    } catch (caught) {
-      setError(message(caught));
-    } finally {
-      setLoading(false);
-    }
-  }
+    setRegistration(null);
+    setShowAll(false);
+
+    void getReservationOccupants(reservation.id)
+      .then((loaded) => {
+        if (active) setRegistration(loaded);
+      })
+      .catch((caught: unknown) => {
+        if (active) setError(message(caught));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canRead, reservation.id]);
+
+  if (!canRead) return null;
   function beginEdit() {
     setValues(
       registration?.occupants.length
@@ -116,6 +147,12 @@ export function ReservationOccupants({
     setErrors({});
     setError(null);
     setEditing(true);
+  }
+  function cancelEditing() {
+    setEditing(false);
+    setValues([]);
+    setErrors({});
+    setError(null);
   }
   function set(index: number, key: keyof EditableOccupant, value: string) {
     setValues((current) =>
@@ -153,8 +190,9 @@ export function ReservationOccupants({
       });
       setEditing(false);
     } catch (caught) {
-      setError(message(caught));
-      setErrors(fieldErrors(caught));
+      const nextErrors = fieldErrors(caught);
+      setErrors(nextErrors);
+      setError(Object.keys(nextErrors).length ? null : message(caught));
     } finally {
       setSaving(false);
     }
@@ -168,32 +206,31 @@ export function ReservationOccupants({
             <Users aria-hidden="true" size={16} className="text-primary" />
             Guest information
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Add the people staying under this booking. Personal details load
-            only when requested.
+          <p
+            className={`mt-1 text-xs ${
+              isFinished
+                ? "font-medium text-destructive"
+                : "text-muted-foreground"
+            }`}
+          >
+            {isFinished
+              ? "Guest information is read-only for this finished reservation."
+              : canEditOccupants
+                ? "Add or update the people staying under this booking."
+                : "View the people staying under this booking."}
           </p>
         </div>
-        {!registration && (
-          <Button
-            size="sm"
-            variant={canUpdate ? "primary" : "secondary"}
-            disabled={loading}
-            onClick={() => void load(canUpdate)}
-          >
-            {canUpdate && !loading && <Plus aria-hidden="true" size={14} />}
-            {loading
-              ? "Loading…"
-              : canUpdate
-                ? "Add guest information"
-                : "View guest list"}
-          </Button>
-        )}
-        {registration && canUpdate && !editing && (
+        {registration && canEditOccupants && !editing && (
           <Button size="sm" variant="secondary" onClick={beginEdit}>
             {registration.occupants.length ? "Edit guest list" : "Add guests"}
           </Button>
         )}
       </div>
+      {loading && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          Loading guest list…
+        </p>
+      )}
       {error && (
         <p
           role="alert"
@@ -204,60 +241,66 @@ export function ReservationOccupants({
       )}
       {registration && !editing && (
         <div className="mt-3">
-          <div
-            className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
-              registration.complete
-                ? "border-primary/20 bg-primary-soft"
-                : "border-border bg-background"
-            }`}
-          >
-            {registration.complete ? (
-              <CheckCircle2
-                aria-hidden="true"
-                size={18}
-                className="shrink-0 text-primary"
-              />
-            ) : (
-              <CircleAlert
-                aria-hidden="true"
-                size={18}
-                className="shrink-0 text-muted-foreground"
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="flex justify-between gap-3 text-sm font-medium">
-                <span>
-                  {registration.complete
-                    ? "Guest list complete"
-                    : "Guest information needed"}
-                </span>
-                <span className="text-muted-foreground">
-                  {registration.registeredCount}/{registration.expectedCount}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border-soft">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width]"
-                  style={{
-                    width: `${Math.min(
-                      (registration.registeredCount /
-                        Math.max(registration.expectedCount, 1)) *
-                        100,
-                      100,
-                    )}%`,
-                  }}
+          {!isFinished && (
+            <div
+              className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${
+                registration.complete
+                  ? "border-primary/20 bg-primary-soft"
+                  : "border-border bg-background"
+              }`}
+            >
+              {registration.complete ? (
+                <CheckCircle2
+                  aria-hidden="true"
+                  size={18}
+                  className="shrink-0 text-primary"
                 />
+              ) : (
+                <CircleAlert
+                  aria-hidden="true"
+                  size={18}
+                  className="shrink-0 text-muted-foreground"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between gap-3 text-sm font-medium">
+                  <span>
+                    {registration.complete
+                      ? "Guest list complete"
+                      : "Guest information needed"}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {registration.registeredCount}/{registration.expectedCount}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border-soft">
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width]"
+                    style={{
+                      width: `${Math.min(
+                        (registration.registeredCount /
+                          Math.max(registration.expectedCount, 1)) *
+                          100,
+                        100,
+                      )}%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
           {registration.occupants.length === 0 ? (
             <div className="mt-3 rounded-lg border border-dashed border-border px-4 py-5 text-center">
-              <p className="text-sm font-medium">No guests added yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                This booking expects {registration.expectedCount}{" "}
-                {registration.expectedCount === 1 ? "guest" : "guests"}.
+              <p className="text-sm font-medium">
+                {isFinished ? "No guests recorded" : "No guests added yet"}
               </p>
-              {canUpdate && (
+              {!isFinished && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This booking expects {registration.expectedCount}{" "}
+                  {registration.expectedCount === 1 ? "guest" : "guests"}.
+                </p>
+              )}
+              {canEditOccupants && (
                 <Button className="mt-3" size="sm" onClick={beginEdit}>
                   <Plus aria-hidden="true" size={14} /> Add first guest
                 </Button>
@@ -265,7 +308,10 @@ export function ReservationOccupants({
             </div>
           ) : (
             <ul className="mt-3 space-y-2">
-              {registration.occupants.map((item) => (
+              {(showAll
+                ? registration.occupants
+                : registration.occupants.slice(0, 5)
+              ).map((item) => (
                 <li
                   key={item.id}
                   className="rounded-lg bg-background px-3 py-2 text-sm"
@@ -282,6 +328,18 @@ export function ReservationOccupants({
                 </li>
               ))}
             </ul>
+          )}
+          {registration.occupants.length > 5 && (
+            <Button
+              className="mt-3"
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowAll((current) => !current)}
+            >
+              {showAll
+                ? "Show fewer guests"
+                : `Show ${registration.occupants.length - 5} more`}
+            </Button>
           )}
         </div>
       )}
@@ -317,6 +375,14 @@ export function ReservationOccupants({
                   <Trash2 aria-hidden="true" size={14} /> Remove
                 </Button>
               </div>
+              {errors[`${index}._guest`] && (
+                <p
+                  role="alert"
+                  className="mb-3 rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+                >
+                  {errors[`${index}._guest`]}
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field
                   label="First name"
@@ -406,11 +472,7 @@ export function ReservationOccupants({
               <Plus aria-hidden="true" size={15} /> Add another guest
             </Button>
             <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                disabled={saving}
-                onClick={() => setEditing(false)}
-              >
+              <Button variant="ghost" disabled={saving} onClick={cancelEditing}>
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>

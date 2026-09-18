@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   CreditCard,
   RefreshCw,
@@ -227,6 +228,42 @@ export function DashboardOverview() {
       <PageHeader
         title="Operations overview"
         description="Live reservation and payment queues for today."
+        meta={
+          !loading && (canReadReservations || canReviewPayments) ? (
+            <AttentionSummary
+              count={attentionCount}
+              items={[
+                ...(canReviewPayments
+                  ? [
+                      {
+                        href: "/payments",
+                        label: "Payment proofs",
+                        count: paymentProofTotal,
+                      },
+                    ]
+                  : []),
+                ...(canReadReservations
+                  ? [
+                      {
+                        href: "/bookings",
+                        label: "Deadlines within 48 hours",
+                        count: expiring.length,
+                      },
+                    ]
+                  : []),
+                ...(canAssign
+                  ? [
+                      {
+                        href: "/bookings",
+                        label: "Need unit assignment",
+                        count: assignments.length,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : null
+        }
       >
         <Button
           variant="secondary"
@@ -236,26 +273,57 @@ export function DashboardOverview() {
           <RefreshCw aria-hidden="true" size={15} />
           Refresh
         </Button>
-        {canCreateReservation && (
-          <Link
-            href="/bookings?action=create"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-primary bg-primary px-4 py-2 text-[13.5px] font-semibold tracking-[-0.01em] text-white! shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-primary/30"
-          >
-            <CalendarPlus aria-hidden="true" size={16} />
-            New reservation
-          </Link>
-        )}
+        <OverviewQuickActions
+          canCreateReservation={canCreateReservation}
+          items={[
+            ...(canReadReservations
+              ? [
+                  {
+                    href: "/bookings?action=search",
+                    icon: Search,
+                    label: "Search by booking reference",
+                  },
+                ]
+              : []),
+            ...(canRecordPayments
+              ? [
+                  {
+                    href: "/payments?view=ledger&action=record",
+                    icon: CreditCard,
+                    label: "Record payment",
+                  },
+                ]
+              : []),
+            ...(canReviewPayments
+              ? [
+                  {
+                    href: "/payments?view=proofs",
+                    icon: CreditCard,
+                    label: "Review payment proof",
+                  },
+                ]
+              : []),
+            ...(canAssign
+              ? [
+                  {
+                    href: "/bookings?queue=assignment",
+                    icon: AlertCircle,
+                    label: "Assign accommodation",
+                  },
+                ]
+              : []),
+            ...(canReadGuests
+              ? [
+                  {
+                    href: "/guests",
+                    icon: UsersRound,
+                    label: "Open guest directory",
+                  },
+                ]
+              : []),
+          ]}
+        />
       </PageHeader>
-
-      {!loading && (canReadReservations || canReviewPayments) && (
-        <div className="mb-6 flex flex-wrap items-center justify-end gap-3 border-b border-border pb-5">
-          <p className="text-sm font-medium text-foreground-muted">
-            {attentionCount === 0
-              ? "No urgent items in the loaded queues"
-              : `${attentionCount} item${attentionCount === 1 ? "" : "s"} need attention`}
-          </p>
-        </div>
-      )}
 
       {errors.length > 0 && (
         <div
@@ -281,7 +349,7 @@ export function DashboardOverview() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,0.85fr)]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,0.85fr)]">
           <div className="grid min-w-0 gap-5">
             {canReadReservations && (
               <Card
@@ -339,9 +407,11 @@ export function DashboardOverview() {
                 ) : (
                   <div className="divide-y divide-border-soft">
                     {recentReservations.slice(0, 5).map((reservation) => (
-                      <div
+                      <Link
                         key={reservation.id}
-                        className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                        href={`/bookings?search=${encodeURIComponent(reservation.bookingReference)}`}
+                        aria-label={`Open reservation ${reservation.bookingReference}`}
+                        className="flex items-center gap-3 rounded-lg py-3 first:pt-0 last:pb-0 hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
                       >
                         <span className="size-2 shrink-0 rounded-full bg-primary" />
                         <div className="min-w-0 flex-1">
@@ -359,14 +429,10 @@ export function DashboardOverview() {
                             </span>
                           </div>
                         </div>
-                        <Link
-                          href={`/bookings?search=${encodeURIComponent(reservation.bookingReference)}`}
-                          aria-label={`Open reservation ${reservation.bookingReference}`}
-                          className="rounded-lg p-2 text-muted-foreground hover:bg-background hover:text-primary focus-visible:ring-3 focus-visible:ring-primary/30"
-                        >
+                        <span className="rounded-lg p-2 text-muted-foreground">
                           <ArrowRight aria-hidden="true" size={15} />
-                        </Link>
-                      </div>
+                        </span>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -457,53 +523,6 @@ export function DashboardOverview() {
                 </div>
               </Card>
             )}
-
-            <Card title="Quick actions">
-              <nav aria-label="Quick actions" className="grid gap-1">
-                {canCreateReservation && (
-                  <QuickLink
-                    href="/bookings?action=create"
-                    icon={CalendarPlus}
-                    label="Create reservation"
-                  />
-                )}
-                {canReadReservations && (
-                  <QuickLink
-                    href="/bookings?action=search"
-                    icon={Search}
-                    label="Search by booking reference"
-                  />
-                )}
-                {canRecordPayments && (
-                  <QuickLink
-                    href="/payments?view=ledger&action=record"
-                    icon={CreditCard}
-                    label="Record payment"
-                  />
-                )}
-                {canReviewPayments && (
-                  <QuickLink
-                    href="/payments?view=proofs"
-                    icon={CreditCard}
-                    label="Review payment proof"
-                  />
-                )}
-                {canAssign && (
-                  <QuickLink
-                    href="/bookings?queue=assignment"
-                    icon={AlertCircle}
-                    label="Assign accommodation"
-                  />
-                )}
-                {canReadGuests && (
-                  <QuickLink
-                    href="/guests"
-                    icon={UsersRound}
-                    label="Open guest directory"
-                  />
-                )}
-              </nav>
-            </Card>
           </aside>
         </div>
       )}
@@ -555,6 +574,53 @@ function LoadingLine({ label }: { label: string }) {
   );
 }
 
+function AttentionSummary({
+  count,
+  items,
+}: {
+  count: number;
+  items: Array<{ href: string; label: string; count: number }>;
+}) {
+  return (
+    <div className="group relative">
+      <button
+        type="button"
+        className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+          count > 0
+            ? "border-warning-border bg-warning-soft text-warning"
+            : "border-border bg-background text-muted-foreground"
+        }`}
+        aria-describedby="attention-popover"
+      >
+        {count === 0
+          ? "No urgent items"
+          : `${count} item${count === 1 ? "" : "s"} need attention`}
+      </button>
+      <div
+        id="attention-popover"
+        role="tooltip"
+        className="invisible absolute top-full left-0 z-30 mt-2 w-64 rounded-xl border border-border bg-surface p-2 opacity-0 shadow-[0_12px_28px_rgba(0,0,0,0.12)] transition-[opacity,visibility] group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        <ul className="grid gap-1">
+          {items.map((item) => (
+            <li key={item.label}>
+              <Link
+                href={item.href}
+                className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-xs hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
+              >
+                <span className="text-foreground-muted">{item.label}</span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {item.count}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function QuietState({
   icon: Icon,
   title,
@@ -565,7 +631,7 @@ function QuietState({
   description: string;
 }) {
   return (
-    <div className="py-7 text-center">
+    <div className="px-3 py-5 text-center">
       <Icon
         aria-hidden="true"
         className="mx-auto mb-2 text-muted-foreground"
@@ -606,7 +672,13 @@ function AttentionLink({
           {detail}
         </span>
       </span>
-      <span className="text-lg font-bold tabular-nums">{count}</span>
+      <span
+        className={`text-lg font-bold tabular-nums ${
+          count > 0 ? "text-warning" : "text-muted-foreground"
+        }`}
+      >
+        {count}
+      </span>
       <ArrowRight
         aria-hidden="true"
         className="text-muted-foreground transition-transform group-hover:translate-x-0.5"
@@ -631,7 +703,11 @@ function QueueLink({
       className="group flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
     >
       <span className="min-w-0 flex-1 font-medium">{label}</span>
-      <span className="font-semibold tabular-nums text-foreground-muted">
+      <span
+        className={`font-semibold tabular-nums ${
+          count > 0 ? "text-primary" : "text-muted-foreground"
+        }`}
+      >
         {count}
       </span>
       <ArrowRight
@@ -643,31 +719,94 @@ function QueueLink({
   );
 }
 
-function QuickLink({
-  href,
-  icon: Icon,
-  label,
+function OverviewQuickActions({
+  canCreateReservation,
+  items,
 }: {
-  href: string;
-  icon: typeof Search;
-  label: string;
+  canCreateReservation: boolean;
+  items: Array<{ href: string; icon: typeof Search; label: string }>;
 }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  if (!canCreateReservation && items.length === 0) return null;
+
   return (
-    <Link
-      href={href}
-      className="group flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm font-medium hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
-    >
-      <Icon
-        aria-hidden="true"
-        className="text-muted-foreground group-hover:text-primary"
-        size={17}
-      />
-      <span className="flex-1">{label}</span>
-      <ArrowRight
-        aria-hidden="true"
-        className="text-muted-foreground transition-transform group-hover:translate-x-0.5"
-        size={14}
-      />
-    </Link>
+    <div ref={rootRef} className="relative flex">
+      {canCreateReservation && (
+        <Link
+          href="/bookings?action=create"
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap border border-primary bg-primary px-4 py-2 text-[13.5px] font-semibold tracking-[-0.01em] text-white! shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-primary/30 ${
+            items.length > 0 ? "rounded-l-[9px]" : "rounded-[9px]"
+          }`}
+        >
+          <CalendarPlus aria-hidden="true" size={16} />
+          New reservation
+        </Link>
+      )}
+      {items.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-label="Quick actions"
+            onClick={() => setOpen((value) => !value)}
+            className={`inline-flex cursor-pointer items-center justify-center border font-semibold transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${
+              canCreateReservation
+                ? "-ml-px rounded-r-[9px] border-primary bg-primary px-2.5 text-white hover:border-primary-hover hover:bg-primary-hover"
+                : "rounded-[9px] border-border bg-surface px-3 py-2 text-[13.5px] text-foreground hover:border-primary"
+            }`}
+          >
+            {canCreateReservation ? (
+              <ChevronDown aria-hidden="true" size={16} />
+            ) : (
+              "Quick actions"
+            )}
+          </button>
+          {open && (
+            <div
+              role="menu"
+              className="absolute top-full right-0 z-30 mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-[0_12px_28px_rgba(0,0,0,0.12)]"
+            >
+              {items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    role="menuitem"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className="text-muted-foreground"
+                      size={16}
+                    />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

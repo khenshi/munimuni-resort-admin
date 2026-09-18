@@ -345,7 +345,7 @@ export function BookingsView() {
               <table className="w-full min-w-280 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Guest / booking</th>
                     <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -363,9 +363,11 @@ export function BookingsView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">{item.bookingReference}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="font-semibold">
                           {item.contact.firstName} {item.contact.lastName}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.bookingReference}
                         </p>
                       </td>
                       <td className="max-w-64 px-3 py-4">
@@ -434,7 +436,9 @@ export function BookingsView() {
                         <Button
                           size="sm"
                           variant="secondary"
+                          className="w-20 justify-center"
                           disabled={loadingDetails === item.id}
+                          aria-busy={loadingDetails === item.id}
                           onClick={() => void openDetails(item)}
                         >
                           {loadingDetails === item.id ? "Loading…" : "View"}

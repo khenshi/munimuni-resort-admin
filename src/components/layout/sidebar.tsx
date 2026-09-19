@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { navigation, type Page } from "@/config/navigation";
 import { canAccess, hasAnyPermission } from "@/lib/auth/permissions";
@@ -40,6 +41,17 @@ export function Sidebar({
       }),
     }))
     .filter((group) => group.items.length > 0);
+  const activeGroup = visibleGroups.find((group) =>
+    group.items.some((item) => item.key === page),
+  )?.label;
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    () => (activeGroup ? { [activeGroup]: true } : {}),
+  );
+
+  useEffect(() => {
+    if (!activeGroup) return;
+    setExpandedGroups((current) => ({ ...current, [activeGroup]: true }));
+  }, [activeGroup]);
 
   return (
     <>
@@ -97,14 +109,31 @@ export function Sidebar({
               className={group.label ? "mb-2.5" : "mb-1"}
             >
               {group.label && !isCollapsed && (
-                <p className="mx-2 mt-3.5 mb-1.5 text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                  {group.label}
-                </p>
+                <button
+                  type="button"
+                  aria-expanded={expandedGroups[group.label] ?? true}
+                  onClick={() =>
+                    setExpandedGroups((current) => ({
+                      ...current,
+                      [group.label!]: !(current[group.label!] ?? true),
+                    }))
+                  }
+                  className="mx-1 mt-3.5 mb-1 flex w-[calc(100%-0.5rem)] cursor-pointer items-center justify-between rounded-md px-1 text-left text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+                >
+                  <span>{group.label}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    size={14}
+                    className={`transition-transform duration-150 ${expandedGroups[group.label] ?? true ? "rotate-0" : "-rotate-90"}`}
+                  />
+                </button>
               )}
               {isCollapsed && group.label && (
                 <div className="mx-1.5 my-2.5 h-px bg-border" />
               )}
-              <div className="flex flex-col gap-0.5">
+              <div
+                className={`flex flex-col gap-0.5 ${group.label && !isCollapsed && !(expandedGroups[group.label] ?? true) ? "hidden" : ""}`}
+              >
                 {group.items.map((item) => {
                   const active = page === item.key;
                   const Icon = item.icon;

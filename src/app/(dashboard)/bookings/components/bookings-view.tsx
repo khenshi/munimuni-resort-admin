@@ -34,6 +34,7 @@ import { StayOperations } from "./stay-operations";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
+type ViewMode = "list" | "calendar";
 type QueueFilter =
   | ""
   | "arrivals"
@@ -60,6 +61,39 @@ const statusLabels: Record<ReservationStatus, string> = {
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
 };
+const calendarWeekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function formatCalendarDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+function monthBounds(month: Date): { from: string; to: string } {
+  const year = month.getUTCFullYear();
+  const monthIndex = month.getUTCMonth();
+  return {
+    from: formatCalendarDate(new Date(Date.UTC(year, monthIndex, 1))),
+    to: formatCalendarDate(new Date(Date.UTC(year, monthIndex + 1, 0))),
+  };
+}
+
+function moveMonth(month: Date, amount: number): Date {
+  return new Date(
+    Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + amount, 1),
+  );
+}
+
+function calendarDays(month: Date): Array<string | null> {
+  const year = month.getUTCFullYear();
+  const monthIndex = month.getUTCMonth();
+  const firstDay = new Date(Date.UTC(year, monthIndex, 1));
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  return [
+    ...Array<string | null>(firstDay.getUTCDay()).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, index) =>
+      formatCalendarDate(new Date(Date.UTC(year, monthIndex, index + 1))),
+    ),
+  ];
+}
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -125,6 +159,10 @@ export function BookingsView() {
   const [queue, setQueue] = useState<QueueFilter>(initialQueue);
   const [from, setFrom] = useState(initialQueue === "arrivals" ? today : "");
   const [to, setTo] = useState(initialQueue === "arrivals" ? today : "");
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [calendarMonth, setCalendarMonth] = useState(
+    () => new Date(`${today}T00:00:00.000Z`),
+  );
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -137,6 +175,8 @@ export function BookingsView() {
     setError(null);
     try {
       const derivedQueue = Boolean(queue && queue !== "arrivals");
+      const calendarRange = monthBounds(calendarMonth);
+      const isCalendarView = viewMode === "calendar";
       const result = await listReservations({
         search: search || undefined,
         status:
@@ -145,10 +185,10 @@ export function BookingsView() {
             ? "PENDING"
             : undefined),
         type: type || undefined,
-        from: from || undefined,
-        to: to || undefined,
-        page: derivedQueue ? 1 : page,
-        limit: derivedQueue ? 100 : 20,
+        from: isCalendarView ? calendarRange.from : from || undefined,
+        to: isCalendarView ? calendarRange.to : to || undefined,
+        page: derivedQueue || isCalendarView ? 1 : page,
+        limit: derivedQueue || isCalendarView ? 100 : 20,
       });
       const now = Date.now();
       const filtered = result.data.filter((item) => {
@@ -180,13 +220,26 @@ export function BookingsView() {
       });
       setItems(filtered);
       setTotal(derivedQueue ? filtered.length : result.pagination.total);
-      setTotalPages(derivedQueue ? 1 : result.pagination.totalPages);
+      setTotalPages(
+        derivedQueue || isCalendarView ? 1 : result.pagination.totalPages,
+      );
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setLoading(false);
     }
-  }, [from, page, queue, search, status, today, to, type]);
+  }, [
+    calendarMonth,
+    from,
+    page,
+    queue,
+    search,
+    status,
+    today,
+    to,
+    type,
+    viewMode,
+  ]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -224,6 +277,68 @@ export function BookingsView() {
         title="Reservations"
         description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
       />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Reservation view"
+          className="inline-flex rounded-lg border border-border bg-surface p-1"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === "list" ? "primary" : "ghost"}
+            aria-pressed={viewMode === "list"}
+            onClick={() => setViewMode("list")}
+          >
+            List view
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === "calendar" ? "primary" : "ghost"}
+            aria-pressed={viewMode === "calendar"}
+            onClick={() => {
+              setPage(1);
+              setQueue("");
+              setViewMode("calendar");
+            }}
+          >
+            Calendar view
+          </Button>
+        </div>
+        {viewMode === "calendar" && (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setCalendarMonth((month) => moveMonth(month, -1))}
+              aria-label="Previous month"
+            >
+              Previous
+            </Button>
+            <p
+              className="min-w-36 text-center text-sm font-semibold"
+              aria-live="polite"
+            >
+              {new Intl.DateTimeFormat("en-PH", {
+                month: "long",
+                year: "numeric",
+                timeZone: "Asia/Manila",
+              }).format(calendarMonth)}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setCalendarMonth((month) => moveMonth(month, 1))}
+              aria-label="Next month"
+            >
+              Next
+            </Button>
+          </div>
+        )}
+      </div>
       <Card className="mb-4">
         {queue && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
@@ -288,30 +403,42 @@ export function BookingsView() {
               Search
             </Button>
           </div>
-          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-            <Input
-              value={from}
-              onChange={(e) => {
-                setPage(1);
-                setFrom(e.target.value);
-              }}
-              type="date"
-              aria-label="Start date from"
-            />
-            <Input
-              value={to}
-              min={from || undefined}
-              onChange={(e) => {
-                setPage(1);
-                setTo(e.target.value);
-              }}
-              type="date"
-              aria-label="Start date to"
-            />
-            <Button type="button" variant="ghost" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </div>
+          {viewMode === "list" ? (
+            <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+              <Input
+                value={from}
+                onChange={(e) => {
+                  setPage(1);
+                  setFrom(e.target.value);
+                }}
+                type="date"
+                aria-label="Start date from"
+              />
+              <Input
+                value={to}
+                min={from || undefined}
+                onChange={(e) => {
+                  setPage(1);
+                  setTo(e.target.value);
+                }}
+                type="date"
+                aria-label="Start date to"
+              />
+              <Button type="button" variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <p>
+                Calendar results use the selected month. Search, status, and
+                type filters still apply.
+              </p>
+              <Button type="button" variant="ghost" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          )}
         </form>
       </Card>
       {error && (
@@ -341,6 +468,15 @@ export function BookingsView() {
                 ? "No reservations match the current filters."
                 : "Reservations created through the connected booking service will appear here."
             }
+          />
+        ) : viewMode === "calendar" ? (
+          <BookingsCalendar
+            month={calendarMonth}
+            today={today}
+            reservations={items}
+            total={total}
+            loadingDetails={loadingDetails}
+            onOpenDetails={openDetails}
           />
         ) : (
           <>
@@ -492,6 +628,130 @@ export function BookingsView() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+function BookingsCalendar({
+  month,
+  today,
+  reservations,
+  total,
+  loadingDetails,
+  onOpenDetails,
+}: {
+  month: Date;
+  today: string;
+  reservations: StaffReservation[];
+  total: number;
+  loadingDetails: string | null;
+  onOpenDetails: (reservation: StaffReservation) => Promise<void>;
+}) {
+  const days = calendarDays(month);
+  const monthLabel = new Intl.DateTimeFormat("en-PH", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(month);
+
+  return (
+    <div>
+      <div className="overflow-x-auto">
+        <div className="min-w-[700px]">
+          <div className="grid grid-cols-7 border-b border-border-soft text-center text-xs font-semibold text-muted-foreground">
+            {calendarWeekdays.map((weekday) => (
+              <div key={weekday} className="px-1 py-3">
+                {weekday}
+              </div>
+            ))}
+          </div>
+          <div
+            className="grid grid-cols-7"
+            aria-label={`${monthLabel} reservations`}
+          >
+            {days.map((day, index) => {
+              if (!day) {
+                return (
+                  <div
+                    key={`empty-${index}`}
+                    aria-hidden="true"
+                    className={`min-h-32 border-b border-r border-border-soft bg-background/40 ${
+                      index % 7 === 6 ? "border-r-0" : ""
+                    }`}
+                  />
+                );
+              }
+              const dayReservations = reservations.filter(
+                (reservation) =>
+                  reservation.stay.startDate <= day &&
+                  reservation.stay.endDate >= day,
+              );
+              return (
+                <section
+                  key={day}
+                  aria-label={`${date(day)}: ${dayReservations.length} ${dayReservations.length === 1 ? "reservation" : "reservations"}`}
+                  className={`min-h-32 border-b border-r border-border-soft p-1.5 sm:p-2 ${
+                    index % 7 === 6 ? "border-r-0" : ""
+                  }`}
+                >
+                  <p
+                    className={`mb-1 text-xs font-semibold ${
+                      day === today
+                        ? "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {Number(day.slice(-2))}
+                  </p>
+                  <div className="space-y-1">
+                    {dayReservations.map((reservation) => {
+                      const isStart = reservation.stay.startDate === day;
+                      const isEnd = reservation.stay.endDate === day;
+                      const scheduleLabel =
+                        reservation.package.type === "DAY_TOUR"
+                          ? "Day tour"
+                          : isStart
+                            ? "Check-in"
+                            : isEnd
+                              ? "Check-out"
+                              : "Ongoing";
+                      return (
+                        <button
+                          key={reservation.id}
+                          type="button"
+                          onClick={() => void onOpenDetails(reservation)}
+                          disabled={loadingDetails === reservation.id}
+                          aria-busy={loadingDetails === reservation.id}
+                          className="block w-full rounded-md bg-primary-soft px-1.5 py-1 text-left text-[11px] leading-4 text-foreground outline-none transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60"
+                          title={`${reservation.bookingReference}: ${reservation.package.name} (${scheduleLabel})`}
+                        >
+                          <span className="block truncate font-semibold">
+                            {reservation.bookingReference}
+                          </span>
+                          <span className="block truncate text-foreground-muted">
+                            {scheduleLabel} · {guestName(reservation)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-sm text-muted-foreground">
+        <p>
+          {total} {total === 1 ? "reservation" : "reservations"} in {monthLabel}
+        </p>
+        {total > reservations.length && (
+          <p>
+            Showing the first {reservations.length} reservations. Refine the
+            filters to narrow the calendar.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

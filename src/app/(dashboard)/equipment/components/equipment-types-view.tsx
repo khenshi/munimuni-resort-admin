@@ -73,6 +73,7 @@ export function EquipmentTypesView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [openingEditId, setOpeningEditId] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -104,6 +105,17 @@ export function EquipmentTypesView() {
       setDialog({ type: "details", item: await getEquipmentType(item.id) });
     } catch (e) {
       setError(message(e));
+    }
+  }
+  async function edit(item: EquipmentType) {
+    setOpeningEditId(item.id);
+    setError(null);
+    try {
+      setDialog({ type: "edit", item: await getEquipmentType(item.id) });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setOpeningEditId(null);
     }
   }
   function done(text: string) {
@@ -229,8 +241,8 @@ export function EquipmentTypesView() {
                       <td className="px-3 py-4">
                         {item.status === "ACTIVE" ? "Active" : "Inactive"}
                       </td>
-                      <td className="w-88 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="px-3 py-4 text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -241,10 +253,10 @@ export function EquipmentTypesView() {
                           {canUpdate && (
                             <Button
                               size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", item })}
+                              onClick={() => void edit(item)}
+                              disabled={openingEditId === item.id}
                             >
-                              Edit
+                              {openingEditId === item.id ? "Loading…" : "Edit"}
                             </Button>
                           )}
                           {canUpdate && item.trackingMode === "QUANTITY" && (
@@ -304,6 +316,10 @@ export function EquipmentTypesView() {
           item={dialog.item}
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
+          onEdit={() => {
+            setDialog(null);
+            void edit(dialog.item);
+          }}
           onDelete={() => setDialog({ type: "delete", item: dialog.item })}
           onGalleryChanged={() => void load()}
         />
@@ -357,6 +373,10 @@ function TypeForm({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const categoryOptions =
+    item && !categories.some((category) => category.id === item.category.id)
+      ? [item.category, ...categories]
+      : categories;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
@@ -391,43 +411,59 @@ function TypeForm({
       onClose={onClose}
     >
       <form className="space-y-4" onSubmit={submit}>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <Field label="Category" required>
-          <select
-            name="categoryId"
-            defaultValue={item?.category.id ?? ""}
-            required
-            className={selectClass}
-          >
-            <option value="" disabled>
-              Select category
-            </option>
-            {categories.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-          <Err value={fieldErrors.categoryId} />
-        </Field>
-        <Field label="Name" required>
-          <Input
-            name="name"
-            defaultValue={item?.name}
-            maxLength={150}
-            required
-          />
-          <Err value={fieldErrors.name} />
-        </Field>
-        <Field label="Description">
-          <textarea
-            name="description"
-            defaultValue={item?.description ?? ""}
-            maxLength={1000}
-            rows={3}
-            className={selectClass}
-          />
-        </Field>
+        <div className="rounded-xl border border-border-soft bg-background/50 p-4">
+          <div className="mb-4">
+            <h3 className="text-sm font-semibold">Basic information</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Fields marked with <span className="text-destructive">*</span> are
+              required.
+            </p>
+          </div>
+          {error && (
+            <p role="alert" className="mb-4 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="space-y-4">
+            <Field label="Category" required>
+              <select
+                name="categoryId"
+                defaultValue={item?.category.id ?? ""}
+                required
+                className={selectClass}
+              >
+                <option value="" disabled>
+                  Select category
+                </option>
+                {categoryOptions.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                    {!x.isActive ? " (inactive)" : ""}
+                  </option>
+                ))}
+              </select>
+              <Err value={fieldErrors.categoryId} />
+            </Field>
+            <Field label="Name" required>
+              <Input
+                name="name"
+                defaultValue={item?.name}
+                maxLength={150}
+                required
+              />
+              <Err value={fieldErrors.name} />
+            </Field>
+            <Field label="Description">
+              <textarea
+                name="description"
+                defaultValue={item?.description ?? ""}
+                maxLength={1000}
+                rows={3}
+                className={selectClass}
+              />
+            </Field>
+          </div>
+        </div>
         {!item && (
           <Field label="Tracking mode" required>
             <div
@@ -476,47 +512,52 @@ function TypeForm({
             </span>
           </Field>
         )}
-        <Field label="Capacity per item">
-          <Input
-            name="capacity"
-            type="number"
-            min={1}
-            max={1000}
-            defaultValue={item?.capacity ?? ""}
-          />
-        </Field>
-        <label className="flex gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={rentable}
-            onChange={(e) => setRentable(e.target.checked)}
-          />
-          Rentable
-        </label>
-        {rentable && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Rental price" required>
+        <div className="rounded-xl border border-border-soft bg-background/50 p-4">
+          <h3 className="mb-4 text-sm font-semibold">Inventory and rental</h3>
+          <div className="space-y-4">
+            <Field label="Capacity per item">
               <Input
-                name="rentalPrice"
-                defaultValue={item?.rentalPrice ?? ""}
-                pattern="\d{1,10}(\.\d{1,2})?"
-                required
+                name="capacity"
+                type="number"
+                min={1}
+                max={1000}
+                defaultValue={item?.capacity ?? ""}
               />
-              <Err value={fieldErrors.rentalPrice} />
             </Field>
-            <Field label="Pricing mode" required>
-              <select
-                name="pricingMode"
-                defaultValue={item?.pricingMode ?? "PER_USE"}
-                className={selectClass}
-              >
-                <option value="PER_USE">Per use</option>
-                <option value="PER_HOUR">Per hour</option>
-                <option value="PER_DAY">Per day</option>
-              </select>
-            </Field>
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={rentable}
+                onChange={(e) => setRentable(e.target.checked)}
+              />
+              Rentable
+            </label>
+            {rentable && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Rental price" required>
+                  <Input
+                    name="rentalPrice"
+                    defaultValue={item?.rentalPrice ?? ""}
+                    pattern="\d{1,10}(\.\d{1,2})?"
+                    required
+                  />
+                  <Err value={fieldErrors.rentalPrice} />
+                </Field>
+                <Field label="Pricing mode" required>
+                  <select
+                    name="pricingMode"
+                    defaultValue={item?.pricingMode ?? "PER_USE"}
+                    className={selectClass}
+                  >
+                    <option value="PER_USE">Per use</option>
+                    <option value="PER_HOUR">Per hour</option>
+                    <option value="PER_DAY">Per day</option>
+                  </select>
+                </Field>
+              </div>
+            )}
           </div>
-        )}
+        </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -542,12 +583,14 @@ function TypeDetails({
   item,
   canUpdate,
   onClose,
+  onEdit,
   onDelete,
   onGalleryChanged,
 }: {
   item: EquipmentType;
   canUpdate: boolean;
   onClose: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   onGalleryChanged: () => void;
 }) {
@@ -580,7 +623,10 @@ function TypeDetails({
             maxImages={5}
             onChanged={onGalleryChanged}
           />
-          <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
+          <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4">
+            <Button type="button" variant="secondary" onClick={onEdit}>
+              Edit profile
+            </Button>
             <div className="flex flex-wrap gap-2">
               {item.status !== "ACTIVE" && (
                 <Button type="button" variant="danger" onClick={onDelete}>

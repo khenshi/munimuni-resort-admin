@@ -75,6 +75,39 @@ function getFieldErrors(error: unknown): Record<string, string> {
   );
 }
 
+function StaffTableSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="overflow-x-auto" role="status" aria-label="Loading staff accounts">
+      <table className="w-full min-w-180 border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted-foreground">
+            <th className="px-3 py-3 font-semibold">Staff member</th>
+            <th className="px-3 py-3 font-semibold">Role</th>
+            <th className="px-3 py-3 font-semibold">Status</th>
+            <th className="px-3 py-3 font-semibold">Last login</th>
+            <th className="px-3 py-3 text-right font-semibold">Action</th>
+          </tr>
+        </thead>
+        <tbody aria-hidden="true">
+          {Array.from({ length: rows }, (_, index) => (
+            <tr key={index} className="border-b border-border-soft last:border-0">
+              {["w-40", "w-20", "w-20", "w-28", "ml-auto w-20"].map(
+                (width, cellIndex) => (
+                  <td key={cellIndex} className="px-3 py-4">
+                    <span
+                      className={`block h-3 animate-pulse rounded bg-border-soft ${width}`}
+                    />
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function StaffAccessView() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<StaffUser[]>([]);
@@ -83,6 +116,7 @@ export function StaffAccessView() {
     PermissionOption[]
   >([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -112,7 +146,7 @@ export function StaffAccessView() {
     try {
       const result = await listStaff({
         page,
-        limit: 20,
+        limit: pageSize,
         search: search || undefined,
         status: status || undefined,
         role: role || undefined,
@@ -125,7 +159,7 @@ export function StaffAccessView() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, role, search, status]);
+  }, [page, pageSize, role, search, status]);
 
   useEffect(() => {
     void loadUsers();
@@ -263,12 +297,7 @@ export function StaffAccessView() {
 
       <Card>
         {isLoading ? (
-          <p
-            className="py-16 text-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Loading staff accounts&hellip;
-          </p>
+          <StaffTableSkeleton rows={pageSize} />
         ) : users.length === 0 ? (
           <EmptyState
             title="No staff accounts found"
@@ -333,9 +362,29 @@ export function StaffAccessView() {
 
         {!isLoading && users.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4 text-sm text-muted-foreground">
-            <span>
-              {total} visible account{total === 1 ? "" : "s"}
-            </span>
+            <div className="flex flex-wrap items-center gap-4">
+              <span>
+                {total} visible account{total === 1 ? "" : "s"}
+              </span>
+              <label className="flex items-center gap-2">
+                <span>Rows per page</span>
+                <select
+                  value={pageSize}
+                  onChange={(event) => {
+                    setPage(1);
+                    setPageSize(Number(event.target.value));
+                  }}
+                  aria-label="Rows per page"
+                  className="rounded-[9px] border border-border bg-surface px-2 py-1.5 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  {[5, 10, 20, 50].map((size) => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"

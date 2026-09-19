@@ -8,6 +8,10 @@ import type { PublicPackage } from "@/lib/catalog/types";
 import { createReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 
+const PHILIPPINE_PHONE_PATTERN = /^(?:09\d{9}|\+639\d{9})$/;
+const PHONE_FORMAT_ERROR =
+  "Enter a valid Philippine mobile number in 09XXXXXXXXX or +639XXXXXXXXX format.";
+
 function getFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiRequestError)) return {};
   return Object.fromEntries(
@@ -78,6 +82,12 @@ export function AddReservationDialog({
       return;
     }
 
+    const phone = String(data.get("phone") || "").trim();
+    if (!PHILIPPINE_PHONE_PATTERN.test(phone)) {
+      setFieldErrors({ phone: PHONE_FORMAT_ERROR });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const reservation = await createReservation({
@@ -88,7 +98,7 @@ export function AddReservationDialog({
         firstName: String(data.get("firstName") || "").trim(),
         lastName: String(data.get("lastName") || "").trim(),
         email: String(data.get("email") || "").trim(),
-        phone: String(data.get("phone") || "").trim(),
+        phone,
         specialRequests:
           String(data.get("specialRequests") || "").trim() || null,
       });
@@ -190,7 +200,18 @@ export function AddReservationDialog({
             name="phone"
             type="tel"
             autoComplete="tel"
-            maxLength={30}
+            inputMode="tel"
+            maxLength={13}
+            pattern="(?:09[0-9]{9}|\\+639[0-9]{9})"
+            placeholder="09XXXXXXXXX or +639XXXXXXXXX"
+            aria-invalid={Boolean(fieldErrors.phone)}
+            onInvalid={(event) => {
+              event.preventDefault();
+              setFieldErrors((current) => ({
+                ...current,
+                phone: PHONE_FORMAT_ERROR,
+              }));
+            }}
             required
           />
           <FieldError message={fieldErrors.phone} />

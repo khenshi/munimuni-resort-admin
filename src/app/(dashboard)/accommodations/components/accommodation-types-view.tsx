@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -357,7 +364,7 @@ export function AccommodationTypesView() {
 
       {dialog?.type === "create" && (
         <AccommodationTypeFormDialog
-          title="Add accommodation type"
+          title="Create accommodation type"
           onClose={() => setDialog(null)}
           onSubmit={(input) =>
             createAccommodationType(input as CreateAccommodationTypeInput)
@@ -444,6 +451,7 @@ function AccommodationTypeFormDialog({
   );
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
   const formId = useId();
+  const isEdit = Boolean(item);
 
   useEffect(() => {
     void listAmenities({ isActive: true, page: 1, limit: 100 })
@@ -570,7 +578,7 @@ function AccommodationTypeFormDialog({
                   ? "Retry failed uploads"
                   : item
                     ? "Save changes"
-                    : "Create type"}
+                    : "Create accommodation"}
             </Button>
           </div>
         </div>
@@ -586,114 +594,143 @@ function AccommodationTypeFormDialog({
             submitted again; retry any failed image uploads below.
           </p>
         )}
+        <div className="rounded-lg bg-background px-3 py-2.5 text-sm">
+          <p className="font-semibold">
+            {isEdit
+              ? "Update accommodation configuration"
+              : "Configure accommodation"}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Required fields are marked with an asterisk. You can manage images
+            after the accommodation details are saved.
+          </p>
+        </div>
         <fieldset
           disabled={Boolean(createdItem) || isSubmitting}
           className="space-y-4"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" required>
-              <Input
-                name="name"
-                defaultValue={item?.name}
-                minLength={1}
-                maxLength={100}
-                required
+          <FormSection
+            title="Accommodation details"
+            description="Set the guest capacity and the information guests and staff will see."
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" required>
+                <Input
+                  name="name"
+                  defaultValue={item?.name}
+                  minLength={1}
+                  maxLength={100}
+                  required
+                />
+                <FieldError message={fieldErrors.name} />
+              </Field>
+              <Field label="Maximum guests" required>
+                <Input
+                  name="maxGuests"
+                  type="number"
+                  defaultValue={item?.maxGuests}
+                  min={1}
+                  max={100}
+                  onInput={(event) => {
+                    if (event.currentTarget.valueAsNumber > 100) {
+                      event.currentTarget.value = "100";
+                    }
+                  }}
+                  step={1}
+                  required
+                />
+                <FieldError message={fieldErrors.maxGuests} />
+              </Field>
+            </div>
+            <Field label="Description">
+              <textarea
+                name="description"
+                defaultValue={item?.description ?? ""}
+                maxLength={1000}
+                rows={3}
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               />
-              <FieldError message={fieldErrors.name} />
+              <FieldError message={fieldErrors.description} />
             </Field>
-            <Field label="Maximum guests" required>
-              <Input
-                name="maxGuests"
-                type="number"
-                defaultValue={item?.maxGuests}
-                min={1}
-                max={100}
-                onInput={(event) => {
-                  if (event.currentTarget.valueAsNumber > 100) {
-                    event.currentTarget.value = "100";
-                  }
-                }}
-                step={1}
-                required
-              />
-              <FieldError message={fieldErrors.maxGuests} />
-            </Field>
-          </div>
-          <Field label="Description">
-            <textarea
-              name="description"
-              defaultValue={item?.description ?? ""}
-              maxLength={1000}
-              rows={3}
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            />
-            <FieldError message={fieldErrors.description} />
-          </Field>
-          <fieldset>
-            <legend className="mb-2 text-[12.5px] font-semibold text-foreground-soft">
-              Active amenities
-            </legend>
-            {amenityError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {amenityError}
-              </p>
-            ) : amenities.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No active amenities are available.
-              </p>
-            ) : (
-              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
-                {amenities.map((amenity) => (
-                  <label
-                    key={amenity.id}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <input
-                      name="amenityIds"
-                      type="checkbox"
-                      value={amenity.id}
-                      defaultChecked={item?.amenities.some(
-                        (assigned) => assigned.id === amenity.id,
-                      )}
-                    />
-                    {amenity.name}
-                  </label>
-                ))}
-              </div>
-            )}
-            {inactiveAssigned.length > 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Inactive assignments are preserved unless you change the amenity
-                selection: {inactiveAssigned.map(({ name }) => name).join(", ")}
-                .
+            {!item && (
+              <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
+                New accommodation types are created as inactive. Add an active
+                physical unit before activation.
               </p>
             )}
-            <FieldError message={fieldErrors.amenityIds} />
-          </fieldset>
-          {!item && (
-            <p className="rounded-lg bg-background px-3 py-2 text-xs text-muted-foreground">
-              New accommodation types are created as inactive. Add an active
-              physical unit before activation.
-            </p>
-          )}
+          </FormSection>
+          <FormSection
+            title="Amenities"
+            description="Select the active amenities available for this accommodation."
+          >
+            <fieldset>
+              <legend className="sr-only">Active amenities</legend>
+              {amenityError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {amenityError}
+                </p>
+              ) : amenities.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No active amenities are available.
+                </p>
+              ) : (
+                <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border bg-surface p-3 sm:grid-cols-2">
+                  {amenities.map((amenity) => (
+                    <label
+                      key={amenity.id}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <input
+                        name="amenityIds"
+                        type="checkbox"
+                        value={amenity.id}
+                        defaultChecked={item?.amenities.some(
+                          (assigned) => assigned.id === amenity.id,
+                        )}
+                      />
+                      {amenity.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {inactiveAssigned.length > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Inactive assignments are preserved unless you change the
+                  amenity selection:{" "}
+                  {inactiveAssigned.map(({ name }) => name).join(", ")}.
+                </p>
+              )}
+              <FieldError message={fieldErrors.amenityIds} />
+            </fieldset>
+          </FormSection>
         </fieldset>
         {!item && (
-          <InitialImagePicker
-            uploads={initialImages}
-            onChange={setInitialImages}
-            maxImages={10}
-            disabled={isSubmitting}
-          />
+          <FormSection
+            title="Images"
+            description="Optional images can be prepared now and upload after the accommodation is created."
+          >
+            <InitialImagePicker
+              uploads={initialImages}
+              onChange={setInitialImages}
+              maxImages={10}
+              disabled={isSubmitting}
+            />
+          </FormSection>
         )}
       </form>
       {item && (
-        <GalleryManager
-          resource="accommodation-types"
-          resourceId={item.id}
-          initialImages={item.images}
-          maxImages={10}
-          onChanged={onGalleryChanged}
-        />
+        <FormSection
+          title="Images"
+          description="Manage the gallery, cover image, and alternative text for this accommodation."
+        >
+          <GalleryManager
+            resource="accommodation-types"
+            resourceId={item.id}
+            initialImages={item.images}
+            maxImages={10}
+            onChanged={onGalleryChanged}
+          />
+        </FormSection>
       )}
     </Dialog>
   );
@@ -898,6 +935,26 @@ function AccommodationTypeStatusDialog({
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+function FormSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-4 rounded-xl border border-border-soft bg-background p-4">
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </section>
   );
 }
 

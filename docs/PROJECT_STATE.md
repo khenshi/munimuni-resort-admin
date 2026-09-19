@@ -20,6 +20,7 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Resort settings and public catalog reads
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
+- Neutral accommodation image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
 
@@ -86,6 +87,7 @@ proof refresh responses, and retry/idempotency behavior.
 ## Known issues and blockers
 
 - Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
+- Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
 - Credentialed browser and database-backed destructive workflows remain manual.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 

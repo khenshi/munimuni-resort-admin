@@ -270,7 +270,12 @@ function QuoteCard({ item }: { item: PublicPackage }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (item.type === "OVERNIGHT" && endDate <= startDate)
+    if (!startDate) {
+      nextErrors.startDate = "Choose an arrival date.";
+    } else if (startDate < manilaToday()) {
+      nextErrors.startDate = "Arrival date cannot be in the past.";
+    }
+    if (item.type === "OVERNIGHT" && (!endDate || endDate <= startDate))
       nextErrors.endDate = "Checkout must be after the arrival date.";
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
@@ -503,6 +508,12 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (quote.stay.startDate < manilaToday()) {
+      setError(
+        "This quote's arrival date is now in the past. Check availability and request a new quote.",
+      );
+      return;
+    }
     if (!file) {
       setFileError("Choose one payment-proof image.");
       return;

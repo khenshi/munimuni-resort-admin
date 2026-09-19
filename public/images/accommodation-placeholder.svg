@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title description">
+  <title id="title">Accommodation image unavailable</title>
+  <desc id="description">A neutral illustration of a resort building and landscape.</desc>
+  <rect width="800" height="600" fill="#f0f5f2"/>
+  <circle cx="650" cy="135" r="58" fill="#d9e8df"/>
+  <path d="M0 390 145 265l112 92 139-151 183 184 92-75 129 102v183H0Z" fill="#c9ddd1"/>
+  <path d="M0 455c108-47 211-48 310-3 112 51 229 48 350-9 48-23 95-31 140-25v182H0Z" fill="#a9c7b5"/>
+  <path d="M253 300h294v210H253z" fill="#ffffff"/>
+  <path d="m220 315 180-132 180 132-28 38-152-111-152 111Z" fill="#5f806d"/>
+  <path d="M299 353h66v70h-66zm136 0h66v70h-66z" fill="#d9e8df"/>
+  <path d="M369 402h62v108h-62z" fill="#789b86"/>
+</svg>

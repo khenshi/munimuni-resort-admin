@@ -119,6 +119,9 @@ Automatic expiration and historical deposit-triggered confirmation/unit
 assignment are displayed from refreshed backend reservation responses; the
 frontend does not reproduce those backend transitions. Parsing accepts current
 stay statuses, saved schedule/lifecycle data, and nullable payment deadlines.
+Historical reservations retain their saved deadline snapshots. Newly approved,
+fully paid booking requests are accepted with `paymentDeadline: null`; the
+frontend does not synthesize a deadline for them.
 
 ### Stay operations
 
@@ -142,8 +145,13 @@ stay statuses, saved schedule/lifecycle data, and nullable payment deadlines.
 | `POST` | `/equipment-rentals/:id/payments/:paymentId/void`  | Reasoned payment void                               |
 | `POST` | `/equipment-rentals/:id/extensions`                | Rate- and due-time-aware prepaid extension          |
 
-The retired `POST /reservations` route is not called. New reservation creation
-will use the payment-first booking-request workflow when it is connected.
+Every rental mutation uses a payload-bound idempotency key. A `409` refreshes
+the current rental, linked stay, rate, and capacity before staff retry. Return
+forms capture every individual asset condition or the damaged quantity for
+quantity-tracked equipment.
+
+The retired `POST /reservations` route is not called. New customer bookings use
+the payment-first booking-request workflow above.
 
 ### Guests and occupants
 
@@ -172,6 +180,9 @@ will use the payment-first booking-request workflow when it is connected.
 Ledger and proof mutations reload reservation/payment state so automatic
 confirmation and assignment results come from the backend response rather than
 frontend assumptions.
+
+Private proof URLs remain temporary. Public lookup and staff detail refresh the
+signed URL and its expiry rather than persisting a permanent proof URL.
 
 ### Resort settings
 
@@ -244,7 +255,9 @@ not application workflows.
 | `/equipment`                | Equipment-category administration                                |
 | `/equipment/types`          | Profile, interval pricing, stock, and gallery administration     |
 | `/equipment/assets`         | Individually tracked asset administration                        |
+| `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions              |
 | `/bookings`                 | Read and manage reservations, occupants, and unit assignments    |
+| `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues        |
 | `/guests`                   | Guest directory, profiles, history, and corrections              |
 | `/payments`                 | Payment ledger and payment-proof review                          |
 | `/catalog`                  | Public accommodation and package browsing                        |
@@ -256,14 +269,30 @@ payment-proof total comes from backend pagination metadata; deadline and
 unit-assignment alerts are derived only from the loaded pending-reservation
 page and are labeled as loaded-queue information rather than global metrics.
 
-### Honest skeleton routes
+### Partially connected and honest skeleton routes
 
-| Frontend route  | Backend capability not covered by the current guide         |
-| --------------- | ----------------------------------------------------------- |
-| `/front-desk`   | Walk-in registration                                        |
-| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation    |
-| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll |
+| Frontend route  | Backend capability not covered by the current guide            |
+| --------------- | -------------------------------------------------------------- |
+| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable |
+| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation       |
+| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports    |
+| `/hris`         | Employee records, schedules, attendance, leave, and payroll    |
+
+## Regression reconciliation
+
+The Phase 11 Vitest suite verifies these frontend contract boundaries:
+
+- one-time authentication refresh/retry and permission-based UX checks;
+- historical reservation deadlines and new fully paid reservations with no
+  payment deadline;
+- saved `Asia/Manila` timestamps and backend-provided overdue state at the
+  exact scheduled departure minute;
+- refreshed private-proof URLs and expiries; and
+- stable idempotency keys for identical retries and new keys for changed intent.
+
+Exact overdue calculation remains backend-owned. The frontend sends lowercase
+`overdue=true` or `overdue=false`, displays the returned state, and does not
+recalculate the departure boundary in browser time.
 
 ## Comparison rule
 

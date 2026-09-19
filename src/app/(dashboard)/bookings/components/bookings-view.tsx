@@ -74,6 +74,14 @@ function date(value: string): string {
     timeZone: "Asia/Manila",
   }).format(new Date(`${value}T00:00:00+08:00`));
 }
+function guestName(reservation: StaffReservation): string {
+  return (
+    [reservation.contact.firstName, reservation.contact.lastName]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ") || "—"
+  );
+}
 function requiredUnits(reservation: StaffReservation): number {
   return reservation.package.accommodationRequirements.reduce(
     (sum, item) => sum + item.quantity,
@@ -330,10 +338,11 @@ export function BookingsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-280 border-collapse text-left text-sm">
+              <table className="w-full min-w-320 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Guest Name</th>
                     <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -352,9 +361,9 @@ export function BookingsView() {
                     >
                       <td className="px-3 py-4">
                         <p className="font-semibold">{item.bookingReference}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.contact.firstName} {item.contact.lastName}
-                        </p>
+                      </td>
+                      <td className="px-3 py-4 font-medium">
+                        {guestName(item)}
                       </td>
                       <td className="max-w-64 px-3 py-4">
                         <p className="font-semibold">{item.package.name}</p>
@@ -416,11 +425,13 @@ export function BookingsView() {
                             .toLowerCase()}
                         </p>
                       </td>
-                      <td className="px-3 py-4 text-right">
+                      <td className="w-28 px-3 py-4 text-right">
                         <Button
                           size="sm"
                           variant="secondary"
+                          className="w-20 justify-center"
                           disabled={loadingDetails === item.id}
+                          aria-busy={loadingDetails === item.id}
                           onClick={() => void openDetails(item)}
                         >
                           {loadingDetails === item.id ? "Loading…" : "View"}

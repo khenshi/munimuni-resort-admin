@@ -32,7 +32,10 @@ export function HousekeepingView() {
   const section = sections.find(([label]) => label === active) ?? sections[0];
   return (
     <div>
-      <PageHeader title="Rooms & tasks">
+      <PageHeader
+        title="Rooms & tasks"
+        description="Assign cleaning tasks and track room readiness."
+      >
         <Button variant="secondary" onClick={() => setAction("maintenance")}>
           Report maintenance
         </Button>

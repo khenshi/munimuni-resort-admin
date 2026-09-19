@@ -1,5 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -11,6 +17,8 @@ import {
   Input,
   MediaImageView,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -113,7 +121,10 @@ export function EquipmentTypesView() {
   }
   return (
     <div>
-      <PageHeader title="Equipment catalog">
+      <PageHeader
+        title="Equipment catalog"
+        description="Profiles define tracking, capacity, rental policy, and calculated inventory."
+      >
         {canCreate && (
           <Button
             disabled={!categories.length}
@@ -124,10 +135,6 @@ export function EquipmentTypesView() {
         )}
       </PageHeader>
       <EquipmentSectionNav active="types" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Profiles define tracking, capacity, rental policy, and calculated
-        inventory.
-      </p>
       {notice && (
         <p
           role="status"
@@ -227,7 +234,13 @@ export function EquipmentTypesView() {
                         total
                       </td>
                       <td className="px-3 py-4">
-                        {item.status === "ACTIVE" ? "Active" : "Inactive"}
+                        <StatusBadge
+                          tone={
+                            item.status === "ACTIVE" ? "success" : "neutral"
+                          }
+                        >
+                          {item.status === "ACTIVE" ? "Active" : "Inactive"}
+                        </StatusBadge>
                       </td>
                       <td className="w-88 px-3 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
@@ -557,7 +570,14 @@ function TypeDetails({
         <Detail k="Name" v={item.name} />
         <Detail k="Category" v={item.category.name} />
         <Detail k="Tracking" v={item.trackingMode} />
-        <Detail k="Status" v={item.status} />
+        <Detail
+          k="Status"
+          v={
+            <StatusBadge tone={statusTone(item.status)}>
+              {item.status}
+            </StatusBadge>
+          }
+        />
         <Detail
           k="Stock"
           v={`${item.stock.available} available / ${item.stock.total} total`}
@@ -789,7 +809,7 @@ function Err({ value }: { value?: string }) {
     <span className="mt-1 block text-xs text-destructive">{value}</span>
   ) : null;
 }
-function Detail({ k, v }: { k: string; v: string }) {
+function Detail({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{k}</dt>

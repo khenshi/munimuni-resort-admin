@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -10,6 +16,8 @@ import {
   EmptyState,
   Input,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -210,15 +218,14 @@ export function BookingsView() {
 
   return (
     <div>
-      <PageHeader title="Reservations">
+      <PageHeader
+        title="Reservations"
+        description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
+      >
         {canCreate && (
           <Button onClick={() => setAdding(true)}>Add reservation</Button>
         )}
       </PageHeader>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Review booking status, deposit deadlines, guest-list progress, and
-        physical-unit assignment outcomes.
-      </p>
       <Card className="mb-4">
         {queue && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
@@ -343,7 +350,7 @@ export function BookingsView() {
               <table className="w-full min-w-280 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Guest / Booking</th>
                     <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -361,9 +368,11 @@ export function BookingsView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">{item.bookingReference}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="font-semibold">
                           {item.contact.firstName} {item.contact.lastName}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.bookingReference}
                         </p>
                       </td>
                       <td className="max-w-64 px-3 py-4">
@@ -399,9 +408,9 @@ export function BookingsView() {
                         </p>
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
-                        </span>
+                        </StatusBadge>
                         {needsAssignment(item) && (
                           <p className="mt-2 max-w-44 text-xs font-medium text-destructive">
                             Deposit verified; unit assignment needed
@@ -409,9 +418,11 @@ export function BookingsView() {
                         )}
                       </td>
                       <td className="px-3 py-4">
-                        <p className="font-medium">
+                        <StatusBadge
+                          tone={item.deposit.satisfied ? "success" : "warning"}
+                        >
                           {item.deposit.satisfied ? "Satisfied" : "Outstanding"}
-                        </p>
+                        </StatusBadge>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {money(item.deposit.requiredAmount)} required
                         </p>
@@ -426,15 +437,19 @@ export function BookingsView() {
                             .toLowerCase()}
                         </p>
                       </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={loadingDetails === item.id}
-                          onClick={() => void openDetails(item)}
-                        >
-                          {loadingDetails === item.id ? "Loading…" : "View"}
-                        </Button>
+                      <td className="w-28 px-3 py-4">
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="w-20 justify-center"
+                            disabled={loadingDetails === item.id}
+                            aria-busy={loadingDetails === item.id}
+                            onClick={() => void openDetails(item)}
+                          >
+                            {loadingDetails === item.id ? "Loading…" : "View"}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -510,14 +525,39 @@ function ReservationDialog({
   return (
     <Dialog
       title={`Reservation ${reservation.bookingReference}`}
+      size="2xl"
       onClose={onClose}
+      description={
+        <>
+          <span className="font-medium text-foreground">
+            {reservation.contact.firstName} {reservation.contact.lastName}
+          </span>
+          <StatusBadge tone={statusTone(reservation.status)}>
+            {statusLabels[reservation.status]}
+          </StatusBadge>
+          <span>
+            {reservation.package.type === "OVERNIGHT"
+              ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
+              : date(reservation.stay.startDate)}
+          </span>
+          <span aria-hidden="true" className="text-border">
+            |
+          </span>
+          <span>
+            <span className="text-foreground-muted">Balance</span>{" "}
+            <span className="font-semibold tabular-nums text-foreground">
+              {money(reservation.paymentSummary.balanceDue)}
+            </span>
+          </span>
+        </>
+      }
     >
       {needsAssignment(reservation) && (
         <div
           role="status"
-          className="mb-5 rounded-lg border border-destructive/25 bg-destructive-soft px-4 py-3 text-sm"
+          className="mb-5 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm"
         >
-          <p className="font-semibold text-destructive">
+          <p className="font-semibold text-warning">
             Unit assignment follow-up required
           </p>
           <p className="mt-1 text-foreground-muted">
@@ -528,111 +568,139 @@ function ReservationDialog({
         </div>
       )}
       {reservation.status === "EXPIRED" && (
-        <div className="mb-5 rounded-lg border border-border bg-background px-4 py-3 text-sm">
-          <p className="font-semibold">Reservation expired</p>
-          <p className="mt-1 text-muted-foreground">
+        <div className="mb-5 rounded-lg border border-expired-border bg-expired-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-expired">Reservation expired</p>
+          <p className="mt-1 text-foreground-muted">
             This unpaid hold is terminal and no longer consumes availability.
           </p>
         </div>
       )}
-      <Details
-        title="Booking"
-        rows={[
-          ["Status", statusLabels[reservation.status]],
-          ["Package", reservation.package.name],
-          ["Arrival", date(reservation.stay.startDate)],
-          [
-            reservation.package.type === "OVERNIGHT"
-              ? "Checkout"
-              : "Booking type",
-            reservation.package.type === "OVERNIGHT"
-              ? date(reservation.stay.endDate)
-              : "Day tour",
-          ],
-          ["Guests", String(reservation.stay.guestCount)],
-          [
-            "Guest list",
-            `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
-          ],
-        ]}
-      />
-      <Details
-        title="Contact"
-        rows={[
-          [
-            "Name",
-            `${reservation.contact.firstName} ${reservation.contact.lastName}`,
-          ],
-          ["Phone", reservation.contact.phone],
-          ["Email", reservation.contact.email],
-          ["Special requests", reservation.specialRequests ?? "None"],
-        ]}
-      />
-      <Details
-        title="Deposit and balance"
-        rows={[
-          ["Reservation total", money(reservation.pricing.totalAmount)],
-          ["Balance due", money(reservation.paymentSummary.balanceDue)],
-          [
-            `Required deposit (${reservation.deposit.percentage}%)`,
-            money(reservation.deposit.requiredAmount),
-          ],
-          [
-            "Deposit state",
-            reservation.deposit.satisfied ? "Satisfied" : "Outstanding",
-          ],
-          [
-            "Payment deadline",
-            new Intl.DateTimeFormat("en-PH", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Asia/Manila",
-            }).format(new Date(reservation.deposit.paymentDeadline)),
-          ],
-          [
-            "Payment state",
-            reservation.paymentSummary.state.replaceAll("_", " "),
-          ],
-        ]}
-      />
-      {reservation.package.accommodationRequirements.length > 0 && (
-        <section className="mt-6 border-t border-border-soft pt-5">
-          <h3 className="text-sm font-semibold">Physical units</h3>
-          {reservation.unitAssignments.length ? (
-            <ul className="mt-3 space-y-2">
-              {reservation.unitAssignments.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg bg-background px-3 py-2 text-sm"
-                >
-                  <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
-                  {item.accommodationType.name}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No physical units are assigned.
-            </p>
-          )}
-        </section>
+      {reservation.status === "REJECTED" && (
+        <div className="mb-5 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-destructive">Reservation rejected</p>
+          <p className="mt-1 text-foreground-muted">
+            This booking was declined and is no longer active.
+          </p>
+        </div>
       )}
-      <section className="mt-6 border-t border-border-soft pt-5">
-        <h3 className="text-sm font-semibold">Internal notes</h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-          {reservation.internalNotes ?? "No internal notes."}
-        </p>
-      </section>
-      <ReservationOccupants
-        reservation={reservation}
-        onReservationUpdated={onUpdated}
-      />
-      <ReservationActions reservation={reservation} onUpdated={onUpdated} />
+      {reservation.status === "CANCELLED" && (
+        <div className="mb-5 rounded-lg border border-status-neutral-border bg-status-neutral-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-status-neutral">
+            Reservation cancelled
+          </p>
+          <p className="mt-1 text-foreground-muted">
+            This booking was closed and no longer consumes availability.
+          </p>
+        </div>
+      )}
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]">
+        <div className="order-2 min-w-0 lg:order-1">
+          <Details
+            title="Booking"
+            rows={[
+              ["Package", reservation.package.name],
+              ["Arrival", date(reservation.stay.startDate)],
+              [
+                reservation.package.type === "OVERNIGHT"
+                  ? "Checkout"
+                  : "Booking type",
+                reservation.package.type === "OVERNIGHT"
+                  ? date(reservation.stay.endDate)
+                  : "Day tour",
+              ],
+              ["Guests", String(reservation.stay.guestCount)],
+              [
+                "Guest list",
+                `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
+              ],
+            ]}
+          />
+          <Details
+            title="Contact"
+            rows={[
+              ["Phone", reservation.contact.phone],
+              ["Email", reservation.contact.email],
+              ["Special requests", reservation.specialRequests ?? "None"],
+            ]}
+          />
+          <Details
+            title="Deposit and balance"
+            rows={[
+              ["Reservation total", money(reservation.pricing.totalAmount)],
+              [
+                `Required deposit (${reservation.deposit.percentage}%)`,
+                money(reservation.deposit.requiredAmount),
+              ],
+              [
+                "Deposit",
+                <StatusBadge
+                  key="deposit"
+                  tone={reservation.deposit.satisfied ? "success" : "warning"}
+                >
+                  {reservation.deposit.satisfied ? "Satisfied" : "Outstanding"}
+                </StatusBadge>,
+              ],
+              [
+                "Payment deadline",
+                new Intl.DateTimeFormat("en-PH", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Manila",
+                }).format(new Date(reservation.deposit.paymentDeadline)),
+              ],
+              [
+                "Payment",
+                <StatusBadge
+                  key="payment"
+                  tone={statusTone(reservation.paymentSummary.state)}
+                >
+                  {reservation.paymentSummary.state.replaceAll("_", " ")}
+                </StatusBadge>,
+              ],
+            ]}
+          />
+          {reservation.package.accommodationRequirements.length > 0 && (
+            <section className="mt-6 border-t border-border-soft pt-5">
+              <h3 className="text-sm font-semibold">Physical units</h3>
+              {reservation.unitAssignments.length ? (
+                <ul className="mt-3 space-y-2">
+                  {reservation.unitAssignments.map((item) => (
+                    <li
+                      key={item.id}
+                      className="rounded-lg bg-background px-3 py-2 text-sm"
+                    >
+                      <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
+                      {item.accommodationType.name}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No physical units are assigned.
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+        <aside className="order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6">
+          <ReservationOccupants
+            reservation={reservation}
+            onReservationUpdated={onUpdated}
+          />
+          <ReservationActions reservation={reservation} onUpdated={onUpdated} />
+        </aside>
+      </div>
     </Dialog>
   );
 }
 
-function Details({ title, rows }: { title: string; rows: string[][] }) {
+function Details({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: Array<[string, ReactNode]>;
+}) {
   return (
     <section className="mt-6 first:mt-0 first:border-0 border-t border-border-soft pt-5 first:pt-0">
       <h3 className="text-sm font-semibold">{title}</h3>

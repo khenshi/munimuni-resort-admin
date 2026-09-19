@@ -10,6 +10,7 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -122,7 +123,10 @@ export function EquipmentCategoriesView() {
 
   return (
     <div>
-      <PageHeader title="Equipment catalog">
+      <PageHeader
+        title="Equipment catalog"
+        description="Organize equipment profiles into categories. Equipment types and tracked inventory are managed in the following sections."
+      >
         {canCreate && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add category
@@ -130,10 +134,6 @@ export function EquipmentCategoriesView() {
         )}
       </PageHeader>
       <EquipmentSectionNav active="categories" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Organize equipment profiles into categories. Equipment types and tracked
-        inventory are the next integration increment.
-      </p>
       {notice && (
         <p
           role="status"
@@ -221,9 +221,11 @@ export function EquipmentCategoriesView() {
                         {category.typeCount}
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge
+                          tone={category.isActive ? "success" : "neutral"}
+                        >
                           {category.isActive ? "Active" : "Inactive"}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">

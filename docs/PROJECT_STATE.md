@@ -20,6 +20,7 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Resort settings and public catalog reads
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
+- Documented the dashboard visual system and added a development-only component reference at `/design-system`
 
 ## Current milestone
 

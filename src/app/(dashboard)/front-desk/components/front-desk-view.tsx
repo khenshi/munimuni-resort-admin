@@ -36,7 +36,10 @@ export function FrontDeskView({
 
   return (
     <div>
-      <PageHeader title="Arrivals & departures">
+      <PageHeader
+        title="Arrivals & departures"
+        description="Check guests in and out, and handle walk-in registrations."
+      >
         <Button variant="secondary" onClick={() => setAction("walk-in")}>
           Register walk-in
         </Button>

@@ -11,6 +11,7 @@ import {
   Input,
   PageHeader,
   Select,
+  StatusBadge,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -168,7 +169,10 @@ export function StaffAccessView() {
 
   return (
     <div>
-      <PageHeader title="Staff access">
+      <PageHeader
+        title="Staff access"
+        description="Create and manage staff accounts, roles, and permissions."
+      >
         {canReadRoles && canReadPermissions && canUpdateRoles && (
           <Button
             variant="secondary"
@@ -298,9 +302,11 @@ export function StaffAccessView() {
                     </td>
                     <td className="px-3 py-3">{roleLabels[user.role]}</td>
                     <td className="px-3 py-3">
-                      <span className="font-medium">
+                      <StatusBadge
+                        tone={user.status === "ACTIVE" ? "success" : "danger"}
+                      >
                         {user.status === "ACTIVE" ? "Active" : "Suspended"}
-                      </span>
+                      </StatusBadge>
                       {user.mustChangePassword && (
                         <span className="mt-0.5 block text-xs text-muted-foreground">
                           Password change required

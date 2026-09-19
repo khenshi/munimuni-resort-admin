@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -14,6 +21,7 @@ import {
   Input,
   MediaImageView,
   PageHeader,
+  StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
 import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
@@ -156,17 +164,16 @@ export function PackagesView() {
 
   return (
     <div>
-      <PageHeader title="Package administration">
+      <PageHeader
+        title="Package administration"
+        description="Manage customer-facing day-tour and overnight offers. Reservations and date availability are not part of this workflow."
+      >
         {canCreate && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add package
           </Button>
         )}
       </PageHeader>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Manage customer-facing day-tour and overnight offers. Reservations and
-        date availability are not part of this workflow.
-      </p>
       {notice && (
         <p
           role="status"
@@ -292,9 +299,13 @@ export function PackagesView() {
                         {formatPackagePricing(item)}
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                        <StatusBadge
+                          tone={
+                            item.status === "ACTIVE" ? "success" : "neutral"
+                          }
+                        >
                           {statusLabels[item.status]}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
@@ -1106,7 +1117,16 @@ function PackageDetailsDialog({
     <Dialog title="Package details" onClose={onClose}>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Name" value={item.name} />
-        <Detail label="Status" value={statusLabels[item.status]} />
+        <Detail
+          label="Status"
+          value={
+            <StatusBadge
+              tone={item.status === "ACTIVE" ? "success" : "neutral"}
+            >
+              {statusLabels[item.status]}
+            </StatusBadge>
+          }
+        />
         <Detail label="Package code" value={item.slug} />
         <Detail
           label="Type"
@@ -1322,7 +1342,7 @@ function FieldError({ message }: { message?: string }) {
     </span>
   ) : null;
 }
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>

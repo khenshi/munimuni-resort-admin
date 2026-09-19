@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -10,6 +17,8 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import {
   createAccommodationUnit,
@@ -161,7 +170,10 @@ export function AccommodationUnitsView() {
 
   return (
     <div>
-      <PageHeader title="Accommodation administration">
+      <PageHeader
+        title="Accommodation administration"
+        description="Manage accommodation types, physical units, and amenities."
+      >
         {canCreate && (
           <Button
             disabled={Boolean(typeOptionsError) || typeOptions.length === 0}
@@ -309,9 +321,9 @@ export function AccommodationUnitsView() {
                           {unit.accommodationType.name}
                         </td>
                         <td className="px-3 py-4">
-                          <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold text-foreground-muted">
+                          <StatusBadge tone={statusTone(unit.status)}>
                             {statusLabels[unit.status]}
-                          </span>
+                          </StatusBadge>
                         </td>
                         <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-2">
@@ -655,7 +667,14 @@ function AccommodationUnitDetailsDialog({
     >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Code" value={unit.code} />
-        <Detail label="Status" value={statusLabels[unit.status]} />
+        <Detail
+          label="Status"
+          value={
+            <StatusBadge tone={statusTone(unit.status)}>
+              {statusLabels[unit.status]}
+            </StatusBadge>
+          }
+        />
         <Detail label="Name" value={unit.name} />
         <Detail
           label="Accommodation type"
@@ -820,7 +839,7 @@ function FieldError({ message }: { message?: string }) {
     </span>
   ) : null;
 }
-function Detail({ label, value }: { label: string; value: string }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>

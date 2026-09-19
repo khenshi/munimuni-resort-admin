@@ -10,6 +10,8 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  StatusBadge,
+  statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -95,7 +97,10 @@ export function PaymentsView() {
 
   return (
     <div>
-      <PageHeader title="Revenue & collections" />
+      <PageHeader
+        title="Revenue & collections"
+        description="Review verified payments and customer payment proofs."
+      />
       {canRead && canReview && (
         <div className="mb-5 flex gap-2 border-b border-border pb-3">
           <Button
@@ -272,9 +277,9 @@ function PaymentProofReviewView() {
                         </p>
                       </td>
                       <td className="px-3 py-4">
-                        <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold">
+                        <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="px-3 py-4 text-right">
                         <Button
@@ -427,7 +432,14 @@ function ProofDialog({
           label="Required deposit"
           value={money(submission.reservation.requiredDepositAmount)}
         />
-        <Detail label="Status" value={statusLabels[submission.status]} />
+        <div>
+          <dt className="text-xs text-muted-foreground">Status</dt>
+          <dd className="mt-1">
+            <StatusBadge tone={statusTone(submission.status)}>
+              {statusLabels[submission.status]}
+            </StatusBadge>
+          </dd>
+        </div>
       </dl>
       <section className="mt-5 border-t border-border-soft pt-5">
         <div className="flex items-center justify-between gap-3">

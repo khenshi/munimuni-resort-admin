@@ -1,0 +1,111 @@
+import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
+
+export type BookingPaymentMethod =
+  "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
+
+export type BookingPaymentRequestStatus =
+  "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REQUIRES_RECONCILIATION";
+
+export type BookingPaymentConflict =
+  "PRICE_CHANGED" | "INVENTORY_UNAVAILABLE" | "AMOUNT_MISMATCH";
+
+export interface SubmitBookingPaymentRequestInput {
+  packageId: string;
+  startDate: string;
+  endDate?: string;
+  guestCount: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  specialRequests?: string;
+  quotedTotalAmount: string;
+  amount: string;
+  method: BookingPaymentMethod;
+  externalReference?: string;
+  idempotencyKey: string;
+  file: File;
+}
+
+export interface BookingPaymentRequest {
+  reference: string;
+  status: BookingPaymentRequestStatus;
+  conflict: BookingPaymentConflict | null;
+  inventoryHeld: boolean;
+  quotedTotalAmount: string;
+  totalAmount: string;
+  amount: string;
+  method: BookingPaymentMethod;
+  booking: {
+    package: {
+      id: string;
+      name: string;
+      type: PackageType;
+      pricingMode: PackagePricingMode;
+    };
+    stay: {
+      startDate: string;
+      endDate: string;
+      guestCount: number;
+      numberOfNights: number;
+    };
+    contact: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+    };
+    specialRequests: string | null;
+    pricing: {
+      chargedEntranceGuestCount: number;
+      packageSubtotal: string;
+      entranceSubtotal: string;
+      totalAmount: string;
+    };
+    schedule: {
+      checkInTime: string;
+      checkOutTime: string;
+      timezone: "Asia/Manila";
+      scheduledCheckInAt: string;
+      scheduledCheckOutAt: string;
+    };
+  };
+  submittedAt: string;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  bookingReference: string | null;
+  proof: { url: string; expiresAt: string };
+}
+
+export interface SavedBookingPaymentLookup {
+  reference: string;
+  email: string;
+}
+
+export interface StaffBookingPaymentRequest extends BookingPaymentRequest {
+  id: string;
+  externalReference: string | null;
+  reservationId: string | null;
+  paymentId: string | null;
+  reviewedBy: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  } | null;
+  heldUnits: Array<{
+    id: string;
+    code: string;
+    accommodationTypeId: string;
+  }>;
+}
+
+export interface StaffBookingPaymentRequestList {
+  data: StaffBookingPaymentRequest[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}

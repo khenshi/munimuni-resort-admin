@@ -20,9 +20,15 @@ function nullable(value: unknown): value is string | null {
   return typeof value === "string" || value === null;
 }
 function status(value: unknown): value is ReservationStatus {
-  return ["PENDING", "CONFIRMED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
-    String(value),
-  );
+  return [
+    "PENDING",
+    "CONFIRMED",
+    "CHECKED_IN",
+    "CHECKED_OUT",
+    "REJECTED",
+    "CANCELLED",
+    "EXPIRED",
+  ].includes(String(value));
 }
 function invalid(): never {
   throw new ApiRequestError({

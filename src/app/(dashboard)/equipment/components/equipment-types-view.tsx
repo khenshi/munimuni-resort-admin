@@ -354,6 +354,9 @@ function TypeForm({
     item?.trackingMode ?? "QUANTITY",
   );
   const [rentable, setRentable] = useState(item?.isRentable ?? false);
+  const [pricingMode, setPricingMode] = useState<EquipmentPricingMode>(
+    item?.pricingMode ?? "PER_USE",
+  );
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -368,9 +371,11 @@ function TypeForm({
       capacity: d.get("capacity") ? Number(d.get("capacity")) : null,
       isRentable: rentable,
       rentalPrice: rentable ? String(d.get("rentalPrice") || "") : null,
-      pricingMode: rentable
-        ? (String(d.get("pricingMode")) as EquipmentPricingMode)
-        : null,
+      pricingMode: rentable ? pricingMode : null,
+      rentalIntervalMinutes:
+        rentable && pricingMode === "PER_INTERVAL"
+          ? Number(d.get("rentalIntervalMinutes"))
+          : null,
     };
     setSaving(true);
     setError(null);
@@ -507,14 +512,39 @@ function TypeForm({
             <Field label="Pricing mode" required>
               <select
                 name="pricingMode"
-                defaultValue={item?.pricingMode ?? "PER_USE"}
+                value={pricingMode}
+                onChange={(event) =>
+                  setPricingMode(event.target.value as EquipmentPricingMode)
+                }
                 className={selectClass}
               >
                 <option value="PER_USE">Per use</option>
                 <option value="PER_HOUR">Per hour</option>
                 <option value="PER_DAY">Per day</option>
+                <option value="PER_INTERVAL">Per interval</option>
               </select>
+              <Err value={fieldErrors.pricingMode} />
             </Field>
+            {pricingMode === "PER_INTERVAL" && (
+              <Field label="Interval length" required>
+                <div className="flex items-center gap-2">
+                  <Input
+                    name="rentalIntervalMinutes"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    step={1}
+                    defaultValue={item?.rentalIntervalMinutes ?? ""}
+                    required
+                  />
+                  <span className="text-sm text-muted-foreground">minutes</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  One prepaid block uses this whole-minute duration.
+                </p>
+                <Err value={fieldErrors.rentalIntervalMinutes} />
+              </Field>
+            )}
           </div>
         )}
         <div className="flex justify-end gap-2">
@@ -566,7 +596,11 @@ function TypeDetails({
           k="Rental"
           v={
             item.isRentable
-              ? `${item.rentalPrice} · ${item.pricingMode}`
+              ? `${item.rentalPrice} · ${item.pricingMode}${
+                  item.pricingMode === "PER_INTERVAL"
+                    ? ` · ${item.rentalIntervalMinutes} minutes`
+                    : ""
+                }`
               : "Not rentable"
           }
         />

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
   Card,
@@ -12,7 +11,6 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
-import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getReservation,
   listReservations,
@@ -22,9 +20,9 @@ import type {
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
-import { AddReservationDialog } from "./add-reservation-dialog";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
+import { StayOperations } from "./stay-operations";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -48,6 +46,8 @@ const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
 const statusLabels: Record<ReservationStatus, string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
+  CHECKED_IN: "Checked in",
+  CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -90,7 +90,6 @@ function needsAssignment(reservation: StaffReservation): boolean {
 }
 
 export function BookingsView() {
-  const { user } = useAuth();
   const searchParams = useSearchParams();
   const requestedQueue = searchParams.get("queue") as QueueFilter | null;
   const initialQueue =
@@ -114,16 +113,9 @@ export function BookingsView() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffReservation | null>(null);
-  const [adding, setAdding] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const canCreate = hasPermission(user, permissions.reservationsCreate);
-
-  useEffect(() => {
-    if (searchParams.get("action") === "create" && canCreate) setAdding(true);
-  }, [canCreate, searchParams]);
-
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -146,7 +138,9 @@ export function BookingsView() {
       const filtered = result.data.filter((item) => {
         if (queue === "departures") return item.stay.endDate === today;
         if (queue === "expiring") {
-          const deadline = Date.parse(item.deposit.paymentDeadline);
+          const deadline = item.deposit.paymentDeadline
+            ? Date.parse(item.deposit.paymentDeadline)
+            : Number.NaN;
           return (
             !item.deposit.satisfied &&
             deadline >= now &&
@@ -210,11 +204,7 @@ export function BookingsView() {
 
   return (
     <div>
-      <PageHeader title="Reservations">
-        {canCreate && (
-          <Button onClick={() => setAdding(true)}>Add reservation</Button>
-        )}
-      </PageHeader>
+      <PageHeader title="Reservations" />
       <p className="mb-5 text-sm text-muted-foreground">
         Review booking status, deposit deadlines, guest-list progress, and
         physical-unit assignment outcomes.
@@ -480,16 +470,6 @@ export function BookingsView() {
           }}
         />
       )}
-      {adding && (
-        <AddReservationDialog
-          onClose={() => setAdding(false)}
-          onCreated={(reservation) => {
-            setAdding(false);
-            setSelected(reservation);
-            void load();
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -583,11 +563,13 @@ function ReservationDialog({
           ],
           [
             "Payment deadline",
-            new Intl.DateTimeFormat("en-PH", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Asia/Manila",
-            }).format(new Date(reservation.deposit.paymentDeadline)),
+            reservation.deposit.paymentDeadline
+              ? new Intl.DateTimeFormat("en-PH", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Manila",
+                }).format(new Date(reservation.deposit.paymentDeadline))
+              : "Not applicable (fully paid booking)",
           ],
           [
             "Payment state",
@@ -627,6 +609,7 @@ function ReservationDialog({
         reservation={reservation}
         onReservationUpdated={onUpdated}
       />
+      <StayOperations reservation={reservation} onUpdated={onUpdated} />
       <ReservationActions reservation={reservation} onUpdated={onUpdated} />
     </Dialog>
   );

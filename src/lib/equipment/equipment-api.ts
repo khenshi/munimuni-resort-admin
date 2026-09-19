@@ -121,10 +121,13 @@ function parseType(value: unknown): EquipmentType {
       value.trackingMode === "QUANTITY") &&
     (typeof value.capacity === "number" || value.capacity === null) &&
     typeof value.isRentable === "boolean" &&
+    (typeof value.rentalIntervalMinutes === "number" ||
+      value.rentalIntervalMinutes === null) &&
     (typeof value.rentalPrice === "string" || value.rentalPrice === null) &&
     (value.pricingMode === "PER_USE" ||
       value.pricingMode === "PER_HOUR" ||
       value.pricingMode === "PER_DAY" ||
+      value.pricingMode === "PER_INTERVAL" ||
       value.pricingMode === null) &&
     (value.status === "ACTIVE" || value.status === "INACTIVE") &&
     Array.isArray(value.images) &&

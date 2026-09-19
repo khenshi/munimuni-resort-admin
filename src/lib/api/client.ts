@@ -2,6 +2,7 @@ import { getAccessToken } from "./auth-token";
 import { API_PROXY_PATH } from "./config";
 import {
   ApiRequestError,
+  getDefaultApiErrorMessage,
   getApiErrorMessage,
   parseApiErrorBody,
 } from "./errors";
@@ -98,7 +99,7 @@ export async function apiRequest<T>(
       status: response.status,
       message: getApiErrorMessage(
         errorBody,
-        "The request could not be completed.",
+        getDefaultApiErrorMessage(response.status),
       ),
       body: errorBody,
       requestId: response.headers.get("x-request-id"),

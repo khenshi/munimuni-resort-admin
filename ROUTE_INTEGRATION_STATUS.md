@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Last reconciled: August 29, 2026
+Last reconciled: September 19, 2026
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -39,11 +39,15 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Public catalog
 
-| Method | API route                     | Frontend usage                                |
-| ------ | ----------------------------- | --------------------------------------------- |
-| `GET`  | `/public/accommodation-types` | Public accommodation catalog                  |
-| `GET`  | `/public/packages`            | Filtered and paginated active package catalog |
-| `GET`  | `/public/packages/:slug`      | Public package details by slug                |
+| Method | API route                                 | Frontend usage                                                        |
+| ------ | ----------------------------------------- | --------------------------------------------------------------------- |
+| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                          |
+| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                         |
+| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                        |
+| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                     |
+| `POST` | `/public/reservations/quote`              | Authoritative full-payment quote and saved Manila schedule            |
+| `POST` | `/public/booking-payment-requests`        | Multipart checkout and one private full-payment proof submission      |
+| `POST` | `/public/booking-payment-requests/lookup` | Reference-and-email request status and refreshed private proof access |
 
 ### Accommodation administration
 
@@ -80,41 +84,66 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Equipment administration
 
-| Method   | API route                              | Frontend usage                               |
-| -------- | -------------------------------------- | -------------------------------------------- |
-| `GET`    | `/equipment-categories`                | Search, filter, and paginate categories      |
-| `GET`    | `/equipment-categories/:id`            | Category details                             |
-| `POST`   | `/equipment-categories`                | Create a category                            |
-| `PATCH`  | `/equipment-categories/:id`            | Edit or change category lifecycle            |
-| `GET`    | `/equipment-types`                     | Filter profiles and display calculated stock |
-| `GET`    | `/equipment-types/:id`                 | Profile details and gallery refresh          |
-| `POST`   | `/equipment-types`                     | Create an inactive profile                   |
-| `PATCH`  | `/equipment-types/:id`                 | Edit profile policy or lifecycle             |
-| `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                   |
-| `POST`   | `/equipment-types/:id/images`          | Upload one type image                        |
-| `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order           |
-| `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover              |
-| `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation            |
-| `GET`    | `/equipment-assets`                    | List individually tracked assets             |
-| `GET`    | `/equipment-assets/:id`                | Individual asset details                     |
-| `POST`   | `/equipment-assets`                    | Create an individual asset                   |
-| `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle       |
+| Method   | API route                              | Frontend usage                                               |
+| -------- | -------------------------------------- | ------------------------------------------------------------ |
+| `GET`    | `/equipment-categories`                | Search, filter, and paginate categories                      |
+| `GET`    | `/equipment-categories/:id`            | Category details                                             |
+| `POST`   | `/equipment-categories`                | Create a category                                            |
+| `PATCH`  | `/equipment-categories/:id`            | Edit or change category lifecycle                            |
+| `GET`    | `/equipment-types`                     | Filter profiles, interval pricing, and calculated stock      |
+| `GET`    | `/equipment-types/:id`                 | Profile details and gallery refresh                          |
+| `POST`   | `/equipment-types`                     | Create an inactive profile, including interval pricing       |
+| `PATCH`  | `/equipment-types/:id`                 | Edit lifecycle and rental policy, including interval pricing |
+| `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                                   |
+| `POST`   | `/equipment-types/:id/images`          | Upload one type image                                        |
+| `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order                           |
+| `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover                              |
+| `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation                            |
+| `GET`    | `/equipment-assets`                    | List individually tracked assets                             |
+| `GET`    | `/equipment-assets/:id`                | Individual asset details                                     |
+| `POST`   | `/equipment-assets`                    | Create an individual asset                                   |
+| `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle                       |
 
 ### Reservations and unit assignment
 
-| Method  | API route                            | Frontend usage                                     |
-| ------- | ------------------------------------ | -------------------------------------------------- |
-| `POST`  | `/reservations`                      | Create a pending reservation for a customer        |
-| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings |
-| `GET`   | `/reservations/:id`                  | Full reservation, deposit, and expiration details  |
-| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                  |
-| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                    |
-| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set  |
-| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason    |
+| Method  | API route                            | Frontend usage                                               |
+| ------- | ------------------------------------ | ------------------------------------------------------------ |
+| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings           |
+| `GET`   | `/reservations/:id`                  | Reservation, schedule, lifecycle, and legacy deposit details |
+| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                            |
+| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                              |
+| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set            |
+| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason              |
 
-Automatic expiration and deposit-triggered confirmation/unit assignment are
-displayed from refreshed backend reservation responses; the frontend does not
-attempt to reproduce those backend state transitions.
+Automatic expiration and historical deposit-triggered confirmation/unit
+assignment are displayed from refreshed backend reservation responses; the
+frontend does not reproduce those backend transitions. Parsing accepts current
+stay statuses, saved schedule/lifecycle data, and nullable payment deadlines.
+
+### Stay operations
+
+| Method | API route                          | Frontend usage                                              |
+| ------ | ---------------------------------- | ----------------------------------------------------------- |
+| `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness and stable check-in/check-out blockers   |
+| `POST` | `/reservations/:id/check-in`       | Permission-gated transactional check-in from booking detail |
+| `POST` | `/reservations/:id/check-out`      | Permission-gated transactional checkout from booking detail |
+
+### Equipment-rental operations
+
+| Method | API route                                          | Frontend usage                                      |
+| ------ | -------------------------------------------------- | --------------------------------------------------- |
+| `GET`  | `/equipment-rentals`                               | Active, overdue, within-time, and returned queues   |
+| `GET`  | `/equipment-rentals/availability/:equipmentTypeId` | Advisory capacity, rate, and operating-hours check  |
+| `POST` | `/equipment-rentals`                               | Issue prepaid equipment to a checked-in reservation |
+| `GET`  | `/equipment-rentals/:id`                           | Rental detail, assignments, charges, and payments   |
+| `POST` | `/equipment-rentals/:id/return`                    | Full return with asset or quantity condition data   |
+| `POST` | `/equipment-rentals/:id/charges`                   | Staff-assessed positive rental charge               |
+| `POST` | `/equipment-rentals/:id/payments`                  | Full remaining-balance settlement                   |
+| `POST` | `/equipment-rentals/:id/payments/:paymentId/void`  | Reasoned payment void                               |
+| `POST` | `/equipment-rentals/:id/extensions`                | Rate- and due-time-aware prepaid extension          |
+
+The retired `POST /reservations` route is not called. New reservation creation
+will use the payment-first booking-request workflow when it is connected.
 
 ### Guests and occupants
 
@@ -146,10 +175,19 @@ frontend assumptions.
 
 ### Resort settings
 
-| Method  | API route   | Frontend usage                                          |
-| ------- | ----------- | ------------------------------------------------------- |
-| `GET`   | `/settings` | Load authoritative resort operational policies          |
-| `PATCH` | `/settings` | Submit only changed capacity, deposit, or window values |
+| Method  | API route   | Frontend usage                                                        |
+| ------- | ----------- | --------------------------------------------------------------------- |
+| `GET`   | `/settings` | Load Manila stay clocks, rental hours, and day-tour capacity          |
+| `PATCH` | `/settings` | Submit changed current-contract fields without retired deposit fields |
+
+### Payment-first booking review
+
+| Method | API route                               | Frontend usage                                      |
+| ------ | --------------------------------------- | --------------------------------------------------- |
+| `GET`  | `/booking-payment-requests`             | Permission-gated staff queue with status pagination |
+| `GET`  | `/booking-payment-requests/:id`         | Review details, held units, and fresh proof access  |
+| `POST` | `/booking-payment-requests/:id/approve` | Confirm an eligible fully paid booking request      |
+| `POST` | `/booking-payment-requests/:id/reject`  | Reject a pending or reconciliation request          |
 
 ## Contract routes not currently connected
 
@@ -160,13 +198,18 @@ frontend workflow yet.
 
 | Method | API route                                         | Current frontend status                      |
 | ------ | ------------------------------------------------- | -------------------------------------------- |
-| `GET`  | `/public/packages/:slug/availability`             | Package detail shows an unavailable notice   |
-| `POST` | `/public/reservations`                            | Reservation creation is not implemented      |
 | `POST` | `/public/reservations/lookup`                     | Public lookup is not implemented             |
 | `POST` | `/public/reservations/occupants/lookup`           | Public guest-list lookup is not implemented  |
 | `PUT`  | `/public/reservations/occupants`                  | Public guest registration is not implemented |
 | `POST` | `/public/reservations/payment-submissions`        | Proof upload is not implemented              |
 | `POST` | `/public/reservations/payment-submissions/lookup` | Proof tracking is not implemented            |
+
+### Retired reservation creation
+
+| Method | API route              | Current frontend status                                 |
+| ------ | ---------------------- | ------------------------------------------------------- |
+| `POST` | `/public/reservations` | Retired with `410`; no frontend call or fallback        |
+| `POST` | `/reservations`        | Retired with `410`; creation controls have been removed |
 
 ### Authentication and diagnostics
 
@@ -184,28 +227,29 @@ not application workflows.
 
 ### Connected to backend data
 
-| Frontend route            | Integration status                                              |
-| ------------------------- | --------------------------------------------------------------- |
-| `/dashboard`              | Permission-aware reservation and payment operations overview    |
-| `/login`                  | Staff authentication                                            |
-| `/change-password`        | Required password change                                        |
-| `/staff-access`           | Staff and role administration                                   |
-| `/audit-logs`             | Permission-guarded audit history                                |
-| `/settings`               | Permission-guarded resort operational settings                  |
-| `/accommodations`         | Accommodation-type administration and galleries                 |
-| `/accommodations/types`   | Accommodation-type administration and galleries                 |
-| `/accommodations/amenities` | Amenity administration                                        |
-| `/amenities`              | Redirect alias for accommodation amenity administration         |
-| `/accommodations/units`   | Physical-unit administration                                    |
-| `/packages`               | Package administration and galleries                            |
-| `/equipment`              | Equipment-category administration                               |
-| `/equipment/types`        | Profile, stock, and gallery administration                      |
-| `/equipment/assets`       | Individually tracked asset administration                       |
-| `/bookings`               | Create and manage reservations, occupants, and unit assignments |
-| `/guests`                 | Guest directory, profiles, history, and corrections             |
-| `/payments`               | Payment ledger and payment-proof review                         |
-| `/catalog`                | Public accommodation and package browsing                       |
-| `/catalog/packages/:slug` | Public package details; availability remains disconnected       |
+| Frontend route              | Integration status                                               |
+| --------------------------- | ---------------------------------------------------------------- |
+| `/dashboard`                | Permission-aware reservation and payment operations overview     |
+| `/login`                    | Staff authentication                                             |
+| `/change-password`          | Required password change                                         |
+| `/staff-access`             | Staff and role administration                                    |
+| `/audit-logs`               | Permission-guarded audit history                                 |
+| `/settings`                 | Permission-guarded resort operational settings                   |
+| `/accommodations`           | Accommodation-type administration and galleries                  |
+| `/accommodations/types`     | Accommodation-type administration and galleries                  |
+| `/accommodations/amenities` | Amenity administration                                           |
+| `/amenities`                | Redirect alias for accommodation amenity administration          |
+| `/accommodations/units`     | Physical-unit administration                                     |
+| `/packages`                 | Package administration and galleries                             |
+| `/equipment`                | Equipment-category administration                                |
+| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration     |
+| `/equipment/assets`         | Individually tracked asset administration                        |
+| `/bookings`                 | Read and manage reservations, occupants, and unit assignments    |
+| `/guests`                   | Guest directory, profiles, history, and corrections              |
+| `/payments`                 | Payment ledger and payment-proof review                          |
+| `/catalog`                  | Public accommodation and package browsing                        |
+| `/catalog/packages/:slug`   | Package details, availability, quote, and payment-proof checkout |
+| `/catalog/payment-request`  | Public payment-request lookup and state display                  |
 
 `/dashboard` composes contract-backed reservation and payment queues. Its
 payment-proof total comes from backend pagination metadata; deadline and
@@ -214,12 +258,12 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 ### Honest skeleton routes
 
-| Frontend route  | Backend capability not covered by the current guide               |
-| --------------- | ----------------------------------------------------------------- |
-| `/front-desk`   | Check-in/out, arrivals, departures, walk-ins, waivers, settlement |
-| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation          |
-| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports       |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll       |
+| Frontend route  | Backend capability not covered by the current guide         |
+| --------------- | ----------------------------------------------------------- |
+| `/front-desk`   | Walk-in registration                                        |
+| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation    |
+| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports |
+| `/hris`         | Employee records, schedules, attendance, leave, and payroll |
 
 ## Comparison rule
 

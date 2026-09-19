@@ -25,6 +25,7 @@ import type {
 } from "@/lib/payments/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-view";
 
 const statusLabels: Record<PaymentSubmissionStatus, string> = {
@@ -83,37 +84,55 @@ export function PaymentsView() {
   const canRead = hasPermission(user, permissions.paymentsRead);
   const canReview = hasPermission(user, permissions.paymentsReview);
   const requestedView = searchParams.get("view");
-  const [active, setActive] = useState<"ledger" | "proofs">(
+  const [active, setActive] = useState<
+    "ledger" | "proofs" | "booking-requests"
+  >(
     requestedView === "ledger" && canRead
       ? "ledger"
       : requestedView === "proofs" && canReview
         ? "proofs"
-        : canReview
-          ? "proofs"
-          : "ledger",
+        : requestedView === "booking-requests" && canReview
+          ? "booking-requests"
+          : canReview
+            ? "booking-requests"
+            : "ledger",
   );
 
   return (
     <div>
       <PageHeader title="Revenue & collections" />
-      {canRead && canReview && (
+      {(canRead || canReview) && (
         <div className="mb-5 flex gap-2 border-b border-border pb-3">
-          <Button
-            variant={active === "ledger" ? "primary" : "ghost"}
-            onClick={() => setActive("ledger")}
-          >
-            Payment ledger
-          </Button>
-          <Button
-            variant={active === "proofs" ? "primary" : "ghost"}
-            onClick={() => setActive("proofs")}
-          >
-            Proof review
-          </Button>
+          {canRead && (
+            <Button
+              variant={active === "ledger" ? "primary" : "ghost"}
+              onClick={() => setActive("ledger")}
+            >
+              Payment ledger
+            </Button>
+          )}
+          {canReview && (
+            <>
+              <Button
+                variant={active === "booking-requests" ? "primary" : "ghost"}
+                onClick={() => setActive("booking-requests")}
+              >
+                New booking review
+              </Button>
+              <Button
+                variant={active === "proofs" ? "primary" : "ghost"}
+                onClick={() => setActive("proofs")}
+              >
+                Legacy proof review
+              </Button>
+            </>
+          )}
         </div>
       )}
       {active === "ledger" && canRead ? (
         <PaymentLedgerView />
+      ) : active === "booking-requests" && canReview ? (
+        <BookingPaymentReviewView />
       ) : (
         <PaymentProofReviewView />
       )}

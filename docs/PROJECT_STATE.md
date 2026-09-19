@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-08-31
+Last updated: 2026-09-19
 
 ## Current status
 
@@ -12,8 +12,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Staff, roles, permission catalog and assignment, and audit-log administration
 - Accommodation types, physical units, amenities, image galleries, and availability calendars
 - Overnight/day-tour packages, accommodation requirements, amenities, add-ons, and create/edit image workflows
-- Equipment categories, types, individual assets, stock, image galleries, rentals, returns, and damage handling
-- Reservation creation and administration, including deposits, expiry, deadline extensions, notes, occupants, status changes, and unit assignments
+- Equipment categories, types, individual assets, stock, and image galleries
+- Historical reservation administration, including deposits, expiry, deadline extensions, notes, occupants, status changes, and unit assignments
 - Guest profiles and stay history
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
 - Permission-aware operations dashboard with today’s reservations, payment-review alerts, deposit deadlines, unit-assignment alerts, and recent reservation activity
@@ -25,16 +25,64 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 Contract reconciliation and reliability: keep response validation aligned with the live backend and finish remaining public booking integrations without disturbing completed admin workflows.
 
+Phase 1 of the payment-first contract reconciliation is complete. Reservation
+responses accept current stay statuses, schedule/lifecycle snapshots, and
+nullable payment deadlines. New frontend actions no longer call the retired
+unpaid reservation creation endpoint. API fallbacks explicitly recognize
+`410 Gone`, and payload-bound idempotency state is available for mutations.
+
+Phase 2 is also complete. Resort settings now use the current day-tour
+capacity, Manila stay clocks, and rental operating-hour contract without
+sending retired deposit fields. Equipment type administration supports
+`PER_INTERVAL` pricing and its 1-to-1440-minute interval.
+
+Phase 3 is complete. Public package details now perform an advisory availability
+check and request the authoritative full-payment quote, including saved Manila
+schedule and capacity details. These calls create no booking or inventory hold.
+
+Phase 4 is complete. A successful quote now exposes the public multipart
+checkout and private proof form. Identical retries retain their idempotency key,
+changed submissions receive a new key, and the returned payment-request
+reference plus normalized lookup email are retained for the current browser
+session. The receipt does not claim that a reservation is confirmed.
+
+Phase 5 is complete. Customers can look up a booking payment request using its
+reference and normalized checkout email, refresh its current review state and
+five-minute private proof link, and distinguish held, reconciliation, approved,
+and rejected outcomes. A Phase 4 receipt prefills the lookup within the current
+browser session.
+
+Phase 6 is complete. Staff with `payments:review` can use a separate review
+queue for new booking payment requests, inspect held units and fresh private
+proof access, approve eligible pending requests, and reject pending or
+reconciliation requests with a reason. Legacy reservation proof review remains
+available as a separate workflow.
+
+Phase 7 is complete. Reservation details now expose advisory stay readiness to
+authorized staff, translate stable blocker codes into actionable feedback, and
+run transactional check-in or check-out with no client-supplied timestamps,
+payments, or room allocations. Relevant conflicts refresh both the reservation
+and readiness snapshot before another attempt.
+
+Phase 8 is complete. Staff can use a dedicated permission-aware rental queue to
+issue prepaid equipment to checked-in stays, inspect active/overdue/returned
+rentals, record full returns and assessed charges, settle independent rental
+balances, void rental payments, and extend eligible timed rentals. Every rental
+mutation retains a payload-bound idempotency key for an identical retry.
+
+Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
+queries for today's confirmed arrivals, active stays within their paid time,
+and overdue stays. Each queue links into reservation details and the Phase 7
+readiness workflow; the undocumented walk-in flow remains explicitly unavailable.
+
 ## Known issues and blockers
 
-- Public package availability and remaining public reservation/occupant/payment-proof workflows are not connected; confirm scope and contract before implementation.
 - Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
 - There is no automated test suite for critical authentication and operational workflows.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 
 ## Next planned tasks
 
-1. Integrate public package availability with simultaneous capacity and physical-unit constraints.
-2. Integrate the remaining public booking flow if it is in the approved frontend scope.
-3. Add focused tests for session restoration, permission gates, contract parsing, and reservation/payment state transitions.
-4. Integrate remaining skeleton modules only after their backend contracts are complete.
+1. Add focused tests for session restoration, permission gates, contract parsing, and reservation/payment/rental state transitions.
+2. Reconcile any newly published backend modules before extending remaining skeleton screens.
+3. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.

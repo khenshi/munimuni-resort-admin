@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
-  CalendarPlus,
   CheckCircle2,
   Clock3,
   CreditCard,
@@ -25,6 +24,8 @@ import type { StaffReservation } from "@/lib/reservations/types";
 const reservationStatus: Record<StaffReservation["status"], string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
+  CHECKED_IN: "Checked in",
+  CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -72,6 +73,7 @@ function deadlineIsSoon(reservation: StaffReservation): boolean {
   if (reservation.status !== "PENDING" || reservation.deposit.satisfied) {
     return false;
   }
+  if (!reservation.deposit.paymentDeadline) return false;
   const deadline = new Date(reservation.deposit.paymentDeadline).getTime();
   const now = Date.now();
   return deadline >= now && deadline <= now + 48 * 60 * 60 * 1000;
@@ -90,10 +92,6 @@ function dashboardError(error: unknown, area: string): string {
 export function DashboardOverview() {
   const { user } = useAuth();
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
-  const canCreateReservation = hasPermission(
-    user,
-    permissions.reservationsCreate,
-  );
   const canAssign = hasPermission(user, permissions.reservationsAssign);
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const canRecordPayments = hasPermission(user, permissions.paymentsCreate);
@@ -227,15 +225,6 @@ export function DashboardOverview() {
           <RefreshCw aria-hidden="true" size={15} />
           Refresh
         </Button>
-        {canCreateReservation && (
-          <Link
-            href="/bookings?action=create"
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-primary bg-primary px-4 py-2 text-[13.5px] font-semibold tracking-[-0.01em] text-white! shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-primary/30"
-          >
-            <CalendarPlus aria-hidden="true" size={16} />
-            New reservation
-          </Link>
-        )}
       </PageHeader>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
@@ -450,13 +439,6 @@ export function DashboardOverview() {
 
             <Card title="Quick actions">
               <nav aria-label="Quick actions" className="grid gap-1">
-                {canCreateReservation && (
-                  <QuickLink
-                    href="/bookings?action=create"
-                    icon={CalendarPlus}
-                    label="Create reservation"
-                  />
-                )}
                 {canReadReservations && (
                   <QuickLink
                     href="/bookings?action=search"

@@ -229,18 +229,21 @@ export function ReservationActions({
               Assign units
             </Button>
           )}
-        {canExtend && reservation.status === "PENDING" && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setAction("deadline");
-              setError(null);
-            }}
-          >
-            Extend deadline
-          </Button>
-        )}
+        {canExtend &&
+          reservation.status === "PENDING" &&
+          !reservation.deposit.satisfied &&
+          reservation.deposit.paymentDeadline && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setAction("deadline");
+                setError(null);
+              }}
+            >
+              Extend deadline
+            </Button>
+          )}
       </div>
 
       {action === "status" && (

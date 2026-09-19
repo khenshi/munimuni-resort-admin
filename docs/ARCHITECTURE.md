@@ -19,6 +19,7 @@ Browser UI -> /api/backend/* -> Next.js proxy -> backend /api/v1
 - `src/lib/<domain>`: domain API functions, contract types, and boundary parsers
 - `src/components/layout`: dashboard shell, navigation, and account controls
 - `src/components/ui`: shared accessible interaction primitives
+- `tests`: focused Vitest regressions for integration and contract boundaries
 - `ROUTE_INTEGRATION_STATUS.md`: detailed backend-to-frontend route coverage
 
 The UI is organized by domain. Pages compose route-local features; presentational components do not call the backend directly. Client components are limited to interactive boundaries, while server components remain the default.

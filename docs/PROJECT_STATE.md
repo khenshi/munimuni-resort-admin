@@ -65,24 +65,32 @@ payments, or room allocations. Relevant conflicts refresh both the reservation
 and readiness snapshot before another attempt.
 
 Phase 8 is complete. Staff can use a dedicated permission-aware rental queue to
-issue prepaid equipment to checked-in stays, inspect active/overdue/returned
-rentals, record full returns and assessed charges, settle independent rental
-balances, void rental payments, and extend eligible timed rentals. Every rental
-mutation retains a payload-bound idempotency key for an identical retry.
+issue prepaid equipment to checked-in stays and inspect active, overdue, and
+returned rentals.
 
 Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
 queries for today's confirmed arrivals, active stays within their paid time,
 and overdue stays. Each queue links into reservation details and the Phase 7
 readiness workflow; the undocumented walk-in flow remains explicitly unavailable.
 
+Phase 10 is complete. The rental lifecycle supports full returns with condition
+capture, manual charges, full-balance payments, payment voids, and timed
+extensions. Every mutation retains a payload-bound idempotency key; conflicts
+refresh the linked stay, rental, current rate, and capacity before retry.
+
+Phase 11 is complete. Focused regressions verify authentication recovery and
+permission helpers, historical reservation compatibility, null deadlines for
+new fully paid bookings, saved Manila clocks and backend overdue state, private
+proof refresh responses, and retry/idempotency behavior.
+
 ## Known issues and blockers
 
 - Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
-- There is no automated test suite for critical authentication and operational workflows.
+- Credentialed browser and database-backed destructive workflows remain manual.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 
 ## Next planned tasks
 
-1. Add focused tests for session restoration, permission gates, contract parsing, and reservation/payment/rental state transitions.
-2. Reconcile any newly published backend modules before extending remaining skeleton screens.
+1. Reconcile any newly published backend modules before extending remaining skeleton screens.
+2. Add controlled database fixtures before automating destructive end-to-end workflows.
 3. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.

@@ -24,7 +24,10 @@ import {
 } from "@/lib/api/idempotency";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { listEquipmentTypes } from "@/lib/equipment/equipment-api";
-import { listReservations } from "@/lib/reservations/reservations-api";
+import {
+  getReservation,
+  listReservations,
+} from "@/lib/reservations/reservations-api";
 import {
   addRentalCharge,
   extendRental,
@@ -309,6 +312,7 @@ function RentalDialog({
   const [paymentId, setPaymentId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
   const attempts = useRef<Record<string, IdempotencyAttempt | null>>({});
   const permission =
     action === "return"
@@ -341,6 +345,7 @@ function RentalDialog({
     attempts.current[action] = attempt;
     setBusy(true);
     setError(null);
+    setConflictNotice(null);
     try {
       let updated: EquipmentRental;
       if (action === "return")
@@ -397,7 +402,16 @@ function RentalDialog({
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {
         try {
-          onUpdated(await getRental(rental.id));
+          const [currentRental, currentStay, currentAvailability] =
+            await Promise.all([
+              getRental(rental.id),
+              getReservation(rental.reservationId),
+              getRentalAvailability(rental.equipmentTypeId),
+            ]);
+          onUpdated(currentRental);
+          setConflictNotice(
+            `Refreshed: stay is ${currentStay.status.replaceAll("_", " ")}; ${currentAvailability.availableQuantity} currently available; current rate ${currentAvailability.rate ? money(currentAvailability.rate.price) : "unavailable"}.`,
+          );
         } catch {}
       }
       setError(message(caught));
@@ -472,6 +486,14 @@ function RentalDialog({
           className="mt-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive"
         >
           {error}
+        </p>
+      )}
+      {conflictNotice && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-primary-soft p-3 text-sm"
+        >
+          {conflictNotice}
         </p>
       )}
       {action && (
@@ -678,6 +700,27 @@ function IssueDialog({
     try {
       setAvailability(await getRentalAvailability(id));
     } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        try {
+          const [stays, equipment, currentAvailability] = await Promise.all([
+            listReservations({ status: "CHECKED_IN", limit: 100 }),
+            listEquipmentTypes({ status: "ACTIVE", limit: 100 }),
+            getRentalAvailability(typeId),
+          ]);
+          setReservations(
+            stays.data.map((item) => ({
+              id: item.id,
+              label: `${item.bookingReference} · ${item.contact.firstName} ${item.contact.lastName}`,
+            })),
+          );
+          setTypes(
+            equipment.data
+              .filter((item) => item.isRentable)
+              .map((item) => ({ id: item.id, name: item.name })),
+          );
+          setAvailability(currentAvailability);
+        } catch {}
+      }
       setError(message(caught));
     }
   }

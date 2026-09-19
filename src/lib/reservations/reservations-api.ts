@@ -168,7 +168,7 @@ const stayBlockers: StayReadinessBlocker[] = [
   "RENTAL_PAYMENT_DUE",
 ];
 
-function parseStayReadiness(value: unknown): StayReadiness {
+export function parseStayReadiness(value: unknown): StayReadiness {
   if (!isRecord(value)) invalidResponse();
   const schedule = value.schedule;
   const registration = value.occupantRegistration;

@@ -57,3 +57,78 @@ export interface PublicPackageList {
     totalPages: number;
   };
 }
+
+export type PackageUnavailableReason =
+  | "GUEST_LIMIT_EXCEEDED"
+  | "DAY_TOUR_CAPACITY_EXCEEDED"
+  | "ACCOMMODATION_UNAVAILABLE";
+
+export interface DayTourCapacity {
+  limit: number;
+  reserved: number;
+  remaining: number;
+}
+
+export interface AccommodationCapacity {
+  accommodationTypeId: string;
+  accommodationTypeName: string;
+  requiredUnits: number;
+  activeUnits: number;
+  reservedUnits: number;
+  availableUnits: number;
+}
+
+export interface PackageAvailability {
+  package: { id: string; slug: string; type: PackageType };
+  startDate: string;
+  endDate: string;
+  requestedGuests: number;
+  available: boolean;
+  unavailableReasons: PackageUnavailableReason[];
+  dayTourCapacity: DayTourCapacity | null;
+  accommodationCapacity: AccommodationCapacity[];
+}
+
+export interface PublicReservationQuoteInput {
+  packageId: string;
+  startDate: string;
+  endDate?: string;
+  guestCount: number;
+}
+
+export interface PublicReservationQuote {
+  package: {
+    id: string;
+    name: string;
+    type: PackageType;
+    pricingMode: PackagePricingMode;
+  };
+  stay: {
+    startDate: string;
+    endDate: string;
+    guestCount: number;
+    numberOfNights: number;
+  };
+  availability: Omit<
+    PackageAvailability,
+    "package" | "startDate" | "endDate" | "requestedGuests"
+  >;
+  pricing: {
+    basePricePerNight: string | null;
+    chargedEntranceGuestCount: number;
+    packageSubtotal: string;
+    entranceSubtotal: string;
+    totalAmount: string;
+  };
+  schedule: {
+    checkInTime: string;
+    checkOutTime: string;
+    timezone: "Asia/Manila";
+    scheduledCheckInAt: string;
+    scheduledCheckOutAt: string;
+  };
+  payment: {
+    fullPaymentRequired: true;
+    requiredAmount: string;
+  };
+}

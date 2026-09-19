@@ -1,7 +1,14 @@
 export type ReservationStatus =
-  "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED" | "EXPIRED";
+  | "PENDING"
+  | "CONFIRMED"
+  | "CHECKED_IN"
+  | "CHECKED_OUT"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
 
-export type MutableReservationStatus = Exclude<ReservationStatus, "EXPIRED">;
+export type MutableReservationStatus =
+  "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED";
 export type ReservationType = "DAY_TOUR" | "OVERNIGHT";
 export type ReservationPricingMode = "PER_PERSON" | "FIXED";
 export type PaymentState = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED";
@@ -34,7 +41,7 @@ export interface PaymentSummary {
 export interface ReservationDeposit {
   percentage: number;
   requiredAmount: string;
-  paymentDeadline: string;
+  paymentDeadline: string | null;
   satisfied: boolean;
 }
 
@@ -47,6 +54,20 @@ export interface StaffReservation {
     startDate: string;
     endDate: string;
     guestCount: number;
+    numberOfNights: number;
+  };
+  schedule: {
+    checkInTime: string;
+    checkOutTime: string;
+    timezone: "Asia/Manila";
+    scheduledCheckInAt: string;
+    scheduledCheckOutAt: string;
+  };
+  lifecycle: {
+    checkedInAt: string | null;
+    checkedOutAt: string | null;
+    checkedInByUserId: string | null;
+    checkedOutByUserId: string | null;
   };
   contact: {
     firstName: string;
@@ -84,6 +105,7 @@ export interface ReservationListQuery {
   type?: ReservationType;
   from?: string;
   to?: string;
+  overdue?: boolean;
   page?: number;
   limit?: number;
 }
@@ -98,18 +120,6 @@ export interface ReservationList {
   };
 }
 
-export interface CreateReservationInput {
-  packageId: string;
-  startDate: string;
-  endDate?: string;
-  guestCount: number;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  specialRequests: string | null;
-}
-
 export interface ReservationAssignmentInput {
   accommodationTypeId: string;
   unitIds: string[];
@@ -118,4 +128,28 @@ export interface ReservationAssignmentInput {
 export interface ExtendPaymentDeadlineInput {
   paymentDeadline: string;
   reason: string;
+}
+
+export type StayReadinessBlocker =
+  | "WRONG_STATUS"
+  | "OUTSIDE_BOOKED_DATES"
+  | "BEFORE_CHECK_IN_TIME"
+  | "CHECK_IN_WINDOW_ENDED"
+  | "INCOMPLETE_OCCUPANTS"
+  | "PAYMENT_DUE"
+  | "INVALID_ASSIGNMENTS"
+  | "UNIT_OCCUPIED"
+  | "RENTAL_ITEMS_OUTSTANDING"
+  | "RENTAL_PAYMENT_DUE";
+
+export interface StayReadiness {
+  reservationId: string;
+  status: ReservationStatus;
+  evaluatedAt: string;
+  schedule: StaffReservation["schedule"];
+  overdue: boolean;
+  occupantRegistration: StaffReservation["occupantRegistration"];
+  paymentSummary: PaymentSummary;
+  checkIn: { eligible: boolean; blockers: StayReadinessBlocker[] };
+  checkOut: { eligible: boolean; blockers: StayReadinessBlocker[] };
 }

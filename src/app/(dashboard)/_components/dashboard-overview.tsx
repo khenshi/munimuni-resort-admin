@@ -5,9 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
-  CalendarPlus,
   CheckCircle2,
-  ChevronDown,
   Clock3,
   CreditCard,
   RefreshCw,
@@ -32,6 +30,8 @@ import type { StaffReservation } from "@/lib/reservations/types";
 const reservationStatus: Record<StaffReservation["status"], string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
+  CHECKED_IN: "Checked in",
+  CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -79,6 +79,7 @@ function deadlineIsSoon(reservation: StaffReservation): boolean {
   if (reservation.status !== "PENDING" || reservation.deposit.satisfied) {
     return false;
   }
+  if (!reservation.deposit.paymentDeadline) return false;
   const deadline = new Date(reservation.deposit.paymentDeadline).getTime();
   const now = Date.now();
   return deadline >= now && deadline <= now + 48 * 60 * 60 * 1000;
@@ -97,10 +98,6 @@ function dashboardError(error: unknown, area: string): string {
 export function DashboardOverview() {
   const { user } = useAuth();
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
-  const canCreateReservation = hasPermission(
-    user,
-    permissions.reservationsCreate,
-  );
   const canAssign = hasPermission(user, permissions.reservationsAssign);
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const canRecordPayments = hasPermission(user, permissions.paymentsCreate);
@@ -274,7 +271,6 @@ export function DashboardOverview() {
           Refresh
         </Button>
         <OverviewQuickActions
-          canCreateReservation={canCreateReservation}
           items={[
             ...(canReadReservations
               ? [
@@ -720,10 +716,8 @@ function QueueLink({
 }
 
 function OverviewQuickActions({
-  canCreateReservation,
   items,
 }: {
-  canCreateReservation: boolean;
   items: Array<{ href: string; icon: typeof Search; label: string }>;
 }) {
   const [open, setOpen] = useState(false);
@@ -744,21 +738,10 @@ function OverviewQuickActions({
     };
   }, []);
 
-  if (!canCreateReservation && items.length === 0) return null;
+  if (items.length === 0) return null;
 
   return (
     <div ref={rootRef} className="relative flex">
-      {canCreateReservation && (
-        <Link
-          href="/bookings?action=create"
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap border border-primary bg-primary px-4 py-2 text-[13.5px] font-semibold tracking-[-0.01em] text-white! shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-primary/30 ${
-            items.length > 0 ? "rounded-l-[9px]" : "rounded-[9px]"
-          }`}
-        >
-          <CalendarPlus aria-hidden="true" size={16} />
-          New reservation
-        </Link>
-      )}
       {items.length > 0 && (
         <>
           <button
@@ -767,17 +750,9 @@ function OverviewQuickActions({
             aria-haspopup="menu"
             aria-label="Quick actions"
             onClick={() => setOpen((value) => !value)}
-            className={`inline-flex cursor-pointer items-center justify-center border font-semibold transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${
-              canCreateReservation
-                ? "-ml-px rounded-r-[9px] border-primary bg-primary px-2.5 text-white hover:border-primary-hover hover:bg-primary-hover"
-                : "rounded-[9px] border-border bg-surface px-3 py-2 text-[13.5px] text-foreground hover:border-primary"
-            }`}
+            className={`inline-flex cursor-pointer items-center justify-center border font-semibold transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${"rounded-[9px] border-border bg-surface px-3 py-2 text-[13.5px] text-foreground hover:border-primary"}`}
           >
-            {canCreateReservation ? (
-              <ChevronDown aria-hidden="true" size={16} />
-            ) : (
-              "Quick actions"
-            )}
+            Quick actions
           </button>
           {open && (
             <div

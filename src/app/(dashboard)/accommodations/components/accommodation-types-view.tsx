@@ -260,6 +260,7 @@ export function AccommodationTypesView() {
                           <MediaImageView
                             image={selectCoverImage(item.images)}
                             fallbackLabel={item.name}
+                            fallbackSrc="/images/accommodation-placeholder.svg"
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>

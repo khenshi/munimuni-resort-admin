@@ -186,7 +186,11 @@ export function ReservationActions({
     canAssign &&
     reservation.package.accommodationRequirements.length > 0 &&
     (reservation.status === "PENDING" || reservation.status === "CONFIRMED");
-  const canShowDeadline = canExtend && reservation.status === "PENDING";
+  const canShowDeadline =
+    canExtend &&
+    reservation.status === "PENDING" &&
+    !reservation.deposit.satisfied &&
+    Boolean(reservation.deposit.paymentDeadline);
   const canChangeStatus = canUpdate && transitions.length > 0;
   const showActionSection =
     canAssignUnits ||

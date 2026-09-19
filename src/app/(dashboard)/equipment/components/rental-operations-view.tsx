@@ -1,0 +1,878 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import {
+  getIdempotencyAttempt,
+  type IdempotencyAttempt,
+} from "@/lib/api/idempotency";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import { listEquipmentTypes } from "@/lib/equipment/equipment-api";
+import {
+  getReservation,
+  listReservations,
+} from "@/lib/reservations/reservations-api";
+import {
+  addRentalCharge,
+  extendRental,
+  getRental,
+  getRentalAvailability,
+  issueRental,
+  listRentals,
+  recordRentalPayment,
+  returnRental,
+  voidRentalPayment,
+} from "@/lib/rentals/rentals-api";
+import type {
+  EquipmentRental,
+  RentalAvailability,
+  RentalPaymentMethod,
+  RentalStatus,
+} from "@/lib/rentals/types";
+import { EquipmentSectionNav } from "./equipment-section-nav";
+
+const methods: RentalPaymentMethod[] = [
+  "CASH",
+  "BANK_TRANSFER",
+  "E_WALLET",
+  "CARD",
+  "OTHER",
+];
+const conditions = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
+function money(value: string) {
+  return `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+}
+function dateTime(value: string) {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+function message(error: unknown) {
+  if (!(error instanceof ApiRequestError))
+    return "The rental request could not be completed.";
+  if (error.status === 403)
+    return "You do not have permission to perform this rental action.";
+  if (error.status === 409)
+    return `${error.message} Rental details were refreshed; review current capacity, rate, and status.`;
+  return error.message;
+}
+
+export function RentalOperationsView() {
+  const { user } = useAuth();
+  const canIssue = hasPermission(user, permissions.rentalsIssue);
+  const [status, setStatus] = useState<"" | RentalStatus>("ISSUED");
+  const [overdue, setOverdue] = useState<"" | "true" | "false">("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<EquipmentRental[]>([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [selected, setSelected] = useState<EquipmentRental | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listRentals({
+        status: status || undefined,
+        overdue: overdue ? overdue === "true" : undefined,
+        search: search || undefined,
+        page,
+        limit: 20,
+      });
+      setItems(result.data);
+      setPages(result.pagination.totalPages);
+      setTotal(result.pagination.total);
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [overdue, page, search, status]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  async function open(item: EquipmentRental) {
+    try {
+      setSelected(await getRental(item.id));
+    } catch (caught) {
+      setError(message(caught));
+    }
+  }
+  return (
+    <div>
+      <PageHeader title="Equipment rentals">
+        {canIssue && (
+          <Button onClick={() => setIssueOpen(true)}>Issue equipment</Button>
+        )}
+      </PageHeader>
+      <EquipmentSectionNav active="rentals" />
+      <Card className="mb-4">
+        <form
+          className="grid gap-3 md:grid-cols-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPage(1);
+            setSearch(searchInput.trim());
+          }}
+        >
+          <Input
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Rental reference"
+            aria-label="Search rentals"
+          />
+          <select
+            value={status}
+            onChange={(e) => {
+              setPage(1);
+              setStatus(e.target.value as "" | RentalStatus);
+            }}
+            className="rounded-[9px] border border-border bg-surface px-3"
+          >
+            <option value="">All statuses</option>
+            <option value="ISSUED">Issued</option>
+            <option value="RETURNED">Returned</option>
+          </select>
+          <select
+            value={overdue}
+            disabled={status === "RETURNED"}
+            onChange={(e) => {
+              setPage(1);
+              setOverdue(e.target.value as typeof overdue);
+            }}
+            className="rounded-[9px] border border-border bg-surface px-3"
+          >
+            <option value="">All due states</option>
+            <option value="true">Overdue</option>
+            <option value="false">Within paid time</option>
+          </select>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
+      </Card>
+      {error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      <Card>
+        {loading ? (
+          <p className="py-20 text-center text-sm text-muted-foreground">
+            Loading rentals…
+          </p>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No rentals found"
+            description="No equipment rentals match the current queue."
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-200 text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="p-3">Reference</th>
+                    <th className="p-3">Equipment</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3">Due</th>
+                    <th className="p-3">Balance</th>
+                    <th className="p-3 text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id} className="border-b border-border-soft">
+                      <td className="p-3 font-semibold">{item.reference}</td>
+                      <td className="p-3">
+                        {item.quantity} × {item.equipmentTypeName}
+                      </td>
+                      <td className="p-3">
+                        {item.status === "ISSUED" &&
+                        Date.parse(item.dueAt) <= Date.now()
+                          ? "OVERDUE"
+                          : item.status}
+                      </td>
+                      <td className="p-3">{dateTime(item.dueAt)}</td>
+                      <td className="p-3">
+                        {money(item.paymentSummary.balanceDue)}
+                      </td>
+                      <td className="p-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void open(item)}
+                        >
+                          Review
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex justify-between border-t border-border-soft pt-4 text-sm">
+              <span>{total} rentals</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((v) => v - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="py-2">
+                  {page} / {Math.max(pages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= pages}
+                  onClick={() => setPage((v) => v + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+      {selected && (
+        <RentalDialog
+          rental={selected}
+          onClose={() => setSelected(null)}
+          onUpdated={(rental) => {
+            setSelected(rental);
+            void load();
+          }}
+        />
+      )}
+      {issueOpen && (
+        <IssueDialog
+          onClose={() => setIssueOpen(false)}
+          onIssued={(rental) => {
+            setIssueOpen(false);
+            setSelected(rental);
+            void load();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function RentalDialog({
+  rental,
+  onClose,
+  onUpdated,
+}: {
+  rental: EquipmentRental;
+  onClose: () => void;
+  onUpdated: (rental: EquipmentRental) => void;
+}) {
+  const { user } = useAuth();
+  const [action, setAction] = useState<
+    "return" | "charge" | "payment" | "extend" | "void" | null
+  >(null);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
+  const [blocks, setBlocks] = useState(1);
+  const [damaged, setDamaged] = useState(0);
+  const [conditionsByAsset, setConditions] = useState<Record<string, string>>(
+    Object.fromEntries(rental.equipmentAssetIds.map((id) => [id, "GOOD"])),
+  );
+  const [paymentId, setPaymentId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
+  const attempts = useRef<Record<string, IdempotencyAttempt | null>>({});
+  const permission =
+    action === "return"
+      ? permissions.rentalsReturn
+      : action === "charge"
+        ? permissions.rentalsCharges
+        : action === "void"
+          ? permissions.rentalsVoidPayment
+          : permissions.rentalsPayments;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!action) return;
+    const payload = {
+      action,
+      amount,
+      reason,
+      note,
+      method,
+      blocks,
+      damaged,
+      conditionsByAsset,
+      paymentId,
+      dueAt: rental.dueAt,
+    };
+    const fingerprint = JSON.stringify(payload);
+    const attempt = getIdempotencyAttempt(
+      attempts.current[action],
+      fingerprint,
+    );
+    attempts.current[action] = attempt;
+    setBusy(true);
+    setError(null);
+    setConflictNotice(null);
+    try {
+      let updated: EquipmentRental;
+      if (action === "return")
+        updated = await returnRental(rental.id, {
+          assetConditions:
+            rental.trackingMode === "INDIVIDUAL"
+              ? rental.equipmentAssetIds.map((id) => ({
+                  equipmentAssetId: id,
+                  condition: conditionsByAsset[id],
+                }))
+              : [],
+          damagedQuantity: rental.trackingMode === "QUANTITY" ? damaged : 0,
+          note: note.trim() || null,
+          idempotencyKey: attempt.key,
+        });
+      else if (action === "charge")
+        updated = await addRentalCharge(rental.id, {
+          amount,
+          reason: reason.trim(),
+          idempotencyKey: attempt.key,
+        });
+      else if (action === "payment")
+        updated = await recordRentalPayment(rental.id, {
+          amount: rental.paymentSummary.balanceDue,
+          method,
+          idempotencyKey: attempt.key,
+        });
+      else if (action === "void")
+        updated = await voidRentalPayment(rental.id, paymentId, {
+          reason: reason.trim(),
+          idempotencyKey: attempt.key,
+        });
+      else {
+        const snapshot = rental.charges.findLast(
+          (charge) => charge.rateSnapshot,
+        )?.rateSnapshot;
+        if (!snapshot)
+          throw new Error("No saved rate is available for extension.");
+        updated = await extendRental(rental.id, {
+          blocks,
+          expectedDueAt: rental.dueAt,
+          expectedRate: {
+            pricingMode: snapshot.pricingMode,
+            price: snapshot.price,
+            intervalMinutes: snapshot.intervalMinutes,
+          },
+          payment: { amount, method },
+          idempotencyKey: attempt.key,
+        });
+      }
+      attempts.current[action] = null;
+      setAction(null);
+      onUpdated(updated);
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        try {
+          const [currentRental, currentStay, currentAvailability] =
+            await Promise.all([
+              getRental(rental.id),
+              getReservation(rental.reservationId),
+              getRentalAvailability(rental.equipmentTypeId),
+            ]);
+          onUpdated(currentRental);
+          setConflictNotice(
+            `Refreshed: stay is ${currentStay.status.replaceAll("_", " ")}; ${currentAvailability.availableQuantity} currently available; current rate ${currentAvailability.rate ? money(currentAvailability.rate.price) : "unavailable"}.`,
+          );
+        } catch {}
+      }
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const buttons = [
+    {
+      key: "return",
+      label: "Record return",
+      show:
+        rental.status === "ISSUED" &&
+        hasPermission(user, permissions.rentalsReturn),
+    },
+    {
+      key: "charge",
+      label: "Add charge",
+      show: hasPermission(user, permissions.rentalsCharges),
+    },
+    {
+      key: "payment",
+      label: "Settle balance",
+      show:
+        Number(rental.paymentSummary.balanceDue) > 0 &&
+        hasPermission(user, permissions.rentalsPayments),
+    },
+    {
+      key: "extend",
+      label: "Extend rental",
+      show:
+        rental.status === "ISSUED" &&
+        hasPermission(user, permissions.rentalsPayments),
+    },
+  ] as const;
+  return (
+    <Dialog title={`Rental ${rental.reference}`} onClose={onClose} size="lg">
+      <dl className="grid gap-4 text-sm sm:grid-cols-3">
+        <Info
+          label="Equipment"
+          value={`${rental.quantity} × ${rental.equipmentTypeName}`}
+        />
+        <Info label="Status" value={rental.status} />
+        <Info label="Due" value={dateTime(rental.dueAt)} />
+        <Info
+          label="Charged"
+          value={money(rental.paymentSummary.chargedAmount)}
+        />
+        <Info label="Paid" value={money(rental.paymentSummary.paidAmount)} />
+        <Info label="Balance" value={money(rental.paymentSummary.balanceDue)} />
+      </dl>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {buttons
+          .filter((b) => b.show)
+          .map((b) => (
+            <Button
+              key={b.key}
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setAction(b.key);
+                setError(null);
+              }}
+            >
+              {b.label}
+            </Button>
+          ))}
+      </div>
+      {error && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {conflictNotice && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-primary-soft p-3 text-sm"
+        >
+          {conflictNotice}
+        </p>
+      )}
+      {action && (
+        <form
+          onSubmit={submit}
+          className="mt-4 space-y-3 rounded-lg bg-background p-4"
+        >
+          <h3 className="font-semibold capitalize">{action} rental</h3>
+          {action === "return" &&
+            rental.trackingMode === "INDIVIDUAL" &&
+            rental.equipmentAssetIds.map((id) => (
+              <Field key={id} label={`Asset ${id}`} required>
+                <select
+                  value={conditionsByAsset[id]}
+                  onChange={(e) =>
+                    setConditions((v) => ({ ...v, [id]: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-border bg-surface p-2"
+                >
+                  {conditions.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          {action === "return" && rental.trackingMode === "QUANTITY" && (
+            <Field label="Damaged quantity" required>
+              <Input
+                type="number"
+                min={0}
+                max={rental.quantity}
+                value={damaged}
+                onChange={(e) => setDamaged(Number(e.target.value))}
+              />
+            </Field>
+          )}
+          {action === "return" && (
+            <Field label="Return note">
+              <Input
+                value={note}
+                maxLength={500}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+          )}
+          {action === "charge" && (
+            <Field label="Charge amount" required>
+              <Input
+                value={amount}
+                pattern="\d+\.\d{2}"
+                placeholder="0.00"
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+            </Field>
+          )}
+          {action === "extend" && (
+            <>
+              <Field label="Additional blocks" required>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1440}
+                  value={blocks}
+                  onChange={(e) => setBlocks(Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Full extension payment" required>
+                <Input
+                  value={amount}
+                  pattern="\d+\.\d{2}"
+                  onChange={(e) => setAmount(e.target.value)}
+                  required
+                />
+              </Field>
+            </>
+          )}
+          {(action === "payment" || action === "extend") && (
+            <Field label="Payment method" required>
+              <select
+                value={method}
+                onChange={(e) =>
+                  setMethod(e.target.value as RentalPaymentMethod)
+                }
+                className="w-full rounded-lg border border-border bg-surface p-2"
+              >
+                {methods.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {(action === "charge" || action === "void") && (
+            <Field label="Reason" required>
+              <Input
+                value={reason}
+                minLength={1}
+                maxLength={500}
+                onChange={(e) => setReason(e.target.value)}
+                required
+              />
+            </Field>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={busy || !hasPermission(user, permission)}
+            >
+              {busy ? "Working…" : "Confirm"}
+            </Button>
+          </div>
+        </form>
+      )}
+      {rental.payments.length > 0 && (
+        <section className="mt-5 border-t border-border-soft pt-4">
+          <h3 className="text-sm font-semibold">Payments</h3>
+          <ul className="mt-2 space-y-2">
+            {rental.payments.map((payment) => (
+              <li
+                key={payment.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background p-3 text-sm"
+              >
+                <span>
+                  {payment.reference} · {money(payment.amount)} ·{" "}
+                  {payment.method.replaceAll("_", " ")}
+                  {payment.voidedAt ? " · VOID" : ""}
+                </span>
+                {!payment.voidedAt &&
+                  hasPermission(user, permissions.rentalsVoidPayment) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setPaymentId(payment.id);
+                        setAction("void");
+                      }}
+                    >
+                      Void
+                    </Button>
+                  )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </Dialog>
+  );
+}
+
+function IssueDialog({
+  onClose,
+  onIssued,
+}: {
+  onClose: () => void;
+  onIssued: (rental: EquipmentRental) => void;
+}) {
+  const [reservations, setReservations] = useState<
+    Array<{ id: string; label: string }>
+  >([]);
+  const [types, setTypes] = useState<Array<{ id: string; name: string }>>([]);
+  const [reservationId, setReservationId] = useState("");
+  const [typeId, setTypeId] = useState("");
+  const [availability, setAvailability] = useState<RentalAvailability | null>(
+    null,
+  );
+  const [quantity, setQuantity] = useState(1);
+  const [blocks, setBlocks] = useState(1);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const attempt = useRef<IdempotencyAttempt | null>(null);
+  useEffect(() => {
+    void Promise.all([
+      listReservations({ status: "CHECKED_IN", limit: 100 }),
+      listEquipmentTypes({ status: "ACTIVE", limit: 100 }),
+    ])
+      .then(([stays, equipment]) => {
+        setReservations(
+          stays.data.map((item) => ({
+            id: item.id,
+            label: `${item.bookingReference} · ${item.contact.firstName} ${item.contact.lastName}`,
+          })),
+        );
+        setTypes(
+          equipment.data
+            .filter((item) => item.isRentable)
+            .map((item) => ({ id: item.id, name: item.name })),
+        );
+      })
+      .catch((caught) => setError(message(caught)));
+  }, []);
+  async function chooseType(id: string) {
+    setTypeId(id);
+    setAvailability(null);
+    if (!id) return;
+    try {
+      setAvailability(await getRentalAvailability(id));
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        try {
+          const [stays, equipment, currentAvailability] = await Promise.all([
+            listReservations({ status: "CHECKED_IN", limit: 100 }),
+            listEquipmentTypes({ status: "ACTIVE", limit: 100 }),
+            getRentalAvailability(typeId),
+          ]);
+          setReservations(
+            stays.data.map((item) => ({
+              id: item.id,
+              label: `${item.bookingReference} · ${item.contact.firstName} ${item.contact.lastName}`,
+            })),
+          );
+          setTypes(
+            equipment.data
+              .filter((item) => item.isRentable)
+              .map((item) => ({ id: item.id, name: item.name })),
+          );
+          setAvailability(currentAvailability);
+        } catch {}
+      }
+      setError(message(caught));
+    }
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!availability?.rate) return;
+    const payload = {
+      reservationId,
+      equipmentTypeId: typeId,
+      quantity,
+      blocks,
+      expectedRate: availability.rate,
+      payment: { amount, method },
+    };
+    const fingerprint = JSON.stringify(payload);
+    attempt.current = getIdempotencyAttempt(attempt.current, fingerprint);
+    setBusy(true);
+    setError(null);
+    try {
+      onIssued(
+        await issueRental({ ...payload, idempotencyKey: attempt.current.key }),
+      );
+      attempt.current = null;
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title="Issue equipment" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Checked-in reservation" required>
+          <select
+            value={reservationId}
+            onChange={(e) => setReservationId(e.target.value)}
+            required
+            className="w-full rounded-lg border border-border bg-surface p-2"
+          >
+            <option value="">Select reservation</option>
+            {reservations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Rentable equipment" required>
+          <select
+            value={typeId}
+            onChange={(e) => void chooseType(e.target.value)}
+            required
+            className="w-full rounded-lg border border-border bg-surface p-2"
+          >
+            <option value="">Select equipment</option>
+            {types.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {availability && (
+          <p className="rounded-lg bg-background p-3 text-sm">
+            {availability.availableQuantity} available ·{" "}
+            {availability.rate
+              ? `${money(availability.rate.price)} / ${availability.rate.pricingMode.replaceAll("_", " ")}`
+              : "No rate"}{" "}
+            ·{" "}
+            {availability.withinOperatingHours
+              ? "Open"
+              : "Outside operating hours"}
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Quantity" required>
+            <Input
+              type="number"
+              min={1}
+              max={availability?.availableQuantity}
+              value={quantity}
+              onChange={(e) => setQuantity(Number(e.target.value))}
+            />
+          </Field>
+          <Field label="Prepaid blocks" required>
+            <Input
+              type="number"
+              min={1}
+              max={1440}
+              value={blocks}
+              onChange={(e) => setBlocks(Number(e.target.value))}
+            />
+          </Field>
+        </div>
+        <Field label="Full received payment" required>
+          <Input
+            value={amount}
+            pattern="\d+\.\d{2}"
+            placeholder="0.00"
+            onChange={(e) => setAmount(e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="Payment method" required>
+          <select
+            value={method}
+            onChange={(e) => setMethod(e.target.value as RentalPaymentMethod)}
+            className="w-full rounded-lg border border-border bg-surface p-2"
+          >
+            {methods.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </Field>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Availability is advisory. Confirm the actual receipt before
+          submitting; the backend rechecks the active stay, rate, capacity, and
+          operating hours.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={
+              busy ||
+              !reservationId ||
+              !availability?.rate ||
+              !availability.rentable
+            }
+          >
+            {busy ? "Issuing…" : "Issue and record payment"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-medium">{value}</dd>
+    </div>
+  );
+}

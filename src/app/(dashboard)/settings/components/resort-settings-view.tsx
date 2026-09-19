@@ -16,18 +16,24 @@ import type {
 
 type Values = Record<
   | "dayTourDailyCapacity"
-  | "reservationDepositPercentage"
-  | "reservationPaymentWindowHours",
+  | "rentalOpeningTime"
+  | "rentalCutoffTime"
+  | "overnightCheckInTime"
+  | "overnightCheckOutTime"
+  | "dayTourCheckInTime"
+  | "dayTourCheckOutTime",
   string
 >;
 
 function values(settings: ResortSettings): Values {
   return {
     dayTourDailyCapacity: String(settings.dayTourDailyCapacity),
-    reservationDepositPercentage: String(settings.reservationDepositPercentage),
-    reservationPaymentWindowHours: String(
-      settings.reservationPaymentWindowHours,
-    ),
+    rentalOpeningTime: settings.rentalOpeningTime,
+    rentalCutoffTime: settings.rentalCutoffTime,
+    overnightCheckInTime: settings.overnightCheckInTime,
+    overnightCheckOutTime: settings.overnightCheckOutTime,
+    dayTourCheckInTime: settings.dayTourCheckInTime,
+    dayTourCheckOutTime: settings.dayTourCheckOutTime,
   };
 }
 
@@ -36,6 +42,8 @@ function errorMessage(error: unknown): string {
     return "Resort settings could not be loaded. Please try again.";
   if (error.status === 403)
     return "You do not have permission to manage resort settings.";
+  if (error.status === 409)
+    return `${error.message} Reload the current settings before trying again.`;
   if (error.status === 429)
     return "Too many requests. Please wait before trying again.";
   if (error.status === 503)
@@ -92,14 +100,30 @@ export function ResortSettingsView() {
     if (!settings || !formValues) return;
     const input: UpdateResortSettingsInput = {};
     const capacity = Number(formValues.dayTourDailyCapacity);
-    const deposit = Number(formValues.reservationDepositPercentage);
-    const windowHours = Number(formValues.reservationPaymentWindowHours);
+    const nextErrors: Record<string, string> = {};
+    if (formValues.rentalOpeningTime >= formValues.rentalCutoffTime) {
+      nextErrors.rentalCutoffTime =
+        "Rental cutoff must be later than the opening time.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      setError(null);
+      setNotice(null);
+      return;
+    }
     if (capacity !== settings.dayTourDailyCapacity)
       input.dayTourDailyCapacity = capacity;
-    if (deposit !== settings.reservationDepositPercentage)
-      input.reservationDepositPercentage = deposit;
-    if (windowHours !== settings.reservationPaymentWindowHours)
-      input.reservationPaymentWindowHours = windowHours;
+    const timeKeys = [
+      "rentalOpeningTime",
+      "rentalCutoffTime",
+      "overnightCheckInTime",
+      "overnightCheckOutTime",
+      "dayTourCheckInTime",
+      "dayTourCheckOutTime",
+    ] as const;
+    for (const key of timeKeys) {
+      if (formValues[key] !== settings[key]) input[key] = formValues[key];
+    }
     setError(null);
     setNotice(null);
     setErrors({});
@@ -124,10 +148,12 @@ export function ResortSettingsView() {
 
   return (
     <div>
-      <PageHeader
-        title="Resort settings"
-        description="Manage capacity, deposit, and payment-window policies. New reservation policies apply only when a reservation is created."
-      />
+      <PageHeader title="Resort settings" />
+      <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
+        Manage Manila operating hours, saved stay schedules, and day-tour
+        capacity. Changes apply to new booking submissions; existing
+        reservations keep their saved schedule.
+      </p>
       {error && (
         <div
           role="alert"
@@ -158,43 +184,82 @@ export function ResortSettingsView() {
             Loading resort settings…
           </p>
         ) : settings && formValues ? (
-          <form className="space-y-5" onSubmit={submit}>
-            <div className="grid gap-4 md:grid-cols-3">
-              <SettingField
-                label="Daily day-tour capacity"
-                help="Shared guest capacity across all pending and confirmed day tours."
-                value={formValues.dayTourDailyCapacity}
-                error={errors.dayTourDailyCapacity}
-                min={1}
-                max={10000}
-                disabled={!canUpdate || saving}
-                onChange={(value) => set("dayTourDailyCapacity", value)}
-              />
-              <SettingField
-                label="Reservation deposit"
-                help="Percentage required for newly created reservations."
-                value={formValues.reservationDepositPercentage}
-                error={errors.reservationDepositPercentage}
-                min={1}
-                max={100}
-                suffix="%"
-                disabled={!canUpdate || saving}
-                onChange={(value) => set("reservationDepositPercentage", value)}
-              />
-              <SettingField
-                label="Payment window"
-                help="Hours before a new unpaid reservation expires."
-                value={formValues.reservationPaymentWindowHours}
-                error={errors.reservationPaymentWindowHours}
-                min={1}
-                max={720}
-                suffix="hours"
-                disabled={!canUpdate || saving}
-                onChange={(value) =>
-                  set("reservationPaymentWindowHours", value)
-                }
-              />
-            </div>
+          <form className="space-y-6" onSubmit={submit}>
+            <fieldset>
+              <legend className="text-sm font-semibold">Rental hours</legend>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Equipment may be issued only within this same-day Manila
+                operating window.
+              </p>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <TimeField
+                  label="Opening time"
+                  value={formValues.rentalOpeningTime}
+                  error={errors.rentalOpeningTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("rentalOpeningTime", value)}
+                />
+                <TimeField
+                  label="Cutoff time"
+                  value={formValues.rentalCutoffTime}
+                  error={errors.rentalCutoffTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("rentalCutoffTime", value)}
+                />
+              </div>
+            </fieldset>
+            <fieldset className="border-t border-border-soft pt-5">
+              <legend className="text-sm font-semibold">
+                Overnight stay schedule
+              </legend>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <TimeField
+                  label="Check-in time"
+                  value={formValues.overnightCheckInTime}
+                  error={errors.overnightCheckInTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("overnightCheckInTime", value)}
+                />
+                <TimeField
+                  label="Check-out time"
+                  value={formValues.overnightCheckOutTime}
+                  error={errors.overnightCheckOutTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("overnightCheckOutTime", value)}
+                />
+              </div>
+            </fieldset>
+            <fieldset className="border-t border-border-soft pt-5">
+              <legend className="text-sm font-semibold">
+                Day-tour schedule and capacity
+              </legend>
+              <div className="mt-3 grid gap-4 md:grid-cols-3">
+                <TimeField
+                  label="Check-in time"
+                  value={formValues.dayTourCheckInTime}
+                  error={errors.dayTourCheckInTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("dayTourCheckInTime", value)}
+                />
+                <TimeField
+                  label="Check-out time"
+                  value={formValues.dayTourCheckOutTime}
+                  error={errors.dayTourCheckOutTime}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("dayTourCheckOutTime", value)}
+                />
+                <SettingField
+                  label="Daily day-tour capacity"
+                  help="Shared guest capacity used for new day-tour submissions."
+                  value={formValues.dayTourDailyCapacity}
+                  error={errors.dayTourDailyCapacity}
+                  min={1}
+                  max={10000}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("dayTourDailyCapacity", value)}
+                />
+              </div>
+            </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
               <p className="text-xs text-muted-foreground">
                 Last updated{" "}
@@ -256,6 +321,36 @@ function SettingField({
         )}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{help}</p>
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+    </Field>
+  );
+}
+
+function TimeField({
+  label,
+  value,
+  error,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  error?: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label} required>
+      <Input
+        type="time"
+        value={value}
+        required
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <p className="mt-1 text-xs text-muted-foreground">
+        Asia/Manila · 24-hour clock
+      </p>
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </Field>
   );

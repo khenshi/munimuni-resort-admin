@@ -48,6 +48,22 @@ const statusLabels: Record<PackageStatus, string> = {
   INACTIVE: "Inactive",
 };
 
+const moneyPattern = /^\d{1,10}(?:\.\d{1,2})?$/;
+
+function sanitizeMoneyInput(value: string): string {
+  const decimalIndex = value.indexOf(".");
+  const integerPart = value
+    .slice(0, decimalIndex === -1 ? undefined : decimalIndex)
+    .replace(/\D/g, "")
+    .slice(0, 10);
+  if (decimalIndex === -1) return integerPart;
+  const fractionPart = value
+    .slice(decimalIndex + 1)
+    .replace(/\D/g, "")
+    .slice(0, 2);
+  return `${integerPart}.${fractionPart}`;
+}
+
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed. Please try again.";
@@ -591,6 +607,29 @@ function PackageFormDialog({
     const weekendPricePerGuest = String(
       data.get("weekendPricePerGuest") || "",
     ).trim();
+    const pricingField =
+      pricingMode === "FIXED" ? "basePrice" : "weekdayPricePerGuest";
+    const pricingValues = [
+      [
+        pricingField,
+        pricingField === "basePrice" ? basePrice : weekdayPricePerGuest,
+      ],
+      ...(pricingMode === "PER_PERSON"
+        ? [["weekendPricePerGuest", weekendPricePerGuest]]
+        : []),
+    ] as const;
+    const invalidPricing = pricingValues.find(
+      ([, value]) => !moneyPattern.test(value),
+    );
+    if (invalidPricing) {
+      const [field, value] = invalidPricing;
+      setFieldErrors({
+        [field]: value
+          ? "Enter a valid non-negative amount with up to 2 decimal places."
+          : "Enter a price.",
+      });
+      return;
+    }
     const input: CreatePackageInput | UpdatePackageInput = item
       ? {
           ...common,
@@ -787,9 +826,14 @@ function PackageFormDialog({
                       name="weekdayPricePerGuest"
                       defaultValue={item?.weekdayPricePerGuest ?? ""}
                       inputMode="decimal"
-                      pattern="\d{1,10}(\.\d{1,2})?"
+                      pattern={moneyPattern.source}
                       placeholder="0.00"
                       required
+                      onChange={(event) => {
+                        event.currentTarget.value = sanitizeMoneyInput(
+                          event.currentTarget.value,
+                        );
+                      }}
                     />
                     <FieldError message={fieldErrors.weekdayPricePerGuest} />
                   </Field>
@@ -798,9 +842,14 @@ function PackageFormDialog({
                       name="weekendPricePerGuest"
                       defaultValue={item?.weekendPricePerGuest ?? ""}
                       inputMode="decimal"
-                      pattern="\d{1,10}(\.\d{1,2})?"
+                      pattern={moneyPattern.source}
                       placeholder="0.00"
                       required
+                      onChange={(event) => {
+                        event.currentTarget.value = sanitizeMoneyInput(
+                          event.currentTarget.value,
+                        );
+                      }}
                     />
                     <FieldError message={fieldErrors.weekendPricePerGuest} />
                   </Field>
@@ -811,9 +860,14 @@ function PackageFormDialog({
                     name="basePrice"
                     defaultValue={item?.basePrice ?? ""}
                     inputMode="decimal"
-                    pattern="\d{1,10}(\.\d{1,2})?"
+                    pattern={moneyPattern.source}
                     placeholder="0.00"
                     required
+                    onChange={(event) => {
+                      event.currentTarget.value = sanitizeMoneyInput(
+                        event.currentTarget.value,
+                      );
+                    }}
                   />
                   <FieldError message={fieldErrors.basePrice} />
                 </Field>

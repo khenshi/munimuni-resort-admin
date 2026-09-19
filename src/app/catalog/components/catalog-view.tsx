@@ -87,9 +87,15 @@ export function CatalogView() {
             Explore stays and resort packages
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-foreground-muted sm:text-base">
-            Browse active offers from the resort catalog. Date-based
-            availability and online reservations are not available yet.
+            Browse active offers, then check current date availability and the
+            authoritative full-payment price from each package page.
           </p>
+          <Link
+            href="/catalog/payment-request"
+            className="mt-5 inline-flex items-center rounded-[9px] border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white! hover:bg-primary-hover"
+          >
+            Check payment-request status
+          </Link>
         </div>
       </section>
 

@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
   Card,
@@ -20,7 +19,6 @@ import {
   statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
-import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getReservation,
   listReservations,
@@ -30,9 +28,9 @@ import type {
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
-import { AddReservationDialog } from "./add-reservation-dialog";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
+import { StayOperations } from "./stay-operations";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -56,6 +54,8 @@ const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
 const statusLabels: Record<ReservationStatus, string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
+  CHECKED_IN: "Checked in",
+  CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -82,6 +82,14 @@ function date(value: string): string {
     timeZone: "Asia/Manila",
   }).format(new Date(`${value}T00:00:00+08:00`));
 }
+function guestName(reservation: StaffReservation): string {
+  return (
+    [reservation.contact.firstName, reservation.contact.lastName]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ") || "—"
+  );
+}
 function requiredUnits(reservation: StaffReservation): number {
   return reservation.package.accommodationRequirements.reduce(
     (sum, item) => sum + item.quantity,
@@ -98,7 +106,6 @@ function needsAssignment(reservation: StaffReservation): boolean {
 }
 
 export function BookingsView() {
-  const { user } = useAuth();
   const searchParams = useSearchParams();
   const requestedQueue = searchParams.get("queue") as QueueFilter | null;
   const initialQueue =
@@ -122,16 +129,9 @@ export function BookingsView() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffReservation | null>(null);
-  const [adding, setAdding] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const canCreate = hasPermission(user, permissions.reservationsCreate);
-
-  useEffect(() => {
-    if (searchParams.get("action") === "create" && canCreate) setAdding(true);
-  }, [canCreate, searchParams]);
-
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -154,7 +154,9 @@ export function BookingsView() {
       const filtered = result.data.filter((item) => {
         if (queue === "departures") return item.stay.endDate === today;
         if (queue === "expiring") {
-          const deadline = Date.parse(item.deposit.paymentDeadline);
+          const deadline = item.deposit.paymentDeadline
+            ? Date.parse(item.deposit.paymentDeadline)
+            : Number.NaN;
           return (
             !item.deposit.satisfied &&
             deadline >= now &&
@@ -221,11 +223,7 @@ export function BookingsView() {
       <PageHeader
         title="Reservations"
         description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
-      >
-        {canCreate && (
-          <Button onClick={() => setAdding(true)}>Add reservation</Button>
-        )}
-      </PageHeader>
+      />
       <Card className="mb-4">
         {queue && (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
@@ -347,10 +345,11 @@ export function BookingsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-280 border-collapse text-left text-sm">
+              <table className="w-full min-w-320 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Guest / Booking</th>
+                    <th className="px-3 py-3 font-semibold">Reservation</th>
+                    <th className="px-3 py-3 font-semibold">Guest Name</th>
                     <th className="px-3 py-3 font-semibold">Booked item</th>
                     <th className="px-3 py-3 font-semibold">Stay</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -368,12 +367,10 @@ export function BookingsView() {
                       className="border-b border-border-soft last:border-0"
                     >
                       <td className="px-3 py-4">
-                        <p className="font-semibold">
-                          {item.contact.firstName} {item.contact.lastName}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.bookingReference}
-                        </p>
+                        <p className="font-semibold">{item.bookingReference}</p>
+                      </td>
+                      <td className="px-3 py-4 font-medium">
+                        {guestName(item)}
                       </td>
                       <td className="max-w-64 px-3 py-4">
                         <p className="font-semibold">{item.package.name}</p>
@@ -495,16 +492,6 @@ export function BookingsView() {
           }}
         />
       )}
-      {adding && (
-        <AddReservationDialog
-          onClose={() => setAdding(false)}
-          onCreated={(reservation) => {
-            setAdding(false);
-            setSelected(reservation);
-            void load();
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -598,6 +585,7 @@ function ReservationDialog({
           <Details
             title="Booking"
             rows={[
+              ["Status", statusLabels[reservation.status]],
               ["Package", reservation.package.name],
               ["Arrival", date(reservation.stay.startDate)],
               [
@@ -618,6 +606,7 @@ function ReservationDialog({
           <Details
             title="Contact"
             rows={[
+              ["Name", guestName(reservation)],
               ["Phone", reservation.contact.phone],
               ["Email", reservation.contact.email],
               ["Special requests", reservation.specialRequests ?? "None"],
@@ -627,6 +616,7 @@ function ReservationDialog({
             title="Deposit and balance"
             rows={[
               ["Reservation total", money(reservation.pricing.totalAmount)],
+              ["Balance due", money(reservation.paymentSummary.balanceDue)],
               [
                 `Required deposit (${reservation.deposit.percentage}%)`,
                 money(reservation.deposit.requiredAmount),
@@ -642,11 +632,13 @@ function ReservationDialog({
               ],
               [
                 "Payment deadline",
-                new Intl.DateTimeFormat("en-PH", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                  timeZone: "Asia/Manila",
-                }).format(new Date(reservation.deposit.paymentDeadline)),
+                reservation.deposit.paymentDeadline
+                  ? new Intl.DateTimeFormat("en-PH", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "Asia/Manila",
+                    }).format(new Date(reservation.deposit.paymentDeadline))
+                  : "Not applicable (fully paid booking)",
               ],
               [
                 "Payment",
@@ -687,6 +679,7 @@ function ReservationDialog({
             reservation={reservation}
             onReservationUpdated={onUpdated}
           />
+          <StayOperations reservation={reservation} onUpdated={onUpdated} />
           <ReservationActions reservation={reservation} onUpdated={onUpdated} />
         </aside>
       </div>

@@ -1,6 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
-  CreateReservationInput,
   ExtendPaymentDeadlineInput,
   MutableReservationStatus,
   ReservationAssignmentInput,
@@ -10,6 +9,8 @@ import type {
   ReservationStatus,
   ReservationType,
   StaffReservation,
+  StayReadiness,
+  StayReadinessBlocker,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,9 +29,15 @@ function isNullableString(value: unknown): value is string | null {
 }
 
 function isReservationStatus(value: unknown): value is ReservationStatus {
-  return ["PENDING", "CONFIRMED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
-    String(value),
-  );
+  return [
+    "PENDING",
+    "CONFIRMED",
+    "CHECKED_IN",
+    "CHECKED_OUT",
+    "REJECTED",
+    "CANCELLED",
+    "EXPIRED",
+  ].includes(String(value));
 }
 
 function isReservationType(value: unknown): value is ReservationType {
@@ -41,11 +48,13 @@ function isPricingMode(value: unknown): value is ReservationPricingMode {
   return value === "PER_PERSON" || value === "FIXED";
 }
 
-function parseReservation(value: unknown): StaffReservation {
+export function parseReservation(value: unknown): StaffReservation {
   if (!isRecord(value)) invalidResponse();
 
   const packageValue = value.package;
   const stay = value.stay;
+  const schedule = value.schedule;
+  const lifecycle = value.lifecycle;
   const contact = value.contact;
   const registration = value.occupantRegistration;
   const pricing = value.pricing;
@@ -55,6 +64,8 @@ function parseReservation(value: unknown): StaffReservation {
   if (
     !isRecord(packageValue) ||
     !isRecord(stay) ||
+    !isRecord(schedule) ||
+    !isRecord(lifecycle) ||
     !isRecord(contact) ||
     !isRecord(registration) ||
     !isRecord(pricing) ||
@@ -103,6 +114,16 @@ function parseReservation(value: unknown): StaffReservation {
     typeof stay.startDate === "string" &&
     typeof stay.endDate === "string" &&
     typeof stay.guestCount === "number" &&
+    typeof stay.numberOfNights === "number" &&
+    typeof schedule.checkInTime === "string" &&
+    typeof schedule.checkOutTime === "string" &&
+    schedule.timezone === "Asia/Manila" &&
+    typeof schedule.scheduledCheckInAt === "string" &&
+    typeof schedule.scheduledCheckOutAt === "string" &&
+    isNullableString(lifecycle.checkedInAt) &&
+    isNullableString(lifecycle.checkedOutAt) &&
+    isNullableString(lifecycle.checkedInByUserId) &&
+    isNullableString(lifecycle.checkedOutByUserId) &&
     typeof contact.firstName === "string" &&
     typeof contact.lastName === "string" &&
     typeof contact.email === "string" &&
@@ -124,7 +145,7 @@ function parseReservation(value: unknown): StaffReservation {
     ) &&
     typeof deposit.percentage === "number" &&
     typeof deposit.requiredAmount === "string" &&
-    typeof deposit.paymentDeadline === "string" &&
+    isNullableString(deposit.paymentDeadline) &&
     typeof deposit.satisfied === "boolean" &&
     isNullableString(value.internalNotes) &&
     typeof value.createdAt === "string" &&
@@ -132,6 +153,63 @@ function parseReservation(value: unknown): StaffReservation {
 
   if (!valid) invalidResponse();
   return value as unknown as StaffReservation;
+}
+
+const stayBlockers: StayReadinessBlocker[] = [
+  "WRONG_STATUS",
+  "OUTSIDE_BOOKED_DATES",
+  "BEFORE_CHECK_IN_TIME",
+  "CHECK_IN_WINDOW_ENDED",
+  "INCOMPLETE_OCCUPANTS",
+  "PAYMENT_DUE",
+  "INVALID_ASSIGNMENTS",
+  "UNIT_OCCUPIED",
+  "RENTAL_ITEMS_OUTSTANDING",
+  "RENTAL_PAYMENT_DUE",
+];
+
+export function parseStayReadiness(value: unknown): StayReadiness {
+  if (!isRecord(value)) invalidResponse();
+  const schedule = value.schedule;
+  const registration = value.occupantRegistration;
+  const payment = value.paymentSummary;
+  const checkIn = value.checkIn;
+  const checkOut = value.checkOut;
+  const validAction = (action: unknown) =>
+    isRecord(action) &&
+    typeof action.eligible === "boolean" &&
+    Array.isArray(action.blockers) &&
+    action.blockers.every((item) =>
+      stayBlockers.includes(item as StayReadinessBlocker),
+    );
+  if (
+    typeof value.reservationId !== "string" ||
+    !isReservationStatus(value.status) ||
+    typeof value.evaluatedAt !== "string" ||
+    !isRecord(schedule) ||
+    typeof schedule.checkInTime !== "string" ||
+    typeof schedule.checkOutTime !== "string" ||
+    schedule.timezone !== "Asia/Manila" ||
+    typeof schedule.scheduledCheckInAt !== "string" ||
+    typeof schedule.scheduledCheckOutAt !== "string" ||
+    typeof value.overdue !== "boolean" ||
+    !isRecord(registration) ||
+    typeof registration.expectedCount !== "number" ||
+    typeof registration.registeredCount !== "number" ||
+    typeof registration.complete !== "boolean" ||
+    !isRecord(payment) ||
+    typeof payment.paidAmount !== "string" ||
+    typeof payment.refundedAmount !== "string" ||
+    typeof payment.netPaidAmount !== "string" ||
+    typeof payment.balanceDue !== "string" ||
+    !["UNPAID", "PARTIALLY_PAID", "PAID", "REFUNDED"].includes(
+      String(payment.state),
+    ) ||
+    !validAction(checkIn) ||
+    !validAction(checkOut)
+  )
+    invalidResponse();
+  return value as unknown as StayReadiness;
 }
 
 function parseList(value: unknown): ReservationList {
@@ -162,21 +240,11 @@ export async function listReservations(
   if (query.type) params.set("type", query.type);
   if (query.from) params.set("from", query.from);
   if (query.to) params.set("to", query.to);
+  if (query.overdue !== undefined) params.set("overdue", String(query.overdue));
   if (query.page !== undefined) params.set("page", String(query.page));
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   const suffix = params.size ? `?${params.toString()}` : "";
   return parseList(await apiRequest<unknown>(`/reservations${suffix}`));
-}
-
-export async function createReservation(
-  input: CreateReservationInput,
-): Promise<StaffReservation> {
-  return parseReservation(
-    await apiRequest<unknown>("/reservations", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
-  );
 }
 
 export async function getReservation(id: string): Promise<StaffReservation> {
@@ -232,6 +300,42 @@ export async function extendPaymentDeadline(
     await apiRequest<unknown>(
       `/reservations/${encodeURIComponent(id)}/payment-deadline`,
       { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function getStayReadiness(id: string): Promise<StayReadiness> {
+  return parseStayReadiness(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(id)}/stay-readiness`,
+    ),
+  );
+}
+
+export async function checkInReservation(
+  id: string,
+): Promise<StaffReservation> {
+  return parseReservation(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(id)}/check-in`,
+      {
+        method: "POST",
+        body: JSON.stringify({}),
+      },
+    ),
+  );
+}
+
+export async function checkOutReservation(
+  id: string,
+): Promise<StaffReservation> {
+  return parseReservation(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(id)}/check-out`,
+      {
+        method: "POST",
+        body: JSON.stringify({}),
+      },
     ),
   );
 }

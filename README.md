@@ -22,6 +22,7 @@ Set `BACKEND_API_URL` in `.env` to the backend API base URL. The development app
 npm run format:check
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 

@@ -39,7 +39,8 @@ export interface UpdateEquipmentCategoryInput {
 }
 
 export type EquipmentTrackingMode = "INDIVIDUAL" | "QUANTITY";
-export type EquipmentPricingMode = "PER_USE" | "PER_HOUR" | "PER_DAY";
+export type EquipmentPricingMode =
+  "PER_USE" | "PER_HOUR" | "PER_DAY" | "PER_INTERVAL";
 export type EquipmentTypeStatus = "ACTIVE" | "INACTIVE";
 
 export interface EquipmentType {
@@ -50,6 +51,7 @@ export interface EquipmentType {
   trackingMode: EquipmentTrackingMode;
   capacity: number | null;
   isRentable: boolean;
+  rentalIntervalMinutes: number | null;
   rentalPrice: string | null;
   pricingMode: EquipmentPricingMode | null;
   status: EquipmentTypeStatus;
@@ -66,6 +68,7 @@ export interface EquipmentTypeInput {
   trackingMode: EquipmentTrackingMode;
   capacity?: number | null;
   isRentable: boolean;
+  rentalIntervalMinutes?: number | null;
   rentalPrice?: string | null;
   pricingMode?: EquipmentPricingMode | null;
 }

@@ -5,14 +5,26 @@ import type { MediaImage } from "@/lib/media/types";
 export function MediaImageView({
   image,
   fallbackLabel,
+  fallbackSrc,
   className = "",
   priority = false,
 }: {
   image: MediaImage | null;
   fallbackLabel: string;
+  fallbackSrc?: string;
   className?: string;
   priority?: boolean;
 }) {
+  if (!image && fallbackSrc)
+    return (
+      <img
+        src={fallbackSrc}
+        width={4}
+        height={3}
+        alt={`${fallbackLabel} image unavailable`}
+        className={`aspect-4/3 object-cover ${className}`}
+      />
+    );
   if (!image)
     return (
       <div

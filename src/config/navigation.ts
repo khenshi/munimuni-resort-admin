@@ -25,6 +25,7 @@ export interface NavigationItem {
     | "guests"
     | "payments"
     | "equipment"
+    | "rentals"
     | "accommodations"
     | "packages"
     | "inventory"
@@ -72,6 +73,7 @@ export const navigation: NavigationGroup[] = [
         label: "Front Desk",
         href: "/front-desk",
         icon: House,
+        permission: permissions.reservationsRead,
       },
       {
         key: "guests",
@@ -117,6 +119,13 @@ export const navigation: NavigationGroup[] = [
         href: "/equipment",
         icon: LifeBuoy,
         permission: permissions.equipmentRead,
+      },
+      {
+        key: "rentals",
+        label: "Rentals",
+        href: "/equipment/rentals",
+        icon: LifeBuoy,
+        permission: permissions.rentalsRead,
       },
       {
         key: "inventory",

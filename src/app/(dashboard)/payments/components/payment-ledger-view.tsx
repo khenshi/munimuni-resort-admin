@@ -11,7 +11,11 @@ import {
   Field,
   Input,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import {
+  ApiRequestError,
+  getIdempotencyAttempt,
+  type IdempotencyAttempt,
+} from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getPaymentHistory,
@@ -378,7 +382,7 @@ function LedgerActionDialog({
   const [externalReference, setExternalReference] = useState("");
   const [reason, setReason] = useState("");
   const [occurredAt, setOccurredAt] = useState(localNow());
-  const [key, setKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const title =
@@ -390,7 +394,7 @@ function LedgerActionDialog({
           ? "Void payment"
           : "Void refund";
   function changed() {
-    setKey(null);
+    setAttempt(null);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -398,26 +402,42 @@ function LedgerActionDialog({
     setError(null);
     try {
       if (action.type === "payment") {
-        const idempotencyKey = key ?? crypto.randomUUID();
-        setKey(idempotencyKey);
-        await recordPayment(reservationId, {
+        const input = {
           amount,
           method,
           externalReference: externalReference.trim() || null,
           note: reason.trim() || null,
           receivedAt: new Date(occurredAt).toISOString(),
-          idempotencyKey,
+        };
+        const nextAttempt = getIdempotencyAttempt(
+          attempt,
+          JSON.stringify({ action: action.type, reservationId, ...input }),
+        );
+        setAttempt(nextAttempt);
+        await recordPayment(reservationId, {
+          ...input,
+          idempotencyKey: nextAttempt.key,
         });
       } else if (action.type === "refund") {
-        const idempotencyKey = key ?? crypto.randomUUID();
-        setKey(idempotencyKey);
-        await recordRefund(action.payment.id, {
+        const input = {
           amount,
           method,
           externalReference: externalReference.trim() || null,
           reason: reason.trim(),
           refundedAt: new Date(occurredAt).toISOString(),
-          idempotencyKey,
+        };
+        const nextAttempt = getIdempotencyAttempt(
+          attempt,
+          JSON.stringify({
+            action: action.type,
+            paymentId: action.payment.id,
+            ...input,
+          }),
+        );
+        setAttempt(nextAttempt);
+        await recordRefund(action.payment.id, {
+          ...input,
+          idempotencyKey: nextAttempt.key,
         });
       } else if (action.type === "void-payment")
         await voidPayment(action.payment.id, reason.trim());

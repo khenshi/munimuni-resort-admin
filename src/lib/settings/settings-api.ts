@@ -6,9 +6,13 @@ function parseSettings(value: unknown): ResortSettings {
     return invalidResponse();
   const settings = value as Record<string, unknown>;
   const valid =
+    typeof settings.rentalOpeningTime === "string" &&
+    typeof settings.rentalCutoffTime === "string" &&
+    typeof settings.overnightCheckInTime === "string" &&
+    typeof settings.overnightCheckOutTime === "string" &&
+    typeof settings.dayTourCheckInTime === "string" &&
+    typeof settings.dayTourCheckOutTime === "string" &&
     typeof settings.dayTourDailyCapacity === "number" &&
-    typeof settings.reservationDepositPercentage === "number" &&
-    typeof settings.reservationPaymentWindowHours === "number" &&
     typeof settings.updatedAt === "string";
   if (!valid) return invalidResponse();
   return settings as unknown as ResortSettings;

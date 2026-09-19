@@ -1,15 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BedDouble, Check, UsersRound } from "lucide-react";
-import { Button, Card, MediaImageView } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type FormEvent,
+} from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  BedDouble,
+  Check,
+  Clock3,
+  UsersRound,
+} from "lucide-react";
+import { Button, Card, Field, Input, MediaImageView } from "@/components/ui";
+import {
+  ApiRequestError,
+  getIdempotencyAttempt,
+  type IdempotencyAttempt,
+} from "@/lib/api";
+import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
+import { saveBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
+import type {
+  BookingPaymentMethod,
+  BookingPaymentRequest,
+} from "@/lib/booking-payments/types";
 import {
   formatPackagePricing,
+  getPublicPackageAvailability,
   getPublicPackage,
+  quotePublicReservation,
 } from "@/lib/catalog/public-catalog-api";
-import type { PublicPackage } from "@/lib/catalog/types";
+import type {
+  PackageAvailability,
+  PackageUnavailableReason,
+  PublicPackage,
+  PublicReservationQuote,
+} from "@/lib/catalog/types";
 import { selectPackageCoverImage } from "@/lib/media/types";
 
 export function PackageDetailView({ slug }: { slug: string }) {
@@ -175,13 +205,631 @@ export function PackageDetailView({ slug }: { slug: string }) {
               </ul>
             </Card>
           )}
-
-          <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm leading-6 text-muted-foreground">
-            This catalog does not confirm availability for specific dates.
-            Online reservations and availability checking are not connected yet.
-          </p>
+          <QuoteCard item={item} />
         </article>
       ) : null}
     </main>
   );
+}
+
+const reasonLabels: Record<PackageUnavailableReason, string> = {
+  GUEST_LIMIT_EXCEEDED: "The requested party exceeds this package's limit.",
+  DAY_TOUR_CAPACITY_EXCEEDED:
+    "The resort's remaining day-tour capacity is insufficient.",
+  ACCOMMODATION_UNAVAILABLE:
+    "The required accommodation units are not available for these dates.",
+};
+
+function manilaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function money(value: string): string {
+  const [whole, decimals = "00"] = value.split(".");
+  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+
+function requestError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Availability and pricing could not be checked. Please try again.";
+  if (error.status === 404)
+    return "This package is no longer available in the public catalog.";
+  if (error.status === 409)
+    return `${error.message} Refresh the package before trying again.`;
+  if (error.status === 429)
+    return "Too many availability checks. Please wait before trying again.";
+  if (error.status === 503)
+    return "The booking service is temporarily unavailable.";
+  return error.message;
+}
+
+function QuoteCard({ item }: { item: PublicPackage }) {
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [guestCount, setGuestCount] = useState("1");
+  const [availability, setAvailability] = useState<PackageAvailability | null>(
+    null,
+  );
+  const [quote, setQuote] = useState<PublicReservationQuote | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  function changed() {
+    setAvailability(null);
+    setQuote(null);
+    setError(null);
+    setErrors({});
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextErrors: Record<string, string> = {};
+    if (!startDate) {
+      nextErrors.startDate = "Choose an arrival date.";
+    } else if (startDate < manilaToday()) {
+      nextErrors.startDate = "Arrival date cannot be in the past.";
+    }
+    if (item.type === "OVERNIGHT" && (!endDate || endDate <= startDate))
+      nextErrors.endDate = "Checkout must be after the arrival date.";
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
+      setAvailability(null);
+      setQuote(null);
+      return;
+    }
+
+    const input = {
+      startDate,
+      ...(item.type === "OVERNIGHT" && { endDate }),
+      guestCount: Number(guestCount),
+    };
+    setLoading(true);
+    setError(null);
+    setErrors({});
+    setAvailability(null);
+    setQuote(null);
+    try {
+      const result = await getPublicPackageAvailability(item.slug, input);
+      setAvailability(result);
+      if (result.available) {
+        setQuote(
+          await quotePublicReservation({ packageId: item.id, ...input }),
+        );
+      }
+    } catch (caught: unknown) {
+      if (caught instanceof ApiRequestError) {
+        const fieldErrors = Object.fromEntries(
+          (caught.body?.errors ?? [])
+            .filter((issue) => typeof issue.path[0] === "string")
+            .map((issue) => [String(issue.path[0]), issue.message]),
+        );
+        setErrors(fieldErrors);
+        if (Object.keys(fieldErrors).length === 0)
+          setError(requestError(caught));
+      } else {
+        setError(requestError(caught));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Card title="Check dates and authoritative price">
+      <p className="mb-5 text-sm leading-6 text-foreground-muted">
+        Availability is checked first, then the backend calculates the current
+        full-payment quote. Neither step holds inventory or creates a booking.
+      </p>
+      <form className="grid gap-4 md:grid-cols-3" onSubmit={submit}>
+        <Field label="Arrival date" required>
+          <Input
+            type="date"
+            min={manilaToday()}
+            value={startDate}
+            required
+            onChange={(event) => {
+              setStartDate(event.target.value);
+              changed();
+            }}
+          />
+          <FieldError message={errors.startDate} />
+        </Field>
+        {item.type === "OVERNIGHT" && (
+          <Field label="Checkout date" required>
+            <Input
+              type="date"
+              min={startDate || manilaToday()}
+              value={endDate}
+              required
+              onChange={(event) => {
+                setEndDate(event.target.value);
+                changed();
+              }}
+            />
+            <FieldError message={errors.endDate} />
+          </Field>
+        )}
+        <Field label="Number of guests" required>
+          <Input
+            type="number"
+            min={1}
+            max={item.maxGuests ?? 1000}
+            step={1}
+            value={guestCount}
+            required
+            onChange={(event) => {
+              setGuestCount(event.target.value);
+              changed();
+            }}
+          />
+          <FieldError message={errors.guestCount} />
+        </Field>
+        <div className="flex items-end md:col-span-3">
+          <Button type="submit" disabled={loading}>
+            {loading ? "Checking…" : "Check availability and price"}
+          </Button>
+        </div>
+      </form>
+      {error && (
+        <p
+          role="alert"
+          className="mt-5 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {availability && !availability.available && (
+        <div
+          role="status"
+          className="mt-5 rounded-xl border border-destructive/25 bg-destructive-soft p-4"
+        >
+          <p className="flex items-center gap-2 font-semibold text-destructive">
+            <AlertCircle aria-hidden="true" size={17} />
+            Not available for these details
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
+            {availability.unavailableReasons.map((reason) => (
+              <li key={reason}>{reasonLabels[reason]}</li>
+            ))}
+          </ul>
+          <CapacityDetails availability={availability} />
+        </div>
+      )}
+      {quote && (
+        <>
+          <QuoteResult quote={quote} />
+          <CheckoutForm quote={quote} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function QuoteResult({ quote }: { quote: PublicReservationQuote }) {
+  return (
+    <section className="mt-5 rounded-xl border border-primary/25 bg-primary-soft p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="font-semibold text-primary">Available at this moment</p>
+          <p className="mt-1 text-sm text-foreground-muted">
+            {quote.stay.guestCount} guest
+            {quote.stay.guestCount === 1 ? "" : "s"}
+            {quote.package.type === "OVERNIGHT"
+              ? ` · ${quote.stay.numberOfNights} night${quote.stay.numberOfNights === 1 ? "" : "s"}`
+              : " · Day tour"}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Full payment required
+          </p>
+          <p className="mt-1 text-xl font-bold text-primary">
+            {money(quote.payment.requiredAmount)}
+          </p>
+        </div>
+      </div>
+      <dl className="mt-4 grid gap-3 border-t border-primary/15 pt-4 text-sm sm:grid-cols-2">
+        <QuoteDetail
+          label="Package subtotal"
+          value={money(quote.pricing.packageSubtotal)}
+        />
+        <QuoteDetail
+          label="Entrance subtotal"
+          value={money(quote.pricing.entranceSubtotal)}
+        />
+        <QuoteDetail
+          label="Check-in"
+          value={`${quote.stay.startDate} at ${quote.schedule.checkInTime}`}
+        />
+        <QuoteDetail
+          label="Check-out"
+          value={`${quote.stay.endDate} at ${quote.schedule.checkOutTime}`}
+        />
+      </dl>
+      <p className="mt-4 flex gap-2 text-xs leading-5 text-foreground-muted">
+        <Clock3 aria-hidden="true" size={15} className="mt-0.5 shrink-0" />
+        Times use {quote.schedule.timezone}. This quote is non-binding and does
+        not hold inventory. Availability and price will be checked again when
+        checkout and payment proof are submitted.
+      </p>
+      <CapacityDetails availability={quote.availability} />
+    </section>
+  );
+}
+
+const maximumProofSize = 5 * 1024 * 1024;
+const acceptedProofTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function checkoutError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The payment request could not be submitted. Please try again.";
+  if (error.status === 404)
+    return "The quoted package is no longer available. Request a new quote.";
+  if (error.status === 409)
+    return `${error.message} Refresh availability and request a new quote before changing the submission.`;
+  if (error.status === 429)
+    return "Too many submission attempts. Please wait before trying again.";
+  if (error.status === 502 || error.status === 503)
+    return "The request may already have been recorded. Retry the identical submission so the same idempotency key can recover its result.";
+  return error.message;
+}
+
+function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
+  const [method, setMethod] = useState<BookingPaymentMethod>("E_WALLET");
+  const [amount, setAmount] = useState(quote.payment.requiredAmount);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
+  const [receipt, setReceipt] = useState<BookingPaymentRequest | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function selectProof(selected: File | null) {
+    setFileError(null);
+    setFile(null);
+    if (!selected) return;
+    if (!acceptedProofTypes.has(selected.type)) {
+      setFileError("Choose one JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (selected.size > maximumProofSize) {
+      setFileError("The payment proof must be no larger than 5 MB.");
+      return;
+    }
+    setFile(selected);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (quote.stay.startDate < manilaToday()) {
+      setError(
+        "This quote's arrival date is now in the past. Check availability and request a new quote.",
+      );
+      return;
+    }
+    if (!file) {
+      setFileError("Choose one payment-proof image.");
+      return;
+    }
+    const data = new FormData(event.currentTarget);
+    const inputWithoutKey = {
+      packageId: quote.package.id,
+      startDate: quote.stay.startDate,
+      ...(quote.package.type === "OVERNIGHT" && {
+        endDate: quote.stay.endDate,
+      }),
+      guestCount: quote.stay.guestCount,
+      firstName: String(data.get("firstName") ?? "").trim(),
+      lastName: String(data.get("lastName") ?? "").trim(),
+      email: String(data.get("email") ?? "").trim(),
+      phone: String(data.get("phone") ?? "").trim(),
+      specialRequests:
+        String(data.get("specialRequests") ?? "").trim() || undefined,
+      quotedTotalAmount: quote.pricing.totalAmount,
+      amount,
+      method,
+      externalReference:
+        String(data.get("externalReference") ?? "").trim() || undefined,
+      file,
+    };
+    const fingerprint = JSON.stringify({
+      ...inputWithoutKey,
+      file: {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        lastModified: file.lastModified,
+      },
+    });
+    const nextAttempt = getIdempotencyAttempt(attempt, fingerprint);
+    setAttempt(nextAttempt);
+    setSubmitting(true);
+    setError(null);
+    setErrors({});
+    try {
+      const result = await submitBookingPaymentRequest({
+        ...inputWithoutKey,
+        idempotencyKey: nextAttempt.key,
+      });
+      setReceipt(result);
+      saveBookingPaymentLookup({
+        reference: result.reference,
+        email: result.booking.contact.email,
+      });
+    } catch (caught: unknown) {
+      if (caught instanceof ApiRequestError) {
+        const fieldErrors = Object.fromEntries(
+          (caught.body?.errors ?? [])
+            .filter((issue) => typeof issue.path[0] === "string")
+            .map((issue) => [String(issue.path[0]), issue.message]),
+        );
+        setErrors(fieldErrors);
+        if (Object.keys(fieldErrors).length === 0)
+          setError(checkoutError(caught));
+      } else {
+        setError(checkoutError(caught));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (receipt) return <PaymentRequestReceipt receipt={receipt} />;
+
+  return (
+    <section className="mt-5 border-t border-border-soft pt-5">
+      <h3 className="text-base font-bold">Submit checkout and payment proof</h3>
+      <p className="mt-1 text-sm leading-6 text-foreground-muted">
+        Pay the full quoted amount first, then submit one private proof image.
+        Successful submission creates a review request, not a confirmed booking.
+      </p>
+      {error && (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+        <CheckoutField
+          name="firstName"
+          label="First name"
+          error={errors.firstName}
+          autoComplete="given-name"
+          maxLength={100}
+        />
+        <CheckoutField
+          name="lastName"
+          label="Last name"
+          error={errors.lastName}
+          autoComplete="family-name"
+          maxLength={100}
+        />
+        <CheckoutField
+          name="email"
+          label="Email"
+          error={errors.email}
+          type="email"
+          autoComplete="email"
+          maxLength={320}
+        />
+        <CheckoutField
+          name="phone"
+          label="Phone"
+          error={errors.phone}
+          type="tel"
+          autoComplete="tel"
+        />
+        <Field label="Payment method" required>
+          <select
+            name="method"
+            value={method}
+            onChange={(event) =>
+              setMethod(event.target.value as BookingPaymentMethod)
+            }
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="E_WALLET">E-wallet</option>
+            <option value="BANK_TRANSFER">Bank transfer</option>
+            <option value="CARD">Card</option>
+            <option value="CASH">Cash</option>
+            <option value="OTHER">Other</option>
+          </select>
+          <FieldError message={errors.method} />
+        </Field>
+        <Field label="Amount shown on proof" required>
+          <Input
+            name="amount"
+            inputMode="decimal"
+            pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
+            value={amount}
+            required
+            onChange={(event) => setAmount(event.target.value)}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Required full payment: {money(quote.payment.requiredAmount)}
+          </p>
+          <FieldError message={errors.amount} />
+        </Field>
+        <CheckoutField
+          name="externalReference"
+          label="Payment reference"
+          error={errors.externalReference}
+          required={false}
+          maxLength={150}
+        />
+        <div className="sm:col-span-2">
+          <Field label="Special requests">
+            <textarea
+              name="specialRequests"
+              maxLength={2000}
+              rows={3}
+              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+            <FieldError message={errors.specialRequests} />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Field label="Private payment proof" required>
+            <Input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              required
+              onChange={(event) => selectProof(event.target.files?.[0] ?? null)}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Exactly one JPEG, PNG, or WebP image, up to 5 MB.
+              {file ? ` Selected: ${file.name}` : ""}
+            </p>
+            <FieldError message={fileError ?? errors.file} />
+          </Field>
+        </div>
+        <div className="sm:col-span-2">
+          <Button type="submit" disabled={submitting || !file}>
+            {submitting ? "Submitting…" : "Submit for payment review"}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function CheckoutField({
+  name,
+  label,
+  error,
+  required = true,
+  ...input
+}: {
+  name: string;
+  label: string;
+  error?: string;
+  required?: boolean;
+} & Omit<ComponentProps<typeof Input>, "name" | "required">) {
+  return (
+    <Field label={label} required={required}>
+      <Input name={name} required={required} {...input} />
+      <FieldError message={error} />
+    </Field>
+  );
+}
+
+function PaymentRequestReceipt({
+  receipt,
+}: {
+  receipt: BookingPaymentRequest;
+}) {
+  const reconciliation = receipt.status === "REQUIRES_RECONCILIATION";
+  const copy = {
+    PENDING_REVIEW: {
+      title: "Payment request submitted",
+      message:
+        "Your private proof is awaiting staff review. Inventory is currently held, but no booking is confirmed yet.",
+    },
+    REQUIRES_RECONCILIATION: {
+      title: "Submission requires reconciliation",
+      message:
+        "No inventory is held. Staff cannot approve this request directly; retain the reference while the submission is reviewed or rejected.",
+    },
+    APPROVED: {
+      title: "Payment request approved",
+      message:
+        "This request has already been approved. Use the booking reference to continue with the reservation workflow.",
+    },
+    REJECTED: {
+      title: "Payment request rejected",
+      message:
+        "This request has already been rejected and its inventory hold has been released.",
+    },
+  }[receipt.status];
+  return (
+    <section
+      role="status"
+      className={`mt-5 rounded-xl border p-4 ${
+        reconciliation
+          ? "border-destructive/25 bg-destructive-soft"
+          : "border-primary/25 bg-primary-soft"
+      }`}
+    >
+      <h3 className="font-bold">{copy.title}</h3>
+      <p className="mt-2 text-sm leading-6 text-foreground-muted">
+        {copy.message}
+      </p>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <QuoteDetail label="Request reference" value={receipt.reference} />
+        <QuoteDetail
+          label="Status"
+          value={receipt.status.replaceAll("_", " ")}
+        />
+        <QuoteDetail label="Submitted amount" value={money(receipt.amount)} />
+        <QuoteDetail
+          label="Inventory held"
+          value={receipt.inventoryHeld ? "Yes" : "No"}
+        />
+        {receipt.conflict && (
+          <QuoteDetail
+            label="Reconciliation reason"
+            value={receipt.conflict.replaceAll("_", " ")}
+          />
+        )}
+      </dl>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Save the request reference and use the same email address to check its
+        status.
+      </p>
+      <Link
+        href="/catalog/payment-request"
+        className="mt-4 inline-flex items-center rounded-[9px] border border-border bg-surface px-3 py-2 text-sm font-semibold hover:border-primary"
+      >
+        Check request status
+      </Link>
+    </section>
+  );
+}
+
+function CapacityDetails({
+  availability,
+}: {
+  availability: PublicReservationQuote["availability"];
+}) {
+  return (
+    <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+      {availability.dayTourCapacity && (
+        <p>
+          Day-tour capacity: {availability.dayTourCapacity.remaining} of{" "}
+          {availability.dayTourCapacity.limit} remaining
+        </p>
+      )}
+      {availability.accommodationCapacity.map((capacity) => (
+        <p key={capacity.accommodationTypeId}>
+          {capacity.accommodationTypeName}: {capacity.availableUnits} active
+          unit{capacity.availableUnits === 1 ? "" : "s"} currently available;{" "}
+          {capacity.requiredUnits} required
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function QuoteDetail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-medium">{value}</dd>
+    </div>
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  return message ? (
+    <p className="mt-1 text-xs text-destructive">{message}</p>
+  ) : null;
 }

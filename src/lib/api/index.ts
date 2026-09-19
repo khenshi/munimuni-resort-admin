@@ -6,7 +6,9 @@ export {
 export { API_PROXY_PATH } from "./config";
 export {
   ApiRequestError,
+  getDefaultApiErrorMessage,
   type ApiErrorBody,
   type ApiValidationError,
 } from "./errors";
+export { getIdempotencyAttempt, type IdempotencyAttempt } from "./idempotency";
 export { clearAccessToken, setAccessToken } from "./auth-token";

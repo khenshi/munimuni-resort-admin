@@ -3,11 +3,15 @@ import { isMediaImage } from "@/lib/media/types";
 import type {
   PackagePricingMode,
   PackageType,
+  PackageAvailability,
+  PackageUnavailableReason,
   PublicAccommodationType,
   PublicAmenity,
   PublicPackage,
   PublicPackageList,
   PublicPackageRequirement,
+  PublicReservationQuote,
+  PublicReservationQuoteInput,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -142,6 +146,122 @@ function parsePackage(value: unknown): PublicPackage {
   };
 }
 
+const unavailableReasons: PackageUnavailableReason[] = [
+  "GUEST_LIMIT_EXCEEDED",
+  "DAY_TOUR_CAPACITY_EXCEEDED",
+  "ACCOMMODATION_UNAVAILABLE",
+];
+
+function isUnavailableReason(
+  value: unknown,
+): value is PackageUnavailableReason {
+  return unavailableReasons.includes(value as PackageUnavailableReason);
+}
+
+function parseCapacity(value: unknown) {
+  if (
+    !isRecord(value) ||
+    typeof value.accommodationTypeId !== "string" ||
+    typeof value.accommodationTypeName !== "string" ||
+    typeof value.requiredUnits !== "number" ||
+    typeof value.activeUnits !== "number" ||
+    typeof value.reservedUnits !== "number" ||
+    typeof value.availableUnits !== "number"
+  )
+    invalidResponse();
+  return value;
+}
+
+function parseAvailabilityFields(value: Record<string, unknown>) {
+  if (
+    typeof value.available !== "boolean" ||
+    !Array.isArray(value.unavailableReasons) ||
+    !value.unavailableReasons.every(isUnavailableReason) ||
+    !Array.isArray(value.accommodationCapacity) ||
+    !value.accommodationCapacity.every((item) => {
+      try {
+        parseCapacity(item);
+        return true;
+      } catch {
+        return false;
+      }
+    }) ||
+    !(
+      value.dayTourCapacity === null ||
+      (isRecord(value.dayTourCapacity) &&
+        typeof value.dayTourCapacity.limit === "number" &&
+        typeof value.dayTourCapacity.reserved === "number" &&
+        typeof value.dayTourCapacity.remaining === "number")
+    )
+  )
+    invalidResponse();
+  return {
+    available: value.available,
+    unavailableReasons: value.unavailableReasons,
+    dayTourCapacity: value.dayTourCapacity,
+    accommodationCapacity: value.accommodationCapacity,
+  } as PublicReservationQuote["availability"];
+}
+
+function parseAvailability(value: unknown): PackageAvailability {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.package) ||
+    typeof value.package.id !== "string" ||
+    typeof value.package.slug !== "string" ||
+    !isPackageType(value.package.type) ||
+    typeof value.startDate !== "string" ||
+    typeof value.endDate !== "string" ||
+    typeof value.requestedGuests !== "number"
+  )
+    invalidResponse();
+  return {
+    package: value.package as PackageAvailability["package"],
+    startDate: value.startDate,
+    endDate: value.endDate,
+    requestedGuests: value.requestedGuests,
+    ...parseAvailabilityFields(value),
+  };
+}
+
+function parseQuote(value: unknown): PublicReservationQuote {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.package) ||
+    !isRecord(value.stay) ||
+    !isRecord(value.availability) ||
+    !isRecord(value.pricing) ||
+    !isRecord(value.schedule) ||
+    !isRecord(value.payment) ||
+    typeof value.package.id !== "string" ||
+    typeof value.package.name !== "string" ||
+    !isPackageType(value.package.type) ||
+    !isPricingMode(value.package.pricingMode) ||
+    typeof value.stay.startDate !== "string" ||
+    typeof value.stay.endDate !== "string" ||
+    typeof value.stay.guestCount !== "number" ||
+    typeof value.stay.numberOfNights !== "number" ||
+    !(
+      typeof value.pricing.basePricePerNight === "string" ||
+      value.pricing.basePricePerNight === null
+    ) ||
+    typeof value.pricing.chargedEntranceGuestCount !== "number" ||
+    typeof value.pricing.packageSubtotal !== "string" ||
+    typeof value.pricing.entranceSubtotal !== "string" ||
+    typeof value.pricing.totalAmount !== "string" ||
+    typeof value.schedule.checkInTime !== "string" ||
+    typeof value.schedule.checkOutTime !== "string" ||
+    value.schedule.timezone !== "Asia/Manila" ||
+    typeof value.schedule.scheduledCheckInAt !== "string" ||
+    typeof value.schedule.scheduledCheckOutAt !== "string" ||
+    value.payment.fullPaymentRequired !== true ||
+    typeof value.payment.requiredAmount !== "string"
+  )
+    invalidResponse();
+  parseAvailabilityFields(value.availability);
+  return value as unknown as PublicReservationQuote;
+}
+
 export async function listPublicAccommodations(): Promise<
   PublicAccommodationType[]
 > {
@@ -194,6 +314,36 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
     await apiRequest<unknown>(`/public/packages/${encodeURIComponent(slug)}`, {
       authenticated: false,
       retryOnUnauthorized: false,
+    }),
+  );
+}
+
+export async function getPublicPackageAvailability(
+  slug: string,
+  input: Omit<PublicReservationQuoteInput, "packageId">,
+): Promise<PackageAvailability> {
+  const params = new URLSearchParams({
+    startDate: input.startDate,
+    guestCount: String(input.guestCount),
+  });
+  if (input.endDate) params.set("endDate", input.endDate);
+  return parseAvailability(
+    await apiRequest<unknown>(
+      `/public/packages/${encodeURIComponent(slug)}/availability?${params}`,
+      { authenticated: false, retryOnUnauthorized: false },
+    ),
+  );
+}
+
+export async function quotePublicReservation(
+  input: PublicReservationQuoteInput,
+): Promise<PublicReservationQuote> {
+  return parseQuote(
+    await apiRequest<unknown>("/public/reservations/quote", {
+      method: "POST",
+      authenticated: false,
+      retryOnUnauthorized: false,
+      body: JSON.stringify(input),
     }),
   );
 }

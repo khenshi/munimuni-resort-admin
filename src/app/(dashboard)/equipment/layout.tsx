@@ -7,7 +7,9 @@ export default function EquipmentLayout({
   children: React.ReactNode;
 }) {
   return (
-    <PermissionGuard permission={permissions.equipmentRead}>
+    <PermissionGuard
+      anyOf={[permissions.equipmentRead, permissions.rentalsRead]}
+    >
       {children}
     </PermissionGuard>
   );

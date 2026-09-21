@@ -68,6 +68,7 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | `GET`    | `/accommodation-units/:id`                 | Physical-unit details                                                 |
 | `POST`   | `/accommodation-units`                     | Create a physical unit                                                |
 | `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                               |
+| `DELETE` | `/accommodation-units/:id`                 | Permanently delete an inactive, unreferenced unit                     |
 
 ### Package administration
 

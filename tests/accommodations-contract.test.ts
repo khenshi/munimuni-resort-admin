@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createAccommodationType,
+  deleteAccommodationUnit,
   getAccommodationValidationFieldErrors,
   updateAccommodationType,
 } from "@/lib/accommodations/accommodations-api";
@@ -137,6 +138,20 @@ describe("accommodation mutation contract", () => {
       unitCodePrefix: "Use letters, numbers, and hyphens",
       name: "A name is required",
     });
+  });
+
+  it("sends permanent unit deletion to the backend route", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deleteAccommodationUnit("unit-1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/accommodation-units/unit-1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
   });
 });
 

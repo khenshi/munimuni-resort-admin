@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="title description">
+  <title id="title">Equipment image unavailable</title>
+  <desc id="description">A minimal illustration of a closed recreational equipment storage case.</desc>
+  <rect width="600" height="600" fill="#f7f8f6"/>
+  <g fill="none" stroke="#4d86a5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M145 245h310c16 0 29 13 29 29v143c0 16-13 29-29 29H145c-16 0-29-13-29-29V274c0-16 13-29 29-29Z" fill="#ffffff" stroke-width="10"/>
+    <path d="M116 300h368" stroke-width="8"/>
+    <path d="M210 245v-28c0-24 19-43 43-43h94c24 0 43 19 43 43v28" stroke-width="10"/>
+    <path d="M267 300v55c0 18 15 33 33 33s33-15 33-33v-55" stroke-width="8"/>
+    <path d="M286 300v-16h28v16" stroke-width="8"/>
+    <path d="M174 397h252" stroke-width="6" opacity=".55"/>
+  </g>
+</svg>

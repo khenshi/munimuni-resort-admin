@@ -25,10 +25,12 @@ const base = {
     },
     contact: { firstName: "A", lastName: "B", email: "a@b.com", phone: "1" },
     specialRequests: null,
+    extras: [],
     pricing: {
       chargedEntranceGuestCount: 1,
       packageSubtotal: "0.00",
       entranceSubtotal: "100.00",
+      extrasSubtotal: "0.00",
       totalAmount: "100.00",
     },
     schedule: {
@@ -62,5 +64,41 @@ describe("private proof refresh", () => {
     });
     expect(refreshed.proof.url).not.toBe(first.proof.url);
     expect(refreshed.proof.expiresAt).not.toBe(first.proof.expiresAt);
+  });
+
+  it("preserves saved booking-extra snapshots and authoritative totals", () => {
+    const request = parseBookingPaymentRequest({
+      ...base,
+      totalAmount: "600.00",
+      amount: "600.00",
+      booking: {
+        ...base.booking,
+        extras: [
+          {
+            id: "extra-1",
+            name: "Corkage at submission",
+            pricingMode: "PER_QUANTITY",
+            unitPrice: "250.00",
+            quantity: 2,
+            subtotal: "500.00",
+            effect: "NONE",
+            earlyCheckInTime: null,
+          },
+        ],
+        pricing: {
+          ...base.booking.pricing,
+          extrasSubtotal: "500.00",
+          totalAmount: "600.00",
+        },
+      },
+      proof: {
+        url: "https://signed/extras",
+        expiresAt: "2026-09-19T00:05:00.000Z",
+      },
+    });
+
+    expect(request.booking.extras[0]?.name).toBe("Corkage at submission");
+    expect(request.booking.pricing.extrasSubtotal).toBe("500.00");
+    expect(request.booking.pricing.totalAmount).toBe("600.00");
   });
 });

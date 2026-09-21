@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import type {
   BookingPaymentConflict,
   BookingPaymentMethod,
@@ -85,9 +86,12 @@ export function parseBookingPaymentRequest(
     typeof value.booking.contact.email !== "string" ||
     typeof value.booking.contact.phone !== "string" ||
     !nullableString(value.booking.specialRequests) ||
+    !Array.isArray(value.booking.extras) ||
+    !value.booking.extras.every(isBookingExtraSnapshot) ||
     typeof value.booking.pricing.chargedEntranceGuestCount !== "number" ||
     typeof value.booking.pricing.packageSubtotal !== "string" ||
     typeof value.booking.pricing.entranceSubtotal !== "string" ||
+    typeof value.booking.pricing.extrasSubtotal !== "string" ||
     typeof value.booking.pricing.totalAmount !== "string" ||
     typeof value.booking.schedule.checkInTime !== "string" ||
     typeof value.booking.schedule.checkOutTime !== "string" ||

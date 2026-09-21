@@ -1,3 +1,5 @@
+import type { BookingExtraSnapshot } from "@/lib/booking-extras";
+
 export type ReservationStatus =
   | "PENDING"
   | "CONFIRMED"
@@ -76,6 +78,7 @@ export interface StaffReservation {
     phone: string;
   };
   specialRequests: string | null;
+  extras: BookingExtraSnapshot[];
   occupantRegistration: {
     expectedCount: number;
     registeredCount: number;
@@ -85,6 +88,7 @@ export interface StaffReservation {
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    extrasSubtotal: string;
     totalAmount: string;
   };
   paymentSummary: PaymentSummary;

@@ -21,6 +21,13 @@ const statusLabels: Record<BookingPaymentRequestStatus, string> = {
   REJECTED: "Rejected",
 };
 
+const extraPricingLabels = {
+  FLAT: "Flat",
+  PER_GUEST: "Per guest",
+  PER_NIGHT: "Per night",
+  PER_QUANTITY: "Per quantity",
+} as const;
+
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
   return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
@@ -362,6 +369,101 @@ function ReviewDialog({
           <Detail label="Reviewed" value={dateTime(request.reviewedAt)} />
         )}
       </dl>
+      <section className="mt-5 border-t border-border-soft pt-5">
+        <h3 className="text-sm font-semibold">Saved booking extras</h3>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          These values were saved when the request was submitted and are not
+          resolved from the current Extras catalog.
+        </p>
+        {request.booking.extras.length === 0 ? (
+          <p className="mt-3 text-sm text-foreground-muted">
+            No extras were selected.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-150 border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border-soft text-xs text-muted-foreground">
+                  <th className="py-2 pr-3 font-semibold">Extra</th>
+                  <th className="px-3 py-2 font-semibold">Pricing</th>
+                  <th className="px-3 py-2 text-right font-semibold">
+                    Unit price
+                  </th>
+                  <th className="px-3 py-2 text-right font-semibold">
+                    Quantity
+                  </th>
+                  <th className="py-2 pl-3 text-right font-semibold">
+                    Subtotal
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {request.booking.extras.map((extra) => (
+                  <tr
+                    key={extra.id}
+                    className="border-b border-border-soft last:border-0"
+                  >
+                    <td className="py-3 pr-3">
+                      <p className="font-medium">{extra.name}</p>
+                      {extra.effect === "EARLY_CHECK_IN" && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Early check-in at {extra.earlyCheckInTime}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      {extraPricingLabels[extra.pricingMode]}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      {money(extra.unitPrice)}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums">
+                      {extra.quantity}
+                    </td>
+                    <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                      {money(extra.subtotal)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <dl className="mt-4 grid gap-3 rounded-lg bg-background p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Detail
+            label="Package subtotal"
+            value={money(request.booking.pricing.packageSubtotal)}
+          />
+          <Detail
+            label="Entrance subtotal"
+            value={money(request.booking.pricing.entranceSubtotal)}
+          />
+          <Detail
+            label="Extras subtotal"
+            value={money(request.booking.pricing.extrasSubtotal)}
+          />
+          <Detail
+            label="Full booking total"
+            value={money(request.booking.pricing.totalAmount)}
+          />
+        </dl>
+      </section>
+      <section className="mt-5 border-t border-border-soft pt-5">
+        <h3 className="text-sm font-semibold">Saved effective schedule</h3>
+        <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+          <Detail
+            label="Check-in"
+            value={`${dateTime(request.booking.schedule.scheduledCheckInAt)} (${request.booking.schedule.checkInTime})`}
+          />
+          <Detail
+            label="Check-out"
+            value={`${dateTime(request.booking.schedule.scheduledCheckOutAt)} (${request.booking.schedule.checkOutTime})`}
+          />
+        </dl>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Timezone: {request.booking.schedule.timezone}
+        </p>
+      </section>
       {request.conflict && (
         <p className="mt-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
           Conflict: {request.conflict.replaceAll("_", " ")}. Reconciliation

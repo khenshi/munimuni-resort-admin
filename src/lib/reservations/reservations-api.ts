@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import type {
   ExtendPaymentDeadlineInput,
   MutableReservationStatus,
@@ -129,12 +130,15 @@ export function parseReservation(value: unknown): StaffReservation {
     typeof contact.email === "string" &&
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
+    Array.isArray(value.extras) &&
+    value.extras.every(isBookingExtraSnapshot) &&
     typeof registration.expectedCount === "number" &&
     typeof registration.registeredCount === "number" &&
     typeof registration.complete === "boolean" &&
     typeof pricing.chargedEntranceGuestCount === "number" &&
     typeof pricing.packageSubtotal === "string" &&
     typeof pricing.entranceSubtotal === "string" &&
+    typeof pricing.extrasSubtotal === "string" &&
     typeof pricing.totalAmount === "string" &&
     typeof payment.paidAmount === "string" &&
     typeof payment.refundedAmount === "string" &&

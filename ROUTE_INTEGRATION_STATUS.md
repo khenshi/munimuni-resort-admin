@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Last reconciled: September 19, 2026
+Last reconciled: September 21, 2026
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -82,6 +82,15 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | `PATCH`  | `/packages/:id/images/:imageId` | Edit alt text or select a cover          |
 | `DELETE` | `/packages/:id/images/:imageId` | Delete an image with confirmation        |
 
+### Booking Extras administration
+
+| Method  | API route             | Frontend usage                                               |
+| ------- | --------------------- | ------------------------------------------------------------ |
+| `GET`   | `/booking-extras`     | Search, status/package filters, pagination, and catalog list |
+| `GET`   | `/booking-extras/:id` | Read-only catalog configuration details                      |
+| `POST`  | `/booking-extras`     | Permission-gated creation with conditional configuration     |
+| `PATCH` | `/booking-extras/:id` | Permission-gated edit and active/inactive lifecycle changes  |
+
 ### Equipment administration
 
 | Method   | API route                              | Frontend usage                                               |
@@ -109,7 +118,7 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | Method  | API route                            | Frontend usage                                               |
 | ------- | ------------------------------------ | ------------------------------------------------------------ |
 | `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings           |
-| `GET`   | `/reservations/:id`                  | Reservation, schedule, lifecycle, and legacy deposit details |
+| `GET`   | `/reservations/:id`                  | Reservation, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
 | `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                            |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                              |
 | `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set            |
@@ -122,6 +131,11 @@ stay statuses, saved schedule/lifecycle data, and nullable payment deadlines.
 Historical reservations retain their saved deadline snapshots. Newly approved,
 fully paid booking requests are accepted with `paymentDeadline: null`; the
 frontend does not synthesize a deadline for them.
+
+Milestone 17 Phase 5 validates and renders immutable reservation `extras`, the
+saved `pricing.extrasSubtotal`, full total, and effective schedule. Reservation
+details do not query the current Booking Extras catalog and do not offer edits
+to historical extra lines.
 
 ### Stay operations
 
@@ -200,10 +214,27 @@ signed URL and its expiry rather than persisting a permanent proof URL.
 | `POST` | `/booking-payment-requests/:id/approve` | Confirm an eligible fully paid booking request      |
 | `POST` | `/booking-payment-requests/:id/reject`  | Reject a pending or reconciliation request          |
 
+Milestone 17 Phase 4 validates and renders the immutable
+`booking.extras` snapshot, `booking.pricing.extrasSubtotal`, full booking total,
+and saved effective schedule returned by the queue/detail and mutation
+responses. The review UI never resolves historical extra IDs against the live
+Booking Extras catalog.
+
 ## Contract routes not currently connected
 
 These routes are documented by the integration guide but have no production
 frontend workflow yet.
+
+### Booking Extras catalog
+
+Milestone 17 Phases 1 through 3 add the validated domain client, permission
+keys, permission-gated navigation, catalog list/details, and create, edit, and
+lifecycle workflows. The related public discovery route remains a cross-app
+contract that is not used by this admin catalog workflow:
+
+| Method | API route                | Current frontend status                      |
+| ------ | ------------------------ | -------------------------------------------- |
+| `GET`  | `/public/booking-extras` | Cross-app contract documented; not used here |
 
 ### Public reservation workflow
 
@@ -252,6 +283,7 @@ not application workflows.
 | `/amenities`                | Redirect alias for accommodation amenity administration          |
 | `/accommodations/units`     | Physical-unit administration                                     |
 | `/packages`                 | Package administration and galleries                             |
+| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details     |
 | `/equipment`                | Equipment-category administration                                |
 | `/equipment/types`          | Profile, interval pricing, stock, and gallery administration     |
 | `/equipment/assets`         | Individually tracked asset administration                        |
@@ -293,6 +325,21 @@ The Phase 11 Vitest suite verifies these frontend contract boundaries:
 Exact overdue calculation remains backend-owned. The frontend sends lowercase
 `overdue=true` or `overdue=false`, displays the returned state, and does not
 recalculate the departure boundary in browser time.
+
+Milestone 17 regression coverage additionally verifies:
+
+- independent `booking-extras:read`, `booking-extras:create`, and
+  `booking-extras:update` UX gates;
+- validated catalog records, pagination, create requests, and PATCH lifecycle
+  mutations;
+- immutable payment-request extra snapshots and authoritative Extras totals;
+  and
+- immutable reservation extra snapshots alongside historical deadline and
+  Manila schedule compatibility.
+
+The Booking Extras catalog, payment-review snapshot display, and reservation
+snapshot display are implemented. Manual verification determines whether a
+workflow is marked verified; compilation alone is not treated as verification.
 
 ## Comparison rule
 

@@ -41,6 +41,7 @@ function reservation(paymentDeadline: string | null) {
     },
     contact: { firstName: "A", lastName: "B", email: "a@b.com", phone: "1" },
     specialRequests: null,
+    extras: [],
     occupantRegistration: {
       expectedCount: 2,
       registeredCount: 2,
@@ -50,6 +51,7 @@ function reservation(paymentDeadline: string | null) {
       chargedEntranceGuestCount: 0,
       packageSubtotal: "1000.00",
       entranceSubtotal: "0.00",
+      extrasSubtotal: "0.00",
       totalAmount: "1000.00",
     },
     paymentSummary: {
@@ -82,6 +84,33 @@ describe("reservation compatibility", () => {
     expect(
       parseReservation(reservation(null)).deposit.paymentDeadline,
     ).toBeNull());
+  it("preserves immutable saved extra snapshots and their subtotal", () => {
+    const base = reservation(null);
+    const value = {
+      ...base,
+      extras: [
+        {
+          id: "extra-1",
+          name: "Early Check-in at approval",
+          pricingMode: "FLAT",
+          unitPrice: "500.00",
+          quantity: 1,
+          subtotal: "500.00",
+          effect: "EARLY_CHECK_IN",
+          earlyCheckInTime: "10:00",
+        },
+      ],
+      pricing: {
+        ...base.pricing,
+        extrasSubtotal: "500.00",
+        totalAmount: "1500.00",
+      },
+    };
+
+    const parsed = parseReservation(value);
+    expect(parsed.extras[0]?.name).toBe("Early Check-in at approval");
+    expect(parsed.pricing.extrasSubtotal).toBe("500.00");
+  });
   it("preserves Manila clocks and backend exact-minute overdue state", () => {
     const parsed = parseStayReadiness({
       reservationId: "r1",

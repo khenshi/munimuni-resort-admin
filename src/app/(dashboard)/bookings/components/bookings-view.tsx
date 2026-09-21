@@ -61,6 +61,12 @@ const statusLabels: Record<ReservationStatus, string> = {
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
 };
+const extraPricingLabels = {
+  FLAT: "Flat",
+  PER_GUEST: "Per guest",
+  PER_NIGHT: "Per night",
+  PER_QUANTITY: "Per quantity",
+} as const;
 const calendarWeekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function formatCalendarDate(value: Date): string {
@@ -115,6 +121,13 @@ function date(value: string): string {
     dateStyle: "medium",
     timeZone: "Asia/Manila",
   }).format(new Date(`${value}T00:00:00+08:00`));
+}
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
 }
 function guestName(reservation: StaffReservation): string {
   return (
@@ -872,10 +885,91 @@ function ReservationDialog({
               ["Special requests", reservation.specialRequests ?? "None"],
             ]}
           />
+          <section className="mt-6 border-t border-border-soft pt-5">
+            <h3 className="text-sm font-semibold">Saved booking extras</h3>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              These historical values were saved with the reservation and do not
+              change when the live Extras catalog is edited.
+            </p>
+            {reservation.extras.length === 0 ? (
+              <p className="mt-3 text-sm text-foreground-muted">
+                No extras were selected.
+              </p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-145 border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border-soft text-xs text-muted-foreground">
+                      <th className="py-2 pr-3 font-semibold">Extra</th>
+                      <th className="px-3 py-2 font-semibold">Pricing</th>
+                      <th className="px-3 py-2 text-right font-semibold">
+                        Unit price
+                      </th>
+                      <th className="px-3 py-2 text-right font-semibold">
+                        Quantity
+                      </th>
+                      <th className="py-2 pl-3 text-right font-semibold">
+                        Subtotal
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reservation.extras.map((extra) => (
+                      <tr
+                        key={extra.id}
+                        className="border-b border-border-soft last:border-0"
+                      >
+                        <td className="py-3 pr-3">
+                          <p className="font-medium">{extra.name}</p>
+                          {extra.effect === "EARLY_CHECK_IN" && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Early check-in at {extra.earlyCheckInTime}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          {extraPricingLabels[extra.pricingMode]}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          {money(extra.unitPrice)}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          {extra.quantity}
+                        </td>
+                        <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                          {money(extra.subtotal)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <Details
+            title="Saved effective schedule"
+            rows={[
+              [
+                "Check-in",
+                `${dateTime(reservation.schedule.scheduledCheckInAt)} (${reservation.schedule.checkInTime})`,
+              ],
+              [
+                "Check-out",
+                `${dateTime(reservation.schedule.scheduledCheckOutAt)} (${reservation.schedule.checkOutTime})`,
+              ],
+              ["Timezone", reservation.schedule.timezone],
+            ]}
+          />
           <Details
             title="Deposit and balance"
             rows={[
               ["Reservation total", money(reservation.pricing.totalAmount)],
+              ["Package subtotal", money(reservation.pricing.packageSubtotal)],
+              [
+                "Entrance subtotal",
+                money(reservation.pricing.entranceSubtotal),
+              ],
+              ["Extras subtotal", money(reservation.pricing.extrasSubtotal)],
               ["Balance due", money(reservation.paymentSummary.balanceDue)],
               [
                 `Required deposit (${reservation.deposit.percentage}%)`,

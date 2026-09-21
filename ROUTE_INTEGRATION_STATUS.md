@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Last reconciled: September 19, 2026
+Last reconciled: September 21, 2026
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -51,23 +51,23 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Accommodation administration
 
-| Method   | API route                                  | Frontend usage                              |
-| -------- | ------------------------------------------ | ------------------------------------------- |
-| `GET`    | `/amenities`                               | Search, filter, and paginate amenities      |
-| `POST`   | `/amenities`                               | Create an amenity                           |
-| `PATCH`  | `/amenities/:id`                           | Edit or change amenity lifecycle            |
-| `GET`    | `/accommodation-types`                     | Search, filter, and paginate types          |
-| `GET`    | `/accommodation-types/:id`                 | Type details and gallery refresh            |
-| `POST`   | `/accommodation-types`                     | Create an inactive type                     |
-| `PATCH`  | `/accommodation-types/:id`                 | Edit details, amenities, and lifecycle      |
-| `POST`   | `/accommodation-types/:id/images`          | Upload one type image                       |
-| `PUT`    | `/accommodation-types/:id/images/order`    | Replace the complete gallery order          |
-| `PATCH`  | `/accommodation-types/:id/images/:imageId` | Edit alt text or select a cover             |
-| `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation           |
-| `GET`    | `/accommodation-units`                     | Search, filter, and paginate physical units |
-| `GET`    | `/accommodation-units/:id`                 | Physical-unit details                       |
-| `POST`   | `/accommodation-units`                     | Create a physical unit                      |
-| `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status     |
+| Method   | API route                                  | Frontend usage                                                        |
+| -------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `GET`    | `/amenities`                               | Search, filter, and paginate amenities                                |
+| `POST`   | `/amenities`                               | Create an amenity                                                     |
+| `PATCH`  | `/amenities/:id`                           | Edit or change amenity lifecycle                                      |
+| `GET`    | `/accommodation-types`                     | Search, filter, paginate, and refresh types after mutations           |
+| `GET`    | `/accommodation-types/:id`                 | Type details and gallery refresh                                      |
+| `POST`   | `/accommodation-types`                     | Create a type and report generated unit names/codes                   |
+| `PATCH`  | `/accommodation-types/:id`                 | Edit details, safely increase unit totals, and report generated units |
+| `POST`   | `/accommodation-types/:id/images`          | Upload one type image                                                 |
+| `PUT`    | `/accommodation-types/:id/images/order`    | Replace the complete gallery order                                    |
+| `PATCH`  | `/accommodation-types/:id/images/:imageId` | Edit alt text or select a cover                                       |
+| `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation                                     |
+| `GET`    | `/accommodation-units`                     | Fresh backend search, filtering, and pagination for physical units    |
+| `GET`    | `/accommodation-units/:id`                 | Physical-unit details                                                 |
+| `POST`   | `/accommodation-units`                     | Create a physical unit                                                |
+| `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                               |
 
 ### Package administration
 

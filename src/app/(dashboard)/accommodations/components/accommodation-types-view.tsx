@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -27,6 +28,7 @@ import {
 import {
   createAccommodationType,
   deleteAccommodationType,
+  getAccommodationValidationFieldErrors,
   getAccommodationType,
   listAccommodationTypes,
   listAmenities,
@@ -34,11 +36,16 @@ import {
 } from "@/lib/accommodations/accommodations-api";
 import type {
   AccommodationType,
+  AccommodationTypeMutationResponse,
   AccommodationTypeStatus,
   Amenity,
   CreateAccommodationTypeInput,
   UpdateAccommodationTypeInput,
 } from "@/lib/accommodations/types";
+import {
+  buildGeneratedUnitPreview,
+  suggestUnitCodePrefix,
+} from "@/lib/accommodations/unit-provisioning";
 import { selectCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
@@ -53,25 +60,32 @@ type DialogState =
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed. Please try again.";
-  if (error.status === 403) return "You do not have permission to do that.";
+  const withRequestId = (message: string) =>
+    error.requestId ? `${message} Request ID: ${error.requestId}` : message;
+  if (error.status === 403)
+    return withRequestId("You do not have permission to do that.");
   if (error.status === 404)
-    return "This accommodation type no longer exists. Refresh the list and try again.";
-  if (error.status === 409)
-    return "An accommodation type with this name already exists.";
+    return withRequestId(
+      "This accommodation type no longer exists. Refresh the list and try again.",
+    );
+  if (error.status === 409) return withRequestId(error.message);
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return withRequestId("Too many requests. Please wait before trying again.");
   if (error.status === 503)
-    return "The accommodation service is temporarily unavailable.";
-  return error.message;
+    return withRequestId(
+      "The accommodation service is temporarily unavailable.",
+    );
+  return withRequestId(error.message);
 }
 
 function getFieldErrors(error: unknown): Record<string, string> {
-  if (!(error instanceof ApiRequestError)) return {};
-  return Object.fromEntries(
-    (error.body?.errors ?? [])
-      .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
-  );
+  return getAccommodationValidationFieldErrors(error);
+}
+
+function describeGeneratedUnits(
+  units: AccommodationTypeMutationResponse["generatedUnits"],
+) {
+  return units.map(({ name, code }) => `${name} (${code})`).join(", ");
 }
 
 export function AccommodationTypesView() {
@@ -167,7 +181,7 @@ export function AccommodationTypesView() {
       <div className="mb-5">
         <h2 className="text-lg font-bold">Accommodation types</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Define shared capacity and amenities before adding physical units.
+          Define shared capacity, amenities, and physical-unit inventory.
         </p>
       </div>
 
@@ -238,7 +252,7 @@ export function AccommodationTypesView() {
             description={
               search || status
                 ? "No accommodation types match the current filters."
-                : "Create an inactive accommodation type, then add a physical unit before activation."
+                : "Create an accommodation type with its initial physical units."
             }
           />
         ) : (
@@ -370,8 +384,10 @@ export function AccommodationTypesView() {
             createAccommodationType(input as CreateAccommodationTypeInput)
           }
           onRecordCreated={() => void loadTypes()}
-          onSaved={() =>
-            afterMutation("Accommodation type created as inactive.")
+          onSaved={(result) =>
+            afterMutation(
+              `Accommodation type created as inactive with ${result.generatedUnits.length} ${result.generatedUnits.length === 1 ? "physical unit" : "physical units"}: ${describeGeneratedUnits(result.generatedUnits)}.`,
+            )
           }
         />
       )}
@@ -382,8 +398,12 @@ export function AccommodationTypesView() {
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateAccommodationType(dialog.item.id, input)}
           onGalleryChanged={afterGalleryMutation}
-          onSaved={() =>
-            afterMutation("Accommodation type updated successfully.")
+          onSaved={(result) =>
+            afterMutation(
+              result.generatedUnits.length > 0
+                ? `Accommodation type updated with ${result.generatedUnits.length} new ${result.generatedUnits.length === 1 ? "physical unit" : "physical units"}: ${describeGeneratedUnits(result.generatedUnits)}.`
+                : "Accommodation type updated successfully.",
+            )
           }
         />
       )}
@@ -422,7 +442,7 @@ export function AccommodationTypesView() {
   );
 }
 
-function AccommodationTypeFormDialog({
+export function AccommodationTypeFormDialog({
   title,
   item,
   onClose,
@@ -436,20 +456,28 @@ function AccommodationTypeFormDialog({
   onClose: () => void;
   onSubmit: (
     input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput,
-  ) => Promise<AccommodationType>;
+  ) => Promise<AccommodationTypeMutationResponse>;
   onRecordCreated?: () => void;
   onGalleryChanged?: (images: MediaImage[]) => void;
-  onSaved: () => void;
+  onSaved: (result: AccommodationTypeMutationResponse) => void;
 }) {
   const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [amenityError, setAmenityError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [createdItem, setCreatedItem] = useState<AccommodationType | null>(
-    null,
-  );
+  const [createdItem, setCreatedItem] =
+    useState<AccommodationTypeMutationResponse | null>(null);
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const [name, setName] = useState(item?.name ?? "");
+  const [physicalUnitCount, setPhysicalUnitCount] = useState(
+    String(item?.unitCount ?? 1),
+  );
+  const [unitCodePrefix, setUnitCodePrefix] = useState(() =>
+    suggestUnitCodePrefix(item?.name ?? ""),
+  );
+  const [prefixWasEdited, setPrefixWasEdited] = useState(false);
+  const submissionInFlight = useRef(false);
   const formId = useId();
   const isEdit = Boolean(item);
 
@@ -503,10 +531,26 @@ function AccommodationTypeFormDialog({
     event.preventDefault();
     setError(null);
     setFieldErrors({});
+    if (createdItem) {
+      if (submissionInFlight.current) return;
+      submissionInFlight.current = true;
+      setIsSubmitting(true);
+      try {
+        if (await uploadInitialImages(createdItem)) onSaved(createdItem);
+      } finally {
+        submissionInFlight.current = false;
+        setIsSubmitting(false);
+      }
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") || "").trim();
     const description = String(data.get("description") || "").trim() || null;
     const maxGuests = Number(data.get("maxGuests"));
+    const requestedUnitCount = Number(data.get("physicalUnitCount"));
+    const codePrefix = String(data.get("unitCodePrefix") || "")
+      .trim()
+      .toUpperCase();
     const amenityIds = data.getAll("amenityIds").map(String);
     const currentActiveIds = (item?.amenities ?? [])
       .filter((amenity) => amenity.isActive)
@@ -515,6 +559,23 @@ function AccommodationTypeFormDialog({
     const selectedIds = [...amenityIds].sort();
     const amenitiesChanged =
       JSON.stringify(currentActiveIds) !== JSON.stringify(selectedIds);
+    if (
+      !Number.isInteger(requestedUnitCount) ||
+      requestedUnitCount < 1 ||
+      requestedUnitCount > 100
+    ) {
+      setFieldErrors({
+        physicalUnitCount: "Enter a whole number from 1 through 100.",
+      });
+      return;
+    }
+    if (item && requestedUnitCount < item.unitCount) {
+      setFieldErrors({
+        physicalUnitCount:
+          "Physical units cannot be removed automatically because they may have booking, availability, maintenance, or audit history. Deactivate excess units manually in the Physical Units tab.",
+      });
+      return;
+    }
     const input: CreateAccommodationTypeInput | UpdateAccommodationTypeInput =
       item
         ? {
@@ -522,33 +583,62 @@ function AccommodationTypeFormDialog({
             ...(description !== item.description && { description }),
             ...(maxGuests !== item.maxGuests && { maxGuests }),
             ...(amenitiesChanged && { amenityIds }),
+            ...(requestedUnitCount > item.unitCount && {
+              unitProvisioning: {
+                targetCount: requestedUnitCount,
+                codePrefix,
+              },
+            }),
           }
-        : { name, description, maxGuests, amenityIds };
+        : {
+            name,
+            description,
+            maxGuests,
+            amenityIds,
+            unitGeneration: { count: requestedUnitCount, codePrefix },
+          };
 
     if (item && Object.keys(input).length === 0) {
       setError("No accommodation type details were changed.");
       return;
     }
+    if (submissionInFlight.current) return;
+    submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      let owner = createdItem;
-      if (!owner) {
-        owner = await onSubmit(input);
-        setCreatedItem(owner);
-        onRecordCreated?.();
-      }
-      if (await uploadInitialImages(owner)) onSaved();
+      const owner = await onSubmit(input);
+      setCreatedItem(owner);
+      onRecordCreated?.();
+      if (await uploadInitialImages(owner)) onSaved(owner);
     } catch (caught: unknown) {
       const fields = getFieldErrors(caught);
       setFieldErrors(fields);
       if (Object.keys(fields).length === 0) setError(getErrorMessage(caught));
     } finally {
+      submissionInFlight.current = false;
       setIsSubmitting(false);
     }
   }
 
   const inactiveAssigned =
     item?.amenities.filter((amenity) => !amenity.isActive) ?? [];
+  const requestedUnitCount = Number(physicalUnitCount);
+  const requestedAdditionalUnits = Number.isInteger(requestedUnitCount)
+    ? item
+      ? Math.max(0, requestedUnitCount - item.unitCount)
+      : Math.max(0, requestedUnitCount)
+    : 0;
+  const isDecrease = Boolean(
+    item &&
+    Number.isInteger(requestedUnitCount) &&
+    requestedUnitCount < item.unitCount,
+  );
+  const unitPreview = buildGeneratedUnitPreview({
+    name,
+    codePrefix: unitCodePrefix,
+    startSequence: item ? item.unitCount + 1 : 1,
+    count: requestedAdditionalUnits,
+  });
   return (
     <Dialog
       title={title}
@@ -590,8 +680,12 @@ function AccommodationTypeFormDialog({
             role="status"
             className="rounded-lg bg-primary-soft px-3 py-2 text-sm"
           >
-            Inactive accommodation type created. Its details will not be
-            submitted again; retry any failed image uploads below.
+            Inactive accommodation type and {createdItem.generatedUnits.length}{" "}
+            {createdItem.generatedUnits.length === 1
+              ? "physical unit"
+              : "physical units"}{" "}
+            created. These details will not be submitted again; retry only the
+            failed image uploads below.
           </p>
         )}
         <div className="rounded-lg bg-background px-3 py-2.5 text-sm">
@@ -617,7 +711,14 @@ function AccommodationTypeFormDialog({
               <Field label="Name" required>
                 <Input
                   name="name"
-                  defaultValue={item?.name}
+                  value={name}
+                  onChange={(event) => {
+                    const nextName = event.target.value;
+                    setName(nextName);
+                    if (!prefixWasEdited) {
+                      setUnitCodePrefix(suggestUnitCodePrefix(nextName));
+                    }
+                  }}
                   minLength={1}
                   maxLength={100}
                   required
@@ -642,6 +743,86 @@ function AccommodationTypeFormDialog({
                 <FieldError message={fieldErrors.maxGuests} />
               </Field>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Number of Physical Units" required>
+                <Input
+                  name="physicalUnitCount"
+                  type="number"
+                  value={physicalUnitCount}
+                  min={1}
+                  max={100}
+                  step={1}
+                  required
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    if (Number(nextValue) > 100) {
+                      setPhysicalUnitCount("100");
+                    } else {
+                      setPhysicalUnitCount(nextValue);
+                    }
+                  }}
+                />
+                <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                  Total physical-unit records associated with this type.
+                </span>
+                <FieldError message={fieldErrors.physicalUnitCount} />
+              </Field>
+              <Field label="Unit code prefix" required>
+                <Input
+                  name="unitCodePrefix"
+                  value={unitCodePrefix}
+                  onChange={(event) => {
+                    setPrefixWasEdited(true);
+                    setUnitCodePrefix(event.target.value.toUpperCase());
+                  }}
+                  minLength={1}
+                  maxLength={46}
+                  pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+                  required
+                />
+                <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                  Suggested from the name and used only for newly generated unit
+                  codes.
+                </span>
+                <FieldError message={fieldErrors.unitCodePrefix} />
+              </Field>
+            </div>
+            {isDecrease ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+              >
+                The total cannot be reduced automatically. Existing units may be
+                linked to bookings, availability, maintenance, or audit history.
+                Manage or deactivate excess units in the Physical Units tab.
+              </p>
+            ) : requestedAdditionalUnits > 0 ? (
+              <div className="rounded-lg border border-border-soft bg-background px-3 py-3 text-xs">
+                <p className="font-semibold text-foreground-soft">
+                  Generated-unit preview
+                </p>
+                <ul className="mt-1.5 space-y-1 text-muted-foreground">
+                  {unitPreview.map((unit) => (
+                    <li key={unit.code}>
+                      {unit.code} — {unit.name}
+                    </li>
+                  ))}
+                </ul>
+                {requestedAdditionalUnits > unitPreview.length && (
+                  <p className="mt-1 text-muted-foreground">
+                    And {requestedAdditionalUnits - unitPreview.length} more.
+                  </p>
+                )}
+                <p className="mt-1.5 text-muted-foreground">
+                  Final numbering is confirmed by the backend from current
+                  physical-unit records.
+                </p>
+              </div>
+            ) : item ? (
+              <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
+                The physical-unit total is unchanged. No units will be created.
+              </p>
+            ) : null}
             <Field label="Description">
               <textarea
                 name="description"
@@ -654,8 +835,9 @@ function AccommodationTypeFormDialog({
             </Field>
             {!item && (
               <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
-                New accommodation types are created as inactive. Add an active
-                physical unit before activation.
+                New accommodation types are created as inactive. Their generated
+                physical units are active by default, so the type can be
+                activated after its configuration is reviewed.
               </p>
             )}
           </FormSection>

@@ -20,6 +20,11 @@ export const metadata: Metadata = {
   title: "Muni-Muni · Beach Resort PMS",
   description:
     "Property management dashboard for Muni-Muni Beach Resort, Samal Island",
+  icons: {
+    icon: "/logo.png",
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
   robots: { index: false, follow: false },
 };
 

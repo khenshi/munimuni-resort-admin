@@ -1,4 +1,5 @@
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
+import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 
 export type BookingPaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
@@ -56,10 +57,12 @@ export interface BookingPaymentRequest {
       phone: string;
     };
     specialRequests: string | null;
+    extras: BookingExtraSnapshot[];
     pricing: {
       chargedEntranceGuestCount: number;
       packageSubtotal: string;
       entranceSubtotal: string;
+      extrasSubtotal: string;
       totalAmount: string;
     };
     schedule: {

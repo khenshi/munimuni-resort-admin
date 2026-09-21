@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createBookingExtra,
+  parseBookingExtra,
+  parseBookingExtraList,
+  updateBookingExtra,
+} from "@/lib/booking-extras";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const extra = {
+  id: "b9271c63-36dc-4c1e-adc6-27d58b019ba8",
+  name: "Early Check-in",
+  slug: "early-check-in",
+  description: "Arrive before the standard check-in time.",
+  status: "ACTIVE",
+  applicablePackageTypes: ["OVERNIGHT"],
+  pricingMode: "FLAT",
+  price: "500.00",
+  maxQuantity: null,
+  effect: "EARLY_CHECK_IN",
+  earlyCheckInTime: "10:00",
+  createdAt: "2026-09-21T00:00:00.000Z",
+  updatedAt: "2026-09-21T00:00:00.000Z",
+};
+
+describe("booking extras contract", () => {
+  it("parses a Swagger-compatible catalog entry", () => {
+    expect(parseBookingExtra(extra)).toEqual(extra);
+  });
+
+  it("parses backend pagination", () => {
+    expect(
+      parseBookingExtraList({
+        data: [extra],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      }),
+    ).toMatchObject({ pagination: { total: 1 }, data: [extra] });
+  });
+
+  it("rejects unsupported catalog enum values", () => {
+    expect(() =>
+      parseBookingExtra({ ...extra, pricingMode: "PER_BOOKING" }),
+    ).toThrow("unexpected booking extras response");
+  });
+
+  it("submits decimal-string catalog fields to the create route", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(extra), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createBookingExtra({
+      name: "Early Check-in",
+      slug: "early-check-in",
+      applicablePackageTypes: ["OVERNIGHT"],
+      pricingMode: "FLAT",
+      price: "500.00",
+      effect: "EARLY_CHECK_IN",
+      earlyCheckInTime: "10:00",
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/booking-extras",
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    );
+    const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      price: "500.00",
+      effect: "EARLY_CHECK_IN",
+    });
+  });
+
+  it("uses PATCH for lifecycle changes", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ...extra, status: "INACTIVE" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await updateBookingExtra(extra.id, { status: "INACTIVE" });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/backend/booking-extras/${extra.id}`,
+      expect.objectContaining({ method: "PATCH", credentials: "include" }),
+    );
+  });
+});

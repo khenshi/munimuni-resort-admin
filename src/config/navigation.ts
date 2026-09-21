@@ -12,6 +12,7 @@ import {
   ScrollText,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -28,6 +29,7 @@ export interface NavigationItem {
     | "rentals"
     | "accommodations"
     | "packages"
+    | "booking-extras"
     | "inventory"
     | "housekeeping"
     | "hris"
@@ -112,6 +114,13 @@ export const navigation: NavigationGroup[] = [
         href: "/packages",
         icon: Tags,
         permission: permissions.packagesRead,
+      },
+      {
+        key: "booking-extras",
+        label: "Booking extras",
+        href: "/booking-extras",
+        icon: Sparkles,
+        permission: permissions.bookingExtrasRead,
       },
       {
         key: "equipment",

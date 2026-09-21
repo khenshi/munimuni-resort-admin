@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-19
+Last updated: 2026-09-21
 
 ## Current status
 
@@ -85,6 +85,42 @@ permission helpers, historical reservation compatibility, null deadlines for
 new fully paid bookings, saved Manila clocks and backend overdue state, private
 proof refresh responses, and retry/idempotency behavior.
 
+Milestone 17 Phase 1 is manually verified. The
+Booking Extras catalog now has validated API types and request helpers, typed
+permission keys, permission-gated navigation, and a protected route shell at
+`/booking-extras`.
+
+Milestone 17 Phase 2 is manually verified. The
+Booking Extras page now loads the backend catalog with search, lifecycle and
+package-type filters, pagination, explicit loading/empty/error states, and a
+read-only configuration detail dialog.
+
+Milestone 17 Phase 3 is manually verified.
+Permission-aware catalog controls support creation, full configuration edits,
+and activation/inactivation. Forms enforce pricing-mode and early-check-in
+field combinations, retain prices as decimal strings, map backend validation
+feedback, and refresh authoritative catalog state following conflicts.
+
+Milestone 17 Phase 4 is manually verified. Staff
+payment-request review now validates and displays immutable saved extra lines,
+their pricing modes, unit prices, quantities and subtotals, the authoritative
+Extras subtotal and full booking total, and the saved effective Manila
+schedule. Existing approval, rejection, reconciliation, and proof-refresh
+behavior is unchanged.
+
+Milestone 17 Phase 5 is manually verified.
+Reservation details now validate and display immutable saved extra lines, the
+authoritative Extras subtotal and full reservation total, and the saved
+effective Manila schedule. Historical Extras remain read-only and are never
+resolved against the current catalog.
+
+Milestone 17 Phase 6 regression and documentation reconciliation is complete.
+Focused tests cover independent Booking Extras permissions, catalog contract
+validation and mutations, payment-request snapshot preservation, reservation
+snapshot preservation, historical reservation compatibility, and existing
+authentication/idempotency behavior. Credentialed and mutation-heavy browser
+scenarios remain subject to the documented manual verification checklist.
+
 ## Known issues and blockers
 
 - Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
@@ -94,6 +130,6 @@ proof refresh responses, and retry/idempotency behavior.
 
 ## Next planned tasks
 
-1. Reconcile any newly published backend modules before extending remaining skeleton screens.
+1. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
 2. Add controlled database fixtures before automating destructive end-to-end workflows.
 3. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.

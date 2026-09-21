@@ -48,4 +48,19 @@ describe("authentication and permissions", () => {
     expect(hasPermission(user, permissions.reservationsRead)).toBe(true);
     expect(hasPermission(user, permissions.rentalsReturn)).toBe(false);
   });
+  it("keeps Booking Extras read and mutation permissions independent", () => {
+    const user = {
+      id: "2",
+      email: "catalog@example.com",
+      firstName: "Catalog",
+      lastName: "Reader",
+      role: "MANAGER",
+      permissions: [permissions.bookingExtrasRead],
+      mustChangePassword: false,
+    };
+
+    expect(hasPermission(user, permissions.bookingExtrasRead)).toBe(true);
+    expect(hasPermission(user, permissions.bookingExtrasCreate)).toBe(false);
+    expect(hasPermission(user, permissions.bookingExtrasUpdate)).toBe(false);
+  });
 });

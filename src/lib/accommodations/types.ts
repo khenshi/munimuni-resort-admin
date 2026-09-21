@@ -67,11 +67,33 @@ export interface AccommodationTypeListQuery {
   limit?: number;
 }
 
+export interface AccommodationUnitGenerationInput {
+  count: number;
+  codePrefix: string;
+}
+
+export interface AccommodationUnitProvisioningInput {
+  targetCount: number;
+  codePrefix: string;
+}
+
+export interface GeneratedAccommodationUnit {
+  id: string;
+  code: string;
+  name: string;
+  status: AccommodationUnitStatus;
+}
+
+export interface AccommodationTypeMutationResponse extends AccommodationType {
+  generatedUnits: GeneratedAccommodationUnit[];
+}
+
 export interface CreateAccommodationTypeInput {
   name: string;
   description?: string | null;
   maxGuests: number;
   amenityIds?: string[];
+  unitGeneration?: AccommodationUnitGenerationInput;
 }
 
 export interface UpdateAccommodationTypeInput {
@@ -80,6 +102,7 @@ export interface UpdateAccommodationTypeInput {
   maxGuests?: number;
   status?: AccommodationTypeStatus;
   amenityIds?: string[];
+  unitProvisioning?: AccommodationUnitProvisioningInput;
 }
 
 export type AccommodationUnitStatus = "ACTIVE" | "INACTIVE" | "MAINTENANCE";

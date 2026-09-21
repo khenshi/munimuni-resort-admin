@@ -1,9 +1,10 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
-import { isMediaImage } from "@/lib/media/types";
+import { isMediaImage, type MediaImage } from "@/lib/media/types";
 import type {
   AccommodationType,
   AccommodationTypeList,
   AccommodationTypeListQuery,
+  AccommodationTypeMutationResponse,
   AccommodationUnit,
   AccommodationUnitList,
   AccommodationUnitListQuery,
@@ -13,6 +14,7 @@ import type {
   CreateAmenityInput,
   CreateAccommodationTypeInput,
   CreateAccommodationUnitInput,
+  GeneratedAccommodationUnit,
   Pagination,
   UpdateAmenityInput,
   UpdateAccommodationTypeInput,
@@ -74,15 +76,86 @@ function parseAccommodationType(value: unknown): AccommodationType {
     (typeof value.description === "string" || value.description === null) &&
     typeof value.maxGuests === "number" &&
     (value.status === "ACTIVE" || value.status === "INACTIVE") &&
-    typeof value.unitCount === "number" &&
-    typeof value.activeUnitCount === "number" &&
+    Number.isInteger(value.unitCount) &&
+    (value.unitCount as number) >= 0 &&
+    Number.isInteger(value.activeUnitCount) &&
+    (value.activeUnitCount as number) >= 0 &&
+    (value.activeUnitCount as number) <= (value.unitCount as number) &&
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string";
   if (!valid) invalidResponse();
   return {
-    ...(value as unknown as Omit<AccommodationType, "amenities">),
+    id: value.id as string,
+    name: value.name as string,
+    description: value.description as string | null,
+    maxGuests: value.maxGuests as number,
+    status: value.status as AccommodationType["status"],
     amenities: value.amenities.map(parseAmenity),
+    unitCount: value.unitCount as number,
+    activeUnitCount: value.activeUnitCount as number,
+    images: value.images as MediaImage[],
+    createdAt: value.createdAt as string,
+    updatedAt: value.updatedAt as string,
   };
+}
+
+function parseGeneratedAccommodationUnit(
+  value: unknown,
+): GeneratedAccommodationUnit {
+  if (!isRecord(value)) invalidResponse();
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.code === "string" &&
+    typeof value.name === "string" &&
+    (value.status === "ACTIVE" ||
+      value.status === "INACTIVE" ||
+      value.status === "MAINTENANCE");
+  if (!valid) invalidResponse();
+  return {
+    id: value.id as string,
+    code: value.code as string,
+    name: value.name as string,
+    status: value.status as GeneratedAccommodationUnit["status"],
+  };
+}
+
+function parseAccommodationTypeMutationResponse(
+  value: unknown,
+): AccommodationTypeMutationResponse {
+  if (!isRecord(value) || !Array.isArray(value.generatedUnits))
+    invalidResponse();
+  return {
+    ...parseAccommodationType(value),
+    generatedUnits: value.generatedUnits.map(parseGeneratedAccommodationUnit),
+  };
+}
+
+export function getAccommodationValidationFieldErrors(
+  error: unknown,
+): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
+  return Object.fromEntries(
+    (error.body?.errors ?? [])
+      .map((issue) => {
+        const path = issue.path.map(String).join(".");
+        if (
+          path === "unitGeneration.count" ||
+          path === "unitProvisioning.targetCount"
+        ) {
+          return ["physicalUnitCount", issue.message] as const;
+        }
+        if (
+          path === "unitGeneration.codePrefix" ||
+          path === "unitProvisioning.codePrefix"
+        ) {
+          return ["unitCodePrefix", issue.message] as const;
+        }
+        return typeof issue.path[0] === "string"
+          ? ([String(issue.path[0]), issue.message] as const)
+          : null;
+      })
+      .filter((entry): entry is readonly [string, string] => entry !== null),
+  );
 }
 
 function parseAccommodationTypeList(value: unknown): AccommodationTypeList {
@@ -188,8 +261,8 @@ export async function getAccommodationType(
 
 export async function createAccommodationType(
   input: CreateAccommodationTypeInput,
-): Promise<AccommodationType> {
-  return parseAccommodationType(
+): Promise<AccommodationTypeMutationResponse> {
+  return parseAccommodationTypeMutationResponse(
     await apiRequest<unknown>("/accommodation-types", {
       method: "POST",
       body: JSON.stringify(input),
@@ -200,8 +273,8 @@ export async function createAccommodationType(
 export async function updateAccommodationType(
   id: string,
   input: UpdateAccommodationTypeInput,
-): Promise<AccommodationType> {
-  return parseAccommodationType(
+): Promise<AccommodationTypeMutationResponse> {
+  return parseAccommodationTypeMutationResponse(
     await apiRequest<unknown>(
       `/accommodation-types/${encodeURIComponent(id)}`,
       { method: "PATCH", body: JSON.stringify(input) },

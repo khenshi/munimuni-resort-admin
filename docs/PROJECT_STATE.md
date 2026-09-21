@@ -19,6 +19,9 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Permission-aware operations dashboard with today’s reservations, payment-review alerts, deposit deadlines, unit-assignment alerts, and recent reservation activity
 - Resort settings and public catalog reads
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
+- Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and generated unit names/codes in success feedback. The Physical Units route continues to load its inventory directly from the backend.
+- Added accommodation provisioning regressions for request construction, response parsing, validation/conflict/permission/request-ID feedback, duplicate-submit prevention, image-only retry, keyboard dismissal, responsive dialog constraints, and reduced-motion behavior.
+- Restored physical-unit permanent deletion end to end: inactive, unreferenced units now have a guarded backend DELETE route, audit event, and refreshed frontend list after success.
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
 - Documented the dashboard visual system and added a development-only component reference at `/design-system`
 - Neutral accommodation image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions

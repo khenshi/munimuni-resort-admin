@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   CreditCard,
+  HandCoins,
   House,
   LayoutDashboard,
   LifeBuoy,
@@ -133,7 +134,7 @@ export const navigation: NavigationGroup[] = [
         key: "rentals",
         label: "Rentals",
         href: "/equipment/rentals",
-        icon: LifeBuoy,
+        icon: HandCoins,
         permission: permissions.rentalsRead,
       },
       {

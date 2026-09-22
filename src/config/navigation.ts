@@ -196,7 +196,8 @@ export type Page = NavigationItem["key"];
 export function pathToPage(pathname: string): Page {
   const item = navigation
     .flatMap((group) => group.items)
-    .find(({ href }) => pathname.startsWith(href));
+    .filter(({ href }) => pathname.startsWith(href))
+    .sort((first, second) => second.href.length - first.href.length)[0];
 
   return item?.key ?? "dashboard";
 }

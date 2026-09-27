@@ -1,65 +1,669 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
-import { InventoryDialog, type InventoryAction } from "./inventory-dialog";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  createHousekeepingMaterial,
+  getHousekeepingMaterial,
+  listHousekeepingMaterials,
+  updateHousekeepingMaterial,
+  type CreateHousekeepingMaterialInput,
+  type HousekeepingMaterial,
+  type HousekeepingMaterialKind,
+  type HousekeepingMaterialStatus,
+  type HousekeepingMaterialStockState,
+  type UpdateHousekeepingMaterialInput,
+} from "@/lib/housekeeping";
+import { MaterialMovementsView } from "./material-movements-view";
 
-const sections = [
-  [
-    "Stock",
-    "Consumables, room assets, and quantities will appear here after inventory integration.",
-  ],
-  [
-    "Movements",
-    "Receipts, withdrawals, transfers, and room asset movements will appear here after ledger integration.",
-  ],
-  [
-    "Expiration",
-    "Expiration dates and related alerts will appear here after batch integration.",
-  ],
-  [
-    "Reconciliation",
-    "Physical stock reconciliation will appear here after workflow integration.",
-  ],
-  [
-    "Alerts",
-    "Low-stock and expiration alerts will appear here when real thresholds are available.",
-  ],
-] as const;
+type MaterialDialog =
+  | { mode: "create" }
+  | { mode: "details"; material: HousekeepingMaterial }
+  | { mode: "edit"; material: HousekeepingMaterial };
+type StatusFilter = "" | HousekeepingMaterialStatus;
+type KindFilter = "" | HousekeepingMaterialKind;
+type StockStateFilter = "" | HousekeepingMaterialStockState;
+
+const stockStateLabels: Record<HousekeepingMaterialStockState, string> = {
+  IN_STOCK: "In stock",
+  LOW_STOCK: "Low stock",
+  OUT_OF_STOCK: "Out of stock",
+};
+
+function errorMessage(error: unknown, mutation = false): string {
+  if (!(error instanceof ApiRequestError))
+    return mutation
+      ? "The material could not be saved. Please try again."
+      : "Materials could not be loaded. Please try again.";
+  if (error.status === 403)
+    return mutation
+      ? "You do not have permission to manage materials."
+      : "You do not have permission to view materials.";
+  if (error.status === 404)
+    return "This material no longer exists. Refresh the catalog and try again.";
+  if (error.status === 409)
+    return `${error.message} The material catalog has been refreshed.`;
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "The inventory service is temporarily unavailable.";
+  return error.message;
+}
+
+function validationErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiRequestError)) return {};
+  return Object.fromEntries(
+    (error.body?.errors ?? [])
+      .filter((issue) => typeof issue.path[0] === "string")
+      .map((issue) => [String(issue.path[0]), issue.message]),
+  );
+}
+
+function stockTone(state: HousekeepingMaterialStockState) {
+  if (state === "IN_STOCK") return "success" as const;
+  if (state === "LOW_STOCK") return "warning" as const;
+  return "danger" as const;
+}
 
 export function InventoryView() {
-  const [active, setActive] = useState<string>(sections[0][0]);
-  const [action, setAction] = useState<InventoryAction | null>(null);
-  const section = sections.find(([label]) => label === active) ?? sections[0];
+  const { user } = useAuth();
+  const [materials, setMaterials] = useState<HousekeepingMaterial[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<KindFilter>("");
+  const [status, setStatus] = useState<StatusFilter>("");
+  const [stockState, setStockState] = useState<StockStateFilter>("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<MaterialDialog | null>(null);
+  const canManage = hasPermission(
+    user,
+    permissions.housekeepingInventoryManage,
+  );
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await listHousekeepingMaterials({
+        search: search || undefined,
+        kind: kind || undefined,
+        status: status || undefined,
+        stockState: stockState || undefined,
+        page,
+        limit: 20,
+      });
+      setMaterials(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [kind, page, search, status, stockState]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+
+  async function openDetails(material: HousekeepingMaterial) {
+    setLoadingId(material.id);
+    setError(null);
+    try {
+      setDialog({
+        mode: "details",
+        material: await getHousekeepingMaterial(material.id),
+      });
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoadingId(null);
+    }
+  }
+
   return (
     <div>
       <PageHeader
         title="Inventory"
-        description="Track stock levels, movements, and inventory alerts."
+        description="Manage housekeeping consumables, linen, and authorized stock movements."
       >
-        <Button variant="secondary" onClick={() => setAction("out")}>
-          Stock out
-        </Button>
-        <Button variant="secondary" onClick={() => setAction("in")}>
-          Stock in
-        </Button>
-        <Button onClick={() => setAction("add")}>Add item</Button>
+        {canManage && (
+          <Button onClick={() => setDialog({ mode: "create" })}>
+            Add material
+          </Button>
+        )}
       </PageHeader>
-      <Tabs
-        tabs={sections.map(([label]) => label)}
-        active={active}
-        onChange={setActive}
-        ariaLabel="Inventory sections"
-      />
-      <Card>
-        <EmptyState
-          title={`${section[0]} is not connected yet`}
-          description={section[1]}
-        />
+
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm text-foreground"
+        >
+          {notice}
+        </p>
+      )}
+
+      <Card className="mb-4">
+        <form
+          onSubmit={applySearch}
+          className="grid gap-3 lg:grid-cols-[minmax(200px,1fr)_150px_150px_170px_auto]"
+        >
+          <Input
+            aria-label="Search materials"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            maxLength={150}
+            placeholder="Search name or SKU"
+          />
+          <select
+            aria-label="Filter materials by kind"
+            value={kind}
+            onChange={(event) => {
+              setPage(1);
+              setKind(event.target.value as KindFilter);
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All kinds</option>
+            <option value="CONSUMABLE">Consumable</option>
+            <option value="LINEN">Linen</option>
+          </select>
+          <select
+            aria-label="Filter materials by status"
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value as StatusFilter);
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+          <select
+            aria-label="Filter materials by stock state"
+            value={stockState}
+            onChange={(event) => {
+              setPage(1);
+              setStockState(event.target.value as StockStateFilter);
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All stock states</option>
+            <option value="IN_STOCK">In stock</option>
+            <option value="LOW_STOCK">Low stock</option>
+            <option value="OUT_OF_STOCK">Out of stock</option>
+          </select>
+          <Button type="submit" variant="secondary">
+            Search
+          </Button>
+        </form>
       </Card>
-      {action && (
-        <InventoryDialog action={action} onClose={() => setAction(null)} />
+
+      <Card>
+        {error ? (
+          <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
+        ) : loading ? (
+          <p
+            role="status"
+            className="py-20 text-center text-sm text-muted-foreground"
+          >
+            Loading materials…
+          </p>
+        ) : materials.length === 0 ? (
+          <EmptyState
+            title="No materials found"
+            description={
+              search || kind || status || stockState
+                ? "No materials match the current filters."
+                : "Configured consumables and linen will appear here."
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-230 border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="px-3 py-3 font-semibold">Material</th>
+                    <th className="px-3 py-3 font-semibold">Kind</th>
+                    <th className="px-3 py-3 font-semibold">On hand</th>
+                    <th className="px-3 py-3 font-semibold">Stock state</th>
+                    <th className="px-3 py-3 font-semibold">Catalog status</th>
+                    <th className="px-3 py-3 text-right font-semibold">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {materials.map((material) => (
+                    <tr
+                      key={material.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
+                        <p className="font-semibold text-foreground">
+                          {material.name}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {material.sku}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4">
+                        {material.kind === "LINEN" ? "Linen" : "Consumable"}
+                      </td>
+                      <td className="px-3 py-4 font-medium tabular-nums">
+                        {material.onHandQuantity} {material.unitOfMeasure}
+                      </td>
+                      <td className="px-3 py-4">
+                        <StatusBadge tone={stockTone(material.stockState)}>
+                          {stockStateLabels[material.stockState]}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-3 py-4">
+                        <StatusBadge
+                          tone={
+                            material.status === "ACTIVE" ? "success" : "neutral"
+                          }
+                        >
+                          {material.status === "ACTIVE" ? "Active" : "Inactive"}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={loadingId === material.id}
+                            onClick={() => void openDetails(material)}
+                          >
+                            {loadingId === material.id ? "Loading…" : "View"}
+                          </Button>
+                          {canManage && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ mode: "edit", material })
+                              }
+                            >
+                              Edit
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+              <p className="text-sm text-muted-foreground">
+                {total} {total === 1 ? "material" : "materials"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((value) => value - 1)}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {Math.max(totalPages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((value) => value + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+      <MaterialMovementsView materials={materials} onMovementRecorded={load} />
+
+      {dialog?.mode === "details" && (
+        <MaterialDetailsDialog
+          material={dialog.material}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.mode === "create" && (
+        <MaterialFormDialog
+          title="Add material"
+          onClose={() => setDialog(null)}
+          onSubmit={(input) =>
+            createHousekeepingMaterial(input as CreateHousekeepingMaterialInput)
+          }
+          onConflict={load}
+          onSaved={() => {
+            setDialog(null);
+            setNotice("Material created successfully.");
+            if (page === 1) void load();
+            else setPage(1);
+          }}
+        />
+      )}
+      {dialog?.mode === "edit" && (
+        <MaterialFormDialog
+          title="Edit material"
+          material={dialog.material}
+          onClose={() => setDialog(null)}
+          onSubmit={(input) =>
+            updateHousekeepingMaterial(dialog.material.id, input)
+          }
+          onConflict={load}
+          onSaved={() => {
+            setDialog(null);
+            setNotice("Material updated successfully.");
+            void load();
+          }}
+        />
       )}
     </div>
+  );
+}
+
+function MaterialDetailsDialog({
+  material,
+  onClose,
+}: {
+  material: HousekeepingMaterial;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      title="Material details"
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
+    >
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <Detail label="Name" value={material.name} />
+        <Detail label="SKU" value={material.sku} />
+        <Detail
+          label="Kind"
+          value={material.kind === "LINEN" ? "Linen" : "Consumable"}
+        />
+        <Detail label="Unit of measure" value={material.unitOfMeasure} />
+        <Detail
+          label="On hand"
+          value={`${material.onHandQuantity} ${material.unitOfMeasure}`}
+        />
+        <Detail
+          label="Low-stock threshold"
+          value={material.lowStockThreshold}
+        />
+        <Detail
+          label="Stock state"
+          value={stockStateLabels[material.stockState]}
+        />
+        <Detail
+          label="Catalog status"
+          value={material.status === "ACTIVE" ? "Active" : "Inactive"}
+        />
+        <Detail
+          label="Description"
+          value={material.description || "No description"}
+        />
+      </dl>
+    </Dialog>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-sm text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+interface MaterialFormDialogProps {
+  title: string;
+  material?: HousekeepingMaterial;
+  onClose: () => void;
+  onSubmit: (
+    input: CreateHousekeepingMaterialInput | UpdateHousekeepingMaterialInput,
+  ) => Promise<HousekeepingMaterial>;
+  onConflict: () => Promise<void>;
+  onSaved: () => void;
+}
+
+function MaterialFormDialog({
+  title,
+  material,
+  onClose,
+  onSubmit,
+  onConflict,
+  onSaved,
+}: MaterialFormDialogProps) {
+  const [sku, setSku] = useState(material?.sku ?? "");
+  const [name, setName] = useState(material?.name ?? "");
+  const [description, setDescription] = useState(material?.description ?? "");
+  const [kind, setKind] = useState<HousekeepingMaterialKind>(
+    material?.kind ?? "CONSUMABLE",
+  );
+  const [unitOfMeasure, setUnitOfMeasure] = useState(
+    material?.unitOfMeasure ?? "",
+  );
+  const [lowStockThreshold, setLowStockThreshold] = useState(
+    material?.lowStockThreshold ?? "0",
+  );
+  const [status, setStatus] = useState<HousekeepingMaterialStatus>(
+    material?.status ?? "ACTIVE",
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  function validate() {
+    const next: Record<string, string> = {};
+    if (!material && !sku.trim()) next.sku = "SKU is required.";
+    else if (!material && sku.trim().length > 64)
+      next.sku = "SKU must be 64 characters or fewer.";
+    if (!name.trim()) next.name = "Name is required.";
+    if (!unitOfMeasure.trim())
+      next.unitOfMeasure = "Unit of measure is required.";
+    else if (!/^[A-Za-z0-9 _-]+$/.test(unitOfMeasure.trim()))
+      next.unitOfMeasure =
+        "Use letters, numbers, spaces, underscores, or hyphens only.";
+    if (!/^\d{1,11}(\.\d{1,3})?$/.test(lowStockThreshold.trim()))
+      next.lowStockThreshold =
+        "Enter a non-negative amount with up to three decimals.";
+    return next;
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    setError(null);
+    if (Object.keys(nextErrors).length) return;
+    setSaving(true);
+    try {
+      const input = material
+        ? {
+            name: name.trim(),
+            description: description.trim() || null,
+            unitOfMeasure: unitOfMeasure.trim(),
+            lowStockThreshold: lowStockThreshold.trim(),
+            status,
+          }
+        : {
+            sku: sku.trim(),
+            name: name.trim(),
+            description: description.trim() || null,
+            kind,
+            unitOfMeasure: unitOfMeasure.trim(),
+            lowStockThreshold: lowStockThreshold.trim(),
+          };
+      await onSubmit(input);
+      onSaved();
+    } catch (caught) {
+      setErrors(validationErrors(caught));
+      setError(errorMessage(caught, true));
+      if (caught instanceof ApiRequestError && caught.status === 409)
+        void onConflict();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={title}
+      onClose={onClose}
+      size="md"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form="material-form" disabled={saving}>
+            {saving ? "Saving…" : material ? "Save changes" : "Add material"}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id="material-form"
+        onSubmit={submit}
+        className="grid gap-4 sm:grid-cols-2"
+      >
+        {error && (
+          <p role="alert" className="sm:col-span-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {material ? (
+          <>
+            <Detail label="SKU" value={material.sku} />
+            <Detail
+              label="Kind"
+              value={material.kind === "LINEN" ? "Linen" : "Consumable"}
+            />
+          </>
+        ) : (
+          <>
+            <Field label="SKU" required error={errors.sku}>
+              <Input
+                value={sku}
+                onChange={(event) => setSku(event.target.value)}
+                maxLength={64}
+              />
+            </Field>
+            <Field label="Kind" required error={errors.kind}>
+              <select
+                value={kind}
+                onChange={(event) =>
+                  setKind(event.target.value as HousekeepingMaterialKind)
+                }
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="CONSUMABLE">Consumable</option>
+                <option value="LINEN">Linen</option>
+              </select>
+            </Field>
+          </>
+        )}
+        <Field label="Name" required error={errors.name}>
+          <Input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={150}
+          />
+        </Field>
+        <Field label="Unit of measure" required error={errors.unitOfMeasure}>
+          <Input
+            value={unitOfMeasure}
+            onChange={(event) => setUnitOfMeasure(event.target.value)}
+            maxLength={32}
+            placeholder="piece, bottle, or set"
+          />
+        </Field>
+        <Field
+          label="Low-stock threshold"
+          required
+          error={errors.lowStockThreshold}
+        >
+          <Input
+            value={lowStockThreshold}
+            onChange={(event) => setLowStockThreshold(event.target.value)}
+            inputMode="decimal"
+            placeholder="0"
+          />
+        </Field>
+        {material && (
+          <Field label="Catalog status" required error={errors.status}>
+            <select
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as HousekeepingMaterialStatus)
+              }
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </Field>
+        )}
+        <div className="sm:col-span-2">
+          <Field label="Description" error={errors.description}>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={1000}
+              rows={4}
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+          </Field>
+        </div>
+      </form>
+    </Dialog>
   );
 }

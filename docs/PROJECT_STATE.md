@@ -24,11 +24,44 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Restored physical-unit permanent deletion end to end: inactive, unreferenced units now have a guarded backend DELETE route, audit event, and refreshed frontend list after success.
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
 - Documented the dashboard visual system and added a development-only component reference at `/design-system`
-- Neutral accommodation image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
+- Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
 
 Contract reconciliation and reliability: keep response validation aligned with the live backend and finish remaining public booking integrations without disturbing completed admin workflows.
+
+Housekeeping and materials integration Phase 1 is complete. The frontend now
+has a validated housekeeping-task API boundary, permission keys and route
+gates, physical-unit cleanliness/task-summary response compatibility, and
+`UNIT_NOT_CLEAN` stay-readiness support. Task and material UI workflows remain
+intentionally unavailable until their later phases.
+
+Housekeeping Phase 2 is complete. Authorized staff can load the backend task
+queue with pagination and status, priority, source, unit, assignee, and
+reservation filters, then inspect a read-only task detail. Creation and task
+lifecycle actions remain intentionally unavailable until Phase 3.
+
+Housekeeping Phase 3 is complete. Permission-gated controls now create manual
+tasks, claim work, assign or unassign staff, start, complete, or cancel open
+tasks with a reason. Every mutation reloads the authoritative queue and
+handles conflicts as stale task state rather than assuming a client transition.
+
+Housekeeping Phase 4 is complete. Authorized inventory users can load, filter,
+inspect, create, and edit the backend material catalog for consumables and
+linen. The catalog displays authoritative on-hand quantities and stock states,
+but does not offer client-side quantity edits; stock movements remain Phase 5.
+
+Housekeeping Phase 5 is complete. Authorized staff can view immutable material
+movement history, record stock-in, issue, return, and adjustment movements, and
+inspect saved before/after quantities. Each mutation uses a payload-bound
+idempotency key; a conflict refreshes both the material catalog and movement
+history from the backend.
+
+Housekeeping Phase 6 regression reconciliation is complete. Focused tests
+cover independent task and inventory permissions, validated response boundaries,
+all four movement endpoints, and idempotency helper behavior. Destructive,
+credentialed browser checks remain intentionally manual and are listed in the
+handoff verification steps.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses, schedule/lifecycle snapshots, and
@@ -126,7 +159,11 @@ scenarios remain subject to the documented manual verification checklist.
 
 ## Known issues and blockers
 
-- Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
+- Front desk and HRIS still contain planned or partial skeleton functionality.
+- Inventory connects the housekeeping material catalog and material movements.
+  Reconciliation and any future batch or expiration workflows remain pending.
+- Housekeeping task queue and lifecycle, material catalog, and material
+  movements are connected.
 - Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
 - Credentialed browser and database-backed destructive workflows remain manual.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.

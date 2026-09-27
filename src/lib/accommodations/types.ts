@@ -106,6 +106,17 @@ export interface UpdateAccommodationTypeInput {
 }
 
 export type AccommodationUnitStatus = "ACTIVE" | "INACTIVE" | "MAINTENANCE";
+export type HousekeepingStatus = "CLEAN" | "DIRTY" | "CLEANING";
+
+export interface AccommodationUnitHousekeepingTask {
+  id: string;
+  source: "CHECKOUT" | "MANUAL";
+  status: "PENDING" | "IN_PROGRESS";
+  priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+  reservationId: string | null;
+  assignedToUserId: string | null;
+  createdAt: string;
+}
 
 export interface AccommodationUnit {
   id: string;
@@ -113,6 +124,8 @@ export interface AccommodationUnit {
   name: string;
   description: string | null;
   status: AccommodationUnitStatus;
+  housekeepingStatus: HousekeepingStatus;
+  housekeepingTask: AccommodationUnitHousekeepingTask | null;
   accommodationType: Pick<
     AccommodationType,
     "id" | "name" | "maxGuests" | "status"

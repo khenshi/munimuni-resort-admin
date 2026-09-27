@@ -153,6 +153,7 @@ export function CatalogView() {
                         item.requirements,
                       )}
                       fallbackLabel={item.name}
+                      fallbackSrc="/images/accommodation-placeholder.svg"
                       className="mb-4 w-full rounded-lg"
                     />
                     <div className="flex items-start justify-between gap-3">

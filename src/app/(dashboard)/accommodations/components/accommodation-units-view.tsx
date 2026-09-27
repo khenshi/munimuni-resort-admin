@@ -50,6 +50,24 @@ const statusLabels: Record<AccommodationUnitStatus, string> = {
   MAINTENANCE: "Maintenance",
 };
 
+const housekeepingStatusLabels: Record<
+  AccommodationUnit["housekeepingStatus"],
+  string
+> = {
+  CLEAN: "Clean",
+  DIRTY: "Dirty",
+  CLEANING: "Cleaning",
+};
+
+const housekeepingStatusTones: Record<
+  AccommodationUnit["housekeepingStatus"],
+  "success" | "warning" | "danger"
+> = {
+  CLEAN: "success",
+  DIRTY: "danger",
+  CLEANING: "warning",
+};
+
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed. Please try again.";
@@ -667,6 +685,7 @@ function AccommodationUnitDetailsDialog({
     >
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Code" value={unit.code} />
+        <Detail label="Unit ID" value={unit.id} />
         <Detail
           label="Status"
           value={
@@ -676,6 +695,24 @@ function AccommodationUnitDetailsDialog({
           }
         />
         <Detail label="Name" value={unit.name} />
+        <Detail
+          label="Housekeeping"
+          value={
+            <div className="space-y-1.5">
+              <StatusBadge
+                tone={housekeepingStatusTones[unit.housekeepingStatus]}
+              >
+                {housekeepingStatusLabels[unit.housekeepingStatus]}
+              </StatusBadge>
+              {unit.housekeepingTask && (
+                <p className="text-xs text-muted-foreground">
+                  Open {unit.housekeepingTask.source.toLowerCase()} task ·{" "}
+                  {unit.housekeepingTask.status.toLowerCase().replace("_", " ")}
+                </p>
+              )}
+            </div>
+          }
+        />
         <Detail
           label="Accommodation type"
           value={unit.accommodationType.name}

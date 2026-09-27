@@ -104,6 +104,7 @@ export function PackageDetailView({ slug }: { slug: string }) {
             <MediaImageView
               image={selectPackageCoverImage(item.images, item.requirements)}
               fallbackLabel={item.name}
+              fallbackSrc="/images/accommodation-placeholder.svg"
               className="mb-5 max-h-96 w-full rounded-xl"
               priority
             />

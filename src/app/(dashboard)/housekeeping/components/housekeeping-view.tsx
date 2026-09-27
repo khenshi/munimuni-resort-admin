@@ -1,67 +1,825 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import {
-  HousekeepingDialog,
-  type HousekeepingAction,
-} from "./housekeeping-dialog";
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui";
+import { useAuth } from "@/components/auth/auth-provider";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  assignHousekeepingTask,
+  cancelHousekeepingTask,
+  claimHousekeepingTask,
+  completeHousekeepingTask,
+  createHousekeepingTask,
+  getHousekeepingTask,
+  listHousekeepingTasks,
+  startHousekeepingTask,
+} from "@/lib/housekeeping";
+import type {
+  HousekeepingTask,
+  HousekeepingTaskListQuery,
+  HousekeepingTaskPriority,
+  HousekeepingTaskSource,
+  HousekeepingTaskStatus,
+} from "@/lib/housekeeping";
 
-const sections = [
-  [
-    "Task Queue",
-    "Cleaning tasks and completion state will appear here after housekeeping integration.",
-  ],
-  [
-    "Assignments",
-    "Staff assignments and responsibility tracking will appear here after staff integration.",
-  ],
-  [
-    "Room Readiness",
-    "Room-readiness updates will appear here after accommodation integration.",
-  ],
-  [
-    "Maintenance",
-    "Maintenance reports will appear here after maintenance integration.",
-  ],
-] as const;
+const statusLabels: Record<HousekeepingTaskStatus, string> = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+const statusTones: Record<
+  HousekeepingTaskStatus,
+  "warning" | "info" | "success" | "neutral"
+> = {
+  PENDING: "warning",
+  IN_PROGRESS: "info",
+  COMPLETED: "success",
+  CANCELLED: "neutral",
+};
+
+const priorityLabels: Record<HousekeepingTaskPriority, string> = {
+  LOW: "Low",
+  NORMAL: "Normal",
+  HIGH: "High",
+  URGENT: "Urgent",
+};
+
+type TaskAction =
+  | { type: "create" }
+  | {
+      type: "claim" | "assign" | "start" | "complete" | "cancel";
+      task: HousekeepingTask;
+    };
+
+function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Housekeeping tasks could not be loaded. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to view housekeeping tasks.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "Housekeeping is temporarily unavailable. Please try again later.";
+  return error.message;
+}
+
+function mutationError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The task could not be updated. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to perform this task action.";
+  if (error.status === 404) return "This task no longer exists.";
+  if (error.status === 409)
+    return "This task changed before the action completed. The latest task state has been loaded.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "Housekeeping is temporarily unavailable. Please try again later.";
+  return error.message;
+}
+
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function staffName(
+  staff: HousekeepingTask["assignedTo"] | HousekeepingTask["createdBy"],
+): string {
+  return staff ? `${staff.firstName} ${staff.lastName}` : "Unassigned";
+}
 
 export function HousekeepingView() {
-  const [active, setActive] = useState<string>(sections[0][0]);
-  const [action, setAction] = useState<HousekeepingAction | null>(null);
-  const section = sections.find(([label]) => label === active) ?? sections[0];
+  const { user } = useAuth();
+  const [items, setItems] = useState<HousekeepingTask[]>([]);
+  const [query, setQuery] = useState<HousekeepingTaskListQuery>({
+    page: 1,
+    limit: 20,
+  });
+  const [draft, setDraft] = useState<HousekeepingTaskListQuery>(query);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<HousekeepingTask | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [action, setAction] = useState<TaskAction | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const canCreate = hasPermission(user, permissions.housekeepingCreate);
+  const canUpdate = hasPermission(user, permissions.housekeepingUpdate);
+  const canAssign = hasPermission(user, permissions.housekeepingAssign);
+  const canCancel = hasPermission(user, permissions.housekeepingCancel);
+
+  const loadTasks = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const result = await listHousekeepingTasks(query);
+      setItems(result.data);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.totalPages);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    void loadTasks();
+  }, [loadTasks]);
+
+  function updateDraft<Key extends keyof HousekeepingTaskListQuery>(
+    key: Key,
+    value: HousekeepingTaskListQuery[Key],
+  ) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setQuery({
+      ...draft,
+      accommodationUnitId: draft.accommodationUnitId?.trim() || undefined,
+      assignedToUserId: draft.assignedToUserId?.trim() || undefined,
+      reservationId: draft.reservationId?.trim() || undefined,
+      page: 1,
+      limit: 20,
+    });
+  }
+
+  async function openTask(task: HousekeepingTask) {
+    setIsLoadingDetail(true);
+    setError(null);
+    try {
+      setSelected(await getHousekeepingTask(task.id));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }
+
+  async function applyTaskUpdate(
+    operation: () => Promise<HousekeepingTask>,
+    message: string,
+  ) {
+    try {
+      const updated = await operation();
+      setSelected(updated);
+      setAction(null);
+      setNotice(message);
+      await loadTasks();
+      return true;
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        await loadTasks();
+        if (selected) {
+          try {
+            setSelected(await getHousekeepingTask(selected.id));
+          } catch {
+            setSelected(null);
+          }
+        }
+      }
+      throw new Error(mutationError(caught));
+    }
+  }
+
+  const page = query.page ?? 1;
   return (
     <div>
       <PageHeader
         title="Rooms & tasks"
         description="Assign cleaning tasks and track room readiness."
       >
-        <Button variant="secondary" onClick={() => setAction("maintenance")}>
-          Report maintenance
-        </Button>
-        <Button variant="secondary" onClick={() => setAction("assign")}>
-          Assign staff
-        </Button>
-        <Button variant="secondary" onClick={() => setAction("ready")}>
-          Mark room ready
-        </Button>
-        <Button onClick={() => setAction("task")}>Create cleaning task</Button>
+        {canCreate && (
+          <Button onClick={() => setAction({ type: "create" })}>
+            Create cleaning task
+          </Button>
+        )}
       </PageHeader>
-      <Tabs
-        tabs={sections.map(([label]) => label)}
-        active={active}
-        onChange={setActive}
-        ariaLabel="Housekeeping sections"
-      />
-      <Card>
-        <EmptyState
-          title={`${section[0]} is not connected yet`}
-          description={section[1]}
-        />
-      </Card>
-      {action && (
-        <HousekeepingDialog action={action} onClose={() => setAction(null)} />
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
       )}
+      <Card>
+        <form onSubmit={applyFilters} className="grid gap-3 lg:grid-cols-3">
+          <Field label="Status">
+            <select
+              value={draft.status ?? ""}
+              onChange={(event) =>
+                updateDraft(
+                  "status",
+                  (event.target.value || undefined) as
+                    HousekeepingTaskStatus | undefined,
+                )
+              }
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All statuses</option>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Priority">
+            <select
+              value={draft.priority ?? ""}
+              onChange={(event) =>
+                updateDraft(
+                  "priority",
+                  (event.target.value || undefined) as
+                    HousekeepingTaskPriority | undefined,
+                )
+              }
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All priorities</option>
+              {Object.entries(priorityLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Source">
+            <select
+              value={draft.source ?? ""}
+              onChange={(event) =>
+                updateDraft(
+                  "source",
+                  (event.target.value || undefined) as
+                    HousekeepingTaskSource | undefined,
+                )
+              }
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All sources</option>
+              <option value="CHECKOUT">Checkout</option>
+              <option value="MANUAL">Manual</option>
+            </select>
+          </Field>
+          <Field label="Unit ID">
+            <Input
+              value={draft.accommodationUnitId ?? ""}
+              onChange={(event) =>
+                updateDraft("accommodationUnitId", event.target.value)
+              }
+              placeholder="Optional unit UUID"
+            />
+          </Field>
+          <Field label="Assigned staff ID">
+            <Input
+              value={draft.assignedToUserId ?? ""}
+              onChange={(event) =>
+                updateDraft("assignedToUserId", event.target.value)
+              }
+              placeholder="Optional staff UUID"
+            />
+          </Field>
+          <Field label="Reservation ID">
+            <Input
+              value={draft.reservationId ?? ""}
+              onChange={(event) =>
+                updateDraft("reservationId", event.target.value)
+              }
+              placeholder="Optional reservation UUID"
+            />
+          </Field>
+          <div className="flex items-end gap-2 lg:col-span-3">
+            <Button type="submit" variant="secondary">
+              Apply filters
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                const reset = { page: 1, limit: 20 };
+                setDraft(reset);
+                setQuery(reset);
+              }}
+            >
+              Clear filters
+            </Button>
+          </div>
+        </form>
+      </Card>
+      <Card className="mt-4">
+        {error ? (
+          <>
+            <EmptyState title="Tasks could not be loaded" description={error} />
+            <div className="pb-8 text-center">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void loadTasks()}
+              >
+                Retry
+              </Button>
+            </div>
+          </>
+        ) : isLoading ? (
+          <p
+            role="status"
+            className="py-20 text-center text-sm text-muted-foreground"
+          >
+            Loading housekeeping tasks…
+          </p>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No housekeeping tasks found"
+            description="No tasks match the current filters. Checkout-created and manual tasks will appear here."
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-230 border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="px-3 py-3 font-semibold">Unit</th>
+                    <th className="px-3 py-3 font-semibold">Source</th>
+                    <th className="px-3 py-3 font-semibold">Priority</th>
+                    <th className="px-3 py-3 font-semibold">Status</th>
+                    <th className="px-3 py-3 font-semibold">Assigned to</th>
+                    <th className="px-3 py-3 font-semibold">Created</th>
+                    <th className="px-3 py-3 text-right font-semibold">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((task) => (
+                    <tr
+                      key={task.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4">
+                        <p className="font-semibold">
+                          {task.accommodationUnit.name}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {task.accommodationUnit.code}
+                        </p>
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {task.source === "CHECKOUT" ? "Checkout" : "Manual"}
+                      </td>
+                      <td className="px-3 py-4">
+                        {priorityLabels[task.priority]}
+                      </td>
+                      <td className="px-3 py-4">
+                        <StatusBadge tone={statusTones[task.status]}>
+                          {statusLabels[task.status]}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-3 py-4">
+                        {staffName(task.assignedTo)}
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {dateTime(task.createdAt)}
+                      </td>
+                      <td className="px-3 py-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={isLoadingDetail}
+                          onClick={() => void openTask(task)}
+                        >
+                          {isLoadingDetail ? "Loading…" : "Details"}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+              <p className="text-sm text-muted-foreground">
+                {total} {total === 1 ? "task" : "tasks"}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() =>
+                    setQuery((current) => ({ ...current, page: page - 1 }))
+                  }
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {Math.max(totalPages, 1)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={page >= totalPages || isLoading}
+                  onClick={() =>
+                    setQuery((current) => ({ ...current, page: page + 1 }))
+                  }
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </Card>
+      {selected && (
+        <HousekeepingTaskDetailsDialog
+          task={selected}
+          onClose={() => setSelected(null)}
+          canUpdate={canUpdate}
+          canAssign={canAssign}
+          canCancel={canCancel}
+          onAction={(nextAction) => {
+            setSelected(null);
+            setAction({ type: nextAction, task: selected });
+          }}
+        />
+      )}
+      {action && (
+        <HousekeepingTaskActionDialog
+          action={action}
+          onClose={() => setAction(null)}
+          onRun={applyTaskUpdate}
+        />
+      )}
+    </div>
+  );
+}
+
+function HousekeepingTaskDetailsDialog({
+  task,
+  onClose,
+  canUpdate,
+  canAssign,
+  canCancel,
+  onAction,
+}: {
+  task: HousekeepingTask;
+  onClose: () => void;
+  canUpdate: boolean;
+  canAssign: boolean;
+  canCancel: boolean;
+  onAction: (action: Exclude<TaskAction["type"], "create">) => void;
+}) {
+  const open = task.status === "PENDING" || task.status === "IN_PROGRESS";
+  return (
+    <Dialog
+      title="Housekeeping task details"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex flex-wrap justify-end gap-2">
+          {task.status === "PENDING" && !task.assignedTo && canUpdate && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onAction("claim")}
+            >
+              Claim task
+            </Button>
+          )}
+          {task.status === "PENDING" && canAssign && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onAction("assign")}
+            >
+              {task.assignedTo ? "Change assignee" : "Assign staff"}
+            </Button>
+          )}
+          {task.status === "PENDING" && canUpdate && (
+            <Button type="button" onClick={() => onAction("start")}>
+              Start task
+            </Button>
+          )}
+          {task.status === "IN_PROGRESS" && canUpdate && (
+            <Button type="button" onClick={() => onAction("complete")}>
+              Complete task
+            </Button>
+          )}
+          {open && canCancel && (
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => onAction("cancel")}
+            >
+              Cancel task
+            </Button>
+          )}
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
+    >
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <Detail
+          label="Unit"
+          value={`${task.accommodationUnit.name} (${task.accommodationUnit.code})`}
+        />
+        <Detail
+          label="Source"
+          value={task.source === "CHECKOUT" ? "Checkout" : "Manual"}
+        />
+        <Detail label="Priority" value={priorityLabels[task.priority]} />
+        <Detail
+          label="Status"
+          value={
+            <StatusBadge tone={statusTones[task.status]}>
+              {statusLabels[task.status]}
+            </StatusBadge>
+          }
+        />
+        <Detail label="Assigned to" value={staffName(task.assignedTo)} />
+        <Detail label="Created by" value={staffName(task.createdBy)} />
+        <Detail label="Created" value={dateTime(task.createdAt)} />
+        <Detail
+          label="Reservation"
+          value={task.reservation?.bookingReference ?? "No linked reservation"}
+        />
+        <div className="sm:col-span-2">
+          <Detail label="Notes" value={task.notes || "No notes"} />
+        </div>
+        {task.cancellationReason && (
+          <div className="sm:col-span-2">
+            <Detail
+              label="Cancellation reason"
+              value={task.cancellationReason}
+            />
+          </div>
+        )}
+      </dl>
+      <p className="mt-6 text-xs text-muted-foreground">
+        The backend remains the source of truth for task transitions and room
+        readiness.
+      </p>
+    </Dialog>
+  );
+}
+
+function HousekeepingTaskActionDialog({
+  action,
+  onClose,
+  onRun,
+}: {
+  action: TaskAction;
+  onClose: () => void;
+  onRun: (
+    operation: () => Promise<HousekeepingTask>,
+    message: string,
+  ) => Promise<boolean>;
+}) {
+  const task = action.type === "create" ? null : action.task;
+  const [unitId, setUnitId] = useState("");
+  const [priority, setPriority] = useState<HousekeepingTaskPriority>("NORMAL");
+  const [notes, setNotes] = useState("");
+  const [assigneeId, setAssigneeId] = useState(task?.assignedTo?.id ?? "");
+  const [unassign, setUnassign] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const title = {
+    create: "Create cleaning task",
+    claim: "Claim task",
+    assign: "Assign task",
+    start: "Start task",
+    complete: "Complete task",
+    cancel: "Cancel task",
+  }[action.type];
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+
+    let operation: (() => Promise<HousekeepingTask>) | null = null;
+    let message = "";
+    if (action.type === "create") {
+      if (!unitId.trim()) {
+        setError("A physical unit ID is required.");
+        return;
+      }
+      operation = () =>
+        createHousekeepingTask({
+          accommodationUnitId: unitId.trim(),
+          priority,
+          notes: notes.trim() || null,
+        });
+      message = "Housekeeping task created successfully.";
+    }
+    if (action.type === "claim") {
+      operation = () => claimHousekeepingTask(action.task.id);
+      message = "Task claimed successfully.";
+    }
+    if (action.type === "assign") {
+      if (!unassign && !assigneeId.trim()) {
+        setError("Enter a staff account ID or choose unassign.");
+        return;
+      }
+      operation = () =>
+        assignHousekeepingTask(action.task.id, {
+          assignedToUserId: unassign ? null : assigneeId.trim(),
+        });
+      message = unassign
+        ? "Task assignee removed successfully."
+        : "Task assignee updated successfully.";
+    }
+    if (action.type === "start") {
+      operation = () => startHousekeepingTask(action.task.id);
+      message = "Task started successfully.";
+    }
+    if (action.type === "complete") {
+      operation = () => completeHousekeepingTask(action.task.id);
+      message = "Task completed successfully.";
+    }
+    if (action.type === "cancel") {
+      if (!reason.trim()) {
+        setError("A cancellation reason is required.");
+        return;
+      }
+      operation = () => cancelHousekeepingTask(action.task.id, reason.trim());
+      message = "Task cancelled successfully.";
+    }
+
+    if (!operation) return;
+    setBusy(true);
+    try {
+      await onRun(operation, message);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Task update failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={title} onClose={onClose} size="lg">
+      <form className="space-y-4" onSubmit={submit}>
+        {task && (
+          <p className="text-sm leading-6 text-muted-foreground">
+            {task.accommodationUnit.name} ({task.accommodationUnit.code})
+          </p>
+        )}
+        {action.type === "create" && (
+          <>
+            <Field label="Physical unit ID" required>
+              <Input
+                value={unitId}
+                onChange={(event) => setUnitId(event.target.value)}
+                placeholder="Enter the physical unit UUID"
+                required
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Use the unit ID from the accommodation record. Unit selection
+                will be improved when an authorized lookup contract is
+                available.
+              </p>
+            </Field>
+            <Field label="Priority">
+              <select
+                value={priority}
+                onChange={(event) =>
+                  setPriority(event.target.value as HousekeepingTaskPriority)
+                }
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                {Object.entries(priorityLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Notes">
+              <textarea
+                value={notes}
+                maxLength={2000}
+                rows={4}
+                onChange={(event) => setNotes(event.target.value)}
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+          </>
+        )}
+        {action.type === "assign" && (
+          <>
+            <Field label="Staff account ID" required={!unassign}>
+              <Input
+                value={assigneeId}
+                disabled={unassign}
+                onChange={(event) => setAssigneeId(event.target.value)}
+                placeholder="Enter the staff UUID"
+                required={!unassign}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                The backend validates that this account is an eligible assignee.
+              </p>
+            </Field>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={unassign}
+                onChange={(event) => setUnassign(event.target.checked)}
+              />
+              Remove the current assignee
+            </label>
+          </>
+        )}
+        {action.type === "claim" && (
+          <p className="text-sm leading-6 text-muted-foreground">
+            Claim this open task for your signed-in staff account.
+          </p>
+        )}
+        {action.type === "start" && (
+          <p className="text-sm leading-6 text-muted-foreground">
+            Start this task. The backend verifies its current assignee and state
+            before making the room cleaning status active.
+          </p>
+        )}
+        {action.type === "complete" && (
+          <p className="text-sm leading-6 text-muted-foreground">
+            Complete this task. The backend updates the physical unit to clean
+            only when the task transition is valid.
+          </p>
+        )}
+        {action.type === "cancel" && (
+          <Field label="Cancellation reason" required>
+            <textarea
+              value={reason}
+              maxLength={500}
+              rows={3}
+              required
+              onChange={(event) => setReason(event.target.value)}
+              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+          </Field>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={busy}
+            variant={action.type === "cancel" ? "danger" : "primary"}
+          >
+            {busy ? "Working…" : title}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-foreground">{value}</dd>
     </div>
   );
 }

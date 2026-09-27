@@ -298,6 +298,7 @@ export function PackagesView() {
                               item.requirements,
                             )}
                             fallbackLabel={item.name}
+                            fallbackSrc="/images/accommodation-placeholder.svg"
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>

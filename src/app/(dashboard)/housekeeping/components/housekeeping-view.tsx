@@ -13,12 +13,13 @@ import {
   Dialog,
   EmptyState,
   Field,
-  Input,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiRequestError } from "@/lib/api";
+import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
+import type { AccommodationUnit } from "@/lib/accommodations/types";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   assignHousekeepingTask,
@@ -30,6 +31,10 @@ import {
   listHousekeepingTasks,
   startHousekeepingTask,
 } from "@/lib/housekeeping";
+import { listReservations } from "@/lib/reservations/reservations-api";
+import type { StaffReservation } from "@/lib/reservations/types";
+import { listStaff } from "@/lib/staff/staff-api";
+import type { StaffUser } from "@/lib/staff/types";
 import type {
   HousekeepingTask,
   HousekeepingTaskListQuery,
@@ -110,6 +115,10 @@ function staffName(
   return staff ? `${staff.firstName} ${staff.lastName}` : "Unassigned";
 }
 
+function uniqueById<T extends { id: string }>(items: T[]): T[] {
+  return [...new Map(items.map((item) => [item.id, item])).values()];
+}
+
 export function HousekeepingView() {
   const { user } = useAuth();
   const [items, setItems] = useState<HousekeepingTask[]>([]);
@@ -126,10 +135,22 @@ export function HousekeepingView() {
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [action, setAction] = useState<TaskAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lookupUnits, setLookupUnits] = useState<AccommodationUnit[]>([]);
+  const [lookupStaff, setLookupStaff] = useState<StaffUser[]>([]);
+  const [lookupReservations, setLookupReservations] = useState<
+    StaffReservation[]
+  >([]);
+  const [lookupNotice, setLookupNotice] = useState<string | null>(null);
   const canCreate = hasPermission(user, permissions.housekeepingCreate);
   const canUpdate = hasPermission(user, permissions.housekeepingUpdate);
   const canAssign = hasPermission(user, permissions.housekeepingAssign);
   const canCancel = hasPermission(user, permissions.housekeepingCancel);
+  const canReadAccommodations = hasPermission(
+    user,
+    permissions.accommodationsRead,
+  );
+  const canReadStaff = hasPermission(user, permissions.usersRead);
+  const canReadReservations = hasPermission(user, permissions.reservationsRead);
 
   const loadTasks = useCallback(async () => {
     setIsLoading(true);
@@ -149,6 +170,71 @@ export function HousekeepingView() {
   useEffect(() => {
     void loadTasks();
   }, [loadTasks]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLookups() {
+      const lookups = await Promise.allSettled([
+        canReadAccommodations
+          ? listAccommodationUnits({ page: 1, limit: 100 })
+          : Promise.resolve(null),
+        canReadStaff
+          ? listStaff({ page: 1, limit: 100, status: "ACTIVE" })
+          : Promise.resolve(null),
+        canReadReservations
+          ? listReservations({ page: 1, limit: 100 })
+          : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      const [units, staff, reservations] = lookups;
+      if (units.status === "fulfilled" && units.value)
+        setLookupUnits(units.value.data);
+      if (staff.status === "fulfilled" && staff.value)
+        setLookupStaff(staff.value.data);
+      if (reservations.status === "fulfilled" && reservations.value)
+        setLookupReservations(reservations.value.data);
+      if (lookups.some((result) => result.status === "rejected"))
+        setLookupNotice(
+          "Some filter options could not be loaded. Your current task results remain available.",
+        );
+    }
+    void loadLookups();
+    return () => {
+      active = false;
+    };
+  }, [canReadAccommodations, canReadReservations, canReadStaff]);
+
+  const unitOptions = uniqueById(
+    lookupUnits.length
+      ? lookupUnits
+      : items.map((task) => task.accommodationUnit),
+  );
+  const staffOptions = uniqueById(
+    lookupStaff.length
+      ? lookupStaff
+      : items
+          .flatMap((task) => [task.assignedTo, task.createdBy])
+          .filter(
+            (staff): staff is NonNullable<typeof staff> => staff !== null,
+          ),
+  );
+  const reservationOptions = uniqueById(
+    lookupReservations.length
+      ? lookupReservations.map((reservation) => ({
+          id: reservation.id,
+          bookingReference: reservation.bookingReference,
+        }))
+      : items.flatMap((task) =>
+          task.reservation
+            ? [
+                {
+                  id: task.reservation.id,
+                  bookingReference: task.reservation.bookingReference,
+                },
+              ]
+            : [],
+        ),
+  );
 
   function updateDraft<Key extends keyof HousekeepingTaskListQuery>(
     key: Key,
@@ -287,32 +373,53 @@ export function HousekeepingView() {
               <option value="MANUAL">Manual</option>
             </select>
           </Field>
-          <Field label="Unit ID">
-            <Input
+          <Field label="Unit">
+            <select
               value={draft.accommodationUnitId ?? ""}
               onChange={(event) =>
                 updateDraft("accommodationUnitId", event.target.value)
               }
-              placeholder="Optional unit UUID"
-            />
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All units</option>
+              {unitOptions.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name} ({unit.code})
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Assigned staff ID">
-            <Input
+          <Field label="Assigned staff">
+            <select
               value={draft.assignedToUserId ?? ""}
               onChange={(event) =>
                 updateDraft("assignedToUserId", event.target.value)
               }
-              placeholder="Optional staff UUID"
-            />
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All staff</option>
+              {staffOptions.map((staff) => (
+                <option key={staff.id} value={staff.id}>
+                  {staff.firstName} {staff.lastName} ({staff.role})
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Reservation ID">
-            <Input
+          <Field label="Reservation">
+            <select
               value={draft.reservationId ?? ""}
               onChange={(event) =>
                 updateDraft("reservationId", event.target.value)
               }
-              placeholder="Optional reservation UUID"
-            />
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All reservations</option>
+              {reservationOptions.map((reservation) => (
+                <option key={reservation.id} value={reservation.id}>
+                  {reservation.bookingReference}
+                </option>
+              ))}
+            </select>
           </Field>
           <div className="flex items-end gap-2 lg:col-span-3">
             <Button type="submit" variant="secondary">
@@ -331,6 +438,9 @@ export function HousekeepingView() {
             </Button>
           </div>
         </form>
+        {lookupNotice && (
+          <p className="mt-3 text-xs text-muted-foreground">{lookupNotice}</p>
+        )}
       </Card>
       <Card className="mt-4">
         {error ? (
@@ -470,6 +580,8 @@ export function HousekeepingView() {
       {action && (
         <HousekeepingTaskActionDialog
           action={action}
+          units={unitOptions}
+          staff={staffOptions}
           onClose={() => setAction(null)}
           onRun={applyTaskUpdate}
         />
@@ -591,10 +703,24 @@ function HousekeepingTaskDetailsDialog({
 
 function HousekeepingTaskActionDialog({
   action,
+  units,
+  staff,
   onClose,
   onRun,
 }: {
   action: TaskAction;
+  units: Array<{
+    id: string;
+    name: string;
+    code: string;
+    accommodationType: { name: string };
+  }>;
+  staff: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+  }>;
   onClose: () => void;
   onRun: (
     operation: () => Promise<HousekeepingTask>,
@@ -627,13 +753,13 @@ function HousekeepingTaskActionDialog({
     let operation: (() => Promise<HousekeepingTask>) | null = null;
     let message = "";
     if (action.type === "create") {
-      if (!unitId.trim()) {
-        setError("A physical unit ID is required.");
+      if (!unitId) {
+        setError("Select a physical unit.");
         return;
       }
       operation = () =>
         createHousekeepingTask({
-          accommodationUnitId: unitId.trim(),
+          accommodationUnitId: unitId,
           priority,
           notes: notes.trim() || null,
         });
@@ -644,13 +770,13 @@ function HousekeepingTaskActionDialog({
       message = "Task claimed successfully.";
     }
     if (action.type === "assign") {
-      if (!unassign && !assigneeId.trim()) {
-        setError("Enter a staff account ID or choose unassign.");
+      if (!unassign && !assigneeId) {
+        setError("Select a staff member or choose unassign.");
         return;
       }
       operation = () =>
         assignHousekeepingTask(action.task.id, {
-          assignedToUserId: unassign ? null : assigneeId.trim(),
+          assignedToUserId: unassign ? null : assigneeId,
         });
       message = unassign
         ? "Task assignee removed successfully."
@@ -696,17 +822,24 @@ function HousekeepingTaskActionDialog({
         )}
         {action.type === "create" && (
           <>
-            <Field label="Physical unit ID" required>
-              <Input
+            <Field label="Physical unit" required>
+              <select
                 value={unitId}
                 onChange={(event) => setUnitId(event.target.value)}
-                placeholder="Enter the physical unit UUID"
                 required
-              />
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">Select a unit</option>
+                {units.map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.name} ({unit.code}) — {unit.accommodationType.name}
+                  </option>
+                ))}
+              </select>
               <p className="mt-1 text-xs text-muted-foreground">
-                Use the unit ID from the accommodation record. Unit selection
-                will be improved when an authorized lookup contract is
-                available.
+                {units.length
+                  ? "Only the selected unit ID is sent to the backend."
+                  : "No units are available. You may need accommodation read access to load this list."}
               </p>
             </Field>
             <Field label="Priority">
@@ -737,16 +870,25 @@ function HousekeepingTaskActionDialog({
         )}
         {action.type === "assign" && (
           <>
-            <Field label="Staff account ID" required={!unassign}>
-              <Input
+            <Field label="Assign staff" required={!unassign}>
+              <select
                 value={assigneeId}
                 disabled={unassign}
                 onChange={(event) => setAssigneeId(event.target.value)}
-                placeholder="Enter the staff UUID"
                 required={!unassign}
-              />
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Select staff</option>
+                {staff.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.firstName} {person.lastName} ({person.role})
+                  </option>
+                ))}
+              </select>
               <p className="mt-1 text-xs text-muted-foreground">
-                The backend validates that this account is an eligible assignee.
+                {staff.length
+                  ? "The backend validates that the selected account is an eligible assignee."
+                  : "No staff list is available. You may need staff read access to load this list."}
               </p>
             </Field>
             <label className="flex items-center gap-2 text-sm">

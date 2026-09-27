@@ -49,6 +49,7 @@ const roleLabels: Record<StaffRole, string> = {
   ADMIN: "Admin",
   MANAGER: "Manager",
   FRONT_DESK: "Front desk",
+  HOUSEKEEPING: "Housekeeping",
 };
 
 function formatDate(value: string | null): string {
@@ -77,7 +78,11 @@ function getFieldErrors(error: unknown): Record<string, string> {
 
 function StaffTableSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="overflow-x-auto" role="status" aria-label="Loading staff accounts">
+    <div
+      className="overflow-x-auto"
+      role="status"
+      aria-label="Loading staff accounts"
+    >
       <table className="w-full min-w-180 border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border text-xs text-muted-foreground">
@@ -90,7 +95,10 @@ function StaffTableSkeleton({ rows }: { rows: number }) {
         </thead>
         <tbody aria-hidden="true">
           {Array.from({ length: rows }, (_, index) => (
-            <tr key={index} className="border-b border-border-soft last:border-0">
+            <tr
+              key={index}
+              className="border-b border-border-soft last:border-0"
+            >
               {["w-40", "w-20", "w-20", "w-28", "ml-auto w-20"].map(
                 (width, cellIndex) => (
                   <td key={cellIndex} className="px-3 py-4">

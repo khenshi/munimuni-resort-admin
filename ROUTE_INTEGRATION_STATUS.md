@@ -344,12 +344,12 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route  | Backend capability not covered by the current guide                                                |
-| --------------- | -------------------------------------------------------------------------------------------------- |
-| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                     |
-| `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected          |
-| `/housekeeping` | Permission-gated task queue and lifecycle; material issues and returns are recorded from Inventory |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll                                        |
+| Frontend route  | Backend capability not covered by the current guide                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
+| `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
+| `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
+| `/hris`         | Employee records, schedules, attendance, leave, and payroll                                                                                                   |
 
 ## Regression reconciliation
 

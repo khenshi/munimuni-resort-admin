@@ -13,7 +13,13 @@ import type {
   UpdateStaffInput,
 } from "./types";
 
-const roles: StaffRole[] = ["SUPERADMIN", "ADMIN", "MANAGER", "FRONT_DESK"];
+const roles: StaffRole[] = [
+  "SUPERADMIN",
+  "ADMIN",
+  "MANAGER",
+  "FRONT_DESK",
+  "HOUSEKEEPING",
+];
 const statuses: StaffStatus[] = ["ACTIVE", "SUSPENDED"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

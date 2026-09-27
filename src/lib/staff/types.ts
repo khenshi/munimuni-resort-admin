@@ -1,4 +1,5 @@
-export type StaffRole = "SUPERADMIN" | "ADMIN" | "MANAGER" | "FRONT_DESK";
+export type StaffRole =
+  "SUPERADMIN" | "ADMIN" | "MANAGER" | "FRONT_DESK" | "HOUSEKEEPING";
 export type StaffStatus = "ACTIVE" | "SUSPENDED";
 
 export interface StaffUser {

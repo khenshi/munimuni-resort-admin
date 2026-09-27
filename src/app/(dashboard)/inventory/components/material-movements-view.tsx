@@ -28,12 +28,14 @@ import {
   getHousekeepingMaterialMovement,
   issueHousekeepingMaterials,
   listHousekeepingMaterialMovements,
+  listHousekeepingTasks,
   returnHousekeepingMaterials,
   stockInHousekeepingMaterials,
   type CreateHousekeepingMaterialMovementInput,
   type HousekeepingMaterial,
   type HousekeepingMaterialMovement,
   type HousekeepingMaterialMovementType,
+  type HousekeepingTask,
 } from "@/lib/housekeeping";
 
 type MovementAction =
@@ -499,6 +501,11 @@ function MovementDialog({
   const [sourceMovementId, setSourceMovementId] = useState("");
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
+  const [taskOptions, setTaskOptions] = useState<HousekeepingTask[]>([]);
+  const [sourceIssueOptions, setSourceIssueOptions] = useState<
+    HousekeepingMaterialMovement[]
+  >([]);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [adjustmentType, setAdjustmentType] =
     useState<HousekeepingMaterialMovementType>("ADJUSTMENT_IN");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -510,6 +517,44 @@ function MovementDialog({
     action === "adjustment-in" || action === "adjustment-out"
       ? "Adjust stock"
       : movementLabels[type];
+
+  useEffect(() => {
+    let active = true;
+    async function loadOptions() {
+      setLookupError(null);
+      try {
+        if (action === "issue") {
+          const [pending, inProgress] = await Promise.all([
+            listHousekeepingTasks({ status: "PENDING", page: 1, limit: 100 }),
+            listHousekeepingTasks({
+              status: "IN_PROGRESS",
+              page: 1,
+              limit: 100,
+            }),
+          ]);
+          if (active) setTaskOptions([...pending.data, ...inProgress.data]);
+        }
+        if (action === "return" && materialId) {
+          const result = await listHousekeepingMaterialMovements({
+            type: "ISSUE",
+            materialId,
+            page: 1,
+            limit: 100,
+          });
+          if (active) setSourceIssueOptions(result.data);
+        }
+      } catch {
+        if (active)
+          setLookupError(
+            "Related options could not be loaded. Check your permissions and try again.",
+          );
+      }
+    }
+    void loadOptions();
+    return () => {
+      active = false;
+    };
+  }, [action, materialId]);
 
   function validate() {
     const next: Record<string, string> = {};
@@ -602,6 +647,14 @@ function MovementDialog({
             {error}
           </p>
         )}
+        {lookupError && (
+          <p
+            role="status"
+            className="sm:col-span-2 text-xs text-muted-foreground"
+          >
+            {lookupError}
+          </p>
+        )}
         {!materials.length && (
           <p role="alert" className="sm:col-span-2 text-sm text-destructive">
             No materials are available on the current catalog page. Clear
@@ -648,25 +701,49 @@ function MovementDialog({
           </Field>
         )}
         {action === "issue" && (
-          <Field label="Housekeeping task ID" error={errors.housekeepingTaskId}>
-            <Input
+          <Field label="Housekeeping task" error={errors.housekeepingTaskId}>
+            <select
               value={taskId}
               onChange={(event) => setTaskId(event.target.value)}
-              placeholder="Optional task UUID"
-            />
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">No linked task</option>
+              {taskOptions.map((task) => (
+                <option key={task.id} value={task.id}>
+                  {task.accommodationUnit.name} ({task.accommodationUnit.code})
+                  — {task.status.replaceAll("_", " ")}
+                  {task.assignedTo
+                    ? ` — ${task.assignedTo.firstName} ${task.assignedTo.lastName}`
+                    : " — Unassigned"}
+                </option>
+              ))}
+            </select>
           </Field>
         )}
         {action === "return" && (
           <Field
-            label="Source issue movement ID"
+            label="Source issue movement"
             required
             error={errors.sourceMovementId}
           >
-            <Input
+            <select
               value={sourceMovementId}
               onChange={(event) => setSourceMovementId(event.target.value)}
-              placeholder="Issue movement UUID"
-            />
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">Select a prior issue</option>
+              {sourceIssueOptions.map((movement) => (
+                <option key={movement.id} value={movement.id}>
+                  {movement.lines
+                    .map(
+                      (line) =>
+                        `${line.material.name}: ${line.quantity} ${line.material.unitOfMeasure}`,
+                    )
+                    .join(", ")}{" "}
+                  — {dateTime(movement.createdAt)}
+                </option>
+              ))}
+            </select>
           </Field>
         )}
         {(action === "stock-in" || action === "issue") && (

@@ -63,6 +63,11 @@ all four movement endpoints, and idempotency helper behavior. Destructive,
 credentialed browser checks remain intentionally manual and are listed in the
 handoff verification steps.
 
+Housekeeping lookup usability is complete. Task filters and task forms now use
+backend-backed unit, staff, reservation, task, and source-issue labels while
+submitting only their selected IDs. Lookup requests remain permission-aware and
+show an explicit unavailable state when the signed-in role cannot load a list.
+
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses, schedule/lifecycle snapshots, and
 nullable payment deadlines. New frontend actions no longer call the retired

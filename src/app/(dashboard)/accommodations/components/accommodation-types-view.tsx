@@ -252,10 +252,10 @@ export function AccommodationTypesView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
+              <table className="w-full min-w-280 table-fixed border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Name</th>
+                    <th className="w-110 px-3 py-3 font-semibold">Name</th>
                     <th className="px-3 py-3 font-semibold">Capacity</th>
                     <th className="px-3 py-3 font-semibold">Units</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
@@ -278,8 +278,13 @@ export function AccommodationTypesView() {
                             fallbackSrc="/images/accommodation-placeholder.svg"
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
-                          <div>
-                            <p className="font-semibold">{item.name}</p>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="truncate font-semibold"
+                              title={item.name}
+                            >
+                              {item.name}
+                            </p>
                             <div className="mt-1 text-xs text-muted-foreground">
                               <DescriptionPreview
                                 description={item.description}

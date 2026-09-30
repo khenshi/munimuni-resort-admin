@@ -274,9 +274,6 @@ export function BookingExtrasView() {
                         <p className="font-semibold text-foreground">
                           {extra.name}
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          /{extra.slug}
-                        </p>
                       </td>
                       <td className="px-3 py-4 font-medium tabular-nums">
                         {money(extra.price)}

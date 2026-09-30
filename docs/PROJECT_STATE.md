@@ -28,6 +28,12 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Package forms use two columns on desktop: details/pricing on the left and
+accommodations on the right, with images spanning both columns below. Narrow
+screens stack the sections. Concise headings, collapsed optional copy, and a
+compact advisory room capacity summary keep the form focused. Collapsed fields still submit saved
+values and reopen for validation errors; pricing and requirement rules are unchanged.
+
 Dashboard search/filter submissions use primary-blue buttons. Table headers
 retain their plain white styling and muted labels; table bodies, neutral tabs,
 and secondary Clear/Reset actions are unchanged.

@@ -96,11 +96,10 @@ export function FrontDeskView({
 
   return (
     <div>
-      <PageHeader title="Arrivals & departures" />
-      <p className="mb-5 text-sm text-muted-foreground">
-        Live queues use the saved Manila schedule. Open the reservation before a
-        stay action to review every current blocker.
-      </p>
+      <PageHeader
+        title="Arrivals & departures"
+        description="Live queues use the saved Manila schedule. Open the reservation before a stay action to review every current blocker."
+      />
       <Tabs
         tabs={[...views]}
         active={active}

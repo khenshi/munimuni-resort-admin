@@ -11,7 +11,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccommodationTypeFormDialog } from "@/app/(dashboard)/accommodations/components/accommodation-types-view";
+import {
+  AccommodationTypeFormDialog,
+  AccommodationTypesView,
+} from "@/app/(dashboard)/accommodations/components/accommodation-types-view";
 import type {
   AccommodationType,
   AccommodationTypeMutationResponse,
@@ -20,6 +23,7 @@ import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   listAmenities: vi.fn(),
+  listTypes: vi.fn(),
   uploadGalleryImage: vi.fn(),
 }));
 
@@ -28,8 +32,18 @@ vi.mock("@/lib/accommodations/accommodations-api", async (importOriginal) => {
     await importOriginal<
       typeof import("@/lib/accommodations/accommodations-api")
     >();
-  return { ...original, listAmenities: mocks.listAmenities };
+  return {
+    ...original,
+    listAmenities: mocks.listAmenities,
+    listAccommodationTypes: mocks.listTypes,
+  };
 });
+
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({
+    user: { id: "staff-1", permissions: ["accommodations:read"] },
+  }),
+}));
 
 vi.mock("@/lib/media/media-api", () => ({
   uploadGalleryImage: mocks.uploadGalleryImage,
@@ -76,6 +90,41 @@ afterEach(() => {
 });
 
 describe("AccommodationTypeFormDialog", () => {
+  it("keeps the table Name column at 440px without long names expanding it", async () => {
+    mocks.listTypes.mockResolvedValue({
+      data: [existingType],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    });
+    render(<AccommodationTypesView />);
+    expect(await screen.findByText("Seaside")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toHaveClass("table-fixed", "min-w-280");
+    expect(screen.getByRole("columnheader", { name: "Name" })).toHaveClass(
+      "w-110",
+    );
+    expect(screen.getByText("Seaside")).toHaveClass("truncate");
+  });
+  it("keeps the edit form free of redundant configuration guidance", () => {
+    renderForm({ item: existingType, onSubmit: vi.fn() });
+    expect(
+      screen.getByRole("heading", { name: "Edit accommodation type" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Amenities" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Update accommodation configuration"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Required fields are marked/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/The physical-unit total is unchanged/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Set the guest capacity/),
+    ).not.toBeInTheDocument();
+  });
+
   it("validates that the required quantity is a whole number from 1 through 100", async () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });

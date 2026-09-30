@@ -110,7 +110,7 @@ export function GuestsView() {
             aria-label="Search guests"
             maxLength={200}
           />
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
           {search && (
@@ -197,10 +197,10 @@ export function GuestsView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loadingId === item.id}
+                          loading={loadingId === item.id}
                           onClick={() => void details(item)}
                         >
-                          {loadingId === item.id ? "Loading…" : "View"}
+                          View
                         </Button>
                       </td>
                     </tr>

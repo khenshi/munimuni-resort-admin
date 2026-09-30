@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccommodationSectionNav } from "@/app/(dashboard)/accommodations/components/accommodation-section-nav";
+import { EquipmentSectionNav } from "@/app/(dashboard)/equipment/components/equipment-section-nav";
+import { PaymentsView } from "@/app/(dashboard)/payments/components/payments-view";
+import { BookingsView } from "@/app/(dashboard)/bookings/components/bookings-view";
+
+const mocks = vi.hoisted(() => ({
+  permissions: [
+    "equipment:read",
+    "rentals:read",
+    "payments:read",
+    "payments:review",
+  ],
+  listReservations: vi.fn(),
+  listProofs: vi.fn(),
+}));
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ user: { id: "staff-1", permissions: mocks.permissions } }),
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock(
+  "@/app/(dashboard)/payments/components/booking-payment-review-view",
+  () => ({ BookingPaymentReviewView: () => null }),
+);
+vi.mock("@/app/(dashboard)/payments/components/payment-ledger-view", () => ({
+  PaymentLedgerView: () => null,
+}));
+vi.mock("@/lib/reservations/reservations-api", () => ({
+  listReservations: mocks.listReservations,
+}));
+vi.mock("@/lib/payments/payment-submissions-api", () => ({
+  listPaymentSubmissions: mocks.listProofs,
+}));
+
+beforeEach(() => {
+  mocks.permissions = [
+    "equipment:read",
+    "rentals:read",
+    "payments:read",
+    "payments:review",
+  ];
+  mocks.listReservations.mockResolvedValue({
+    data: [],
+    pagination: { total: 0, totalPages: 0 },
+  });
+  mocks.listProofs.mockResolvedValue({
+    data: [],
+    pagination: { total: 0, totalPages: 0 },
+  });
+});
+afterEach(cleanup);
+
+describe("neutral page navigation", () => {
+  it("provides labelled month arrows and a current-month shortcut", () => {
+    render(<BookingsView />);
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+    const navigation = screen.getByRole("group", {
+      name: "Calendar month navigation",
+    });
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const currentMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    const format = new Intl.DateTimeFormat("en-PH", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "long",
+    });
+    expect(
+      within(navigation).getByText(format.format(currentMonth)),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(navigation).getByRole("button", { name: "Previous month" }),
+    );
+    const previousMonth = new Date(
+      Date.UTC(
+        currentMonth.getUTCFullYear(),
+        currentMonth.getUTCMonth() - 1,
+        1,
+      ),
+    );
+    expect(
+      within(navigation).getByText(format.format(previousMonth)),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(navigation).getByRole("button", { name: "Next month" }),
+    );
+    expect(
+      within(navigation).getByText(format.format(currentMonth)),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(navigation).getByRole("button", { name: "Next month" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "This month" }));
+    expect(
+      within(navigation).getByText(format.format(currentMonth)),
+    ).toBeInTheDocument();
+  });
+  it("uses white active accommodation sections", () => {
+    render(<AccommodationSectionNav active="units" />);
+    expect(screen.getByRole("link", { name: "Physical units" })).toHaveClass(
+      "bg-surface",
+      "text-foreground",
+      "shadow-sm",
+    );
+    expect(
+      screen.getByRole("link", { name: "Physical units" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Amenities" })).toHaveClass(
+      "text-muted-foreground",
+    );
+    expect(screen.getByRole("navigation")).toHaveClass(
+      "bg-background",
+      "flex-wrap",
+      "gap-1",
+    );
+  });
+
+  it("preserves equipment permission gating and active section styling", () => {
+    mocks.permissions = ["rentals:read"];
+    render(<EquipmentSectionNav active="rentals" />);
+    expect(screen.getByRole("link", { name: "Rentals" })).toHaveClass(
+      "bg-surface",
+      "text-foreground",
+      "shadow-sm",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Categories" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("updates payment selection with white active styling", () => {
+    render(<PaymentsView />);
+    const review = screen.getByRole("button", { name: "New booking review" });
+    const ledger = screen.getByRole("button", { name: "Payment ledger" });
+    expect(review).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
+    fireEvent.click(ledger);
+    expect(ledger).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
+    expect(ledger).toHaveAttribute("aria-pressed", "true");
+    expect(review).toHaveClass("text-muted-foreground");
+    expect(review).not.toHaveClass("bg-surface");
+  });
+
+  it("matches reservation view switches to the neutral container and white selection", () => {
+    render(<BookingsView />);
+    const list = screen.getByRole("button", { name: "List view" });
+    const calendar = screen.getByRole("button", { name: "Calendar view" });
+    expect(screen.getByRole("group", { name: "Reservation view" })).toHaveClass(
+      "bg-background",
+      "flex-wrap",
+      "gap-1",
+    );
+    expect(list).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
+    fireEvent.click(calendar);
+    expect(calendar).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
+    expect(calendar).toHaveAttribute("aria-pressed", "true");
+    expect(list).not.toHaveClass("bg-surface");
+  });
+});

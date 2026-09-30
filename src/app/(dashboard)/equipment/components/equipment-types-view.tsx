@@ -183,7 +183,7 @@ export function EquipmentTypesView() {
             <option value="QUANTITY">Quantity</option>
             <option value="INDIVIDUAL">Individual</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>
@@ -256,10 +256,17 @@ export function EquipmentTypesView() {
                         </StatusBadge>
                       </td>
                       <td className="px-3 py-4 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-2">
+                        <div
+                          className={`grid items-center justify-end gap-2 ${
+                            canUpdate
+                              ? "grid-cols-[4rem_3rem_5rem_6rem]"
+                              : "grid-cols-[4rem]"
+                          }`}
+                        >
                           <Button
                             size="sm"
                             variant="secondary"
+                            className="justify-center"
                             onClick={() => void details(item)}
                           >
                             Details
@@ -267,20 +274,29 @@ export function EquipmentTypesView() {
                           {canUpdate && (
                             <Button
                               size="sm"
+                              variant="secondary"
+                              className="justify-center"
                               onClick={() => void edit(item)}
-                              disabled={openingEditId === item.id}
+                              loading={openingEditId === item.id}
                             >
-                              {openingEditId === item.id ? "Loading…" : "Edit"}
+                              Edit
                             </Button>
                           )}
-                          {canUpdate && item.trackingMode === "QUANTITY" && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "stock", item })}
-                            >
-                              Set stock
-                            </Button>
+                          {canUpdate && (
+                            <div>
+                              {item.trackingMode === "QUANTITY" && (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  className="w-full justify-center"
+                                  onClick={() =>
+                                    setDialog({ type: "stock", item })
+                                  }
+                                >
+                                  Set stock
+                                </Button>
+                              )}
+                            </div>
                           )}
                           {canUpdate && (
                             <Button

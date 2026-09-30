@@ -24,11 +24,98 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Restored physical-unit permanent deletion end to end: inactive, unreferenced units now have a guarded backend DELETE route, audit event, and refreshed frontend list after success.
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
 - Documented the dashboard visual system and added a development-only component reference at `/design-system`
-- Neutral accommodation image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
+- Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
 
+Bookings table Booked item cells show only a single-line package name and stay
+type. Accommodation quantities and assigned units are available in Details;
+actionable unit-assignment warnings remain in the Status column.
+
+Equipment profile table actions use fixed Details, Edit, stock, and status slots.
+Individual tracking leaves the stock slot empty; read-only users see only Details.
+All table actions use neutral buttons, with equal-width Activate/Deactivate labels.
+
+Front Desk uses shared page-header description spacing. Equipment Assets uses
+a flat table without redundant profile group headers. Rental review highlights
+Record return and Settle balance in primary blue, while other actions remain
+secondary. Booking Extras reserves equal-width status actions so View and Edit
+stay aligned across active and inactive rows. Shared buttons retain pointer
+cursors when enabled and unavailable cursors when disabled.
+
+Package forms use two columns on desktop: details/pricing on the left and
+accommodations on the right, with images spanning both columns below. Narrow
+screens stack the sections. Concise headings, collapsed optional copy, and a
+compact advisory room capacity summary keep the form focused. Collapsed fields still submit saved
+values and reopen for validation errors; pricing and requirement rules are unchanged.
+
+Dashboard search/filter submissions use primary-blue buttons. Table headers
+retain their plain white styling and muted labels; table bodies, neutral tabs,
+and secondary Clear/Reset actions are unchanged.
+
+Accommodations, Equipment, Payments, and the reservation list/calendar switch
+now share neutral segmented navigation with white, subtly elevated active
+items, muted inactive labels, visible keyboard focus, and narrow-screen wrapping.
+
+Physical Units now uses a flat table in backend response order, without
+accommodation-type group headers. The Type column, filters, and pagination remain.
+
+Accommodation type forms use consistent section spacing and one Images
+header. Gallery file selection now reveals upload controls before existing
+images, scrolls them into view, and focuses the alternative-text field.
+Cancel clears the pending file; failed uploads retain it for retry. Pending
+uploads show a local thumbnail beside the filename and alternative-text field,
+stacked on mobile, with object URLs released on replacement, cancel, or close.
+
+Table View, Review, Details, and equipment-profile Edit actions now retain
+their label footprint while loading through the shared Button spinner state,
+preventing loading text from widening action columns or shifting rows.
+
+The operations dashboard now includes a permission-gated, read-only My
+housekeeping tasks panel. It queries tasks assigned to the signed-in user,
+supports status filtering and pagination, and displays unit, priority, status,
+booking reference, and notes with loading, empty, error, retry, and refresh states.
+It requires only `housekeeping:read`; it grants no task or inventory mutations.
+
 Contract reconciliation and reliability: keep response validation aligned with the live backend and finish remaining public booking integrations without disturbing completed admin workflows.
+
+Housekeeping and materials integration Phase 1 is complete. The frontend now
+has a validated housekeeping-task API boundary, permission keys and route
+gates, physical-unit cleanliness/task-summary response compatibility, and
+`UNIT_NOT_CLEAN` stay-readiness support. Task and material UI workflows remain
+intentionally unavailable until their later phases.
+
+Housekeeping Phase 2 is complete. Authorized staff can load the backend task
+queue with pagination and status, priority, source, unit, assignee, and
+reservation filters, then inspect a read-only task detail. Creation and task
+lifecycle actions remain intentionally unavailable until Phase 3.
+
+Housekeeping Phase 3 is complete. Permission-gated controls now create manual
+tasks, claim work, assign or unassign staff, start, complete, or cancel open
+tasks with a reason. Every mutation reloads the authoritative queue and
+handles conflicts as stale task state rather than assuming a client transition.
+
+Housekeeping Phase 4 is complete. Authorized inventory users can load, filter,
+inspect, create, and edit the backend material catalog for consumables and
+linen. The catalog displays authoritative on-hand quantities and stock states,
+but does not offer client-side quantity edits; stock movements remain Phase 5.
+
+Housekeeping Phase 5 is complete. Authorized staff can view immutable material
+movement history, record stock-in, issue, return, and adjustment movements, and
+inspect saved before/after quantities. Each mutation uses a payload-bound
+idempotency key; a conflict refreshes both the material catalog and movement
+history from the backend.
+
+Housekeeping Phase 6 regression reconciliation is complete. Focused tests
+cover independent task and inventory permissions, validated response boundaries,
+all four movement endpoints, and idempotency helper behavior. Destructive,
+credentialed browser checks remain intentionally manual and are listed in the
+handoff verification steps.
+
+Housekeeping lookup usability is complete. Task filters and task forms now use
+backend-backed unit, staff, reservation, task, and source-issue labels while
+submitting only their selected IDs. Lookup requests remain permission-aware and
+show an explicit unavailable state when the signed-in role cannot load a list.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses, schedule/lifecycle snapshots, and
@@ -126,7 +213,11 @@ scenarios remain subject to the documented manual verification checklist.
 
 ## Known issues and blockers
 
-- Front desk, housekeeping, inventory, and HRIS still contain planned or partial skeleton functionality.
+- Front desk and HRIS still contain planned or partial skeleton functionality.
+- Inventory connects the housekeeping material catalog and material movements.
+  Reconciliation and any future batch or expiration workflows remain pending.
+- Housekeeping task queue and lifecycle, material catalog, and material
+  movements are connected.
 - Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
 - Credentialed browser and database-backed destructive workflows remain manual.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.

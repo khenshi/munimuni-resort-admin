@@ -5,6 +5,7 @@ import type {
   AccommodationTypeList,
   AccommodationTypeListQuery,
   AccommodationTypeMutationResponse,
+  AccommodationUnitHousekeepingTask,
   AccommodationUnit,
   AccommodationUnitList,
   AccommodationUnitListQuery,
@@ -175,6 +176,23 @@ function parseAccommodationUnit(value: unknown): AccommodationUnit {
   )
     invalidResponse();
   const type = value.accommodationType;
+  const housekeepingTask = value.housekeepingTask;
+  const validHousekeepingTask =
+    housekeepingTask === null ||
+    (isRecord(housekeepingTask) &&
+      typeof housekeepingTask.id === "string" &&
+      (housekeepingTask.source === "CHECKOUT" ||
+        housekeepingTask.source === "MANUAL") &&
+      (housekeepingTask.status === "PENDING" ||
+        housekeepingTask.status === "IN_PROGRESS") &&
+      ["LOW", "NORMAL", "HIGH", "URGENT"].includes(
+        String(housekeepingTask.priority),
+      ) &&
+      (typeof housekeepingTask.reservationId === "string" ||
+        housekeepingTask.reservationId === null) &&
+      (typeof housekeepingTask.assignedToUserId === "string" ||
+        housekeepingTask.assignedToUserId === null) &&
+      typeof housekeepingTask.createdAt === "string");
   const valid =
     typeof value.id === "string" &&
     typeof value.code === "string" &&
@@ -183,6 +201,8 @@ function parseAccommodationUnit(value: unknown): AccommodationUnit {
     (value.status === "ACTIVE" ||
       value.status === "INACTIVE" ||
       value.status === "MAINTENANCE") &&
+    ["CLEAN", "DIRTY", "CLEANING"].includes(String(value.housekeepingStatus)) &&
+    validHousekeepingTask &&
     typeof type.id === "string" &&
     typeof type.name === "string" &&
     typeof type.maxGuests === "number" &&
@@ -190,7 +210,13 @@ function parseAccommodationUnit(value: unknown): AccommodationUnit {
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string";
   if (!valid) invalidResponse();
-  return value as unknown as AccommodationUnit;
+  return {
+    ...value,
+    housekeepingStatus:
+      value.housekeepingStatus as AccommodationUnit["housekeepingStatus"],
+    housekeepingTask:
+      housekeepingTask as AccommodationUnitHousekeepingTask | null,
+  } as AccommodationUnit;
 }
 
 function parseAccommodationUnitList(value: unknown): AccommodationUnitList {

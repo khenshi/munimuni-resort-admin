@@ -245,7 +245,7 @@ export function PackagesView() {
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>
@@ -298,13 +298,11 @@ export function PackagesView() {
                               item.requirements,
                             )}
                             fallbackLabel={item.name}
+                            fallbackSrc="/images/accommodation-placeholder.svg"
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>
                             <p className="font-semibold">{item.name}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              /{item.slug}
-                            </p>
                           </div>
                         </div>
                       </td>
@@ -442,7 +440,7 @@ export function PackagesView() {
   );
 }
 
-function PackageFormDialog({
+export function PackageFormDialog({
   title,
   item,
   typeOptions,
@@ -742,17 +740,9 @@ function PackageFormDialog({
             retry any failed image uploads below.
           </p>
         )}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Section 1: Details & Pricing */}
-          <div className="space-y-4">
-            <div className="border-b border-border pb-1.5">
-              <h3 className="text-sm font-semibold text-foreground">
-                Package Details & Pricing
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Core information, pricing rates, and guest limits.
-              </p>
-            </div>
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            <h3 className="text-sm font-semibold">Package details</h3>
             <fieldset
               disabled={Boolean(createdItem) || isSubmitting}
               className="space-y-4"
@@ -779,24 +769,7 @@ function PackageFormDialog({
                   <FieldError message={fieldErrors.slug} />
                 </Field>
               </div>
-              <Field label="Short description">
-                <Input
-                  name="shortDescription"
-                  defaultValue={item?.shortDescription ?? ""}
-                  maxLength={300}
-                />
-                <FieldError message={fieldErrors.shortDescription} />
-              </Field>
-              <Field label="Description">
-                <textarea
-                  name="description"
-                  defaultValue={item?.description ?? ""}
-                  maxLength={3000}
-                  rows={3}
-                  className={textareaClasses}
-                />
-                <FieldError message={fieldErrors.description} />
-              </Field>
+              <h3 className="text-sm font-semibold">Pricing & guest limits</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Package type" required>
                   <select
@@ -923,20 +896,49 @@ function PackageFormDialog({
                   <FieldError message={fieldErrors.includedGuests} />
                 </Field>
               )}
-              <Field label="Inclusions">
-                <textarea
-                  name="inclusions"
-                  defaultValue={item?.inclusions.join("\n") ?? ""}
-                  rows={4}
-                  className={textareaClasses}
-                  placeholder="Enter one inclusion per line"
-                />
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  One inclusion per line. Saving replaces the complete inclusion
-                  list.
-                </span>
-                <FieldError message={fieldErrors.inclusions} />
-              </Field>
+              <details
+                open={Boolean(
+                  fieldErrors.shortDescription ||
+                  fieldErrors.description ||
+                  fieldErrors.inclusions,
+                )}
+                className="space-y-4"
+              >
+                <summary className="cursor-pointer text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  Descriptions & inclusions{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </summary>
+                <Field label="Short description">
+                  <Input
+                    name="shortDescription"
+                    defaultValue={item?.shortDescription ?? ""}
+                    maxLength={300}
+                  />
+                  <FieldError message={fieldErrors.shortDescription} />
+                </Field>
+                <Field label="Description">
+                  <textarea
+                    name="description"
+                    defaultValue={item?.description ?? ""}
+                    maxLength={3000}
+                    rows={3}
+                    className={textareaClasses}
+                  />
+                  <FieldError message={fieldErrors.description} />
+                </Field>
+                <Field label="Inclusions">
+                  <textarea
+                    name="inclusions"
+                    defaultValue={item?.inclusions.join("\n") ?? ""}
+                    rows={4}
+                    className={textareaClasses}
+                    placeholder="Enter one inclusion per line"
+                  />
+                  <FieldError message={fieldErrors.inclusions} />
+                </Field>
+              </details>
               {!item && (
                 <p className="rounded-lg bg-background p-2.5 text-xs text-muted-foreground">
                   New packages are created as drafts. Activate only after the
@@ -946,96 +948,37 @@ function PackageFormDialog({
             </fieldset>
           </div>
 
-          {/* Section 2: Accommodation & Media */}
-          <div className="space-y-4">
-            <div className="border-b border-border pb-1.5">
-              <h3 className="text-sm font-semibold text-foreground">
-                Room Requirements & Photos
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Required accommodation units and visual media.
-              </p>
-            </div>
+          <div className="min-w-0 space-y-4">
+            <h3 className="text-sm font-semibold">Accommodations</h3>
             <fieldset
               disabled={Boolean(createdItem) || isSubmitting}
               className="space-y-3"
             >
               <div>
-                <label className="text-[12.5px] font-semibold text-foreground-soft">
-                  Accommodation requirements
-                </label>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {type === "DAY_TOUR"
-                    ? "Optional for day-use accommodation such as cottages."
-                    : "At least one accommodation type is required for overnight packages. Combined room capacity must be at least the maximum guests count."}
+                    ? "Optional for day tours."
+                    : "Select at least one room type for overnight stays."}
                 </p>
               </div>
 
-              {/* Live capacity meter */}
               {type === "OVERNIGHT" && (
-                <div className="rounded-xl border border-border bg-background/60 p-3">
-                  <div className="grid grid-cols-2 gap-2.5 pb-2.5">
-                    <div className="rounded-lg border border-border bg-surface p-2.5 shadow-xs">
-                      <span className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                        Total Room Capacity
-                      </span>
-                      <p className="mt-1 text-base font-bold text-foreground">
-                        {totalCapacity}{" "}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {totalCapacity === 1 ? "guest" : "guests"}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-border bg-surface p-2.5 shadow-xs">
-                      <span className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-                        Max Guests Setting
-                      </span>
-                      <p className="mt-1 text-base font-bold text-foreground">
-                        {maxGuestsInput > 0 ? maxGuestsInput : "—"}{" "}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {maxGuestsInput > 0
-                            ? maxGuestsInput === 1
-                              ? "guest"
-                              : "guests"
-                            : "(not set)"}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-border pt-2.5">
-                    {maxGuestsInput <= 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Set the maximum guests count on the left to verify room
-                        capacity.
-                      </p>
-                    ) : totalCapacity >= maxGuestsInput ? (
-                      <div className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-[#064e3b] dark:text-emerald-200">
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[10px] font-bold text-white">
-                          ✓
-                        </span>
-                        <span className="text-[#064e3b] dark:text-emerald-200">
-                          Capacity valid: Accommodates all {maxGuestsInput}{" "}
-                          maximum guests.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 rounded-lg border border-amber-600/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[#78350f] dark:text-amber-200">
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-700 text-[10px] font-bold text-white">
-                          !
-                        </span>
-                        <span className="text-[#78350f] dark:text-amber-200">
-                          Capacity shortage: Short by{" "}
-                          {maxGuestsInput - totalCapacity}{" "}
-                          {maxGuestsInput - totalCapacity === 1
-                            ? "guest"
-                            : "guests"}{" "}
-                          (Rooms fit {totalCapacity}, need {maxGuestsInput}).
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <p
+                  role="status"
+                  className={
+                    maxGuestsInput > totalCapacity
+                      ? "text-sm text-warning"
+                      : "text-sm text-muted-foreground"
+                  }
+                >
+                  Selected rooms fit {totalCapacity} guests
+                  {maxGuestsInput > 0
+                    ? ` · Maximum guests: ${maxGuestsInput}`
+                    : ""}
+                  .
+                  {maxGuestsInput > totalCapacity &&
+                    ` Add capacity for ${maxGuestsInput - totalCapacity} more guests.`}
+                </p>
               )}
 
               {typeOptionsError ? (
@@ -1047,7 +990,7 @@ function PackageFormDialog({
                   No accommodation types are available.
                 </p>
               ) : (
-                <div className="max-h-60 space-y-2 overflow-y-auto rounded-lg border border-border p-2.5">
+                <div className="max-h-60 divide-y divide-border-soft overflow-y-auto">
                   {typeOptions.map((option) => {
                     const isAvailable =
                       option.status === "ACTIVE" && option.activeUnitCount > 0;
@@ -1058,10 +1001,8 @@ function PackageFormDialog({
                     return (
                       <div
                         key={option.id}
-                        className={`grid grid-cols-[1fr_90px] items-center gap-3 rounded-lg border p-2.5 transition-colors ${
-                          isDisabled
-                            ? "border-dashed border-border/60 bg-muted/20 opacity-60"
-                            : "border-border bg-surface"
+                        className={`grid grid-cols-[1fr_90px] items-center gap-3 py-3 ${
+                          isDisabled ? "opacity-60" : ""
                         }`}
                       >
                         <div className="min-w-0">
@@ -1070,12 +1011,12 @@ function PackageFormDialog({
                               {option.name}
                             </span>
                             {option.status !== "ACTIVE" && (
-                              <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">
+                              <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-xs font-semibold text-destructive">
                                 Inactive
                               </span>
                             )}
                             {option.activeUnitCount === 0 && (
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                                 0 units available
                               </span>
                             )}
@@ -1129,7 +1070,9 @@ function PackageFormDialog({
               )}
               <FieldError message={fieldErrors.requirements} />
             </fieldset>
+          </div>
 
+          <div className="min-w-0 lg:col-span-2">
             {!item && (
               <InitialImagePicker
                 uploads={initialImages}
@@ -1140,6 +1083,8 @@ function PackageFormDialog({
             )}
             {item && (
               <GalleryManager
+                title="Images"
+                embedded
                 resource="packages"
                 resourceId={item.id}
                 initialImages={item.images}

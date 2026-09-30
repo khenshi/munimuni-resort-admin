@@ -198,9 +198,23 @@ Controls use gently rounded 9px corners. Grouped controls use 10px corners, card
 - **Focus:** Primary border with a visible translucent focus ring.
 - **Error / Disabled:** Errors use destructive text and explicit copy; disabled controls remain legible while visibly subdued.
 
+### Tables And Search
+
+Dashboard table headers remain on plain white surfaces with
+`text-muted-foreground` labels and a subtle bottom border, without colored
+header bands or corner clipping. Table bodies remain on white surfaces.
+Search, Apply filters, and Load payments submit buttons use the primary-blue
+Button variant. Clear and Reset actions retain their secondary or ghost treatment.
+
 ### Navigation
 
 The sidebar is structurally neutral. Active items use Ocean Wash and primary-colored text; inactive items remain muted and gain a subtle workspace tint on hover. Navigation labels remain concise and icons use a consistent Lucide stroke style.
+
+Page section navigation and view switches use a compact, rounded neutral
+container with a one-pixel border and 4px inset. Selected items use
+`bg-surface text-foreground shadow-sm` for a white active tab with subtle lift,
+rather than blue action-button styling. Inactive items use muted text. Keep visible
+keyboard focus and allow the group to wrap on narrow screens.
 
 ## Do's and Don'ts
 

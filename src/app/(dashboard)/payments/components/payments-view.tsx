@@ -107,29 +107,39 @@ export function PaymentsView() {
         description="Review verified payments and customer payment proofs."
       />
       {(canRead || canReview) && (
-        <div className="mb-5 flex gap-2 border-b border-border pb-3">
+        <div
+          role="group"
+          aria-label="Payment views"
+          className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
+        >
           {canRead && (
-            <Button
-              variant={active === "ledger" ? "primary" : "ghost"}
+            <button
+              type="button"
+              aria-pressed={active === "ledger"}
+              className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "ledger" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setActive("ledger")}
             >
               Payment ledger
-            </Button>
+            </button>
           )}
           {canReview && (
             <>
-              <Button
-                variant={active === "booking-requests" ? "primary" : "ghost"}
+              <button
+                type="button"
+                aria-pressed={active === "booking-requests"}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "booking-requests" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setActive("booking-requests")}
               >
                 New booking review
-              </Button>
-              <Button
-                variant={active === "proofs" ? "primary" : "ghost"}
+              </button>
+              <button
+                type="button"
+                aria-pressed={active === "proofs"}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "proofs" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setActive("proofs")}
               >
                 Legacy proof review
-              </Button>
+              </button>
             </>
           )}
         </div>
@@ -204,11 +214,6 @@ function PaymentProofReviewView() {
 
   return (
     <div>
-      <h2 className="mb-2 text-lg font-bold">Payment-proof review</h2>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Review private customer payment claims. Approval records a verified
-        payment and may automatically confirm the reservation.
-      </p>
       <Card className="mb-4">
         <div className="max-w-56">
           <label htmlFor="proof-status" className="sr-only">
@@ -304,10 +309,10 @@ function PaymentProofReviewView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loadingId === item.id}
+                          loading={loadingId === item.id}
                           onClick={() => void openDetails(item)}
                         >
-                          {loadingId === item.id ? "Loading…" : "Review"}
+                          Review
                         </Button>
                       </td>
                     </tr>

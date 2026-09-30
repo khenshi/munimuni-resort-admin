@@ -25,6 +25,7 @@ import type {
 } from "@/lib/accommodations/types";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
+import { DescriptionPreview } from "./description-preview";
 
 type ActiveFilter = "" | "true" | "false";
 
@@ -113,13 +114,6 @@ export function AmenitiesView() {
 
       <AccommodationSectionNav active="amenities" />
 
-      <div className="mb-5">
-        <h2 className="text-lg font-bold">Amenities</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage the features that can be assigned to accommodation types.
-        </p>
-      </div>
-
       {notice && (
         <p
           role="status"
@@ -154,7 +148,7 @@ export function AmenitiesView() {
             <option value="true">Active</option>
             <option value="false">Inactive</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>
@@ -215,8 +209,8 @@ export function AmenitiesView() {
                       <td className="px-3 py-4 font-semibold text-foreground">
                         {amenity.name}
                       </td>
-                      <td className="max-w-xl px-3 py-4 text-foreground-muted">
-                        {amenity.description || "No description"}
+                      <td className="px-3 py-4 text-foreground-muted">
+                        <DescriptionPreview description={amenity.description} />
                       </td>
                       <td className="px-3 py-4">
                         <StatusBadge

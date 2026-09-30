@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Last reconciled: September 21, 2026
+Last reconciled: September 27, 2026
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -51,24 +51,24 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Accommodation administration
 
-| Method   | API route                                  | Frontend usage                                                        |
-| -------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `GET`    | `/amenities`                               | Search, filter, and paginate amenities                                |
-| `POST`   | `/amenities`                               | Create an amenity                                                     |
-| `PATCH`  | `/amenities/:id`                           | Edit or change amenity lifecycle                                      |
-| `GET`    | `/accommodation-types`                     | Search, filter, paginate, and refresh types after mutations           |
-| `GET`    | `/accommodation-types/:id`                 | Type details and gallery refresh                                      |
-| `POST`   | `/accommodation-types`                     | Create a type and report generated unit names/codes                   |
-| `PATCH`  | `/accommodation-types/:id`                 | Edit details, safely increase unit totals, and report generated units |
-| `POST`   | `/accommodation-types/:id/images`          | Upload one type image                                                 |
-| `PUT`    | `/accommodation-types/:id/images/order`    | Replace the complete gallery order                                    |
-| `PATCH`  | `/accommodation-types/:id/images/:imageId` | Edit alt text or select a cover                                       |
-| `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation                                     |
-| `GET`    | `/accommodation-units`                     | Fresh backend search, filtering, and pagination for physical units    |
-| `GET`    | `/accommodation-units/:id`                 | Physical-unit details                                                 |
-| `POST`   | `/accommodation-units`                     | Create a physical unit                                                |
-| `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                               |
-| `DELETE` | `/accommodation-units/:id`                 | Permanently delete an inactive, unreferenced unit                     |
+| Method   | API route                                  | Frontend usage                                                              |
+| -------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| `GET`    | `/amenities`                               | Search, filter, and paginate amenities                                      |
+| `POST`   | `/amenities`                               | Create an amenity                                                           |
+| `PATCH`  | `/amenities/:id`                           | Edit or change amenity lifecycle                                            |
+| `GET`    | `/accommodation-types`                     | Search, filter, paginate, and refresh types after mutations                 |
+| `GET`    | `/accommodation-types/:id`                 | Type details and gallery refresh                                            |
+| `POST`   | `/accommodation-types`                     | Create a type and report generated unit names/codes                         |
+| `PATCH`  | `/accommodation-types/:id`                 | Edit details, safely increase unit totals, and report generated units       |
+| `POST`   | `/accommodation-types/:id/images`          | Upload one type image                                                       |
+| `PUT`    | `/accommodation-types/:id/images/order`    | Replace the complete gallery order                                          |
+| `PATCH`  | `/accommodation-types/:id/images/:imageId` | Edit alt text or select a cover                                             |
+| `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation                                           |
+| `GET`    | `/accommodation-units`                     | Fresh backend search, filtering, pagination, and validated cleanliness data |
+| `GET`    | `/accommodation-units/:id`                 | Physical-unit details with validated cleanliness data                       |
+| `POST`   | `/accommodation-units`                     | Create a physical unit                                                      |
+| `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                                     |
+| `DELETE` | `/accommodation-units/:id`                 | Permanently delete an inactive, unreferenced unit                           |
 
 ### Package administration
 
@@ -91,6 +91,39 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | `GET`   | `/booking-extras/:id` | Read-only catalog configuration details                      |
 | `POST`  | `/booking-extras`     | Permission-gated creation with conditional configuration     |
 | `PATCH` | `/booking-extras/:id` | Permission-gated edit and active/inactive lifecycle changes  |
+
+### Housekeeping task queue
+
+| Method  | API route                          | Frontend usage                                                                                                     |
+| ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue plus read-only dashboard tasks scoped to the signed-in assignee, with status filters and pagination |
+| `GET`   | `/housekeeping/tasks/:id`          | Read-only task detail with backend task, unit, reservation, and staff snapshots                                    |
+| `POST`  | `/housekeeping/tasks`              | Permission-gated manual cleaning-task creation with backend unit validation                                        |
+| `POST`  | `/housekeeping/tasks/:id/claim`    | Signed-in staff claim an open task                                                                                 |
+| `PATCH` | `/housekeeping/tasks/:id/assignee` | Authorized staff assign or unassign an open task by staff account ID                                               |
+| `POST`  | `/housekeeping/tasks/:id/start`    | Start an eligible open task                                                                                        |
+| `POST`  | `/housekeeping/tasks/:id/complete` | Complete an in-progress task and refresh task state                                                                |
+| `POST`  | `/housekeeping/tasks/:id/cancel`   | Cancel an open task with a required reason                                                                         |
+
+### Housekeeping materials
+
+| Method  | API route                     | Frontend usage                                                                |
+| ------- | ----------------------------- | ----------------------------------------------------------------------------- |
+| `GET`   | `/housekeeping/materials`     | Permission-gated catalog search, filters, pagination, and stock-state display |
+| `GET`   | `/housekeeping/materials/:id` | Read-only material detail                                                     |
+| `POST`  | `/housekeeping/materials`     | Permission-gated consumable or linen catalog creation                         |
+| `PATCH` | `/housekeeping/materials/:id` | Permission-gated catalog metadata and active/inactive lifecycle edits         |
+
+### Housekeeping material movements
+
+| Method | API route                                     | Frontend usage                                                            |
+| ------ | --------------------------------------------- | ------------------------------------------------------------------------- |
+| `GET`  | `/housekeeping/material-movements`            | Permission-gated immutable movement history, filters, and pagination      |
+| `GET`  | `/housekeeping/material-movements/:id`        | Read-only movement detail with saved stock quantities                     |
+| `POST` | `/housekeeping/material-movements/stock-in`   | Permission-gated stock receipt with a payload-bound idempotency key       |
+| `POST` | `/housekeeping/material-movements/issue`      | Permission-gated material issue, optionally linked to a housekeeping task |
+| `POST` | `/housekeeping/material-movements/return`     | Permission-gated return to stock linked to its source issue movement      |
+| `POST` | `/housekeeping/material-movements/adjustment` | Permission-gated increase/decrease correction with a required reason      |
 
 ### Equipment administration
 
@@ -116,14 +149,14 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Reservations and unit assignment
 
-| Method  | API route                            | Frontend usage                                               |
-| ------- | ------------------------------------ | ------------------------------------------------------------ |
-| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings           |
+| Method  | API route                            | Frontend usage                                                                     |
+| ------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings                                 |
 | `GET`   | `/reservations/:id`                  | Reservation, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
-| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                            |
-| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                              |
-| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set            |
-| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason              |
+| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                                                  |
+| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                    |
+| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                  |
+| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason                                    |
 
 Automatic expiration and historical deposit-triggered confirmation/unit
 assignment are displayed from refreshed backend reservation responses; the
@@ -237,6 +270,13 @@ contract that is not used by this admin catalog workflow:
 | ------ | ------------------------ | -------------------------------------------- |
 | `GET`  | `/public/booking-extras` | Cross-app contract documented; not used here |
 
+### Housekeeping tasks and materials
+
+Phases 1–5 add validated task, material, and movement API boundaries,
+permission keys, navigation gates, unit-cleanliness response compatibility,
+the `UNIT_NOT_CLEAN` stay-readiness blocker, task lifecycle, material catalog,
+and immutable movement history with idempotent mutations.
+
 ### Public reservation workflow
 
 | Method | API route                                         | Current frontend status                      |
@@ -272,7 +312,7 @@ not application workflows.
 
 | Frontend route              | Integration status                                               |
 | --------------------------- | ---------------------------------------------------------------- |
-| `/dashboard`                | Permission-aware reservation and payment operations overview     |
+| `/dashboard`                | Permission-aware reservation/payment overview and read-only assigned housekeeping tasks |
 | `/login`                    | Staff authentication                                             |
 | `/change-password`          | Required password change                                         |
 | `/staff-access`             | Staff and role administration                                    |
@@ -284,7 +324,7 @@ not application workflows.
 | `/amenities`                | Redirect alias for accommodation amenity administration          |
 | `/accommodations/units`     | Physical-unit administration                                     |
 | `/packages`                 | Package administration and galleries                             |
-| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details     |
+| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details    |
 | `/equipment`                | Equipment-category administration                                |
 | `/equipment/types`          | Profile, interval pricing, stock, and gallery administration     |
 | `/equipment/assets`         | Individually tracked asset administration                        |
@@ -304,12 +344,12 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route  | Backend capability not covered by the current guide            |
-| --------------- | -------------------------------------------------------------- |
-| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable |
-| `/inventory`    | Stock, movements, expiration, alerts, and reconciliation       |
-| `/housekeeping` | Tasks, assignments, room readiness, and maintenance reports    |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll    |
+| Frontend route  | Backend capability not covered by the current guide                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
+| `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
+| `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
+| `/hris`         | Employee records, schedules, attendance, leave, and payroll                                                                                                   |
 
 ## Regression reconciliation
 
@@ -337,6 +377,14 @@ Milestone 17 regression coverage additionally verifies:
   and
 - immutable reservation extra snapshots alongside historical deadline and
   Manila schedule compatibility.
+
+Housekeeping Phases 1–6 regression coverage additionally verifies:
+
+- independent task, material-catalog, and movement-action permission gates;
+- validated task, material, and immutable-movement response boundaries;
+- catalog/list filter serialization and all documented movement mutation paths;
+  and
+- payload-bound idempotency-key reuse for an unchanged retry.
 
 The Booking Extras catalog, payment-review snapshot display, and reservation
 snapshot display are implemented. Manual verification determines whether a

@@ -63,4 +63,36 @@ describe("authentication and permissions", () => {
     expect(hasPermission(user, permissions.bookingExtrasCreate)).toBe(false);
     expect(hasPermission(user, permissions.bookingExtrasUpdate)).toBe(false);
   });
+  it("keeps housekeeping tasks and material inventory permissions independent", () => {
+    const user = {
+      id: "3",
+      email: "housekeeping@example.com",
+      firstName: "House",
+      lastName: "Keeper",
+      role: "HOUSEKEEPING",
+      permissions: [
+        permissions.housekeepingRead,
+        permissions.housekeepingInventoryIssue,
+      ],
+      mustChangePassword: false,
+    };
+
+    expect(hasPermission(user, permissions.housekeepingRead)).toBe(true);
+    expect(hasPermission(user, permissions.housekeepingAssign)).toBe(false);
+    expect(hasPermission(user, permissions.housekeepingInventoryRead)).toBe(
+      false,
+    );
+    expect(hasPermission(user, permissions.housekeepingInventoryIssue)).toBe(
+      true,
+    );
+    expect(hasPermission(user, permissions.housekeepingInventoryStockIn)).toBe(
+      false,
+    );
+    expect(hasPermission(user, permissions.housekeepingInventoryReturn)).toBe(
+      false,
+    );
+    expect(hasPermission(user, permissions.housekeepingInventoryAdjust)).toBe(
+      false,
+    );
+  });
 });

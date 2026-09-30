@@ -27,6 +27,8 @@ const blockerLabels: Record<StayReadinessBlocker, string> = {
   INVALID_ASSIGNMENTS:
     "Required physical-unit assignments are incomplete or invalid.",
   UNIT_OCCUPIED: "An assigned physical unit is currently occupied.",
+  UNIT_NOT_CLEAN:
+    "An assigned physical unit still requires housekeeping before check-in.",
   RENTAL_ITEMS_OUTSTANDING: "Rental equipment has not been returned.",
   RENTAL_PAYMENT_DUE: "The linked equipment rentals have an unpaid balance.",
 };

@@ -216,7 +216,7 @@ export function BookingExtrasView() {
             <option value="DAY_TOUR">Day tour</option>
             <option value="OVERNIGHT">Overnight</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>
@@ -274,9 +274,6 @@ export function BookingExtrasView() {
                         <p className="font-semibold text-foreground">
                           {extra.name}
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          /{extra.slug}
-                        </p>
                       </td>
                       <td className="px-3 py-4 font-medium tabular-nums">
                         {money(extra.price)}
@@ -303,10 +300,10 @@ export function BookingExtrasView() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={loadingId === extra.id}
+                            loading={loadingId === extra.id}
                             onClick={() => void openDetails(extra)}
                           >
-                            {loadingId === extra.id ? "Loading…" : "View"}
+                            View
                           </Button>
                           {canUpdate && (
                             <>
@@ -320,6 +317,7 @@ export function BookingExtrasView() {
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                className="min-w-24 justify-center"
                                 onClick={() => setChangingStatus(extra)}
                               >
                                 {extra.status === "ACTIVE"

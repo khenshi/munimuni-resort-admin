@@ -26,6 +26,7 @@ import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
 import type { StaffPaymentSubmission } from "@/lib/payments/types";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { MyHousekeepingTasks } from "./my-housekeeping-tasks";
 
 const reservationStatus: Record<StaffReservation["status"], string> = {
   PENDING: "Pending",
@@ -102,6 +103,8 @@ export function DashboardOverview() {
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const canRecordPayments = hasPermission(user, permissions.paymentsCreate);
   const canReadGuests = hasPermission(user, permissions.guestsRead);
+  const canReadHousekeeping = hasPermission(user, permissions.housekeepingRead);
+  const [taskRefreshKey, setTaskRefreshKey] = useState(0);
 
   const [todayReservations, setTodayReservations] = useState<
     StaffReservation[]
@@ -224,7 +227,7 @@ export function DashboardOverview() {
     <div>
       <PageHeader
         title="Operations overview"
-        description="Live reservation and payment queues for today."
+        description="Live operational queues and your assigned housekeeping tasks."
         meta={
           !loading && (canReadReservations || canReviewPayments) ? (
             <AttentionSummary
@@ -264,7 +267,10 @@ export function DashboardOverview() {
       >
         <Button
           variant="secondary"
-          onClick={() => void load()}
+          onClick={() => {
+            setTaskRefreshKey((current) => current + 1);
+            void load();
+          }}
           disabled={loading}
         >
           <RefreshCw aria-hidden="true" size={15} />
@@ -334,16 +340,24 @@ export function DashboardOverview() {
       )}
 
       {!canReadReservations && !canReviewPayments ? (
-        <Card>
-          <div className="py-12 text-center">
-            <CheckCircle2 className="mx-auto mb-3 text-primary" size={28} />
-            <h2 className="text-base font-semibold">Your workspace is ready</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Operational queues will appear here when your role is granted
-              reservation or payment-review access.
-            </p>
+        canReadHousekeeping ? (
+          <div className="max-w-xl">
+            <MyHousekeepingTasks key={user?.id} refreshKey={taskRefreshKey} />
           </div>
-        </Card>
+        ) : (
+          <Card>
+            <div className="py-12 text-center">
+              <CheckCircle2 className="mx-auto mb-3 text-primary" size={28} />
+              <h2 className="text-base font-semibold">
+                Your workspace is ready
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+                Operational queues will appear here when your role is granted
+                reservation, payment-review, or housekeeping read access.
+              </p>
+            </div>
+          </Card>
+        )
       ) : (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(19rem,0.85fr)]">
           <div className="grid min-w-0 gap-5">
@@ -482,6 +496,8 @@ export function DashboardOverview() {
                 </div>
               )}
             </Card>
+
+            <MyHousekeepingTasks key={user?.id} refreshKey={taskRefreshKey} />
 
             {canReadReservations && (
               <Card title="Reservation queues">

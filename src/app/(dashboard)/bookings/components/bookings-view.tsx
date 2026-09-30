@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Button,
   Card,
@@ -294,21 +295,19 @@ export function BookingsView() {
         <div
           role="group"
           aria-label="Reservation view"
-          className="inline-flex rounded-lg border border-border bg-surface p-1"
+          className="flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
         >
-          <Button
+          <button
             type="button"
-            size="sm"
-            variant={viewMode === "list" ? "primary" : "ghost"}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${viewMode === "list" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             aria-pressed={viewMode === "list"}
             onClick={() => setViewMode("list")}
           >
             List view
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            size="sm"
-            variant={viewMode === "calendar" ? "primary" : "ghost"}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${viewMode === "calendar" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             aria-pressed={viewMode === "calendar"}
             onClick={() => {
               setPage(1);
@@ -317,37 +316,59 @@ export function BookingsView() {
             }}
           >
             Calendar view
-          </Button>
+          </button>
         </div>
         {viewMode === "calendar" && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Calendar month navigation"
+              className="flex items-center gap-1 rounded-[10px] border border-border bg-surface p-1"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  setCalendarMonth((month) => moveMonth(month, -1))
+                }
+                aria-label="Previous month"
+                title="Previous month"
+                className="h-9 w-9 justify-center !p-0"
+              >
+                <ChevronLeft aria-hidden="true" size={18} />
+              </Button>
+              <p
+                className="min-w-40 px-2 text-center text-base font-semibold"
+                aria-live="polite"
+              >
+                {new Intl.DateTimeFormat("en-PH", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "Asia/Manila",
+                }).format(calendarMonth)}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setCalendarMonth((month) => moveMonth(month, 1))}
+                aria-label="Next month"
+                title="Next month"
+                className="h-9 w-9 justify-center !p-0"
+              >
+                <ChevronRight aria-hidden="true" size={18} />
+              </Button>
+            </div>
             <Button
               type="button"
               size="sm"
               variant="secondary"
-              onClick={() => setCalendarMonth((month) => moveMonth(month, -1))}
-              aria-label="Previous month"
+              onClick={() => {
+                setCalendarMonth(new Date(`${today.slice(0, 7)}-01T00:00:00Z`));
+              }}
             >
-              Previous
-            </Button>
-            <p
-              className="min-w-36 text-center text-sm font-semibold"
-              aria-live="polite"
-            >
-              {new Intl.DateTimeFormat("en-PH", {
-                month: "long",
-                year: "numeric",
-                timeZone: "Asia/Manila",
-              }).format(calendarMonth)}
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => setCalendarMonth((month) => moveMonth(month, 1))}
-              aria-label="Next month"
-            >
-              Next
+              This month
             </Button>
           </div>
         )}
@@ -408,11 +429,7 @@ export function BookingsView() {
               <option value="DAY_TOUR">Day tour</option>
               <option value="OVERNIGHT">Overnight</option>
             </select>
-            <Button
-              type="submit"
-              variant="secondary"
-              className="justify-center"
-            >
+            <Button type="submit" variant="primary" className="justify-center">
               Search
             </Button>
           </div>
@@ -522,28 +539,17 @@ export function BookingsView() {
                         {guestName(item)}
                       </td>
                       <td className="max-w-64 px-3 py-4">
-                        <p className="font-semibold">{item.package.name}</p>
+                        <p
+                          className="w-64 truncate font-semibold"
+                          title={item.package.name}
+                        >
+                          {item.package.name}
+                        </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.package.type === "DAY_TOUR"
                             ? "Day tour"
                             : "Overnight"}
-                          {item.package.accommodationRequirements.length > 0
-                            ? ` · ${item.package.accommodationRequirements
-                                .map(
-                                  (requirement) =>
-                                    `${requirement.quantity}× ${requirement.accommodationTypeName}`,
-                                )
-                                .join(", ")}`
-                            : " · No accommodation required"}
                         </p>
-                        {item.unitAssignments.length > 0 && (
-                          <p className="mt-1 truncate text-xs text-foreground-muted">
-                            Assigned:{" "}
-                            {item.unitAssignments
-                              .map((assignment) => assignment.unit.code)
-                              .join(", ")}
-                          </p>
-                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
                         <p>{date(item.stay.startDate)}</p>
@@ -589,11 +595,10 @@ export function BookingsView() {
                             size="sm"
                             variant="secondary"
                             className="w-20 justify-center"
-                            disabled={loadingDetails === item.id}
-                            aria-busy={loadingDetails === item.id}
+                            loading={loadingDetails === item.id}
                             onClick={() => void openDetails(item)}
                           >
-                            {loadingDetails === item.id ? "Loading…" : "View"}
+                            View
                           </Button>
                         </div>
                       </td>
@@ -1008,6 +1013,15 @@ function ReservationDialog({
           {reservation.package.accommodationRequirements.length > 0 && (
             <section className="mt-6 border-t border-border-soft pt-5">
               <h3 className="text-sm font-semibold">Physical units</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Required:{" "}
+                {reservation.package.accommodationRequirements
+                  .map(
+                    (requirement) =>
+                      `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                  )
+                  .join(", ")}
+              </p>
               {reservation.unitAssignments.length ? (
                 <ul className="mt-3 space-y-2">
                   {reservation.unitAssignments.map((item) => (

@@ -47,6 +47,8 @@ interface GalleryManagerProps {
   initialImages: MediaImage[];
   maxImages: number;
   onChanged?: (images: MediaImage[]) => void;
+  title?: string;
+  embedded?: boolean;
 }
 
 export function GalleryManager({
@@ -55,10 +57,16 @@ export function GalleryManager({
   initialImages,
   maxImages,
   onChanged,
+  title = "Gallery",
+  embedded = false,
 }: GalleryManagerProps) {
   const [images, setImages] = useState(initialImages);
   const [altDrafts, setAltDrafts] = useState<Record<string, string>>({});
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadPreview, setUploadPreview] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -69,6 +77,29 @@ export function GalleryManager({
       null,
   );
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadPanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (
+      !selectedFile ||
+      !acceptedTypes.has(selectedFile.type) ||
+      selectedFile.size > maximumFileSize
+    ) {
+      setUploadPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setUploadPreview({ file: selectedFile, url });
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
+  useEffect(() => {
+    if (!selectedFile) return;
+    uploadPanelRef.current?.scrollIntoView({ block: "nearest" });
+    uploadPanelRef.current
+      ?.querySelector<HTMLInputElement>('input[type="text"]')
+      ?.focus({ preventScroll: true });
+  }, [selectedFile]);
 
   useEffect(() => {
     setImages(initialImages);
@@ -204,10 +235,12 @@ export function GalleryManager({
   }
 
   return (
-    <section className="mt-5 border-t border-border-soft pt-5">
+    <section
+      className={embedded ? "" : "mt-5 border-t border-border-soft pt-5"}
+    >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold">Gallery</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {images.length} of {maxImages} images · JPEG, PNG, or WebP up to 5
             MB
@@ -215,12 +248,14 @@ export function GalleryManager({
         </div>
         <input
           ref={fileRef}
+          aria-label="Choose gallery image"
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={busy || images.length >= maxImages}
-          onChange={(event) =>
-            setSelectedFile(event.target.files?.item(0) ?? null)
-          }
+          onChange={(event) => {
+            setError(null);
+            setSelectedFile(event.target.files?.item(0) ?? null);
+          }}
           className="sr-only"
         />
         <Button
@@ -237,6 +272,95 @@ export function GalleryManager({
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
         </p>
+      )}
+      {selectedFile && (
+        <div
+          ref={uploadPanelRef}
+          role="group"
+          aria-label="Image upload"
+          className="mt-4 rounded-xl border border-border p-3"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            {uploadPreview?.file === selectedFile ? (
+              <MediaImageView
+                image={{
+                  id: "upload-preview",
+                  url: uploadPreview.url,
+                  width: 160,
+                  height: 120,
+                  format: selectedFile.type,
+                  altText: `Preview of ${selectedFile.name}`,
+                  position: 0,
+                  isCover: false,
+                }}
+                fallbackLabel="Selected image"
+                className="w-32 shrink-0 rounded-lg"
+                priority
+              />
+            ) : (
+              <div className="flex aspect-4/3 w-32 shrink-0 items-center justify-center rounded-lg bg-background px-2 text-center text-xs text-muted-foreground">
+                Preview unavailable
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p
+                className="truncate text-sm font-medium"
+                title={selectedFile.name}
+              >
+                {selectedFile.name}
+              </p>
+              <label className="mt-3 block text-xs font-semibold">
+                Alternative text
+                <Input
+                  value={uploadAltText}
+                  onChange={(event) => setUploadAltText(event.target.value)}
+                  maxLength={200}
+                  disabled={busy}
+                  className="mt-1"
+                />
+              </label>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={uploadIsCover}
+                onChange={(event) => setUploadIsCover(event.target.checked)}
+                disabled={busy}
+              />
+              Use as cover image
+            </label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setSelectedFile(null);
+                  setUploadAltText("");
+                  setUploadIsCover(false);
+                  setError(null);
+                  if (fileRef.current) fileRef.current.value = "";
+                  fileRef.current?.parentElement
+                    ?.querySelector<HTMLButtonElement>("button")
+                    ?.focus();
+                }}
+              >
+                Cancel upload
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy || images.length >= maxImages}
+                onClick={handleUpload}
+              >
+                {busy ? "Uploading…" : "Upload image"}
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
       {images.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -410,40 +534,6 @@ export function GalleryManager({
             </div>
           )}
         </>
-      )}
-      {selectedFile && (
-        <div className="mt-4 rounded-xl bg-background p-3">
-          <p className="truncate text-sm font-medium">{selectedFile.name}</p>
-          <label className="mt-3 block text-xs font-semibold">
-            Alternative text
-            <Input
-              value={uploadAltText}
-              onChange={(event) => setUploadAltText(event.target.value)}
-              maxLength={200}
-              disabled={busy}
-              className="mt-1"
-            />
-          </label>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={uploadIsCover}
-                onChange={(event) => setUploadIsCover(event.target.checked)}
-                disabled={busy}
-              />
-              Use as cover image
-            </label>
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy || images.length >= maxImages}
-              onClick={handleUpload}
-            >
-              {busy ? "Uploading…" : "Upload image"}
-            </Button>
-          </div>
-        </div>
       )}
     </section>
   );

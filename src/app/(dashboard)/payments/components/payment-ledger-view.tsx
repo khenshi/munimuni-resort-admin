@@ -163,11 +163,6 @@ export function PaymentLedgerView() {
 
   return (
     <div>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Load a reservation by{" "}
-        {canSearchReservations ? "booking reference" : "reservation ID"} to
-        review its verified ledger and balance.
-      </p>
       <Card className="mb-4">
         <form onSubmit={find} className="flex flex-col gap-3 sm:flex-row">
           <Input
@@ -184,7 +179,7 @@ export function PaymentLedgerView() {
             }
             required
           />
-          <Button type="submit" variant="secondary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? "Loading…" : "Load payments"}
           </Button>
         </form>

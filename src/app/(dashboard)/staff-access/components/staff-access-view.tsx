@@ -49,6 +49,7 @@ const roleLabels: Record<StaffRole, string> = {
   ADMIN: "Admin",
   MANAGER: "Manager",
   FRONT_DESK: "Front desk",
+  HOUSEKEEPING: "Housekeeping",
 };
 
 function formatDate(value: string | null): string {
@@ -77,7 +78,11 @@ function getFieldErrors(error: unknown): Record<string, string> {
 
 function StaffTableSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="overflow-x-auto" role="status" aria-label="Loading staff accounts">
+    <div
+      className="overflow-x-auto"
+      role="status"
+      aria-label="Loading staff accounts"
+    >
       <table className="w-full min-w-180 border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border text-xs text-muted-foreground">
@@ -90,7 +95,10 @@ function StaffTableSkeleton({ rows }: { rows: number }) {
         </thead>
         <tbody aria-hidden="true">
           {Array.from({ length: rows }, (_, index) => (
-            <tr key={index} className="border-b border-border-soft last:border-0">
+            <tr
+              key={index}
+              className="border-b border-border-soft last:border-0"
+            >
               {["w-40", "w-20", "w-20", "w-28", "ml-auto w-20"].map(
                 (width, cellIndex) => (
                   <td key={cellIndex} className="px-3 py-4">
@@ -124,6 +132,7 @@ export function StaffAccessView() {
   const [status, setStatus] = useState<StaffStatus | "">("");
   const [role, setRole] = useState<StaffRole | "">("");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingDetailsId, setLoadingDetailsId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -181,11 +190,14 @@ export function StaffAccessView() {
 
   async function openDetails(user: StaffUser) {
     setError(null);
+    setLoadingDetailsId(user.id);
     try {
       const detail = await getStaff(user.id);
       setDialog({ type: "details", user: detail });
     } catch (caught: unknown) {
       setError(getErrorMessage(caught));
+    } finally {
+      setLoadingDetailsId(null);
     }
   }
 
@@ -273,7 +285,7 @@ export function StaffAccessView() {
               </option>
             ))}
           </select>
-          <Button type="submit" variant="secondary" className="justify-center">
+          <Button type="submit" variant="primary" className="justify-center">
             Search
           </Button>
         </form>
@@ -347,10 +359,12 @@ export function StaffAccessView() {
                     </td>
                     <td className="px-3 py-3 text-right">
                       <Button
-                        variant="link"
+                        size="sm"
+                        variant="secondary"
+                        loading={loadingDetailsId === user.id}
                         onClick={() => void openDetails(user)}
                       >
-                        View details
+                        View
                       </Button>
                     </td>
                   </tr>

@@ -303,10 +303,10 @@ export function BookingExtrasView() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={loadingId === extra.id}
+                            loading={loadingId === extra.id}
                             onClick={() => void openDetails(extra)}
                           >
-                            {loadingId === extra.id ? "Loading…" : "View"}
+                            View
                           </Button>
                           {canUpdate && (
                             <>

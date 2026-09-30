@@ -338,10 +338,10 @@ export function MaterialMovementsView({
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loadingId === movement.id}
+                          loading={loadingId === movement.id}
                           onClick={() => void openDetails(movement)}
                         >
-                          {loadingId === movement.id ? "Loading…" : "View"}
+                          View
                         </Button>
                       </td>
                     </tr>

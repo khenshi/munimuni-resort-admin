@@ -306,10 +306,10 @@ export function InventoryView() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={loadingId === material.id}
+                            loading={loadingId === material.id}
                             onClick={() => void openDetails(material)}
                           >
-                            {loadingId === material.id ? "Loading…" : "View"}
+                            View
                           </Button>
                           {canManage && (
                             <Button

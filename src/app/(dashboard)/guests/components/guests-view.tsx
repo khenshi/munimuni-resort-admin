@@ -197,10 +197,10 @@ export function GuestsView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loadingId === item.id}
+                          loading={loadingId === item.id}
                           onClick={() => void details(item)}
                         >
-                          {loadingId === item.id ? "Loading…" : "View"}
+                          View
                         </Button>
                       </td>
                     </tr>

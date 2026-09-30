@@ -209,10 +209,10 @@ export function BookingPaymentReviewView() {
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loadingId === item.id}
+                          loading={loadingId === item.id}
                           onClick={() => void open(item)}
                         >
-                          {loadingId === item.id ? "Loading…" : "Review"}
+                          Review
                         </Button>
                       </td>
                     </tr>

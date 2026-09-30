@@ -589,11 +589,10 @@ export function BookingsView() {
                             size="sm"
                             variant="secondary"
                             className="w-20 justify-center"
-                            disabled={loadingDetails === item.id}
-                            aria-busy={loadingDetails === item.id}
+                            loading={loadingDetails === item.id}
                             onClick={() => void openDetails(item)}
                           >
-                            {loadingDetails === item.id ? "Loading…" : "View"}
+                            View
                           </Button>
                         </div>
                       </td>

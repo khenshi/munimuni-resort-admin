@@ -42,6 +42,11 @@ Route guards and `hasPermission` checks control navigation, visibility, and inte
 
 ## Constraints
 
+Shared `Button` supports an opt-in `loading` state that disables activation,
+marks the control busy, and overlays a reduced-motion-aware spinner while
+retaining the original label's layout footprint and accessible name. Table
+detail and edit actions use this instead of replacing labels with loading text.
+
 - Preserve established contracts and completed integrations during incremental work.
 - Validate external data at API boundaries; do not couple views to unchecked response shapes.
 - Do not invent business records, availability, totals, or successful operations.

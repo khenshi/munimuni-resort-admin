@@ -521,9 +521,10 @@ export function HousekeepingView() {
                           size="sm"
                           variant="secondary"
                           disabled={isLoadingDetail}
+                          loading={isLoadingDetail}
                           onClick={() => void openTask(task)}
                         >
-                          {isLoadingDetail ? "Loading…" : "Details"}
+                          Details
                         </Button>
                       </td>
                     </tr>

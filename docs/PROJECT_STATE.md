@@ -28,6 +28,10 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Table View, Review, Details, and equipment-profile Edit actions now retain
+their label footprint while loading through the shared Button spinner state,
+preventing loading text from widening action columns or shifting rows.
+
 The operations dashboard now includes a permission-gated, read-only My
 housekeeping tasks panel. It queries tasks assigned to the signed-in user,
 supports status filtering and pagination, and displays unit, priority, status,

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from "react";
+import { LoaderCircle } from "lucide-react";
 
 type ButtonVariant =
   "primary" | "secondary" | "on-primary" | "ghost" | "danger" | "link";
@@ -7,6 +8,7 @@ type ButtonSize = "sm" | "md";
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  loading?: boolean;
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -31,13 +33,37 @@ export function Button({
   size = "md",
   className = "",
   type = "button",
+  loading = false,
+  disabled,
+  children,
   ...props
 }: ButtonProps) {
   return (
     <button
       {...props}
       type={type}
-      className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border font-body font-semibold tracking-[-0.01em] transition-[background,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${variant === "link" ? "text-[12.5px]" : sizeClasses[size]} ${className}`}
-    />
+      disabled={disabled || loading}
+      aria-busy={loading || props["aria-busy"]}
+      className={`relative inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border font-body font-semibold tracking-[-0.01em] transition-[background,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${variant === "link" ? "text-[12.5px]" : sizeClasses[size]} ${className}`}
+    >
+      {loading ? (
+        <>
+          <span className="inline-flex items-center gap-1.5 opacity-0">
+            {children}
+          </span>
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 flex items-center justify-center"
+          >
+            <LoaderCircle
+              size={14}
+              className="animate-spin motion-reduce:animate-none"
+            />
+          </span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }

@@ -268,9 +268,9 @@ export function EquipmentTypesView() {
                             <Button
                               size="sm"
                               onClick={() => void edit(item)}
-                              disabled={openingEditId === item.id}
+                              loading={openingEditId === item.id}
                             >
-                              {openingEditId === item.id ? "Loading…" : "Edit"}
+                              Edit
                             </Button>
                           )}
                           {canUpdate && item.trackingMode === "QUANTITY" && (

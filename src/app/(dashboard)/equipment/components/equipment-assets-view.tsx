@@ -74,31 +74,6 @@ export function EquipmentAssetsView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const assetGroups = Array.from(
-    assets
-      .reduce<
-        Map<
-          string,
-          {
-            category: Pick<EquipmentType, "id" | "name">;
-            assets: EquipmentAsset[];
-          }
-        >
-      >((groups, asset) => {
-        const equipmentType = types.find(
-          (type) => type.id === asset.equipmentType.id,
-        );
-        const profile = equipmentType ?? {
-          id: asset.equipmentType.id,
-          name: asset.equipmentType.name,
-        };
-        const existing = groups.get(profile.id);
-        if (existing) existing.assets.push(asset);
-        else groups.set(profile.id, { category: profile, assets: [asset] });
-        return groups;
-      }, new Map())
-      .values(),
-  );
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -225,65 +200,43 @@ export function EquipmentAssetsView() {
                     </th>
                   </tr>
                 </thead>
-                {assetGroups.map(
-                  ({ category: profile, assets: groupAssets }) => (
-                    <tbody key={profile.id}>
-                      <tr className="border-b border-border bg-background/70">
-                        <th
-                          scope="rowgroup"
-                          colSpan={5}
-                          className="px-3 py-2.5 text-sm font-semibold text-foreground"
-                        >
-                          {profile.name}
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">
-                            {groupAssets.length} on this page
-                          </span>
-                        </th>
-                      </tr>
-                      {groupAssets.map((asset) => (
-                        <tr
-                          key={asset.id}
-                          className="border-b border-border-soft last:border-0"
-                        >
-                          <td className="px-3 py-4 font-semibold">
-                            {asset.code}
-                          </td>
-                          <td className="px-3 py-4">
-                            {asset.equipmentType.name}
-                          </td>
-                          <td className="px-3 py-4">{asset.condition}</td>
-                          <td className="px-3 py-4">
-                            <StatusBadge tone={statusTone(asset.status)}>
-                              {asset.status}
-                            </StatusBadge>
-                          </td>
-                          <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-2">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => void details(asset)}
-                              >
-                                Details
-                              </Button>
-                              {canUpdate && (
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() =>
-                                    setDialog({ type: "edit", asset })
-                                  }
-                                >
-                                  Edit
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  ),
-                )}
+                <tbody>
+                  {assets.map((asset) => (
+                    <tr
+                      key={asset.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4 font-semibold">{asset.code}</td>
+                      <td className="px-3 py-4">{asset.equipmentType.name}</td>
+                      <td className="px-3 py-4">{asset.condition}</td>
+                      <td className="px-3 py-4">
+                        <StatusBadge tone={statusTone(asset.status)}>
+                          {asset.status}
+                        </StatusBadge>
+                      </td>
+                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void details(asset)}
+                          >
+                            Details
+                          </Button>
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setDialog({ type: "edit", asset })}
+                            >
+                              Edit
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
             <div className="mt-4 flex justify-end gap-2">

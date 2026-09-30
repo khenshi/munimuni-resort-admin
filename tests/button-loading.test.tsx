@@ -25,7 +25,12 @@ describe("stable button loading state", () => {
       expect(screen.getByRole("button", { name: label })).toBe(button);
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute("aria-busy", "true");
-      expect(button).toHaveClass("relative", "whitespace-nowrap");
+      expect(button).toHaveClass(
+        "relative",
+        "whitespace-nowrap",
+        "cursor-pointer",
+        "disabled:cursor-not-allowed",
+      );
       expect(screen.getByText(label)).toHaveClass("opacity-0");
       expect(button.querySelector('[aria-hidden="true"]')).toHaveClass(
         "absolute",

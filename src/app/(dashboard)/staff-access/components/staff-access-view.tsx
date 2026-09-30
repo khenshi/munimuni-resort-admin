@@ -132,6 +132,7 @@ export function StaffAccessView() {
   const [status, setStatus] = useState<StaffStatus | "">("");
   const [role, setRole] = useState<StaffRole | "">("");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingDetailsId, setLoadingDetailsId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -189,11 +190,14 @@ export function StaffAccessView() {
 
   async function openDetails(user: StaffUser) {
     setError(null);
+    setLoadingDetailsId(user.id);
     try {
       const detail = await getStaff(user.id);
       setDialog({ type: "details", user: detail });
     } catch (caught: unknown) {
       setError(getErrorMessage(caught));
+    } finally {
+      setLoadingDetailsId(null);
     }
   }
 
@@ -355,10 +359,12 @@ export function StaffAccessView() {
                     </td>
                     <td className="px-3 py-3 text-right">
                       <Button
-                        variant="link"
+                        size="sm"
+                        variant="secondary"
+                        loading={loadingDetailsId === user.id}
                         onClick={() => void openDetails(user)}
                       >
-                        View details
+                        View
                       </Button>
                     </td>
                   </tr>

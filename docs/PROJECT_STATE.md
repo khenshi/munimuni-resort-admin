@@ -28,6 +28,21 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Bookings table Booked item cells show only a single-line package name and stay
+type. Accommodation quantities and assigned units are available in Details;
+actionable unit-assignment warnings remain in the Status column.
+
+Equipment profile table actions use fixed Details, Edit, stock, and status slots.
+Individual tracking leaves the stock slot empty; read-only users see only Details.
+All table actions use neutral buttons, with equal-width Activate/Deactivate labels.
+
+Front Desk uses shared page-header description spacing. Equipment Assets uses
+a flat table without redundant profile group headers. Rental review highlights
+Record return and Settle balance in primary blue, while other actions remain
+secondary. Booking Extras reserves equal-width status actions so View and Edit
+stay aligned across active and inactive rows. Shared buttons retain pointer
+cursors when enabled and unavailable cursors when disabled.
+
 Package forms use two columns on desktop: details/pricing on the left and
 accommodations on the right, with images spanning both columns below. Narrow
 screens stack the sections. Concise headings, collapsed optional copy, and a

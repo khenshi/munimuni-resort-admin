@@ -317,6 +317,7 @@ export function BookingExtrasView() {
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                className="min-w-24 justify-center"
                                 onClick={() => setChangingStatus(extra)}
                               >
                                 {extra.status === "ACTIVE"

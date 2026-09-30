@@ -130,7 +130,7 @@ export function RentalOperationsView() {
       <EquipmentSectionNav active="rentals" />
       <Card className="mb-4">
         <form
-          className="grid gap-3 md:grid-cols-4"
+          className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_auto]"
           onSubmit={(event) => {
             event.preventDefault();
             setPage(1);
@@ -168,7 +168,11 @@ export function RentalOperationsView() {
             <option value="true">Overdue</option>
             <option value="false">Within paid time</option>
           </select>
-          <Button type="submit" variant="primary">
+          <Button
+            type="submit"
+            variant="primary"
+            className="justify-self-start justify-center"
+          >
             Search
           </Button>
         </form>
@@ -470,7 +474,11 @@ function RentalDialog({
             <Button
               key={b.key}
               size="sm"
-              variant="secondary"
+              variant={
+                b.key === "return" || b.key === "payment"
+                  ? "primary"
+                  : "secondary"
+              }
               onClick={() => {
                 setAction(b.key);
                 setError(null);

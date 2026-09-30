@@ -539,28 +539,17 @@ export function BookingsView() {
                         {guestName(item)}
                       </td>
                       <td className="max-w-64 px-3 py-4">
-                        <p className="font-semibold">{item.package.name}</p>
+                        <p
+                          className="w-64 truncate font-semibold"
+                          title={item.package.name}
+                        >
+                          {item.package.name}
+                        </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.package.type === "DAY_TOUR"
                             ? "Day tour"
                             : "Overnight"}
-                          {item.package.accommodationRequirements.length > 0
-                            ? ` · ${item.package.accommodationRequirements
-                                .map(
-                                  (requirement) =>
-                                    `${requirement.quantity}× ${requirement.accommodationTypeName}`,
-                                )
-                                .join(", ")}`
-                            : " · No accommodation required"}
                         </p>
-                        {item.unitAssignments.length > 0 && (
-                          <p className="mt-1 truncate text-xs text-foreground-muted">
-                            Assigned:{" "}
-                            {item.unitAssignments
-                              .map((assignment) => assignment.unit.code)
-                              .join(", ")}
-                          </p>
-                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-4">
                         <p>{date(item.stay.startDate)}</p>
@@ -1024,6 +1013,15 @@ function ReservationDialog({
           {reservation.package.accommodationRequirements.length > 0 && (
             <section className="mt-6 border-t border-border-soft pt-5">
               <h3 className="text-sm font-semibold">Physical units</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Required:{" "}
+                {reservation.package.accommodationRequirements
+                  .map(
+                    (requirement) =>
+                      `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                  )
+                  .join(", ")}
+              </p>
               {reservation.unitAssignments.length ? (
                 <ul className="mt-3 space-y-2">
                   {reservation.unitAssignments.map((item) => (

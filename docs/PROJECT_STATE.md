@@ -28,6 +28,12 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+The operations dashboard now includes a permission-gated, read-only My
+housekeeping tasks panel. It queries tasks assigned to the signed-in user,
+supports status filtering and pagination, and displays unit, priority, status,
+booking reference, and notes with loading, empty, error, retry, and refresh states.
+It requires only `housekeeping:read`; it grants no task or inventory mutations.
+
 Contract reconciliation and reliability: keep response validation aligned with the live backend and finish remaining public booking integrations without disturbing completed admin workflows.
 
 Housekeeping and materials integration Phase 1 is complete. The frontend now

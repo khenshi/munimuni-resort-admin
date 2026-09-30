@@ -96,7 +96,7 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 | Method  | API route                          | Frontend usage                                                                                                     |
 | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue with status, priority, source, unit, assignee, and reservation filters plus pagination |
+| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue plus read-only dashboard tasks scoped to the signed-in assignee, with status filters and pagination |
 | `GET`   | `/housekeeping/tasks/:id`          | Read-only task detail with backend task, unit, reservation, and staff snapshots                                    |
 | `POST`  | `/housekeeping/tasks`              | Permission-gated manual cleaning-task creation with backend unit validation                                        |
 | `POST`  | `/housekeeping/tasks/:id/claim`    | Signed-in staff claim an open task                                                                                 |
@@ -312,7 +312,7 @@ not application workflows.
 
 | Frontend route              | Integration status                                               |
 | --------------------------- | ---------------------------------------------------------------- |
-| `/dashboard`                | Permission-aware reservation and payment operations overview     |
+| `/dashboard`                | Permission-aware reservation/payment overview and read-only assigned housekeeping tasks |
 | `/login`                    | Staff authentication                                             |
 | `/change-password`          | Required password change                                         |
 | `/staff-access`             | Staff and role administration                                    |

@@ -110,11 +110,6 @@ export function BookingPaymentReviewView() {
 
   return (
     <div>
-      <h2 className="mb-2 text-lg font-bold">New booking payment review</h2>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Review full-payment proofs before the backend creates a confirmed
-        reservation. Pending requests are returned oldest-first.
-      </p>
       <Card className="mb-4">
         <div className="max-w-64">
           <label htmlFor="booking-request-status" className="sr-only">

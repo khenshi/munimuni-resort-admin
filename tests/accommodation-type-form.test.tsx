@@ -76,6 +76,28 @@ afterEach(() => {
 });
 
 describe("AccommodationTypeFormDialog", () => {
+  it("keeps the edit form free of redundant configuration guidance", () => {
+    renderForm({ item: existingType, onSubmit: vi.fn() });
+    expect(
+      screen.getByRole("heading", { name: "Edit accommodation type" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Amenities" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Update accommodation configuration"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Required fields are marked/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/The physical-unit total is unchanged/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Set the guest capacity/),
+    ).not.toBeInTheDocument();
+  });
+
   it("validates that the required quantity is a whole number from 1 through 100", async () => {
     const onSubmit = vi.fn();
     renderForm({ onSubmit });

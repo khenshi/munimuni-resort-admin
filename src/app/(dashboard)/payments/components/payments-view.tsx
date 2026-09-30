@@ -214,11 +214,6 @@ function PaymentProofReviewView() {
 
   return (
     <div>
-      <h2 className="mb-2 text-lg font-bold">Payment-proof review</h2>
-      <p className="mb-5 text-sm text-muted-foreground">
-        Review private customer payment claims. Approval records a verified
-        payment and may automatically confirm the reservation.
-      </p>
       <Card className="mb-4">
         <div className="max-w-56">
           <label htmlFor="proof-status" className="sr-only">

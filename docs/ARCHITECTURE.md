@@ -42,6 +42,10 @@ Route guards and `hasPermission` checks control navigation, visibility, and inte
 
 ## Constraints
 
+`GalleryManager` supports an embedded mode and configurable heading for
+form composition without duplicate section headings or extra separators.
+Pending upload controls precede the gallery and receive focus after selection.
+
 Shared `Button` supports an opt-in `loading` state that disables activation,
 marks the control busy, and overlays a reduced-motion-aware spinner while
 retaining the original label's layout footprint and accessible name. Table

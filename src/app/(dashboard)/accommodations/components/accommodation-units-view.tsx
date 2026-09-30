@@ -38,6 +38,7 @@ import type {
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
+import { DescriptionPreview } from "./description-preview";
 
 type StatusFilter = "" | AccommodationUnitStatus;
 type DialogState =
@@ -203,13 +204,6 @@ export function AccommodationUnitsView() {
       </PageHeader>
       <AccommodationSectionNav active="units" />
 
-      <div className="mb-5">
-        <h2 className="text-lg font-bold">Physical units</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage the individually identified rooms, cottages, and other
-          accommodation units.
-        </p>
-      </div>
       {notice && (
         <p
           role="status"
@@ -331,9 +325,11 @@ export function AccommodationUnitsView() {
                         <td className="px-3 py-4 font-semibold">{unit.code}</td>
                         <td className="px-3 py-4">
                           <p className="font-medium">{unit.name}</p>
-                          <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                            {unit.description || "No description"}
-                          </p>
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            <DescriptionPreview
+                              description={unit.description}
+                            />
+                          </div>
                         </td>
                         <td className="px-3 py-4 text-foreground-muted">
                           {unit.accommodationType.name}

@@ -28,6 +28,13 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Accommodation type forms use consistent section spacing and one Images
+header. Gallery file selection now reveals upload controls before existing
+images, scrolls them into view, and focuses the alternative-text field.
+Cancel clears the pending file; failed uploads retain it for retry. Pending
+uploads show a local thumbnail beside the filename and alternative-text field,
+stacked on mobile, with object URLs released on replacement, cancel, or close.
+
 Table View, Review, Details, and equipment-profile Edit actions now retain
 their label footprint while loading through the shared Button spinner state,
 preventing loading text from widening action columns or shifting rows.

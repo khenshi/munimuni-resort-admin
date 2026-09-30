@@ -110,7 +110,7 @@ export function GuestsView() {
             aria-label="Search guests"
             maxLength={200}
           />
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
           {search && (

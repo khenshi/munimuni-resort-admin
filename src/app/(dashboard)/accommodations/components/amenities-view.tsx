@@ -148,7 +148,7 @@ export function AmenitiesView() {
             <option value="true">Active</option>
             <option value="false">Inactive</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

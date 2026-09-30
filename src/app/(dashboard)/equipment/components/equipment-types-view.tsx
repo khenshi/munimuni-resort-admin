@@ -183,7 +183,7 @@ export function EquipmentTypesView() {
             <option value="QUANTITY">Quantity</option>
             <option value="INDIVIDUAL">Individual</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

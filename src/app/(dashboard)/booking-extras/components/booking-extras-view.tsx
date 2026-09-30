@@ -216,7 +216,7 @@ export function BookingExtrasView() {
             <option value="DAY_TOUR">Day tour</option>
             <option value="OVERNIGHT">Overnight</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

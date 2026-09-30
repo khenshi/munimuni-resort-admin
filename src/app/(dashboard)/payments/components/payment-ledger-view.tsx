@@ -179,7 +179,7 @@ export function PaymentLedgerView() {
             }
             required
           />
-          <Button type="submit" variant="secondary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading}>
             {loading ? "Loading…" : "Load payments"}
           </Button>
         </form>

@@ -111,29 +111,6 @@ export function AccommodationUnitsView() {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const canCreate = hasPermission(user, permissions.accommodationsCreate);
   const canUpdate = hasPermission(user, permissions.accommodationsUpdate);
-  const unitGroups = Array.from(
-    units
-      .reduce<
-        Map<
-          string,
-          {
-            accommodationType: AccommodationUnit["accommodationType"];
-            units: AccommodationUnit[];
-          }
-        >
-      >((groups, unit) => {
-        const existing = groups.get(unit.accommodationType.id);
-        if (existing) existing.units.push(unit);
-        else {
-          groups.set(unit.accommodationType.id, {
-            accommodationType: unit.accommodationType,
-            units: [unit],
-          });
-        }
-        return groups;
-      }, new Map())
-      .values(),
-  );
 
   const loadUnits = useCallback(async () => {
     setIsLoading(true);
@@ -263,7 +240,7 @@ export function AccommodationUnitsView() {
             <option value="INACTIVE">Inactive</option>
             <option value="MAINTENANCE">Maintenance</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>
@@ -303,79 +280,61 @@ export function AccommodationUnitsView() {
                     </th>
                   </tr>
                 </thead>
-                {unitGroups.map(({ accommodationType, units: groupUnits }) => (
-                  <tbody key={accommodationType.id}>
-                    <tr className="border-b border-border bg-background/70">
-                      <th
-                        scope="rowgroup"
-                        colSpan={5}
-                        className="px-3 py-2.5 text-sm font-semibold text-foreground"
-                      >
-                        {accommodationType.name}
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          {groupUnits.length} on this page
-                        </span>
-                      </th>
-                    </tr>
-                    {groupUnits.map((unit) => (
-                      <tr
-                        key={unit.id}
-                        className="border-b border-border-soft last:border-0"
-                      >
-                        <td className="px-3 py-4 font-semibold">{unit.code}</td>
-                        <td className="px-3 py-4">
-                          <p className="font-medium">{unit.name}</p>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            <DescriptionPreview
-                              description={unit.description}
-                            />
-                          </div>
-                        </td>
-                        <td className="px-3 py-4 text-foreground-muted">
-                          {unit.accommodationType.name}
-                        </td>
-                        <td className="px-3 py-4">
-                          <StatusBadge tone={statusTone(unit.status)}>
-                            {statusLabels[unit.status]}
-                          </StatusBadge>
-                        </td>
-                        <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
+                <tbody>
+                  {units.map((unit) => (
+                    <tr
+                      key={unit.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-4 font-semibold">{unit.code}</td>
+                      <td className="px-3 py-4">
+                        <p className="font-medium">{unit.name}</p>
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          <DescriptionPreview description={unit.description} />
+                        </div>
+                      </td>
+                      <td className="px-3 py-4 text-foreground-muted">
+                        {unit.accommodationType.name}
+                      </td>
+                      <td className="px-3 py-4">
+                        <StatusBadge tone={statusTone(unit.status)}>
+                          {statusLabels[unit.status]}
+                        </StatusBadge>
+                      </td>
+                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void openDetails(unit)}
+                          >
+                            Details
+                          </Button>
+                          {canUpdate && (
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => void openDetails(unit)}
+                              onClick={() => setDialog({ type: "edit", unit })}
                             >
-                              Details
+                              Edit
                             </Button>
-                            {canUpdate && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() =>
-                                  setDialog({ type: "edit", unit })
-                                }
-                              >
-                                Edit
-                              </Button>
-                            )}
-                            {canUpdate && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() =>
-                                  setDialog({ type: "status", unit })
-                                }
-                              >
-                                Change status
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                ))}
+                          )}
+                          {canUpdate && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ type: "status", unit })
+                              }
+                            >
+                              Change status
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">

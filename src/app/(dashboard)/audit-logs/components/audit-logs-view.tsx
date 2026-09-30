@@ -181,11 +181,7 @@ export function AuditLogsView() {
               placeholder="Target UUID"
               aria-label="Filter by target UUID"
             />
-            <Button
-              type="submit"
-              variant="secondary"
-              className="justify-center"
-            >
+            <Button type="submit" variant="primary" className="justify-center">
               Apply filters
             </Button>
             <Button

@@ -191,7 +191,7 @@ export function EquipmentAssetsView() {
               </option>
             ))}
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

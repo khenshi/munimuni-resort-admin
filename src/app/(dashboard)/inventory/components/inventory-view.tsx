@@ -219,7 +219,7 @@ export function InventoryView() {
             <option value="LOW_STOCK">Low stock</option>
             <option value="OUT_OF_STOCK">Out of stock</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

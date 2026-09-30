@@ -281,7 +281,7 @@ export function StaffAccessView() {
               </option>
             ))}
           </select>
-          <Button type="submit" variant="secondary" className="justify-center">
+          <Button type="submit" variant="primary" className="justify-center">
             Search
           </Button>
         </form>

@@ -28,6 +28,17 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Dashboard search/filter submissions use primary-blue buttons. Table headers
+retain their plain white styling and muted labels; table bodies, neutral tabs,
+and secondary Clear/Reset actions are unchanged.
+
+Accommodations, Equipment, Payments, and the reservation list/calendar switch
+now share neutral segmented navigation with white, subtly elevated active
+items, muted inactive labels, visible keyboard focus, and narrow-screen wrapping.
+
+Physical Units now uses a flat table in backend response order, without
+accommodation-type group headers. The Type column, filters, and pagination remain.
+
 Accommodation type forms use consistent section spacing and one Images
 header. Gallery file selection now reveals upload controls before existing
 images, scrolls them into view, and focuses the alternative-text field.

@@ -168,7 +168,7 @@ export function RentalOperationsView() {
             <option value="true">Overdue</option>
             <option value="false">Within paid time</option>
           </select>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Search
           </Button>
         </form>

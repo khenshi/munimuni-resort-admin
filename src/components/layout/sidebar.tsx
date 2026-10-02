@@ -25,6 +25,11 @@ export function Sidebar({
 }: SidebarProps) {
   const { user } = useAuth();
   const isCollapsed = collapsed && !mobileOpen;
+  const [hoveredItem, setHoveredItem] = useState<{
+    label: string;
+    top: number;
+    left: number;
+  } | null>(null);
   const visibleGroups = navigation
     .map((group) => ({
       ...group,
@@ -143,8 +148,28 @@ export function Sidebar({
                       key={item.key}
                       href={item.href}
                       onClick={onMobileClose}
-                      title={item.label}
+                      aria-label={isCollapsed ? item.label : undefined}
                       aria-current={active ? "page" : undefined}
+                      onMouseEnter={(event) => {
+                        if (!isCollapsed) return;
+                        const bounds = event.currentTarget.getBoundingClientRect();
+                        setHoveredItem({
+                          label: item.label,
+                          top: bounds.top + bounds.height / 2,
+                          left: bounds.right + 8,
+                        });
+                      }}
+                      onMouseLeave={() => setHoveredItem(null)}
+                      onFocus={(event) => {
+                        if (!isCollapsed) return;
+                        const bounds = event.currentTarget.getBoundingClientRect();
+                        setHoveredItem({
+                          label: item.label,
+                          top: bounds.top + bounds.height / 2,
+                          left: bounds.right + 8,
+                        });
+                      }}
+                      onBlur={() => setHoveredItem(null)}
                       className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
                         isCollapsed
                           ? "justify-center px-0 py-[11px]"
@@ -176,6 +201,23 @@ export function Sidebar({
             </div>
           ))}
         </nav>
+
+        <div
+          role="tooltip"
+          aria-hidden="true"
+          className={`pointer-events-none fixed z-50 -translate-y-1/2 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-background shadow-lg transition-[opacity,translate] duration-150 motion-reduce:transition-none ${
+            hoveredItem && isCollapsed
+              ? "translate-x-0 opacity-100"
+              : "translate-x-1 opacity-0"
+          }`}
+          style={
+            hoveredItem
+              ? { top: hoveredItem.top, left: hoveredItem.left }
+              : { top: 0, left: 0 }
+          }
+        >
+          {hoveredItem?.label}
+        </div>
 
         <div
           className={`hidden border-t border-border md:block ${isCollapsed ? "px-2.5 py-3" : "p-3"}`}

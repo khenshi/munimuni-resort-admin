@@ -51,6 +51,9 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Accommodation administration
 
+- `GET /accommodation-units/:id/deactivation-preview`: permission-gated booking and inventory-hold review.
+- `POST /accommodation-units/:id/deactivate`: approved suggested assignments and preview token; conflicts reload the preview and require renewed approval. No direct inactive PATCH is issued.
+
 | Method   | API route                                  | Frontend usage                                                              |
 | -------- | ------------------------------------------ | --------------------------------------------------------------------------- |
 | `GET`    | `/amenities`                               | Search, filter, and paginate amenities                                      |

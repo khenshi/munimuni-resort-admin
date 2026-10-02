@@ -8,6 +8,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Completed milestones
 
+- Booking-safe physical-unit deactivation: validated preview and confirmation APIs, explicit per-assignment selection of backend-suggested replacements and final approval, visible blockers, conflict refresh with renewed approval, duplicate-submit protection, and inventory/reservation/held-unit reloads. Frontend regressions use mocked APIs; live backend/browser verification remains separate.
+
 - Authentication, session restoration, password change, and signed-in profile editing
 - Staff, roles, permission catalog and assignment, and audit-log administration
 - Accommodation types, physical units, amenities, image galleries, and availability calendars

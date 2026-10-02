@@ -19,6 +19,7 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
   getReservation,
@@ -257,6 +258,15 @@ export function BookingsView() {
   useEffect(() => {
     void load();
   }, [load]);
+  const refreshUnitAssignments = useCallback(() => {
+    void load();
+    if (selected) {
+      void getReservation(selected.id)
+        .then(setSelected)
+        .catch(() => setSelected(null));
+    }
+  }, [load, selected]);
+  useUnitDeactivationRefresh(refreshUnitAssignments);
 
   function applySearch(event: FormEvent) {
     event.preventDefault();

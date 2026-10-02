@@ -57,3 +57,5 @@ detail and edit actions use this instead of replacing labels with loading text.
 - Keep unfinished modules as honest skeletons until a backend contract exists.
 - Keep secrets and backend base URLs out of client bundles.
 - Maintain keyboard access, visible focus, labeled inputs, and explicit loading/error/forbidden states.
+
+Physical-unit deactivation uses validated domain API contracts and a route-local review dialog. Backend suggestions are selected individually and confirmation rechecks all availability. A payload-free BroadcastChannel notification plus a same-tab event reloads mounted reservation and held-unit views after success; normal route mounts also fetch fresh data. No payment details are broadcast.

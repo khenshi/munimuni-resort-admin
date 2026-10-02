@@ -38,6 +38,7 @@ import type {
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
+import { UnitDeactivationDialog } from "./unit-deactivation-dialog";
 import { DescriptionPreview } from "./description-preview";
 
 type StatusFilter = "" | AccommodationUnitStatus;
@@ -749,13 +750,25 @@ function AccommodationUnitStatusDialog({
   onClose: () => void;
   onSaved: (status: AccommodationUnitStatus) => void;
 }) {
+  const { user } = useAuth();
+  const canDeactivate = [
+    permissions.accommodationsRead,
+    permissions.accommodationsUpdate,
+    permissions.reservationsRead,
+    permissions.reservationsAssign,
+  ].every((permission) => hasPermission(user, permission));
+  const [reviewing, setReviewing] = useState(false);
   const [nextStatus, setNextStatus] = useState<AccommodationUnitStatus>(
     unit.status,
   );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   async function submit() {
-    if (nextStatus === unit.status) return;
+    if (nextStatus === unit.status || isSubmitting) return;
+    if (nextStatus === "INACTIVE") {
+      if (canDeactivate) setReviewing(true);
+      return;
+    }
     setError(null);
     setIsSubmitting(true);
     try {
@@ -767,7 +780,13 @@ function AccommodationUnitStatusDialog({
       setIsSubmitting(false);
     }
   }
-  return (
+  return reviewing ? (
+    <UnitDeactivationDialog
+      unitId={unit.id}
+      onClose={() => setReviewing(false)}
+      onSaved={() => onSaved("INACTIVE")}
+    />
+  ) : (
     <Dialog title="Change unit status" onClose={onClose}>
       <p className="mb-4 text-sm text-muted-foreground">
         Package capacity rules may prevent taking an active unit out of service.
@@ -786,7 +805,9 @@ function AccommodationUnitStatusDialog({
           className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
         >
           <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
+          <option value="INACTIVE" disabled={!canDeactivate}>
+            Inactive
+          </option>
           <option value="MAINTENANCE">Maintenance</option>
         </select>
       </Field>
@@ -796,7 +817,11 @@ function AccommodationUnitStatusDialog({
         </Button>
         <Button
           type="button"
-          disabled={isSubmitting || nextStatus === unit.status}
+          disabled={
+            isSubmitting ||
+            nextStatus === unit.status ||
+            (nextStatus === "INACTIVE" && !canDeactivate)
+          }
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : "Change status"}

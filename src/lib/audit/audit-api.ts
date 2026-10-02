@@ -1,6 +1,7 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import {
   auditActions,
+  auditTargetTypes,
   type AuditAction,
   type AuditActor,
   type AuditLogEntry,
@@ -27,7 +28,10 @@ function isAction(value: unknown): value is AuditAction {
 }
 
 function isTargetType(value: unknown): value is AuditTargetType {
-  return value === "AUTH_SESSION" || value === "USER";
+  return (
+    typeof value === "string" &&
+    auditTargetTypes.includes(value as AuditTargetType)
+  );
 }
 
 function parseActor(value: unknown): AuditActor | null {

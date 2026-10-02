@@ -7,6 +7,7 @@ import {
   createHousekeepingMaterial,
   createHousekeepingTask,
   issueHousekeepingMaterials,
+  listHousekeepingAssignees,
   listHousekeepingMaterialMovements,
   listHousekeepingMaterials,
   parseHousekeepingMaterialMovement,
@@ -37,6 +38,7 @@ const task = {
   },
   reservation: null,
   assignedTo: null,
+  needsReassignment: false,
   createdBy: {
     id: "user-1",
     firstName: "A",
@@ -125,18 +127,68 @@ describe("housekeeping foundation", () => {
     ).toThrow("unexpected housekeeping response");
   });
 
+  it("loads eligible HRIS staff profiles for task assignment", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          {
+            id: "staff-1",
+            employeeNumber: "MM-001",
+            firstName: "A",
+            lastName: "Staff",
+            department: { id: "department-1", name: "Housekeeping" },
+            jobTitle: { id: "title-1", name: "Attendant" },
+            openTaskCount: 2,
+            currentShift: null,
+            availabilityWarnings: ["DAY_OFF"],
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await listHousekeepingAssignees({
+      page: 1,
+      limit: 20,
+      departmentId: "department-1",
+    });
+
+    expect(result.data[0]?.availabilityWarnings).toEqual(["DAY_OFF"]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/backend/housekeeping/assignees?page=1&limit=20&departmentId=department-1",
+    );
+  });
+
   it("sends the documented task lifecycle payloads to their dedicated routes", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(task, 201))
       .mockResolvedValueOnce(
-        jsonResponse({ ...task, assignedTo: task.createdBy }),
+        jsonResponse({
+          ...task,
+          assignedTo: {
+            id: "staff-1",
+            employeeNumber: "MM-001",
+            firstName: "A",
+            lastName: "Staff",
+            department: { id: "department-1", name: "Housekeeping" },
+            jobTitle: { id: "title-1", name: "Attendant" },
+          },
+        }),
       )
       .mockResolvedValueOnce(
         jsonResponse({
           ...task,
           status: "IN_PROGRESS",
-          assignedTo: task.createdBy,
+          assignedTo: {
+            id: "staff-1",
+            employeeNumber: "MM-001",
+            firstName: "A",
+            lastName: "Staff",
+            department: { id: "department-1", name: "Housekeeping" },
+            jobTitle: { id: "title-1", name: "Attendant" },
+          },
           startedAt: "2026-09-27T01:00:00.000Z",
           startedBy: task.createdBy,
         }),
@@ -165,7 +217,7 @@ describe("housekeeping foundation", () => {
       priority: "HIGH",
       notes: "Refresh linens",
     });
-    await assignHousekeepingTask("task-1", { assignedToUserId: "user-1" });
+    await assignHousekeepingTask("task-1", { assignedToStaffId: "staff-1" });
     await startHousekeepingTask("task-1");
     await completeHousekeepingTask("task-1");
     await cancelHousekeepingTask("task-1", "Duplicate task");
@@ -183,7 +235,7 @@ describe("housekeeping foundation", () => {
       notes: "Refresh linens",
     });
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-      assignedToUserId: "user-1",
+      assignedToStaffId: "staff-1",
     });
     expect(JSON.parse(String(fetchMock.mock.calls[4]?.[1]?.body))).toEqual({
       reason: "Duplicate task",
@@ -207,7 +259,7 @@ describe("housekeeping foundation", () => {
             status: "PENDING",
             priority: "NORMAL",
             reservationId: "reservation-1",
-            assignedToUserId: null,
+            assignedToStaffId: null,
             createdAt: "2026-09-27T00:00:00.000Z",
           },
           accommodationType: {

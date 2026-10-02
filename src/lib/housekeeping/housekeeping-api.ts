@@ -3,8 +3,11 @@ import type {
   AssignHousekeepingTaskInput,
   CreateHousekeepingTaskInput,
   HousekeepingPagination,
-  HousekeepingStaffSummary,
+  HousekeepingAssignee,
+  HousekeepingAssigneeSummary,
+  HousekeepingAvailabilityWarning,
   HousekeepingTask,
+  HousekeepingTaskActorSummary,
   HousekeepingTaskList,
   HousekeepingTaskListQuery,
   HousekeepingTaskPriority,
@@ -41,7 +44,7 @@ function invalidResponse(): never {
   });
 }
 
-function parseStaffSummary(value: unknown): HousekeepingStaffSummary {
+function parseTaskActorSummary(value: unknown): HousekeepingTaskActorSummary {
   if (
     !isRecord(value) ||
     typeof value.id !== "string" ||
@@ -50,13 +53,37 @@ function parseStaffSummary(value: unknown): HousekeepingStaffSummary {
     typeof value.role !== "string"
   )
     invalidResponse();
-  return value as unknown as HousekeepingStaffSummary;
+  return value as unknown as HousekeepingTaskActorSummary;
 }
 
-function parseNullableStaffSummary(
+function parseNullableTaskActorSummary(
   value: unknown,
-): HousekeepingStaffSummary | null {
-  return value === null ? null : parseStaffSummary(value);
+): HousekeepingTaskActorSummary | null {
+  return value === null ? null : parseTaskActorSummary(value);
+}
+
+function parseAssigneeSummary(value: unknown): HousekeepingAssigneeSummary {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.employeeNumber !== "string" ||
+    typeof value.firstName !== "string" ||
+    typeof value.lastName !== "string" ||
+    !isRecord(value.department) ||
+    typeof value.department.id !== "string" ||
+    typeof value.department.name !== "string" ||
+    !isRecord(value.jobTitle) ||
+    typeof value.jobTitle.id !== "string" ||
+    typeof value.jobTitle.name !== "string"
+  )
+    invalidResponse();
+  return value as unknown as HousekeepingAssigneeSummary;
+}
+
+function parseNullableAssigneeSummary(
+  value: unknown,
+): HousekeepingAssigneeSummary | null {
+  return value === null ? null : parseAssigneeSummary(value);
 }
 
 export function parseHousekeepingTask(value: unknown): HousekeepingTask {
@@ -81,6 +108,7 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
     !isNullableString(value.startedAt) ||
     !isNullableString(value.completedAt) ||
     !isNullableString(value.cancelledAt) ||
+    typeof value.needsReassignment !== "boolean" ||
     typeof value.createdAt !== "string" ||
     typeof value.updatedAt !== "string"
   )
@@ -99,11 +127,70 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
   return {
     ...(value as unknown as HousekeepingTask),
     reservation: reservation as HousekeepingTask["reservation"],
-    assignedTo: parseNullableStaffSummary(value.assignedTo),
-    createdBy: parseStaffSummary(value.createdBy),
-    startedBy: parseNullableStaffSummary(value.startedBy),
-    completedBy: parseNullableStaffSummary(value.completedBy),
-    cancelledBy: parseNullableStaffSummary(value.cancelledBy),
+    assignedTo: parseNullableAssigneeSummary(value.assignedTo),
+    createdBy: parseTaskActorSummary(value.createdBy),
+    startedBy: parseNullableTaskActorSummary(value.startedBy),
+    completedBy: parseNullableTaskActorSummary(value.completedBy),
+    cancelledBy: parseNullableTaskActorSummary(value.cancelledBy),
+  };
+}
+
+function parseAssignee(value: unknown): HousekeepingAssignee {
+  const summary = parseAssigneeSummary(value);
+  if (
+    !isRecord(value) ||
+    !Number.isInteger(value.openTaskCount) ||
+    (value.openTaskCount as number) < 0 ||
+    !Array.isArray(value.availabilityWarnings) ||
+    !value.availabilityWarnings.every((warning) =>
+      [
+        "APPROVED_LEAVE",
+        "DAY_OFF",
+        "NO_CURRENT_SHIFT",
+        "ABSENT_ATTENDANCE",
+        "EXCUSED_ATTENDANCE",
+      ].includes(String(warning)),
+    ) ||
+    !(
+      value.currentShift === null ||
+      (isRecord(value.currentShift) &&
+        typeof value.currentShift.startsAt === "string" &&
+        typeof value.currentShift.endsAt === "string")
+    )
+  )
+    invalidResponse();
+
+  return {
+    ...summary,
+    openTaskCount: value.openTaskCount as number,
+    currentShift: value.currentShift as HousekeepingAssignee["currentShift"],
+    availabilityWarnings:
+      value.availabilityWarnings as HousekeepingAvailabilityWarning[],
+  };
+}
+
+export async function listHousekeepingAssignees(
+  query: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    departmentId?: string;
+  } = {},
+): Promise<{
+  data: HousekeepingAssignee[];
+  pagination: HousekeepingPagination;
+}> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.search?.trim()) params.set("search", query.search.trim());
+  if (query.departmentId) params.set("departmentId", query.departmentId);
+  const suffix = params.size ? `?${params.toString()}` : "";
+  const value = await apiRequest<unknown>(`/housekeeping/assignees${suffix}`);
+  if (!isRecord(value) || !Array.isArray(value.data)) invalidResponse();
+  return {
+    data: value.data.map(parseAssignee),
+    pagination: parsePagination(value.pagination),
   };
 }
 

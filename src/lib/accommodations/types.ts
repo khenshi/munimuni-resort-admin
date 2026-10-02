@@ -114,7 +114,7 @@ export interface AccommodationUnitHousekeepingTask {
   status: "PENDING" | "IN_PROGRESS";
   priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
   reservationId: string | null;
-  assignedToUserId: string | null;
+  assignedToStaffId: string | null;
   createdAt: string;
 }
 

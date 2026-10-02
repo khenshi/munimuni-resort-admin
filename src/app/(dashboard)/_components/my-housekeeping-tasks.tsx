@@ -21,7 +21,6 @@ const statusLabels: Record<HousekeepingTaskStatus, string> = {
 export function MyHousekeepingTasks({ refreshKey }: { refreshKey: number }) {
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.housekeepingRead);
-  const userId = user?.id;
   const [status, setStatus] = useState<HousekeepingTaskStatus | "">("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<HousekeepingTaskList | null>(null);
@@ -33,10 +32,10 @@ export function MyHousekeepingTasks({ refreshKey }: { refreshKey: number }) {
     let active = true;
     setResult(null);
     setError(null);
-    if (!canRead || !userId) return;
+    if (!canRead || !user) return;
     setLoading(true);
     void listHousekeepingTasks({
-      assignedToUserId: userId,
+      mine: true,
       status: status || undefined,
       page,
       limit: 5,
@@ -63,9 +62,9 @@ export function MyHousekeepingTasks({ refreshKey }: { refreshKey: number }) {
     return () => {
       active = false;
     };
-  }, [canRead, userId, status, page, refreshKey, retryKey]);
+  }, [canRead, user, status, page, refreshKey, retryKey]);
 
-  if (!canRead || !userId) return null;
+  if (!canRead || !user) return null;
 
   return (
     <Card

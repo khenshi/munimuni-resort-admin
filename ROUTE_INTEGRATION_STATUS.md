@@ -96,11 +96,12 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 | Method  | API route                          | Frontend usage                                                                                                     |
 | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue plus read-only dashboard tasks scoped to the signed-in assignee, with status filters and pagination |
+| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue plus read-only dashboard tasks scoped with `mine=true`, status filters, and pagination |
 | `GET`   | `/housekeeping/tasks/:id`          | Read-only task detail with backend task, unit, reservation, and staff snapshots                                    |
 | `POST`  | `/housekeeping/tasks`              | Permission-gated manual cleaning-task creation with backend unit validation                                        |
 | `POST`  | `/housekeeping/tasks/:id/claim`    | Signed-in staff claim an open task                                                                                 |
-| `PATCH` | `/housekeeping/tasks/:id/assignee` | Authorized staff assign or unassign an open task by staff account ID                                               |
+| `GET`   | `/housekeeping/assignees`          | Eligible HRIS staff-profile discovery with workload and informational availability warnings                        |
+| `PATCH` | `/housekeeping/tasks/:id/assignee` | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                          |
 | `POST`  | `/housekeeping/tasks/:id/start`    | Start an eligible open task                                                                                        |
 | `POST`  | `/housekeeping/tasks/:id/complete` | Complete an in-progress task and refresh task state                                                                |
 | `POST`  | `/housekeeping/tasks/:id/cancel`   | Cancel an open task with a required reason                                                                         |
@@ -124,6 +125,79 @@ server forwards them to the server-only `BACKEND_API_URL`.
 | `POST` | `/housekeeping/material-movements/issue`      | Permission-gated material issue, optionally linked to a housekeeping task |
 | `POST` | `/housekeeping/material-movements/return`     | Permission-gated return to stock linked to its source issue movement      |
 | `POST` | `/housekeeping/material-movements/adjustment` | Permission-gated increase/decrease correction with a required reason      |
+
+### HRIS configuration
+
+| Method  | API route                                | Frontend usage                                                        |
+| ------- | ---------------------------------------- | --------------------------------------------------------------------- |
+| `GET`   | `/hris/departments`                      | Load department configuration                                         |
+| `POST`  | `/hris/departments`                      | Create a department with explicit housekeeping eligibility            |
+| `PATCH` | `/hris/departments/:id`                  | Edit department lifecycle and housekeeping eligibility                |
+| `GET`   | `/hris/departments/:id/managers`         | Load manager scope assignments                                        |
+| `PATCH` | `/hris/departments/:id/managers`         | Assign or remove an active manager account                            |
+| `GET`   | `/hris/job-titles`, `/hris/leave-types`  | Load HRIS catalog configuration                                       |
+| `POST`  | `/hris/job-titles`, `/hris/leave-types`  | Create catalog records                                                |
+| `PATCH` | `/hris/job-titles/:id`, `/hris/leave-types/:id` | Edit names and active lifecycle                                  |
+| `GET`   | `/hris/shift-templates`                  | Load Manila shift templates                                           |
+| `POST`  | `/hris/shift-templates`                  | Create a shift template                                               |
+| `PATCH` | `/hris/shift-templates/:id`              | Edit a shift template                                                 |
+| `GET`   | `/hris/user-options`                     | Load active manager-account options for department scope assignments  |
+
+### HRIS staff profiles
+
+| Method  | API route                    | Frontend usage                                                                 |
+| ------- | ---------------------------- | ------------------------------------------------------------------------------ |
+| `GET`   | `/staff`                     | Search, filter, paginate, and display the privacy-safe staff directory        |
+| `POST`  | `/staff`                     | Create a personnel profile without creating credentials                        |
+| `GET`   | `/staff/:id`                 | Reload an authoritative profile following an optimistic-concurrency conflict  |
+| `PATCH` | `/staff/:id`                 | Edit a profile with its current `version` and an audit `reason`                |
+| `PATCH` | `/staff/:id/user`            | Link or unlink an existing login account with version and reason               |
+| `POST`  | `/staff/:id/employment`      | End employment or rehire with version, reason, and end date when applicable    |
+
+`GET /staff/:id/history` remains deliberately uncalled. The current integration
+guide describes its purpose but neither it nor live OpenAPI defines a response
+shape, so the frontend does not guess at immutable revision records.
+
+### HRIS roster planning
+
+| Method | API route                         | Frontend usage                                                        |
+| ------ | --------------------------------- | --------------------------------------------------------------------- |
+| `GET`  | `/hris/rosters`                   | Load an accessible department's Monday-to-Sunday roster draft         |
+| `POST` | `/hris/rosters`                   | Save the complete versioned draft with shifts and day offs            |
+| `POST` | `/hris/rosters/:id/publish`       | Publish a saved roster revision using its current version             |
+
+`GET /hris/rosters/:id/history` is not yet requested because its revision
+response schema is not published in the current integration guide or OpenAPI.
+
+### HRIS attendance
+
+| Method | API route                              | Frontend usage                                      |
+| ------ | -------------------------------------- | --------------------------------------------------- |
+| `GET`  | `/hris/duties`                         | List published duties and their attendance state    |
+| `POST` | `/hris/duties/:id/attendance`          | Record first attendance                             |
+| `POST` | `/hris/attendance/:id/corrections`     | Submit a versioned correction proposal              |
+| `GET`  | `/hris/corrections`                    | List correction requests for the selected range     |
+| `POST` | `/hris/corrections/:id/review`         | Approve or reject a pending correction with reason  |
+
+### HRIS leave
+
+| Method | API route                    | Frontend usage                                                    |
+| ------ | ---------------------------- | ----------------------------------------------------------------- |
+| `GET`  | `/hris/leaves`               | Filter leave requests by Manila date range and department         |
+| `POST` | `/hris/leaves`               | Submit a staff leave request with a selected leave type            |
+| `POST` | `/hris/leaves/:id/review`    | Approve/reject with a reason and optional duty release             |
+| `POST` | `/hris/leaves/:id/cancel`    | Cancel or withdraw a pending/approved request with a reason        |
+
+`GET /hris/leaves/:id/history` remains unavailable pending a published
+response schema.
+
+### HRIS employee self-service
+
+| Method | API route                | Frontend usage                                      |
+| ------ | ------------------------ | --------------------------------------------------- |
+| `GET`  | `/hris/me/profile`       | Load the authenticated employee's staff profile     |
+| `GET`  | `/hris/me/summary`       | Display own date-range attendance totals            |
+| `GET`  | `/hris/me/duties`        | Display own published duties and attendance states  |
 
 ### Equipment administration
 
@@ -348,8 +422,9 @@ page and are labeled as loaded-queue information rather than global metrics.
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
 | `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
-| `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
-| `/hris`         | Employee records, schedules, attendance, leave, and payroll                                                                                                   |
+| `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
+| `/hris`         | HRIS administration is connected; history schemas remain pending |
+| `/my-hris`      | Linked employee self-service profile, summary, and published duties are connected |
 
 ## Regression reconciliation
 

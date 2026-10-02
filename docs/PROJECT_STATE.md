@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-09-21
+Last updated: 2026-10-02
 
 ## Current status
 
@@ -72,7 +72,8 @@ their label footprint while loading through the shared Button spinner state,
 preventing loading text from widening action columns or shifting rows.
 
 The operations dashboard now includes a permission-gated, read-only My
-housekeeping tasks panel. It queries tasks assigned to the signed-in user,
+housekeeping tasks panel. It queries tasks assigned through the authenticated
+staff profile using the backend `mine=true` filter,
 supports status filtering and pagination, and displays unit, priority, status,
 booking reference, and notes with loading, empty, error, retry, and refresh states.
 It requires only `housekeeping:read`; it grants no task or inventory mutations.
@@ -112,10 +113,51 @@ all four movement endpoints, and idempotency helper behavior. Destructive,
 credentialed browser checks remain intentionally manual and are listed in the
 handoff verification steps.
 
-Housekeeping lookup usability is complete. Task filters and task forms now use
-backend-backed unit, staff, reservation, task, and source-issue labels while
-submitting only their selected IDs. Lookup requests remain permission-aware and
-show an explicit unavailable state when the signed-in role cannot load a list.
+Housekeeping assignment compatibility is complete. Task filters and assignment
+forms use HRIS staff-profile IDs through the backend assignee-discovery route,
+show staff department, job title, workload, and informational availability
+warnings, and surface tasks that need reassignment. Lookup requests remain
+permission-aware and show an explicit unavailable state when the signed-in role
+cannot load a list.
+
+HRIS configuration Phase 2 is complete. Authorized HRIS administrators can
+create and update departments, job titles, leave types, and Manila shift
+templates, and assign active manager accounts to departments. Department
+configuration explicitly controls housekeeping eligibility. Staff profiles,
+rosters, attendance, leave, and self-service remain later phases.
+
+HRIS staff profiles Phase 3 is complete. Authorized users can search the
+privacy-safe personnel directory and inspect profile details. HR, admin, and
+superadmin users with `staff:manage` can create and update profiles, link or
+unlink an existing login account, and end or rehire employment using the
+backend-required version and reason fields. Conflicts reload the current
+profile for review. Personnel revision history remains unavailable because its
+response schema is absent from both the integration guide and live OpenAPI.
+
+HRIS roster planning Phase 4 is complete. Users with `hris:schedule` can load
+their accessible department-week draft, add or remove staff shifts and day
+offs in Manila time, save the complete versioned draft, and publish the saved
+revision. A stale save or publish reloads the authoritative roster for review.
+
+HRIS attendance Phase 5 is complete. Authorized users can load published duties,
+record first attendance in Manila time, submit versioned corrections, and review
+pending correction requests when they have approval permission.
+
+HRIS leave Phase 6 is complete. Users with `hris:leave` can create and filter
+whole-day leave requests, while authorized approvers can approve or reject them.
+Approval explicitly asks whether conflicting published duties must be released;
+pending and approved requests can be cancelled with an audit reason.
+
+HRIS self-service Phase 7 is complete. Linked employees can view their own
+profile, published duties, and date-range attendance totals. The frontend uses
+the `/hris/me` scope only and does not allow an employee to select another
+staff profile.
+
+HRIS Phase 8 regression reconciliation is complete. Focused API tests verify
+staff profile privacy, versioned personnel/roster writes, and self-service
+requests that cannot include another employee's staff identifier. The route
+status document now distinguishes connected workflows from history endpoints
+whose response schemas have not been published.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses, schedule/lifecycle snapshots, and
@@ -224,6 +266,7 @@ scenarios remain subject to the documented manual verification checklist.
 
 ## Next planned tasks
 
-1. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
-2. Add controlled database fixtures before automating destructive end-to-end workflows.
-3. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.
+1. Complete manual HRIS regression verification with linked employee, manager, and HR accounts.
+2. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
+3. Add controlled database fixtures before automating destructive end-to-end workflows.
+4. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.

@@ -4,7 +4,7 @@ import { listStaff } from "@/lib/staff/staff-api";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("staff lookup compatibility", () => {
-  it("accepts the backend HOUSEKEEPING role for assignee dropdowns", async () => {
+  it("accepts new backend account roles", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -18,7 +18,7 @@ describe("staff lookup compatibility", () => {
                 lastName: "Keeper",
                 status: "ACTIVE",
                 mustChangePassword: false,
-                role: "HOUSEKEEPING",
+                role: "HR",
                 lastLoginAt: null,
                 createdAt: "2026-09-27T00:00:00.000Z",
                 updatedAt: "2026-09-27T00:00:00.000Z",
@@ -33,6 +33,6 @@ describe("staff lookup compatibility", () => {
 
     const result = await listStaff({ page: 1, limit: 100, status: "ACTIVE" });
 
-    expect(result.data[0]?.role).toBe("HOUSEKEEPING");
+    expect(result.data[0]?.role).toBe("HR");
   });
 });

@@ -50,6 +50,8 @@ const roleLabels: Record<StaffRole, string> = {
   MANAGER: "Manager",
   FRONT_DESK: "Front desk",
   HOUSEKEEPING: "Housekeeping",
+  HR: "Human Resources",
+  STAFF: "Staff",
 };
 
 function formatDate(value: string | null): string {

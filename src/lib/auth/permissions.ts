@@ -54,6 +54,13 @@ export const permissions = {
   paymentsReview: "payments:review",
   settingsRead: "settings:read",
   settingsUpdate: "settings:update",
+  staffRead: "staff:read",
+  staffManage: "staff:manage",
+  hrisRead: "hris:read",
+  hrisSchedule: "hris:schedule",
+  hrisAttendance: "hris:attendance",
+  hrisLeave: "hris:leave",
+  hrisApprove: "hris:approve",
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];

@@ -275,7 +275,7 @@ export async function getEquipmentAsset(id: string) {
 export async function createEquipmentAsset(input: {
   equipmentTypeId: string;
   code: string;
-  condition: EquipmentAssetCondition;
+  condition?: EquipmentAssetCondition;
   status: EquipmentAssetStatus;
   notes?: string | null;
 }) {

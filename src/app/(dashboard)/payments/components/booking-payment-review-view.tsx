@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button, Card, Dialog, EmptyState, Field } from "@/components/ui";
+import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
   approveStaffBookingPaymentRequest,
@@ -95,6 +96,15 @@ export function BookingPaymentReviewView() {
   useEffect(() => {
     void load();
   }, [load]);
+  const refreshUnitAssignments = useCallback(() => {
+    void load();
+    if (selected) {
+      void getStaffBookingPaymentRequest(selected.id)
+        .then(setSelected)
+        .catch(() => setSelected(null));
+    }
+  }, [load, selected]);
+  useUnitDeactivationRefresh(refreshUnitAssignments);
 
   async function open(item: StaffBookingPaymentRequest) {
     setLoadingId(item.id);

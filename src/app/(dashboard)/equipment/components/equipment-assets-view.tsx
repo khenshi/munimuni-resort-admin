@@ -29,7 +29,6 @@ import {
 } from "@/lib/equipment/equipment-api";
 import type {
   EquipmentAsset,
-  EquipmentAssetCondition,
   EquipmentAssetStatus,
   EquipmentType,
 } from "@/lib/equipment/types";
@@ -39,13 +38,6 @@ type DialogState =
   { type: "create" } | { type: "details" | "edit"; asset: EquipmentAsset };
 const selectClass =
   "w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30";
-const conditions: EquipmentAssetCondition[] = [
-  "NEW",
-  "GOOD",
-  "FAIR",
-  "POOR",
-  "DAMAGED",
-];
 const statuses: EquipmentAssetStatus[] = [
   "AVAILABLE",
   "MAINTENANCE",
@@ -188,12 +180,11 @@ export function EquipmentAssetsView() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
+              <table className="w-full min-w-160 border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-semibold">Code</th>
                     <th className="px-3 py-3 font-semibold">Profile</th>
-                    <th className="px-3 py-3 font-semibold">Condition</th>
                     <th className="px-3 py-3 font-semibold">Status</th>
                     <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
                       Actions
@@ -208,7 +199,6 @@ export function EquipmentAssetsView() {
                     >
                       <td className="px-3 py-4 font-semibold">{asset.code}</td>
                       <td className="px-3 py-4">{asset.equipmentType.name}</td>
-                      <td className="px-3 py-4">{asset.condition}</td>
                       <td className="px-3 py-4">
                         <StatusBadge tone={statusTone(asset.status)}>
                           {asset.status}
@@ -304,7 +294,6 @@ function AssetForm({
     const input = {
       equipmentTypeId: String(d.get("equipmentTypeId")),
       code: String(d.get("code") || "").trim(),
-      condition: String(d.get("condition")) as EquipmentAssetCondition,
       status: String(d.get("status")) as EquipmentAssetStatus,
       notes: String(d.get("notes") || "").trim() || null,
     };
@@ -355,34 +344,19 @@ function AssetForm({
             The backend normalizes asset codes to uppercase.
           </span>
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Condition" required>
-            <select
-              name="condition"
-              defaultValue={asset?.condition ?? "GOOD"}
-              className={selectClass}
-            >
-              {conditions.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Status" required>
-            <select
-              name="status"
-              defaultValue={asset?.status ?? "AVAILABLE"}
-              className={selectClass}
-            >
-              {statuses.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        <Field label="Status" required>
+          <select
+            name="status"
+            defaultValue={asset?.status ?? "AVAILABLE"}
+            className={selectClass}
+          >
+            {statuses.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="Notes">
           <textarea
             name="notes"
@@ -416,7 +390,6 @@ function AssetDetails({
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail k="Code" v={asset.code} />
         <Detail k="Profile" v={asset.equipmentType.name} />
-        <Detail k="Condition" v={asset.condition} />
         <Detail
           k="Status"
           v={

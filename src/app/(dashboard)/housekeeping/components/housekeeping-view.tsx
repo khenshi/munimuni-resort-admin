@@ -521,7 +521,10 @@ export function HousekeepingView() {
                         {task.source === "CHECKOUT" ? "Checkout" : "Manual"}
                       </td>
                       <td className="px-3 py-4">
-                        {priorityLabels[task.priority]}
+                        {task.status === "COMPLETED" ||
+                        task.status === "CANCELLED"
+                          ? "N/A"
+                          : priorityLabels[task.priority]}
                       </td>
                       <td className="px-3 py-4">
                         <StatusBadge tone={statusTones[task.status]}>
@@ -694,7 +697,14 @@ function HousekeepingTaskDetailsDialog({
           label="Source"
           value={task.source === "CHECKOUT" ? "Checkout" : "Manual"}
         />
-        <Detail label="Priority" value={priorityLabels[task.priority]} />
+        <Detail
+          label="Priority"
+          value={
+            task.status === "COMPLETED" || task.status === "CANCELLED"
+              ? "N/A"
+              : priorityLabels[task.priority]
+          }
+        />
         <Detail
           label="Status"
           value={

@@ -190,8 +190,8 @@ function parseAccommodationUnit(value: unknown): AccommodationUnit {
       ) &&
       (typeof housekeepingTask.reservationId === "string" ||
         housekeepingTask.reservationId === null) &&
-      (typeof housekeepingTask.assignedToUserId === "string" ||
-        housekeepingTask.assignedToUserId === null) &&
+      (typeof housekeepingTask.assignedToStaffId === "string" ||
+        housekeepingTask.assignedToStaffId === null) &&
       typeof housekeepingTask.createdAt === "string");
   const valid =
     typeof value.id === "string" &&

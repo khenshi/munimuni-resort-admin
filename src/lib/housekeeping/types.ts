@@ -10,11 +10,36 @@ export type HousekeepingTaskStatus =
   "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 export type HousekeepingTaskPriority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 
-export interface HousekeepingStaffSummary {
+export interface HousekeepingTaskActorSummary {
   id: string;
   firstName: string;
   lastName: string;
   role: string;
+}
+
+/** Account actor snapshots remain part of material-movement history. */
+export type HousekeepingStaffSummary = HousekeepingTaskActorSummary;
+
+export type HousekeepingAvailabilityWarning =
+  | "APPROVED_LEAVE"
+  | "DAY_OFF"
+  | "NO_CURRENT_SHIFT"
+  | "ABSENT_ATTENDANCE"
+  | "EXCUSED_ATTENDANCE";
+
+export interface HousekeepingAssigneeSummary {
+  id: string;
+  employeeNumber: string;
+  firstName: string;
+  lastName: string;
+  department: { id: string; name: string };
+  jobTitle: { id: string; name: string };
+}
+
+export interface HousekeepingAssignee extends HousekeepingAssigneeSummary {
+  openTaskCount: number;
+  currentShift: { startsAt: string; endsAt: string } | null;
+  availabilityWarnings: HousekeepingAvailabilityWarning[];
 }
 
 export interface HousekeepingTask {
@@ -36,14 +61,15 @@ export interface HousekeepingTask {
     bookingReference: string;
     status: string;
   } | null;
-  assignedTo: HousekeepingStaffSummary | null;
-  createdBy: HousekeepingStaffSummary;
+  assignedTo: HousekeepingAssigneeSummary | null;
+  needsReassignment: boolean;
+  createdBy: HousekeepingTaskActorSummary;
   startedAt: string | null;
-  startedBy: HousekeepingStaffSummary | null;
+  startedBy: HousekeepingTaskActorSummary | null;
   completedAt: string | null;
-  completedBy: HousekeepingStaffSummary | null;
+  completedBy: HousekeepingTaskActorSummary | null;
   cancelledAt: string | null;
-  cancelledBy: HousekeepingStaffSummary | null;
+  cancelledBy: HousekeepingTaskActorSummary | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -59,7 +85,10 @@ export interface HousekeepingTaskListQuery {
   source?: HousekeepingTaskSource;
   accommodationUnitId?: string;
   accommodationTypeId?: string;
-  assignedToUserId?: string;
+  assignedToStaffId?: string;
+  mine?: boolean;
+  unassigned?: boolean;
+  needsReassignment?: boolean;
   reservationId?: string;
   page?: number;
   limit?: number;
@@ -72,7 +101,7 @@ export interface CreateHousekeepingTaskInput {
 }
 
 export interface AssignHousekeepingTaskInput {
-  assignedToUserId: string | null;
+  assignedToStaffId: string | null;
 }
 
 export type HousekeepingMaterialKind = "CONSUMABLE" | "LINEN";

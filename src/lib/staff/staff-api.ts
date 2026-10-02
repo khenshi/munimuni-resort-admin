@@ -19,6 +19,8 @@ const roles: StaffRole[] = [
   "MANAGER",
   "FRONT_DESK",
   "HOUSEKEEPING",
+  "HR",
+  "STAFF",
 ];
 const statuses: StaffStatus[] = ["ACTIVE", "SUSPENDED"];
 

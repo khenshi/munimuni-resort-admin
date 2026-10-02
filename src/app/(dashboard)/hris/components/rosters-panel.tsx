@@ -1,0 +1,435 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Card, EmptyState, Field, Input } from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import {
+  listRosters,
+  listStaffProfiles,
+  publishRoster,
+  saveRoster,
+} from "@/lib/hris";
+import type {
+  HrisDepartment,
+  HrisRoster,
+  HrisShiftTemplate,
+  RosterEntry,
+  StaffProfile,
+} from "@/lib/hris";
+
+function monday(value: string) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+}
+function addDays(value: string, days: number) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+function errorMessage(error: unknown) {
+  if (!(error instanceof ApiRequestError))
+    return "Roster data could not be loaded. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to manage this roster.";
+  if (error.status === 409)
+    return "The roster changed before your update completed. Current values were reloaded.";
+  return error.message;
+}
+
+export function RostersPanel({
+  departments,
+  templates,
+  canManage,
+}: {
+  departments: HrisDepartment[];
+  templates: HrisShiftTemplate[];
+  canManage: boolean;
+}) {
+  const [departmentId, setDepartmentId] = useState("");
+  const [weekStart, setWeekStart] = useState(() =>
+    monday(new Date().toISOString().slice(0, 10)),
+  );
+  const [roster, setRoster] = useState<HrisRoster | null>(null);
+  const [entries, setEntries] = useState<RosterEntry[]>([]);
+  const [staff, setStaff] = useState<StaffProfile[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [staffId, setStaffId] = useState("");
+  const [date, setDate] = useState(weekStart);
+  const [kind, setKind] = useState<"SHIFT" | "DAY_OFF">("SHIFT");
+  const [templateId, setTemplateId] = useState("");
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTime, setEndTime] = useState("17:00");
+  const activeDepartments = departments.filter((item) => item.active);
+  const selectedTemplate = useMemo(
+    () => templates.find((item) => item.id === templateId),
+    [templateId, templates],
+  );
+  const load = useCallback(async () => {
+    if (!departmentId) {
+      setRoster(null);
+      setEntries([]);
+      setStaff([]);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [found, people] = await Promise.all([
+        listRosters({
+          from: weekStart,
+          to: addDays(weekStart, 6),
+          departmentId,
+        }),
+        listStaffProfiles({
+          departmentId,
+          status: "ACTIVE",
+          page: 1,
+          limit: 100,
+        }),
+      ]);
+      const current =
+        found.find(
+          (item) =>
+            item.departmentId === departmentId && item.weekStart === weekStart,
+        ) ?? null;
+      setRoster(current);
+      setEntries(current?.draft ?? []);
+      setStaff(people.data);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [departmentId, weekStart]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  function addEntry() {
+    if (!staffId) {
+      setError("Select an active staff profile.");
+      return;
+    }
+    if (date < weekStart || date > addDays(weekStart, 6)) {
+      setError("Choose a date within the selected Monday-to-Sunday week.");
+      return;
+    }
+    if (kind === "DAY_OFF")
+      setEntries((current) => [...current, { staffId, date, kind }]);
+    else {
+      const template = selectedTemplate;
+      const endDate = template?.overnight ? addDays(date, 1) : date;
+      setEntries((current) => [
+        ...current,
+        {
+          staffId,
+          date,
+          kind,
+          startsAt: `${date}T${template?.startTime ?? startTime}:00+08:00`,
+          endsAt: `${endDate}T${template?.endTime ?? endTime}:00+08:00`,
+          ...(template ? { templateId: template.id } : {}),
+        },
+      ]);
+    }
+    setError(null);
+  }
+  async function save() {
+    if (!departmentId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await saveRoster({
+        departmentId,
+        weekStart,
+        version: roster?.version ?? 0,
+        entries,
+      });
+      setRoster(saved);
+      setEntries(saved.draft);
+      setNotice("Roster draft saved.");
+    } catch (caught) {
+      setError(errorMessage(caught));
+      if (caught instanceof ApiRequestError && caught.status === 409)
+        await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function publish() {
+    if (!roster) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await publishRoster(roster.id, { version: roster.version });
+      setRoster(saved);
+      setEntries(saved.draft);
+      setNotice("Roster published. Staff can now receive its duties.");
+    } catch (caught) {
+      setError(errorMessage(caught));
+      if (caught instanceof ApiRequestError && caught.status === 409)
+        await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section className="space-y-4">
+      <Card title="Weekly roster">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Drafts use Manila time. Select a department and Monday week start;
+          publishing makes the saved draft operational.
+        </p>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="Department" required>
+            <select
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              value={departmentId}
+              onChange={(event) => setDepartmentId(event.target.value)}
+            >
+              <option value="">Select department</option>
+              {activeDepartments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Week starting Monday" required>
+            <Input
+              type="date"
+              value={weekStart}
+              onChange={(event) => {
+                setWeekStart(monday(event.target.value));
+                setDate(monday(event.target.value));
+              }}
+            />
+          </Field>
+          <div className="flex items-end">
+            <Button
+              variant="secondary"
+              onClick={() => void load()}
+              disabled={!departmentId || loading}
+            >
+              Refresh
+            </Button>
+          </div>
+        </div>
+      </Card>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+      {departmentId && (
+        <Card
+          title={
+            roster
+              ? `Draft v${roster.version}${roster.publishedVersion ? ` · Published v${roster.publishedVersion}` : " · Not published"}`
+              : "New roster draft"
+          }
+          action={
+            canManage ? (
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => void save()}
+                >
+                  Save draft
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={saving || !roster}
+                  onClick={() => void publish()}
+                >
+                  Publish
+                </Button>
+              </div>
+            ) : undefined
+          }
+        >
+          {loading ? (
+            <p
+              role="status"
+              className="py-12 text-center text-sm text-muted-foreground"
+            >
+              Loading roster…
+            </p>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-180 text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-xs text-muted-foreground">
+                      <th className="px-3 py-3">Staff</th>
+                      <th className="px-3 py-3">Date</th>
+                      <th className="px-3 py-3">Duty</th>
+                      <th className="px-3 py-3">Hours</th>
+                      {canManage && (
+                        <th className="px-3 py-3 text-right">Action</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entries.map((entry, index) => (
+                      <tr
+                        key={`${entry.staffId}-${entry.date}-${index}`}
+                        className="border-b border-border-soft"
+                      >
+                        <td className="px-3 py-3">
+                          {staff.find((person) => person.id === entry.staffId)
+                            ?.firstName ?? entry.staffId}{" "}
+                          {staff.find((person) => person.id === entry.staffId)
+                            ?.lastName ?? ""}
+                        </td>
+                        <td className="px-3 py-3">{entry.date}</td>
+                        <td className="px-3 py-3">
+                          {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
+                        </td>
+                        <td className="px-3 py-3">
+                          {entry.kind === "SHIFT"
+                            ? `${entry.startsAt.slice(11, 16)}–${entry.endsAt.slice(11, 16)}`
+                            : "—"}
+                        </td>
+                        {canManage && (
+                          <td className="px-3 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setEntries((current) =>
+                                  current.filter(
+                                    (_, itemIndex) => itemIndex !== index,
+                                  ),
+                                )
+                              }
+                            >
+                              Remove
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!entries.length && (
+                <EmptyState
+                  title="No roster entries"
+                  description={
+                    canManage
+                      ? "Add an active staff member, a shift, or a day off below."
+                      : "No draft entries are available."
+                  }
+                />
+              )}
+              {canManage && (
+                <div className="mt-5 grid gap-3 border-t border-border pt-5 md:grid-cols-3">
+                  <Field label="Staff" required>
+                    <select
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                      value={staffId}
+                      onChange={(event) => setStaffId(event.target.value)}
+                    >
+                      <option value="">Select active staff</option>
+                      {staff.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.firstName} {person.lastName} ·{" "}
+                          {person.employeeNumber}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Date" required>
+                    <Input
+                      type="date"
+                      min={weekStart}
+                      max={addDays(weekStart, 6)}
+                      value={date}
+                      onChange={(event) => setDate(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Duty" required>
+                    <select
+                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                      value={kind}
+                      onChange={(event) =>
+                        setKind(event.target.value as "SHIFT" | "DAY_OFF")
+                      }
+                    >
+                      <option value="SHIFT">Shift</option>
+                      <option value="DAY_OFF">Day off</option>
+                    </select>
+                  </Field>
+                  {kind === "SHIFT" && (
+                    <>
+                      <Field label="Shift template">
+                        <select
+                          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                          value={templateId}
+                          onChange={(event) => {
+                            setTemplateId(event.target.value);
+                            const template = templates.find(
+                              (item) => item.id === event.target.value,
+                            );
+                            if (template) {
+                              setStartTime(template.startTime);
+                              setEndTime(template.endTime);
+                            }
+                          }}
+                        >
+                          <option value="">Custom times</option>
+                          {templates
+                            .filter((item) => item.active)
+                            .map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name} · {item.startTime}–{item.endTime}
+                              </option>
+                            ))}
+                        </select>
+                      </Field>
+                      <Field label="Start time" required>
+                        <Input
+                          type="time"
+                          value={startTime}
+                          onChange={(event) => setStartTime(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="End time" required>
+                        <Input
+                          type="time"
+                          value={endTime}
+                          onChange={(event) => setEndTime(event.target.value)}
+                        />
+                      </Field>
+                    </>
+                  )}
+                  <div className="md:col-span-3">
+                    <Button type="button" onClick={addEntry}>
+                      Add to draft
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      )}
+    </section>
+  );
+}

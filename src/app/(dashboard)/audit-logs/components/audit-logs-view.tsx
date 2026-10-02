@@ -13,21 +13,127 @@ import { ApiRequestError } from "@/lib/api";
 import { listAuditLogs } from "@/lib/audit/audit-api";
 import {
   auditActions,
+  auditTargetTypes,
   type AuditAction,
   type AuditLogEntry,
   type AuditTargetType,
 } from "@/lib/audit/types";
 
 const actionLabels: Record<AuditAction, string> = {
+  HRIS_CHANGED: "HRIS record changed",
   AUTH_LOGIN_SUCCEEDED: "Login succeeded",
   AUTH_LOGIN_FAILED: "Login failed",
   AUTH_LOGOUT: "Logged out",
   AUTH_LOGOUT_ALL: "Logged out all sessions",
   AUTH_PASSWORD_CHANGED: "Password changed",
   USER_CREATED: "Staff account created",
+  USER_PROFILE_UPDATED: "Staff profile updated",
   USER_UPDATED: "Staff account updated",
   USER_STATUS_CHANGED: "Staff status changed",
   USER_PASSWORD_RESET: "Staff password reset",
+  ROLE_PERMISSIONS_UPDATED: "Role permissions updated",
+  RESORT_SETTINGS_UPDATED: "Resort settings updated",
+  ACCOMMODATION_TYPE_CREATED: "Accommodation type created",
+  ACCOMMODATION_TYPE_UPDATED: "Accommodation type updated",
+  "accommodation_type.image_uploaded": "Accommodation type image uploaded",
+  "accommodation_type.image_updated": "Accommodation type image updated",
+  "accommodation_type.images_reordered": "Accommodation type images reordered",
+  "accommodation_type.image_deleted": "Accommodation type image deleted",
+  ACCOMMODATION_UNIT_CREATED: "Accommodation unit created",
+  ACCOMMODATION_UNIT_UPDATED: "Accommodation unit updated",
+  ACCOMMODATION_UNIT_DELETED: "Accommodation unit deleted",
+  AMENITY_CREATED: "Amenity created",
+  AMENITY_UPDATED: "Amenity updated",
+  PACKAGE_CREATED: "Package created",
+  PACKAGE_UPDATED: "Package updated",
+  BOOKING_EXTRA_CREATED: "Booking Extra created",
+  BOOKING_EXTRA_UPDATED: "Booking Extra updated",
+  "package.image_uploaded": "Package image uploaded",
+  "package.image_updated": "Package image updated",
+  "package.images_reordered": "Package images reordered",
+  "package.image_deleted": "Package image deleted",
+  EQUIPMENT_CATEGORY_CREATED: "Equipment category created",
+  EQUIPMENT_CATEGORY_UPDATED: "Equipment category updated",
+  EQUIPMENT_TYPE_CREATED: "Equipment type created",
+  EQUIPMENT_TYPE_UPDATED: "Equipment type updated",
+  "equipment_type.image_uploaded": "Equipment type image uploaded",
+  "equipment_type.image_updated": "Equipment type image updated",
+  "equipment_type.images_reordered": "Equipment type images reordered",
+  "equipment_type.image_deleted": "Equipment type image deleted",
+  EQUIPMENT_ASSET_CREATED: "Equipment asset created",
+  EQUIPMENT_ASSET_UPDATED: "Equipment asset updated",
+  EQUIPMENT_STOCK_UPDATED: "Equipment stock updated",
+  RESERVATION_CREATED: "Reservation created",
+  RESERVATION_STATUS_UPDATED: "Reservation status updated",
+  RESERVATION_NOTES_UPDATED: "Reservation notes updated",
+  RESERVATION_UNITS_ASSIGNED: "Reservation units assigned",
+  "equipment_rental.issued": "Equipment rental issued",
+  "equipment_rental.returned": "Equipment rental returned",
+  "equipment_rental.charge_added": "Equipment rental charge added",
+  "equipment_rental.payment_recorded": "Equipment rental payment recorded",
+  "equipment_rental.payment_voided": "Equipment rental payment voided",
+  "equipment_rental.extended": "Equipment rental extended",
+  "reservation.checked_in": "Reservation checked in",
+  "reservation.checked_out": "Reservation checked out",
+  "reservation.expired": "Reservation expired",
+  "reservation.payment_deadline_extended":
+    "Reservation payment deadline extended",
+  "reservation.auto_confirmation_blocked":
+    "Reservation auto-confirmation blocked",
+  "reservation.auto_confirmed": "Reservation auto-confirmed",
+  "guest.profile_created": "Guest profile created",
+  "guest.profile_updated": "Guest profile updated",
+  "reservation.occupants_replaced": "Reservation occupants replaced",
+  "payment.recorded": "Payment recorded",
+  "payment.voided": "Payment voided",
+  "payment.refund_recorded": "Payment refund recorded",
+  "payment.refund_voided": "Payment refund voided",
+  "payment_submission.created": "Payment proof submitted",
+  "payment_submission.approved": "Payment proof approved",
+  "payment_submission.rejected": "Payment proof rejected",
+  "booking_payment_request.submitted": "Booking payment request submitted",
+  "booking_payment_request.approved": "Booking payment request approved",
+  "booking_payment_request.rejected": "Booking payment request rejected",
+  "reservation.additional_charge_added": "Reservation charge added",
+  "reservation.additional_charge_declined": "Reservation charge declined",
+  HOUSEKEEPING_TASK_CREATED: "Housekeeping task created",
+  HOUSEKEEPING_TASK_CHECKOUT_ASSOCIATED: "Housekeeping task linked to checkout",
+  HOUSEKEEPING_TASK_CLAIMED: "Housekeeping task claimed",
+  HOUSEKEEPING_TASK_ASSIGNED: "Housekeeping task assigned",
+  HOUSEKEEPING_TASK_STARTED: "Housekeeping task started",
+  HOUSEKEEPING_TASK_COMPLETED: "Housekeeping task completed",
+  HOUSEKEEPING_TASK_CANCELLED: "Housekeeping task cancelled",
+  HOUSEKEEPING_MATERIAL_CREATED: "Housekeeping material created",
+  HOUSEKEEPING_MATERIAL_UPDATED: "Housekeeping material updated",
+  HOUSEKEEPING_MATERIAL_MOVEMENT_POSTED:
+    "Housekeeping material movement posted",
+};
+
+const targetTypeLabels: Record<AuditTargetType, string> = {
+  HRIS: "HRIS",
+  ACCOMMODATION_TYPE: "Accommodation type",
+  ACCOMMODATION_UNIT: "Accommodation unit",
+  AMENITY: "Amenity",
+  PACKAGE: "Package",
+  BOOKING_EXTRA: "Booking Extra",
+  EQUIPMENT_CATEGORY: "Equipment category",
+  EQUIPMENT_TYPE: "Equipment type",
+  EQUIPMENT_ASSET: "Equipment asset",
+  AUTH_SESSION: "Authentication session",
+  ROLE: "Role",
+  RESORT_SETTINGS: "Resort settings",
+  USER: "Staff account",
+  RESERVATION: "Reservation",
+  GUEST_PROFILE: "Guest profile",
+  PAYMENT: "Payment",
+  PAYMENT_REFUND: "Payment refund",
+  PAYMENT_SUBMISSION: "Payment proof submission",
+  EQUIPMENT_RENTAL: "Equipment rental",
+  BOOKING_PAYMENT_REQUEST: "Booking payment request",
+  RESERVATION_ADDITIONAL_CHARGE: "Reservation charge",
+  HOUSEKEEPING_TASK: "Housekeeping task",
+  HOUSEKEEPING_MATERIAL: "Housekeeping material",
+  HOUSEKEEPING_MATERIAL_MOVEMENT: "Housekeeping material movement",
 };
 
 function formatDate(value: string): string {
@@ -151,8 +257,11 @@ export function AuditLogsView() {
               className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
             >
               <option value="">All target types</option>
-              <option value="USER">Staff account</option>
-              <option value="AUTH_SESSION">Authentication session</option>
+              {auditTargetTypes.map((value) => (
+                <option key={value} value={value}>
+                  {targetTypeLabels[value]}
+                </option>
+              ))}
             </select>
             <Input
               value={fromInput}
@@ -268,11 +377,7 @@ export function AuditLogsView() {
                       {actionLabels[entry.action]}
                     </td>
                     <td className="px-3 py-3">
-                      <span>
-                        {entry.targetType === "USER"
-                          ? "Staff account"
-                          : "Auth session"}
-                      </span>
+                      <span>{targetTypeLabels[entry.targetType]}</span>
                       {entry.targetId && (
                         <code className="mt-0.5 block text-xs text-muted-foreground">
                           {entry.targetId}

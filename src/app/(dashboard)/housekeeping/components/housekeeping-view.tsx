@@ -28,14 +28,14 @@ import {
   completeHousekeepingTask,
   createHousekeepingTask,
   getHousekeepingTask,
+  listHousekeepingAssignees,
   listHousekeepingTasks,
   startHousekeepingTask,
 } from "@/lib/housekeeping";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
-import { listStaff } from "@/lib/staff/staff-api";
-import type { StaffUser } from "@/lib/staff/types";
 import type {
+  HousekeepingAssignee,
   HousekeepingTask,
   HousekeepingTaskListQuery,
   HousekeepingTaskPriority,
@@ -136,7 +136,7 @@ export function HousekeepingView() {
   const [action, setAction] = useState<TaskAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [lookupUnits, setLookupUnits] = useState<AccommodationUnit[]>([]);
-  const [lookupStaff, setLookupStaff] = useState<StaffUser[]>([]);
+  const [lookupStaff, setLookupStaff] = useState<HousekeepingAssignee[]>([]);
   const [lookupReservations, setLookupReservations] = useState<
     StaffReservation[]
   >([]);
@@ -149,7 +149,6 @@ export function HousekeepingView() {
     user,
     permissions.accommodationsRead,
   );
-  const canReadStaff = hasPermission(user, permissions.usersRead);
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
 
   const loadTasks = useCallback(async () => {
@@ -178,8 +177,8 @@ export function HousekeepingView() {
         canReadAccommodations
           ? listAccommodationUnits({ page: 1, limit: 100 })
           : Promise.resolve(null),
-        canReadStaff
-          ? listStaff({ page: 1, limit: 100, status: "ACTIVE" })
+        canAssign
+          ? listHousekeepingAssignees({ page: 1, limit: 100 })
           : Promise.resolve(null),
         canReadReservations
           ? listReservations({ page: 1, limit: 100 })
@@ -202,22 +201,14 @@ export function HousekeepingView() {
     return () => {
       active = false;
     };
-  }, [canReadAccommodations, canReadReservations, canReadStaff]);
+  }, [canAssign, canReadAccommodations, canReadReservations]);
 
   const unitOptions = uniqueById(
     lookupUnits.length
       ? lookupUnits
       : items.map((task) => task.accommodationUnit),
   );
-  const staffOptions = uniqueById(
-    lookupStaff.length
-      ? lookupStaff
-      : items
-          .flatMap((task) => [task.assignedTo, task.createdBy])
-          .filter(
-            (staff): staff is NonNullable<typeof staff> => staff !== null,
-          ),
-  );
+  const staffOptions = uniqueById(lookupStaff);
   const reservationOptions = uniqueById(
     lookupReservations.length
       ? lookupReservations.map((reservation) => ({
@@ -243,12 +234,37 @@ export function HousekeepingView() {
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
+  function assignmentFilterValue(value: HousekeepingTaskListQuery): string {
+    if (value.assignedToStaffId) return `staff:${value.assignedToStaffId}`;
+    if (value.mine) return "mine";
+    if (value.unassigned) return "unassigned";
+    if (value.needsReassignment) return "needs-reassignment";
+    return "";
+  }
+
+  function updateAssignmentFilter(value: string) {
+    setDraft((current) => {
+      const next: HousekeepingTaskListQuery = {
+        ...current,
+        assignedToStaffId: undefined,
+        mine: undefined,
+        unassigned: undefined,
+        needsReassignment: undefined,
+      };
+      if (value.startsWith("staff:")) next.assignedToStaffId = value.slice(6);
+      if (value === "mine") next.mine = true;
+      if (value === "unassigned") next.unassigned = true;
+      if (value === "needs-reassignment") next.needsReassignment = true;
+      return next;
+    });
+  }
+
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setQuery({
       ...draft,
       accommodationUnitId: draft.accommodationUnitId?.trim() || undefined,
-      assignedToUserId: draft.assignedToUserId?.trim() || undefined,
+      assignedToStaffId: draft.assignedToStaffId?.trim() || undefined,
       reservationId: draft.reservationId?.trim() || undefined,
       page: 1,
       limit: 20,
@@ -389,18 +405,20 @@ export function HousekeepingView() {
               ))}
             </select>
           </Field>
-          <Field label="Assigned staff">
+          <Field label="Assignment">
             <select
-              value={draft.assignedToUserId ?? ""}
-              onChange={(event) =>
-                updateDraft("assignedToUserId", event.target.value)
-              }
+              value={assignmentFilterValue(draft)}
+              onChange={(event) => updateAssignmentFilter(event.target.value)}
               className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
             >
-              <option value="">All staff</option>
+              <option value="">All tasks</option>
+              <option value="mine">Assigned to me</option>
+              <option value="unassigned">Unassigned</option>
+              <option value="needs-reassignment">Needs reassignment</option>
               {staffOptions.map((staff) => (
-                <option key={staff.id} value={staff.id}>
-                  {staff.firstName} {staff.lastName} ({staff.role})
+                <option key={staff.id} value={`staff:${staff.id}`}>
+                  {staff.firstName} {staff.lastName} ({staff.employeeNumber} ·{" "}
+                  {staff.department.name})
                 </option>
               ))}
             </select>
@@ -512,6 +530,11 @@ export function HousekeepingView() {
                       </td>
                       <td className="px-3 py-4">
                         {staffName(task.assignedTo)}
+                        {task.needsReassignment && (
+                          <p className="mt-1 text-xs text-warning-foreground">
+                            Needs reassignment
+                          </p>
+                        )}
                       </td>
                       <td className="px-3 py-4 text-foreground-muted">
                         {dateTime(task.createdAt)}
@@ -623,7 +646,7 @@ function HousekeepingTaskDetailsDialog({
               Claim task
             </Button>
           )}
-          {task.status === "PENDING" && canAssign && (
+          {open && canAssign && (
             <Button
               type="button"
               variant="secondary"
@@ -632,16 +655,21 @@ function HousekeepingTaskDetailsDialog({
               {task.assignedTo ? "Change assignee" : "Assign staff"}
             </Button>
           )}
-          {task.status === "PENDING" && canUpdate && (
-            <Button type="button" onClick={() => onAction("start")}>
-              Start task
-            </Button>
-          )}
-          {task.status === "IN_PROGRESS" && canUpdate && (
-            <Button type="button" onClick={() => onAction("complete")}>
-              Complete task
-            </Button>
-          )}
+          {task.status === "PENDING" &&
+            task.assignedTo &&
+            canUpdate &&
+            !task.needsReassignment && (
+              <Button type="button" onClick={() => onAction("start")}>
+                Start task
+              </Button>
+            )}
+          {task.status === "IN_PROGRESS" &&
+            canUpdate &&
+            !task.needsReassignment && (
+              <Button type="button" onClick={() => onAction("complete")}>
+                Complete task
+              </Button>
+            )}
           {open && canCancel && (
             <Button
               type="button"
@@ -676,6 +704,12 @@ function HousekeepingTaskDetailsDialog({
           }
         />
         <Detail label="Assigned to" value={staffName(task.assignedTo)} />
+        {task.assignedTo && (
+          <Detail
+            label="Staff profile"
+            value={`${task.assignedTo.employeeNumber} · ${task.assignedTo.department.name} · ${task.assignedTo.jobTitle.name}`}
+          />
+        )}
         <Detail label="Created by" value={staffName(task.createdBy)} />
         <Detail label="Created" value={dateTime(task.createdAt)} />
         <Detail
@@ -694,6 +728,15 @@ function HousekeepingTaskDetailsDialog({
           </div>
         )}
       </dl>
+      {task.needsReassignment && (
+        <p
+          role="alert"
+          className="mt-5 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground"
+        >
+          This assignee is no longer eligible. Reassign or cancel the task
+          before starting or completing it.
+        </p>
+      )}
       <p className="mt-6 text-xs text-muted-foreground">
         The backend remains the source of truth for task transitions and room
         readiness.
@@ -716,12 +759,7 @@ function HousekeepingTaskActionDialog({
     code: string;
     accommodationType: { name: string };
   }>;
-  staff: Array<{
-    id: string;
-    firstName: string;
-    lastName: string;
-    role: string;
-  }>;
+  staff: HousekeepingAssignee[];
   onClose: () => void;
   onRun: (
     operation: () => Promise<HousekeepingTask>,
@@ -777,7 +815,7 @@ function HousekeepingTaskActionDialog({
       }
       operation = () =>
         assignHousekeepingTask(action.task.id, {
-          assignedToUserId: unassign ? null : assigneeId,
+          assignedToStaffId: unassign ? null : assigneeId,
         });
       message = unassign
         ? "Task assignee removed successfully."
@@ -882,15 +920,27 @@ function HousekeepingTaskActionDialog({
                 <option value="">Select staff</option>
                 {staff.map((person) => (
                   <option key={person.id} value={person.id}>
-                    {person.firstName} {person.lastName} ({person.role})
+                    {person.firstName} {person.lastName} (
+                    {person.employeeNumber} · {person.department.name})
                   </option>
                 ))}
               </select>
               <p className="mt-1 text-xs text-muted-foreground">
                 {staff.length
-                  ? "The backend validates that the selected account is an eligible assignee."
-                  : "No staff list is available. You may need staff read access to load this list."}
+                  ? "Availability warnings are informational; the backend validates assignment eligibility."
+                  : "No eligible staff profiles are available in your assignment scope."}
               </p>
+              {!unassign &&
+              assigneeId &&
+              staff.find((person) => person.id === assigneeId)
+                ?.availabilityWarnings.length ? (
+                <p className="mt-1 text-xs text-warning-foreground">
+                  Availability:{" "}
+                  {staff
+                    .find((person) => person.id === assigneeId)
+                    ?.availabilityWarnings.join(", ")}
+                </p>
+              ) : null}
             </Field>
             <label className="flex items-center gap-2 text-sm">
               <input

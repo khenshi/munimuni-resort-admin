@@ -50,10 +50,13 @@ function response(): HousekeepingTaskList {
         },
         assignedTo: {
           id: "staff-1",
+          employeeNumber: "MM-001",
           firstName: "Front",
           lastName: "Desk",
-          role: "FRONT_DESK",
+          department: { id: "department-1", name: "Housekeeping" },
+          jobTitle: { id: "title-1", name: "Attendant" },
         },
+        needsReassignment: false,
         createdBy: {
           id: "admin-1",
           firstName: "Admin",
@@ -100,7 +103,7 @@ describe("dashboard read-only assigned tasks", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading your tasks");
     expect(await screen.findByText("Villa One · V-01")).toBeInTheDocument();
     expect(mocks.listTasks).toHaveBeenCalledWith({
-      assignedToUserId: "staff-1",
+      mine: true,
       status: undefined,
       page: 1,
       limit: 5,
@@ -128,7 +131,7 @@ describe("dashboard read-only assigned tasks", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next tasks" }));
     await waitFor(() =>
       expect(mocks.listTasks).toHaveBeenLastCalledWith({
-        assignedToUserId: "staff-1",
+        mine: true,
         status: undefined,
         page: 2,
         limit: 5,
@@ -140,7 +143,7 @@ describe("dashboard read-only assigned tasks", () => {
     });
     await waitFor(() =>
       expect(mocks.listTasks).toHaveBeenLastCalledWith({
-        assignedToUserId: "staff-1",
+        mine: true,
         status: "IN_PROGRESS",
         page: 1,
         limit: 5,

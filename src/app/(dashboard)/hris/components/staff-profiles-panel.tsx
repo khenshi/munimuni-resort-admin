@@ -1,0 +1,878 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import {
+  createStaffProfile,
+  getStaffProfile,
+  listStaffProfiles,
+  updateStaffAccountLink,
+  updateStaffEmployment,
+  updateStaffProfile,
+} from "@/lib/hris";
+import type {
+  CreateStaffProfileInput,
+  EmploymentStatus,
+  EmploymentType,
+  HrisCatalogItem,
+  HrisDepartment,
+  HrisUserOption,
+  StaffProfile,
+} from "@/lib/hris";
+
+const employmentTypes: EmploymentType[] = [
+  "REGULAR",
+  "PROBATIONARY",
+  "CONTRACT",
+  "SEASONAL",
+  "PART_TIME",
+];
+
+type UnavailableHistoryEntry = {
+  id: string;
+  action: string;
+  reason?: string | null;
+  createdAt: string;
+};
+
+function messageFor(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Staff profiles could not be loaded. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission for this staff action.";
+  if (error.status === 409)
+    return "This staff profile changed before your update completed. Current values were reloaded; review and retry.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  return error.requestId
+    ? `${error.message} Request ID: ${error.requestId}`
+    : error.message;
+}
+
+function labelFor(items: HrisCatalogItem[] | HrisDepartment[], id: string) {
+  return items.find((item) => item.id === id)?.name ?? "Unavailable";
+}
+
+export function StaffProfilesPanel({
+  departments,
+  jobTitles,
+  users,
+  canManage,
+}: {
+  departments: HrisDepartment[];
+  jobTitles: HrisCatalogItem[];
+  users: HrisUserOption[];
+  canManage: boolean;
+}) {
+  const [profiles, setProfiles] = useState<StaffProfile[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [search, setSearch] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [status, setStatus] = useState<"" | EmploymentStatus>("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<
+    | { kind: "create" }
+    | {
+        kind: "edit" | "account" | "employment" | "history";
+        profile: StaffProfile;
+      }
+    | null
+  >(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await listStaffProfiles({
+        page,
+        limit: 20,
+        search,
+        departmentId: departmentId || undefined,
+        status: status || undefined,
+      });
+      setProfiles(response.data);
+      setTotalPages(Math.max(1, response.pagination.totalPages));
+    } catch (caught) {
+      setError(messageFor(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, [departmentId, page, search, status]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function perform(action: () => Promise<StaffProfile>, success: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+      setNotice(success);
+      await load();
+      setDialog(null);
+      return true;
+    } catch (caught) {
+      setError(messageFor(caught));
+      if (
+        caught instanceof ApiRequestError &&
+        caught.status === 409 &&
+        dialog &&
+        "profile" in dialog
+      ) {
+        try {
+          const fresh = await getStaffProfile(dialog.profile.id);
+          setDialog({ ...dialog, profile: fresh });
+        } catch {
+          // The prominent conflict message still gives the user a safe retry path.
+        }
+      }
+      return false;
+    }
+  }
+
+  return (
+    <section className="space-y-4">
+      {notice && (
+        <p
+          role="status"
+          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      <Card
+        title="Staff profiles"
+        action={
+          canManage ? (
+            <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
+              Add staff profile
+            </Button>
+          ) : undefined
+        }
+      >
+        <p className="mb-4 text-sm text-muted-foreground">
+          Personnel profiles are separate from sign-in accounts. Contact fields
+          display only when the backend permits access.
+        </p>
+        <div className="mb-4 grid gap-3 md:grid-cols-[1fr_auto_auto_auto]">
+          <Input
+            value={search}
+            placeholder="Search name or employee number"
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+          />
+          <select
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            value={departmentId}
+            onChange={(event) => {
+              setDepartmentId(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All departments</option>
+            {departments.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value as "" | EmploymentStatus);
+              setPage(1);
+            }}
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="ENDED">Ended</option>
+          </select>
+          <Button variant="secondary" onClick={() => void load()}>
+            Refresh
+          </Button>
+        </div>
+        {loading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading staff profiles…
+          </p>
+        ) : profiles.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-220 text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th className="px-3 py-3">Employee</th>
+                  <th className="px-3 py-3">Department</th>
+                  <th className="px-3 py-3">Employment</th>
+                  <th className="px-3 py-3">Account</th>
+                  <th className="px-3 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {profiles.map((profile) => (
+                  <tr
+                    key={profile.id}
+                    className="border-b border-border-soft last:border-0"
+                  >
+                    <td className="px-3 py-3">
+                      <p className="font-medium">
+                        {profile.firstName} {profile.lastName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {profile.employeeNumber}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      {labelFor(departments, profile.departmentId)}
+                      <p className="text-xs text-muted-foreground">
+                        {labelFor(jobTitles, profile.jobTitleId)}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      {profile.status === "ACTIVE"
+                        ? "Active"
+                        : `Ended${profile.endDate ? ` · ${profile.endDate}` : ""}`}
+                    </td>
+                    <td className="px-3 py-3">
+                      {profile.userId ? "Linked" : "Not linked"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            setDialog({ kind: "history", profile })
+                          }
+                        >
+                          Details
+                        </Button>
+                        {canManage && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ kind: "edit", profile })
+                              }
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ kind: "account", profile })
+                              }
+                            >
+                              Account
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setDialog({ kind: "employment", profile })
+                              }
+                            >
+                              {profile.status === "ACTIVE" ? "End" : "Rehire"}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No staff profiles found"
+            description={
+              canManage
+                ? "Create a profile after departments and job titles are configured."
+                : "Try changing the filters."
+            }
+          />
+        )}
+        {!loading && totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-end gap-3 text-sm">
+            <span>
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => current - 1)}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
+      </Card>
+      {dialog?.kind === "create" && (
+        <StaffFormDialog
+          departments={departments}
+          jobTitles={jobTitles}
+          onClose={() => setDialog(null)}
+          onSave={(input) =>
+            perform(() => createStaffProfile(input), "Staff profile created.")
+          }
+        />
+      )}
+      {dialog?.kind === "edit" && (
+        <StaffFormDialog
+          profile={dialog.profile}
+          departments={departments}
+          jobTitles={jobTitles}
+          onClose={() => setDialog(null)}
+          onSave={(input, reason) =>
+            perform(
+              () =>
+                updateStaffProfile(dialog.profile.id, {
+                  ...input,
+                  version: dialog.profile.version,
+                  reason: reason ?? "",
+                }),
+              "Staff profile updated.",
+            )
+          }
+        />
+      )}
+      {dialog?.kind === "account" && (
+        <AccountDialog
+          profile={dialog.profile}
+          users={users}
+          onClose={() => setDialog(null)}
+          onSave={(userId, reason) =>
+            perform(
+              () =>
+                updateStaffAccountLink(dialog.profile.id, {
+                  userId,
+                  version: dialog.profile.version,
+                  reason,
+                }),
+              userId ? "Login account linked." : "Login account unlinked.",
+            )
+          }
+        />
+      )}
+      {dialog?.kind === "employment" && (
+        <EmploymentDialog
+          profile={dialog.profile}
+          onClose={() => setDialog(null)}
+          onSave={(statusValue, endDate, reason) =>
+            perform(
+              () =>
+                updateStaffEmployment(dialog.profile.id, {
+                  status: statusValue,
+                  endDate,
+                  version: dialog.profile.version,
+                  reason,
+                }),
+              statusValue === "ACTIVE"
+                ? "Staff profile rehired."
+                : "Employment ended.",
+            )
+          }
+        />
+      )}
+      {dialog?.kind === "history" && (
+        <HistoryDialog
+          profile={dialog.profile}
+          departments={departments}
+          jobTitles={jobTitles}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function StaffFormDialog({
+  profile,
+  departments,
+  jobTitles,
+  onClose,
+  onSave,
+}: {
+  profile?: StaffProfile;
+  departments: HrisDepartment[];
+  jobTitles: HrisCatalogItem[];
+  onClose: () => void;
+  onSave: (input: CreateStaffProfileInput, reason?: string) => Promise<boolean>;
+}) {
+  const initial = useMemo(() => profile ?? null, [profile]);
+  const [saving, setSaving] = useState(false);
+  const [values, setValues] = useState({
+    employeeNumber: initial?.employeeNumber ?? "",
+    firstName: initial?.firstName ?? "",
+    lastName: initial?.lastName ?? "",
+    email: initial?.email ?? "",
+    phone: initial?.phone ?? "",
+    emergencyContactName: initial?.emergencyContactName ?? "",
+    emergencyContactPhone: initial?.emergencyContactPhone ?? "",
+    departmentId:
+      initial?.departmentId ??
+      departments.find((item) => item.active)?.id ??
+      "",
+    jobTitleId:
+      initial?.jobTitleId ?? jobTitles.find((item) => item.active)?.id ?? "",
+    employmentType: initial?.employmentType ?? "REGULAR",
+    startDate: initial?.startDate ?? "",
+    reason: "",
+  });
+  const change = (key: keyof typeof values, value: string) =>
+    setValues((current) => ({ ...current, [key]: value }));
+  return (
+    <Dialog
+      title={profile ? "Edit staff profile" : "Add staff profile"}
+      description={
+        profile
+          ? "Explain the change for the personnel audit history."
+          : "This creates a personnel profile, not a login account."
+      }
+      onClose={onClose}
+      size="lg"
+    >
+      <form
+        className="space-y-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setSaving(true);
+          try {
+            await onSave(
+              {
+                employeeNumber: values.employeeNumber.trim(),
+                firstName: values.firstName.trim(),
+                lastName: values.lastName.trim(),
+                email: values.email.trim() || null,
+                phone: values.phone.trim() || null,
+                emergencyContactName:
+                  values.emergencyContactName.trim() || null,
+                emergencyContactPhone:
+                  values.emergencyContactPhone.trim() || null,
+                departmentId: values.departmentId,
+                jobTitleId: values.jobTitleId,
+                employmentType: values.employmentType as EmploymentType,
+                startDate: values.startDate,
+              },
+              profile ? values.reason.trim() : undefined,
+            );
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Employee number" required>
+            <Input
+              autoFocus
+              required
+              maxLength={50}
+              value={values.employeeNumber}
+              onChange={(event) => change("employeeNumber", event.target.value)}
+            />
+          </Field>
+          <Field label="Start date" required>
+            <Input
+              type="date"
+              required
+              value={values.startDate}
+              onChange={(event) => change("startDate", event.target.value)}
+            />
+          </Field>
+          <Field label="First name" required>
+            <Input
+              required
+              maxLength={100}
+              value={values.firstName}
+              onChange={(event) => change("firstName", event.target.value)}
+            />
+          </Field>
+          <Field label="Last name" required>
+            <Input
+              required
+              maxLength={100}
+              value={values.lastName}
+              onChange={(event) => change("lastName", event.target.value)}
+            />
+          </Field>
+          <Field label="Department" required>
+            <select
+              required
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              value={values.departmentId}
+              onChange={(event) => change("departmentId", event.target.value)}
+            >
+              <option value="">Select department</option>
+              {departments
+                .filter(
+                  (item) => item.active || item.id === profile?.departmentId,
+                )
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Job title" required>
+            <select
+              required
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              value={values.jobTitleId}
+              onChange={(event) => change("jobTitleId", event.target.value)}
+            >
+              <option value="">Select job title</option>
+              {jobTitles
+                .filter(
+                  (item) => item.active || item.id === profile?.jobTitleId,
+                )
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Employment type" required>
+            <select
+              required
+              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              value={values.employmentType}
+              onChange={(event) => change("employmentType", event.target.value)}
+            >
+              {employmentTypes.map((item) => (
+                <option key={item} value={item}>
+                  {item.replace("_", " ")}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Email">
+            <Input
+              type="email"
+              value={values.email ?? ""}
+              onChange={(event) => change("email", event.target.value)}
+            />
+          </Field>
+          <Field label="Phone">
+            <Input
+              maxLength={50}
+              value={values.phone ?? ""}
+              onChange={(event) => change("phone", event.target.value)}
+            />
+          </Field>
+          <Field label="Emergency contact">
+            <Input
+              maxLength={200}
+              value={values.emergencyContactName ?? ""}
+              onChange={(event) =>
+                change("emergencyContactName", event.target.value)
+              }
+            />
+          </Field>
+          <Field label="Emergency phone">
+            <Input
+              maxLength={50}
+              value={values.emergencyContactPhone ?? ""}
+              onChange={(event) =>
+                change("emergencyContactPhone", event.target.value)
+              }
+            />
+          </Field>
+        </div>
+        {profile && (
+          <Field label="Reason for change" required>
+            <Input
+              required
+              minLength={1}
+              value={values.reason}
+              onChange={(event) => change("reason", event.target.value)}
+            />
+          </Field>
+        )}
+        <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : profile ? "Save profile" : "Create profile"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function AccountDialog({
+  profile,
+  users,
+  onClose,
+  onSave,
+}: {
+  profile: StaffProfile;
+  users: HrisUserOption[];
+  onClose: () => void;
+  onSave: (userId: string | null, reason: string) => Promise<boolean>;
+}) {
+  const [userId, setUserId] = useState(profile.userId ?? "");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  return (
+    <Dialog
+      title="Link sign-in account"
+      description="A profile may be linked to one login account. This does not create an account."
+      onClose={onClose}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setSaving(true);
+          try {
+            await onSave(userId || null, reason.trim());
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        <Field label="Account">
+          <select
+            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            value={userId}
+            onChange={(event) => setUserId(event.target.value)}
+          >
+            <option value="">No linked account</option>
+            {users.map((user) => (
+              <option
+                key={user.id}
+                value={user.id}
+                disabled={Boolean(user.staffId && user.staffId !== profile.id)}
+              >
+                {user.firstName} {user.lastName} · {user.email}
+                {user.staffId && user.staffId !== profile.id
+                  ? " (already linked)"
+                  : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Reason" required>
+          <Input
+            autoFocus
+            required
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : userId ? "Link account" : "Unlink account"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function EmploymentDialog({
+  profile,
+  onClose,
+  onSave,
+}: {
+  profile: StaffProfile;
+  onClose: () => void;
+  onSave: (
+    status: EmploymentStatus,
+    endDate: string | null,
+    reason: string,
+  ) => Promise<boolean>;
+}) {
+  const ending = profile.status === "ACTIVE";
+  const [date, setDate] = useState(profile.endDate ?? "");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  return (
+    <Dialog
+      title={ending ? "End employment" : "Rehire staff profile"}
+      description={
+        ending
+          ? "Ending employment releases future duties and may affect the linked account session."
+          : "Rehiring clears the end date. Account activation remains a separate Staff access action."
+      }
+      onClose={onClose}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setSaving(true);
+          try {
+            await onSave(
+              ending ? "ENDED" : "ACTIVE",
+              ending ? date : null,
+              reason.trim(),
+            );
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        {ending && (
+          <Field label="Employment end date" required>
+            <Input
+              type="date"
+              required
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </Field>
+        )}
+        <Field label="Reason" required>
+          <Input
+            autoFocus
+            required
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : ending ? "End employment" : "Rehire"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function HistoryDialog({
+  profile,
+  departments,
+  jobTitles,
+  onClose,
+}: {
+  profile: StaffProfile;
+  departments: HrisDepartment[];
+  jobTitles: HrisCatalogItem[];
+  onClose: () => void;
+}) {
+  // The current guide names the history endpoint but does not publish its
+  // response schema, so this dialog intentionally does not request it yet.
+  const history: UnavailableHistoryEntry[] = [];
+  const error: string | null = null;
+  return (
+    <Dialog
+      title={`${profile.firstName} ${profile.lastName}`}
+      description={`${profile.employeeNumber} · ${labelFor(departments, profile.departmentId)} · ${labelFor(jobTitles, profile.jobTitleId)}`}
+      onClose={onClose}
+    >
+      <div className="space-y-4">
+        <div className="rounded-lg bg-muted p-3 text-sm">
+          <p>
+            Status: <strong>{profile.status}</strong>
+          </p>
+          {profile.email !== undefined && (
+            <p>Email: {profile.email || "Not provided"}</p>
+          )}
+          {profile.phone !== undefined && (
+            <p>Phone: {profile.phone || "Not provided"}</p>
+          )}
+        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : history === null ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading audit history…
+          </p>
+        ) : history.length ? (
+          <ul className="divide-y divide-border-soft">
+            {history.map((item) => (
+              <li key={item.id} className="py-3 first:pt-0">
+                <p className="font-medium">{item.action}</p>
+                {item.reason && (
+                  <p className="text-sm text-muted-foreground">{item.reason}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {new Date(item.createdAt).toLocaleString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            title="No history available"
+            description="There are no visible personnel history events for this profile."
+          />
+        )}
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

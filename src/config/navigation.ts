@@ -34,6 +34,7 @@ export interface NavigationItem {
     | "inventory"
     | "housekeeping"
     | "hris"
+    | "my-hris"
     | "staff-access"
     | "settings"
     | "audit-logs";
@@ -53,6 +54,12 @@ interface NavigationGroup {
 export const navigation: NavigationGroup[] = [
   {
     items: [
+      {
+        key: "my-hris",
+        label: "My schedule",
+        href: "/my-hris",
+        icon: CalendarDays,
+      },
       {
         key: "dashboard",
         label: "Dashboard",
@@ -161,6 +168,7 @@ export const navigation: NavigationGroup[] = [
         label: "Team",
         href: "/hris",
         icon: UserRound,
+        permission: permissions.hrisRead,
       },
     ],
   },

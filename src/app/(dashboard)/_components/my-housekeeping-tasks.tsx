@@ -132,10 +132,13 @@ export function MyHousekeepingTasks({ refreshKey }: { refreshKey: number }) {
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 {task.accommodationUnit.accommodationType.name} · Priority:{" "}
-                {task.priority.toLowerCase()} ·{" "}
-                {task.source === "CHECKOUT"
-                  ? "Checkout cleaning"
-                  : "Manual task"}
+                  {task.status === "COMPLETED" || task.status === "CANCELLED"
+                    ? "N/A"
+                    : task.priority.toLowerCase()}{" "}
+                  ·{" "}
+                  {task.source === "CHECKOUT"
+                    ? "Checkout cleaning"
+                    : "Manual task"}
               </p>
               {task.reservation && (
                 <p className="mt-1 break-words text-xs text-muted-foreground">

@@ -131,6 +131,11 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### HRIS configuration
 
+Catalog administration is available in the Configuration tab at `/hris`,
+reached through Team under People. It uses a settings-style section menu;
+`/hris/configuration` remains a compatibility entry into that tab. The existing
+backend calls and mutation permissions are unchanged.
+
 | Method  | API route                                | Frontend usage                                                        |
 | ------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `GET`   | `/hris/departments`                      | Load department configuration                                         |
@@ -426,7 +431,8 @@ page and are labeled as loaded-queue information rather than global metrics.
 | `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
 | `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
 | `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
-| `/hris`         | HRIS administration is connected; history schemas remain pending |
+| `/hris`         | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending |
+| `/hris/configuration` | Compatibility entry into the Configuration tab at `/hris` |
 | `/my-hris`      | Linked employee self-service profile, summary, and published duties are connected |
 
 ## Regression reconciliation

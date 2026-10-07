@@ -59,3 +59,13 @@ detail and edit actions use this instead of replacing labels with loading text.
 - Maintain keyboard access, visible focus, labeled inputs, and explicit loading/error/forbidden states.
 
 Physical-unit deactivation uses validated domain API contracts and a route-local review dialog. Backend suggestions are selected individually and confirmation rechecks all availability. A payload-free BroadcastChannel notification plus a same-tab event reloads mounted reservation and held-unit views after success; normal route mounts also fetch fresh data. No payment details are broadcast.
+
+HRIS keeps one top-level tab bar, status-label presentation, and the weekly roster
+view beside `/hris`, reached through Team in the People sidebar. Configuration
+is a top-level tab with a responsive settings-style section menu and the existing
+catalog dialogs. `/hris/configuration` composes the same view with Configuration
+initially selected as a compatibility entry. The weekly view consumes the same draft entries
+as the list and passes their original indexes back for removal; neither view
+changes the versioned backend save/publish contract. Shared `Select` supports
+native option children for backend identifiers as well as its existing
+string-options API, so HRIS can reuse the durable control styling.

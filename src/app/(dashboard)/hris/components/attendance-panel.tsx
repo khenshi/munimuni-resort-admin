@@ -1,6 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Field, Input } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  EmptyState,
+} from "@/components/ui";
+import { HrisStatus, hrisLabel } from "./hris-status";
 import { ApiRequestError } from "@/lib/api";
 import {
   createAttendanceCorrection,
@@ -43,8 +51,13 @@ export function AttendancePanel({
   const [end, setEnd] = useState("");
   const [breakMinutes, setBreakMinutes] = useState("0");
   const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [messageIsError, setMessageIsError] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const q = { from, to, departmentId: departmentId || undefined };
       const [d, c] = await Promise.all([
@@ -54,7 +67,9 @@ export function AttendancePanel({
       setDuties(d);
       setCorrections(c);
     } catch (e) {
-      setMessage(error(e));
+      setLoadError(error(e));
+    } finally {
+      setLoading(false);
     }
   }, [from, to, departmentId]);
   useEffect(() => {
@@ -84,11 +99,13 @@ export function AttendancePanel({
       else await recordAttendance(selected.id, { ...payload, reason });
       setSelected(null);
       setReason("");
+      setMessageIsError(false);
       setMessage(
         correcting ? "Correction request submitted." : "Attendance recorded.",
       );
       await load();
     } catch (e) {
+      setMessageIsError(true);
       setMessage(error(e));
       await load();
     }
@@ -100,17 +117,19 @@ export function AttendancePanel({
     if (!text?.trim()) return;
     try {
       await reviewAttendanceCorrection(id, { decision, reason: text.trim() });
+      setMessageIsError(false);
       setMessage("Correction reviewed.");
       await load();
     } catch (e) {
+      setMessageIsError(true);
       setMessage(error(e));
       await load();
     }
   }
   return (
     <section className="space-y-4">
-      <Card title="Attendance">
-        <div className="grid gap-3 md:grid-cols-4">
+      <Card title="Attendance filters">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="From">
             <Input
               type="date"
@@ -126,8 +145,7 @@ export function AttendancePanel({
             />
           </Field>
           <Field label="Department">
-            <select
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            <Select
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
             >
@@ -137,76 +155,136 @@ export function AttendancePanel({
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="flex items-end">
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => void load()}
+              disabled={loading}
+            >
               Refresh
             </Button>
           </div>
         </div>
       </Card>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{loadError}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
       {message && (
         <p
-          role="status"
-          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+          role={messageIsError ? "alert" : "status"}
+          className={`rounded-lg border px-4 py-3 text-sm ${messageIsError ? "border-destructive-border bg-destructive-soft text-destructive" : "border-primary/20 bg-primary-soft"}`}
         >
           {message}
         </p>
       )}
       <Card title="Published duties">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-sm">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Duty</th>
-                <th>Status</th>
-                <th>Attendance</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {duties
-                .filter((d) => !d.released)
-                .map((d) => (
-                  <tr key={d.id} className="border-t border-border-soft">
-                    <td className="py-3">{d.date}</td>
-                    <td>{d.kind}</td>
-                    <td>{d.attendanceState}</td>
-                    <td>{d.attendance?.outcome ?? "Not recorded"}</td>
-                    <td className="text-right">
-                      {canRecord &&
-                        d.kind === "SHIFT" &&
-                        (d.attendance ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setSelected(d);
-                              setCorrecting(true);
-                              setOutcome(d.attendance!.outcome);
-                            }}
-                          >
-                            Request correction
-                          </Button>
+        {loading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading published duties…
+          </p>
+        ) : loadError ? (
+          <EmptyState
+            title="Attendance could not be loaded"
+            description="Try loading this date range again."
+          />
+        ) : duties.some((d) => !d.released) ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-180 text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Date
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Duty
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Attendance
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-3 text-right font-semibold"
+                  >
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {duties
+                  .filter((d) => !d.released)
+                  .map((d) => (
+                    <tr
+                      key={d.id}
+                      className="border-b border-border-soft last:border-0"
+                    >
+                      <td className="px-3 py-3">{d.date}</td>
+                      <td className="px-3 py-3">{hrisLabel(d.kind)}</td>
+                      <td className="px-3 py-3">
+                        <HrisStatus value={d.attendanceState} />
+                      </td>
+                      <td className="px-3 py-3">
+                        {d.attendance ? (
+                          <HrisStatus value={d.attendance.outcome} />
                         ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setSelected(d);
-                              setCorrecting(false);
-                            }}
-                          >
-                            Record
-                          </Button>
-                        ))}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+                          <span className="text-muted-foreground">
+                            Not recorded
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        {canRecord &&
+                          d.kind === "SHIFT" &&
+                          (d.attendance ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setSelected(d);
+                                setCorrecting(true);
+                                setOutcome(d.attendance!.outcome);
+                              }}
+                            >
+                              Request correction
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setSelected(d);
+                                setCorrecting(false);
+                              }}
+                            >
+                              Record
+                            </Button>
+                          ))}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No published duties"
+            description="No current duties match this department and date range."
+          />
+        )}
       </Card>
       {selected && (
         <Card
@@ -214,19 +292,21 @@ export function AttendancePanel({
             correcting ? "Request attendance correction" : "Record attendance"
           }
         >
-          <div className="grid gap-3 md:grid-cols-3">
+          <p className="mb-3 text-xs text-muted-foreground">
+            Times use Manila time.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Outcome">
-              <select
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              <Select
                 value={outcome}
                 onChange={(e) =>
                   setOutcome(e.target.value as AttendanceOutcome)
                 }
               >
-                <option>PRESENT</option>
-                <option>ABSENT</option>
-                <option>EXCUSED</option>
-              </select>
+                <option value="PRESENT">Present</option>
+                <option value="ABSENT">Absent</option>
+                <option value="EXCUSED">Excused</option>
+              </Select>
             </Field>
             {outcome === "PRESENT" && (
               <>
@@ -261,7 +341,7 @@ export function AttendancePanel({
               />
             </Field>
           </div>
-          <div className="mt-4 flex gap-2">
+          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
             <Button onClick={() => void submit()} disabled={!reason.trim()}>
               {correcting ? "Submit correction" : "Save attendance"}
             </Button>
@@ -272,40 +352,57 @@ export function AttendancePanel({
         </Card>
       )}
       <Card title="Correction requests">
-        <div className="space-y-2">
-          {corrections.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center justify-between border-b border-border-soft py-3 text-sm"
-            >
-              <span>
-                {c.status} · {c.reason}
-              </span>
-              {canApprove && c.status === "PENDING" && (
-                <span className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => void review(c.id, "APPROVED")}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => void review(c.id, "REJECTED")}
-                  >
-                    Reject
-                  </Button>
-                </span>
-              )}
-            </div>
-          ))}
-          {!corrections.length && (
-            <p className="text-sm text-muted-foreground">
-              No correction requests in this range.
-            </p>
-          )}
-        </div>
+        {loading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading correction requests…
+          </p>
+        ) : loadError ? (
+          <EmptyState
+            title="Correction requests could not be loaded"
+            description="Try loading this date range again."
+          />
+        ) : (
+          <div className="space-y-2">
+            {corrections.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft py-3 text-sm last:border-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <HrisStatus value={c.status} />
+                  <p className="mt-2 text-sm wrap-anywhere text-foreground-soft">
+                    {c.reason}
+                  </p>
+                </div>
+                {canApprove && c.status === "PENDING" && (
+                  <span className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => void review(c.id, "APPROVED")}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void review(c.id, "REJECTED")}
+                    >
+                      Reject
+                    </Button>
+                  </span>
+                )}
+              </div>
+            ))}
+            {!corrections.length && (
+              <p className="text-sm text-muted-foreground">
+                No correction requests in this range.
+              </p>
+            )}
+          </div>
+        )}
       </Card>
     </section>
   );

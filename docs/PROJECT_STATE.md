@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-02
+Last updated: 2026-10-07
 
 ## Current status
 
@@ -29,6 +29,27 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
+
+HRIS UI polish keeps one permission-visible tab bar at `/hris`: Staff profiles,
+Rosters, Attendance, Leave, and Configuration. Team remains the sole People
+sidebar destination. Configuration retains a responsive settings-style section
+menu for Departments, Job titles, Leave types, and Shift templates, and remembers
+its selected section when visiting daily workflow tabs. `/hris/configuration`
+remains a compatibility entry that opens the Configuration tab. Catalog forms
+and mutation permission gates are preserved. Generic page and list subtitles
+have been removed; housekeeping eligibility and Manila/overnight timing guidance
+stay beside the relevant form controls. The roster
+has a staff-by-day Week view alongside the existing List view, explicit draft
+and published revision labels, and clearer entry guidance. Roster hours and
+overnight labels use Manila time even when timestamps arrive in UTC. Staff filters and
+HRIS forms reuse shared Select controls; employment, catalog, attendance, and
+leave states use the existing semantic badges. Attendance and leave distinguish
+loading, failed requests with retry, and empty results. Roster load failures
+hide stale draft controls and prevent saving or publishing unavailable data.
+Focused UI regressions cover navigation permissions and keyboard access,
+week/list edit consistency, versioned roster save payloads, source-index
+removal, unknown staff records, and load retries. Browser visual verification
+remains outstanding because the registered local Orca AppImage is unavailable.
 
 Bookings table Booked item cells show only a single-line package name and stay
 type. Accommodation quantities and assigned units are available in Details;

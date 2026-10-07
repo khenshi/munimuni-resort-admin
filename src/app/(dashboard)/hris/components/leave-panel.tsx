@@ -1,6 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Field, Input } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  EmptyState,
+} from "@/components/ui";
+import { HrisStatus } from "./hris-status";
 import { ApiRequestError } from "@/lib/api";
 import {
   cancelLeave,
@@ -43,8 +51,13 @@ export function LeavePanel({
   const [requestFrom, setRequestFrom] = useState(today);
   const [requestTo, setRequestTo] = useState(today);
   const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [noticeIsError, setNoticeIsError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const q = { from, to, departmentId: departmentId || undefined };
       const [l, p] = await Promise.all([
@@ -59,7 +72,9 @@ export function LeavePanel({
       setLeaves(l);
       setStaff(p.data);
     } catch (e) {
-      setNotice(msg(e));
+      setLoadError(msg(e));
+    } finally {
+      setLoading(false);
     }
   }, [from, to, departmentId]);
   useEffect(() => {
@@ -75,9 +90,11 @@ export function LeavePanel({
         reason,
       });
       setReason("");
+      setNoticeIsError(false);
       setNotice("Leave request submitted.");
       await load();
     } catch (e) {
+      setNoticeIsError(true);
       setNotice(msg(e));
     }
   }
@@ -98,9 +115,11 @@ export function LeavePanel({
         reason: reason.trim(),
         ...(releaseDuties ? { releaseDuties: true } : {}),
       });
+      setNoticeIsError(false);
       setNotice("Leave request reviewed.");
       await load();
     } catch (e) {
+      setNoticeIsError(true);
       setNotice(msg(e));
     }
   }
@@ -109,16 +128,18 @@ export function LeavePanel({
     if (!reason?.trim()) return;
     try {
       await cancelLeave(item.id, { reason: reason.trim() });
+      setNoticeIsError(false);
       setNotice("Leave request cancelled.");
       await load();
     } catch (e) {
+      setNoticeIsError(true);
       setNotice(msg(e));
     }
   }
   return (
     <section className="space-y-4">
-      <Card title="Leave requests">
-        <div className="grid gap-3 md:grid-cols-4">
+      <Card title="Leave filters">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="From">
             <Input
               type="date"
@@ -134,8 +155,7 @@ export function LeavePanel({
             />
           </Field>
           <Field label="Department">
-            <select
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            <Select
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
             >
@@ -145,29 +165,43 @@ export function LeavePanel({
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="flex items-end">
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => void load()}
+              disabled={loading}
+            >
               Refresh
             </Button>
           </div>
         </div>
       </Card>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{loadError}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
       {notice && (
         <p
-          role="status"
-          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+          role={noticeIsError ? "alert" : "status"}
+          className={`rounded-lg border px-4 py-3 text-sm ${noticeIsError ? "border-destructive-border bg-destructive-soft text-destructive" : "border-primary/20 bg-primary-soft"}`}
         >
           {notice}
         </p>
       )}
       {canManage && (
         <Card title="Submit leave request">
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Staff" required>
-              <select
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              <Select
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
               >
@@ -177,11 +211,10 @@ export function LeavePanel({
                     {s.firstName} {s.lastName} · {s.employeeNumber}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Leave type" required>
-              <select
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              <Select
                 value={typeId}
                 onChange={(e) => setTypeId(e.target.value)}
               >
@@ -193,7 +226,7 @@ export function LeavePanel({
                       {t.name}
                     </option>
                   ))}
-              </select>
+              </Select>
             </Field>
             <Field label="From" required>
               <Input
@@ -216,7 +249,7 @@ export function LeavePanel({
               />
             </Field>
           </div>
-          <div className="mt-4">
+          <div className="mt-5 flex justify-end border-t border-border pt-4">
             <Button
               disabled={!staffId || !typeId || !reason.trim()}
               onClick={() => void create()}
@@ -227,69 +260,103 @@ export function LeavePanel({
         </Card>
       )}
       <Card title="Requests in range">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-sm">
-            <thead>
-              <tr>
-                <th>Staff</th>
-                <th>Leave</th>
-                <th>Dates</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leaves.map((item) => (
-                <tr key={item.id} className="border-t border-border-soft">
-                  <td className="py-3">
-                    {staff.find((s) => s.id === item.staffId)?.firstName ??
-                      item.staffId}{" "}
-                    {staff.find((s) => s.id === item.staffId)?.lastName ?? ""}
-                  </td>
-                  <td>{item.leaveTypeName}</td>
-                  <td>
-                    {item.from}–{item.to}
-                  </td>
-                  <td>{item.status}</td>
-                  <td className="text-right">
-                    {item.status === "PENDING" && canApprove && (
-                      <span className="inline-flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => void review(item, "APPROVED")}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void review(item, "REJECTED")}
-                        >
-                          Reject
-                        </Button>
-                      </span>
-                    )}
-                    {(item.status === "PENDING" ||
-                      item.status === "APPROVED") &&
-                      canManage && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void cancel(item)}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!leaves.length && (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No leave requests in this range.
+        {loading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading leave requests…
           </p>
+        ) : loadError ? (
+          <EmptyState
+            title="Leave requests could not be loaded"
+            description="Try loading this date range again."
+          />
+        ) : leaves.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-180 text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Staff
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Leave
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Dates
+                  </th>
+                  <th scope="col" className="px-3 py-3 font-semibold">
+                    Status
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-3 py-3 text-right font-semibold"
+                  >
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaves.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="border-b border-border-soft last:border-0"
+                  >
+                    <td className="px-3 py-3">
+                      {staff.find((s) => s.id === item.staffId)?.firstName ??
+                        item.staffId}{" "}
+                      {staff.find((s) => s.id === item.staffId)?.lastName ?? ""}
+                    </td>
+                    <td className="px-3 py-3">{item.leaveTypeName}</td>
+                    <td className="px-3 py-3">
+                      {item.from}–{item.to}
+                    </td>
+                    <td className="px-3 py-3">
+                      <HrisStatus value={item.status} />
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <div className="flex justify-end gap-2">
+                        {item.status === "PENDING" && canApprove && (
+                          <span className="inline-flex gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => void review(item, "APPROVED")}
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void review(item, "REJECTED")}
+                            >
+                              Reject
+                            </Button>
+                          </span>
+                        )}
+                        {(item.status === "PENDING" ||
+                          item.status === "APPROVED") &&
+                          canManage && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void cancel(item)}
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No leave requests"
+            description="No requests match this department and date range."
+          />
         )}
       </Card>
     </section>

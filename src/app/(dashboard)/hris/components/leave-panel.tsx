@@ -9,14 +9,10 @@ import {
   EmptyState,
 } from "@/components/ui";
 import { HrisStatus } from "./hris-status";
+import { LeaveRequestDialog } from "./leave-request-dialog";
+import { LeaveReviewDialog } from "./leave-review-dialog";
 import { ApiRequestError } from "@/lib/api";
-import {
-  cancelLeave,
-  createLeave,
-  listLeaves,
-  listStaffProfiles,
-  reviewLeave,
-} from "@/lib/hris";
+import { cancelLeave, listLeaves, listStaffProfiles } from "@/lib/hris";
 import type {
   HrisCatalogItem,
   HrisDepartment,
@@ -41,16 +37,18 @@ export function LeavePanel({
   canManage: boolean;
   canApprove: boolean;
 }) {
+  const [review, setReview] = useState<{
+    item: HrisLeave;
+    decision: "APPROVED" | "REJECTED";
+  } | null>(null);
+  const closeReview = useCallback(() => setReview(null), []);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [departmentId, setDepartmentId] = useState("");
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [leaves, setLeaves] = useState<HrisLeave[]>([]);
-  const [staffId, setStaffId] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [requestFrom, setRequestFrom] = useState(today);
-  const [requestTo, setRequestTo] = useState(today);
-  const [reason, setReason] = useState("");
+  const [requestOpen, setRequestOpen] = useState(false);
+  const closeRequest = useCallback(() => setRequestOpen(false), []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [noticeIsError, setNoticeIsError] = useState(false);
@@ -80,49 +78,6 @@ export function LeavePanel({
   useEffect(() => {
     void load();
   }, [load]);
-  async function create() {
-    try {
-      await createLeave({
-        staffId,
-        leaveTypeId: typeId,
-        from: requestFrom,
-        to: requestTo,
-        reason,
-      });
-      setReason("");
-      setNoticeIsError(false);
-      setNotice("Leave request submitted.");
-      await load();
-    } catch (e) {
-      setNoticeIsError(true);
-      setNotice(msg(e));
-    }
-  }
-  async function review(item: HrisLeave, decision: "APPROVED" | "REJECTED") {
-    const reason = window.prompt(
-      `${decision === "APPROVED" ? "Approval" : "Rejection"} reason`,
-    );
-    if (!reason?.trim()) return;
-    const releaseDuties =
-      decision === "APPROVED"
-        ? window.confirm(
-            "Release conflicting published duties? Select Cancel if there are none or they were already resolved.",
-          )
-        : undefined;
-    try {
-      await reviewLeave(item.id, {
-        decision,
-        reason: reason.trim(),
-        ...(releaseDuties ? { releaseDuties: true } : {}),
-      });
-      setNoticeIsError(false);
-      setNotice("Leave request reviewed.");
-      await load();
-    } catch (e) {
-      setNoticeIsError(true);
-      setNotice(msg(e));
-    }
-  }
   async function cancel(item: HrisLeave) {
     const reason = window.prompt("Cancellation reason");
     if (!reason?.trim()) return;
@@ -197,69 +152,19 @@ export function LeavePanel({
           {notice}
         </p>
       )}
-      {canManage && (
-        <Card title="Submit leave request">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Staff" required>
-              <Select
-                value={staffId}
-                onChange={(e) => setStaffId(e.target.value)}
-              >
-                <option value="">Select staff</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.firstName} {s.lastName} · {s.employeeNumber}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Leave type" required>
-              <Select
-                value={typeId}
-                onChange={(e) => setTypeId(e.target.value)}
-              >
-                <option value="">Select type</option>
-                {leaveTypes
-                  .filter((t) => t.active)
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-              </Select>
-            </Field>
-            <Field label="From" required>
-              <Input
-                type="date"
-                value={requestFrom}
-                onChange={(e) => setRequestFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="To" required>
-              <Input
-                type="date"
-                value={requestTo}
-                onChange={(e) => setRequestTo(e.target.value)}
-              />
-            </Field>
-            <Field label="Reason" required>
-              <Input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="mt-5 flex justify-end border-t border-border pt-4">
+      <Card
+        title="Requests in range"
+        action={
+          canManage ? (
             <Button
-              disabled={!staffId || !typeId || !reason.trim()}
-              onClick={() => void create()}
+              onClick={() => setRequestOpen(true)}
+              disabled={loading || Boolean(loadError)}
             >
-              Submit request
+              Request leave
             </Button>
-          </div>
-        </Card>
-      )}
-      <Card title="Requests in range">
+          ) : undefined
+        }
+      >
         {loading ? (
           <p
             role="status"
@@ -321,14 +226,18 @@ export function LeavePanel({
                           <span className="inline-flex gap-2">
                             <Button
                               size="sm"
-                              onClick={() => void review(item, "APPROVED")}
+                              onClick={() =>
+                                setReview({ item, decision: "APPROVED" })
+                              }
                             >
                               Approve
                             </Button>
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => void review(item, "REJECTED")}
+                              onClick={() =>
+                                setReview({ item, decision: "REJECTED" })
+                              }
                             >
                               Reject
                             </Button>
@@ -359,6 +268,32 @@ export function LeavePanel({
           />
         )}
       </Card>
+      {requestOpen && canManage && (
+        <LeaveRequestDialog
+          staff={staff}
+          leaveTypes={leaveTypes}
+          onClose={closeRequest}
+          onSubmitted={() => {
+            setNoticeIsError(false);
+            setNotice("Leave request submitted.");
+            void load();
+          }}
+        />
+      )}
+      {review && (
+        <LeaveReviewDialog
+          leave={review.item}
+          staff={staff.find((item) => item.id === review.item.staffId)}
+          decision={review.decision}
+          onClose={closeReview}
+          onConflict={load}
+          onReviewed={() => {
+            setNoticeIsError(false);
+            setNotice("Leave request reviewed.");
+            void load();
+          }}
+        />
+      )}
     </section>
   );
 }

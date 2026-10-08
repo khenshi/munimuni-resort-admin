@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-07
+Last updated: 2026-10-09
 
 ## Current status
 
@@ -30,11 +30,40 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+The Leave tab keeps filters and the requests table visible, with a permission-gated
+Request leave action in the table header. A route-local dialog now contains staff,
+leave type, paired dates and a multiline reason. Errors and entered values stay in
+the dialog for retry; duplicate submission and dismissal during saving are guarded.
+Successful requests close the dialog and refresh the queue. Tests cover permission
+gates, cancellation, reset, payloads, saving guards and failed submission; no live
+leave request was submitted during verification.
+
+Leave approval and rejection now use a route-local review dialog with staff,
+leave dates, request reason and a required review reason. Approval previews
+overlapping unreleased shifts in Manila time, including prior-night shifts,
+and requires an explicit release checkbox when duties overlap. Existing
+non-Excused attendance blocks approval, matching the backend contract. Preview
+reads are chunked within the 93-day range limit. Cancel/close never submit a
+decision; all dismissal paths and repeated submission are guarded while saving.
+Errors remain inside the dialog with request IDs, and conflicts reload the
+queue/duties and clear release consent before another attempt. Focused tests
+cover these behaviors; live approval/rejection outcomes are not tested.
+The separate leave-cancellation reason prompt remains outside this change.
+
 HRIS UI polish keeps one permission-visible tab bar at `/hris`: Staff profiles,
 Rosters, Attendance, Leave, and Configuration. Team remains the sole People
-sidebar destination. Configuration retains a responsive settings-style section
-menu for Departments, Job titles, Leave types, and Shift templates, and remembers
-its selected section when visiting daily workflow tabs. `/hris/configuration`
+sidebar destination. Configuration shows Departments, Job titles, Leave types,
+and Shift templates together as compact catalog cards in two columns on wide
+desktop screens and a single column on smaller screens, filling the same content
+width as other Team sections. Cards retain
+their natural heights. Compact list rows pair names with status badges and Edit
+controls; departments retain housekeeping eligibility and Managers actions,
+while shifts show hours and plain Ends next day text. The template form derives
+the overnight flag from Manila clock times: end <= start means next day, with
+equal times explicitly shown as a 24-hour shift. This matches the backend
+template schema; there is no manual Overnight checkbox. There is no section dropdown
+or nested navigation. Add actions remain in each card header.
+`/hris/configuration`
 remains a compatibility entry that opens the Configuration tab. Catalog forms
 and mutation permission gates are preserved. Generic page and list subtitles
 have been removed; housekeeping eligibility and Manila/overnight timing guidance
@@ -48,8 +77,11 @@ loading, failed requests with retry, and empty results. Roster load failures
 hide stale draft controls and prevent saving or publishing unavailable data.
 Focused UI regressions cover navigation permissions and keyboard access,
 week/list edit consistency, versioned roster save payloads, source-index
-removal, unknown staff records, and load retries. Browser visual verification
-remains outstanding because the registered local Orca AppImage is unavailable.
+removal, unknown staff records, and load retries. The responsive Configuration
+list cards were checked in the shared preview at desktop and mobile widths,
+including opening an Edit
+dialog without submitting changes. Mutation outcomes and exhaustive UI state
+coverage remain separate from these visual checks.
 
 Bookings table Booked item cells show only a single-line package name and stay
 type. Accommodation quantities and assigned units are available in Details;

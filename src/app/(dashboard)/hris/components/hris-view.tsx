@@ -1,12 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import {
-  Building2,
-  BriefcaseBusiness,
-  CalendarDays,
-  Clock3,
-} from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -57,12 +51,6 @@ const workflowTabs = [
   "Attendance",
   "Leave",
 ] as const;
-const configurationTabs = [
-  "Departments",
-  "Job titles",
-  "Leave types",
-  "Shift templates",
-] as const;
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -107,8 +95,6 @@ export function HrisView({
   const [selectedTab, setSelectedTab] = useState<
     (typeof workflowTabs)[number] | "Configuration"
   >(initialTab);
-  const [configurationTab, setConfigurationTab] =
-    useState<(typeof configurationTabs)[number]>("Departments");
   const accessibleWorkflows = workflowTabs.filter((tab) => {
     if (tab === "Staff profiles") return canReadStaff;
     if (tab === "Rosters") return canSchedule;
@@ -120,7 +106,7 @@ export function HrisView({
     ? selectedTab
     : availableTabs[0];
   const showingConfiguration = activeTab === "Configuration";
-  const active = showingConfiguration ? configurationTab : activeTab;
+  const active = activeTab;
   const [departments, setDepartments] = useState<HrisDepartment[]>([]);
   const [jobTitles, setJobTitles] = useState<HrisCatalogItem[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<HrisCatalogItem[]>([]);
@@ -233,50 +219,14 @@ export function HrisView({
         onChange={(tab) => setSelectedTab(tab as typeof selectedTab)}
         ariaLabel="Human resources sections"
       />
-      <div
-        className={
-          showingConfiguration
-            ? "grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]"
-            : ""
-        }
-      >
-        {showingConfiguration && (
-          <Card>
-            <nav
-              aria-label="HR configuration sections"
-              className="grid gap-1 sm:grid-cols-2 lg:grid-cols-1"
-            >
-              {configurationTabs.map((section) => {
-                const Icon =
-                  section === "Departments"
-                    ? Building2
-                    : section === "Job titles"
-                      ? BriefcaseBusiness
-                      : section === "Leave types"
-                        ? CalendarDays
-                        : Clock3;
-                const selected = active === section;
-                return (
-                  <button
-                    key={section}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setConfigurationTab(section)}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-[9px] px-3 py-2.5 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${selected ? "bg-primary-soft font-semibold text-primary" : "text-foreground-soft hover:bg-background"}`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      size={16}
-                      strokeWidth={selected ? 2 : 1.5}
-                    />
-                    {section}
-                  </button>
-                );
-              })}
-            </nav>
-          </Card>
-        )}
-        <div className="min-w-0">
+      <div>
+        <div
+          className={
+            showingConfiguration
+              ? "grid items-start gap-5 xl:grid-cols-2"
+              : "min-w-0"
+          }
+        >
           {active === "Staff profiles" ? (
             canReadStaff ? (
               <StaffProfilesPanel
@@ -348,39 +298,42 @@ export function HrisView({
                 Loading HRIS configuration…
               </p>
             </Card>
-          ) : active === "Departments" ? (
-            <DepartmentPanel
-              departments={departments}
-              canConfigure={canConfigure}
-              onAdd={() => setDepartmentDialog("new")}
-              onEdit={setDepartmentDialog}
-              onManagers={setManagerDepartment}
-            />
-          ) : active === "Job titles" ? (
-            <CatalogPanel
-              title="Job titles"
-              items={jobTitles}
-              canConfigure={canConfigure}
-              onAdd={() => setCatalogDialog({ tab: "Job titles", item: "new" })}
-              onEdit={(item) => setCatalogDialog({ tab: "Job titles", item })}
-            />
-          ) : active === "Leave types" ? (
-            <CatalogPanel
-              title="Leave types"
-              items={leaveTypes}
-              canConfigure={canConfigure}
-              onAdd={() =>
-                setCatalogDialog({ tab: "Leave types", item: "new" })
-              }
-              onEdit={(item) => setCatalogDialog({ tab: "Leave types", item })}
-            />
           ) : (
-            <TemplatePanel
-              items={shiftTemplates}
-              canConfigure={canConfigure}
-              onAdd={() => setTemplateDialog("new")}
-              onEdit={setTemplateDialog}
-            />
+            <>
+              <DepartmentPanel
+                departments={departments}
+                canConfigure={canConfigure}
+                onAdd={() => setDepartmentDialog("new")}
+                onEdit={setDepartmentDialog}
+                onManagers={setManagerDepartment}
+              />
+              <CatalogPanel
+                title="Job titles"
+                items={jobTitles}
+                canConfigure={canConfigure}
+                onAdd={() =>
+                  setCatalogDialog({ tab: "Job titles", item: "new" })
+                }
+                onEdit={(item) => setCatalogDialog({ tab: "Job titles", item })}
+              />
+              <CatalogPanel
+                title="Leave types"
+                items={leaveTypes}
+                canConfigure={canConfigure}
+                onAdd={() =>
+                  setCatalogDialog({ tab: "Leave types", item: "new" })
+                }
+                onEdit={(item) =>
+                  setCatalogDialog({ tab: "Leave types", item })
+                }
+              />
+              <TemplatePanel
+                items={shiftTemplates}
+                canConfigure={canConfigure}
+                onAdd={() => setTemplateDialog("new")}
+                onEdit={setTemplateDialog}
+              />
+            </>
           )}
         </div>
       </div>
@@ -468,6 +421,39 @@ export function HrisView({
   );
 }
 
+function ConfigurationRow({
+  name,
+  active,
+  details,
+  actions,
+}: {
+  name: string;
+  active: boolean;
+  details?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 basis-48">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="break-words text-sm font-medium">{name}</span>
+          <StatusBadge tone={active ? "success" : "neutral"}>
+            {active ? "Active" : "Inactive"}
+          </StatusBadge>
+        </div>
+        {details && (
+          <div className="mt-1 text-xs text-muted-foreground">{details}</div>
+        )}
+      </div>
+      {actions && (
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {actions}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function DepartmentPanel({
   departments,
   canConfigure,
@@ -493,60 +479,36 @@ function DepartmentPanel({
       }
     >
       {departments.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="px-3 py-3">Department</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Housekeeping</th>
-                {canConfigure && (
-                  <th className="px-3 py-3 text-right">Actions</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {departments.map((department) => (
-                <tr
-                  key={department.id}
-                  className="border-b border-border-soft last:border-0"
-                >
-                  <td className="px-3 py-3 font-medium">{department.name}</td>
-                  <td className="px-3 py-3">
-                    <StatusBadge
-                      tone={department.active ? "success" : "neutral"}
+        <ul aria-label="Departments" className="divide-y divide-border-soft">
+          {departments.map((department) => (
+            <ConfigurationRow
+              key={department.id}
+              name={department.name}
+              active={department.active}
+              details={`Housekeeping ${department.housekeepingEnabled ? "enabled" : "disabled"}`}
+              actions={
+                canConfigure ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onManagers(department)}
                     >
-                      {department.active ? "Active" : "Inactive"}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-3 py-3">
-                    {department.housekeepingEnabled ? "Enabled" : "Disabled"}
-                  </td>
-                  {canConfigure && (
-                    <td className="px-3 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onManagers(department)}
-                        >
-                          Managers
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onEdit(department)}
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      Managers
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onEdit(department)}
+                    >
+                      Edit
+                    </Button>
+                  </>
+                ) : undefined
+              }
+            />
+          ))}
+        </ul>
       ) : (
         <EmptyState
           title="No departments configured"
@@ -576,36 +538,30 @@ function CatalogPanel({
       action={
         canConfigure ? (
           <Button size="sm" onClick={onAdd}>
-            Add {title.slice(0, -1)}
+            Add {title.slice(0, -1).toLowerCase()}
           </Button>
         ) : undefined
       }
     >
       {items.length ? (
-        <ul className="divide-y divide-border-soft">
+        <ul aria-label={title} className="divide-y divide-border-soft">
           {items.map((item) => (
-            <li
+            <ConfigurationRow
               key={item.id}
-              className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-            >
-              <div>
-                <p className="font-medium">{item.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  <StatusBadge tone={item.active ? "success" : "neutral"}>
-                    {item.active ? "Active" : "Inactive"}
-                  </StatusBadge>
-                </p>
-              </div>
-              {canConfigure && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onEdit(item)}
-                >
-                  Edit
-                </Button>
-              )}
-            </li>
+              name={item.name}
+              active={item.active}
+              actions={
+                canConfigure ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onEdit(item)}
+                  >
+                    Edit
+                  </Button>
+                ) : undefined
+              }
+            />
           ))}
         </ul>
       ) : (
@@ -641,50 +597,35 @@ function TemplatePanel({
       }
     >
       {items.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="px-3 py-3">Template</th>
-                <th className="px-3 py-3">Hours</th>
-                <th className="px-3 py-3">Status</th>
-                {canConfigure && (
-                  <th className="px-3 py-3 text-right">Action</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-b border-border-soft last:border-0"
-                >
-                  <td className="px-3 py-3 font-medium">{item.name}</td>
-                  <td className="px-3 py-3">
-                    {item.startTime}–{item.endTime}
-                    {item.overnight ? " · Overnight" : ""}
-                  </td>
-                  <td className="px-3 py-3">
-                    <StatusBadge tone={item.active ? "success" : "neutral"}>
-                      {item.active ? "Active" : "Inactive"}
-                    </StatusBadge>
-                  </td>
-                  {canConfigure && (
-                    <td className="px-3 py-3 text-right">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onEdit(item)}
-                      >
-                        Edit
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul
+          aria-label="Shift templates"
+          className="divide-y divide-border-soft"
+        >
+          {items.map((item) => (
+            <ConfigurationRow
+              key={item.id}
+              name={item.name}
+              active={item.active}
+              details={
+                <span className="tabular-nums">
+                  {item.startTime}–{item.endTime}
+                  {item.overnight ? " · Ends next day" : ""}
+                </span>
+              }
+              actions={
+                canConfigure ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onEdit(item)}
+                  >
+                    Edit
+                  </Button>
+                ) : undefined
+              }
+            />
+          ))}
+        </ul>
       ) : (
         <EmptyState
           title="No shift templates configured"
@@ -810,9 +751,8 @@ function ShiftTemplateDialog({
   const [endTime, setEndTime] = useState(
     item === "new" ? "17:00" : item.endTime,
   );
-  const [overnight, setOvernight] = useState(
-    item === "new" ? false : item.overnight,
-  );
+  const hasTimes = Boolean(startTime && endTime);
+  const overnight = hasTimes && endTime <= startTime;
   const [active, setActive] = useState(item === "new" ? true : item.active);
   return (
     <Dialog
@@ -856,12 +796,13 @@ function ShiftTemplateDialog({
             />
           </Field>
         </div>
-        <Toggle
-          label="Overnight shift"
-          checked={overnight}
-          onChange={setOvernight}
-          help="Use when this shift ends on the next Manila date."
-        />
+        <p role="status" className="text-xs text-muted-foreground">
+          {hasTimes
+            ? overnight
+              ? `Ends next day${startTime === endTime ? " · 24-hour shift" : ""} (Manila time).`
+              : "Ends the same day (Manila time)."
+            : "Enter start and end times to see the shift timing."}
+        </p>
         <Toggle
           label="Active"
           checked={active}

@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   permissions: ["staff:read", "hris:schedule", "hris:attendance", "hris:leave"],
   role: "MANAGER",
   createDepartment: vi.fn(),
+  createShiftTemplate: vi.fn(),
+  updateShiftTemplate: vi.fn(),
+  listShiftTemplates: vi.fn(),
   listHrisUserOptions: vi.fn(),
 }));
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -19,8 +22,10 @@ vi.mock("@/lib/hris", () => ({
   listDepartments: vi.fn().mockResolvedValue([]),
   listJobTitles: vi.fn().mockResolvedValue([]),
   listLeaveTypes: vi.fn().mockResolvedValue([]),
-  listShiftTemplates: vi.fn().mockResolvedValue([]),
+  listShiftTemplates: mocks.listShiftTemplates,
   createDepartment: mocks.createDepartment,
+  createShiftTemplate: mocks.createShiftTemplate,
+  updateShiftTemplate: mocks.updateShiftTemplate,
   listHrisUserOptions: mocks.listHrisUserOptions,
 }));
 vi.mock("@/app/(dashboard)/hris/components/staff-profiles-panel", () => ({
@@ -38,6 +43,9 @@ vi.mock("@/app/(dashboard)/hris/components/leave-panel", () => ({
 afterEach(cleanup);
 beforeEach(() => {
   mocks.role = "MANAGER";
+  mocks.createShiftTemplate.mockReset().mockResolvedValue({});
+  mocks.updateShiftTemplate.mockReset().mockResolvedValue({});
+  mocks.listShiftTemplates.mockResolvedValue([]);
   mocks.listHrisUserOptions.mockResolvedValue({ data: [] });
   mocks.createDepartment.mockResolvedValue({
     id: "dept-1",
@@ -62,7 +70,7 @@ describe("HRIS navigation", () => {
       screen.getByRole("tab", { name: "Configuration" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("navigation", { name: "HR configuration sections" }),
+      screen.queryByRole("combobox", { name: "Section" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Rosters" }));
     expect(screen.getByText("Roster content")).toBeInTheDocument();
@@ -85,7 +93,7 @@ describe("HRIS navigation", () => {
     expect(screen.getByRole("tab", { name: "Configuration" })).toHaveFocus();
   });
 
-  it("retains the settings menu inside Configuration without a second tab bar", async () => {
+  it("shows all configuration sections together without extra section navigation", async () => {
     mocks.permissions = ["hris:read"];
     render(<HrisView initialTab="Configuration" />);
     await screen.findByRole("heading", { name: "Departments" });
@@ -93,30 +101,17 @@ describe("HRIS navigation", () => {
       screen.getByRole("heading", { name: "Human resources" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Departments" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Job titles" }));
+    for (const name of [
+      "Departments",
+      "Job titles",
+      "Leave types",
+      "Shift templates",
+    ]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
     expect(
-      screen.getByRole("heading", { name: "Job titles" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Job titles" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Departments" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Leave types" }));
-    expect(
-      screen.getByRole("heading", { name: "Leave types" }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Shift templates" }));
-    expect(
-      screen.getByRole("heading", { name: "Shift templates" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("combobox", { name: "Section" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Add / }),
     ).not.toBeInTheDocument();
@@ -156,24 +151,105 @@ describe("HRIS navigation", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 
-  it("remembers the selected settings section after visiting a daily workflow", async () => {
+  it.each([
+    ["08:00", "17:00", false, "Ends the same day (Manila time)."],
+    ["22:00", "06:00", true, "Ends next day (Manila time)."],
+    ["08:00", "08:00", true, "Ends next day · 24-hour shift (Manila time)."],
+  ])(
+    "derives overnight when creating a %s–%s shift",
+    async (startTime, endTime, overnight, hint) => {
+      mocks.role = "HR";
+      mocks.permissions = ["hris:read", "staff:manage"];
+      render(<HrisView initialTab="Configuration" />);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Add shift template" }),
+      );
+      expect(
+        screen.queryByRole("checkbox", { name: "Overnight shift" }),
+      ).not.toBeInTheDocument();
+      fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+        target: { value: "Test shift" },
+      });
+      fireEvent.change(screen.getByLabelText("Start time*"), {
+        target: { value: startTime },
+      });
+      fireEvent.change(screen.getByLabelText("End time*"), {
+        target: { value: endTime },
+      });
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Create template" }));
+      await screen.findByText("Shift template created.");
+      expect(mocks.createShiftTemplate).toHaveBeenCalledWith({
+        name: "Test shift",
+        startTime,
+        endTime,
+        overnight,
+        active: true,
+      });
+    },
+  );
+
+  it("recalculates overnight when an existing night template becomes a day shift", async () => {
+    mocks.role = "HR";
+    mocks.permissions = ["hris:read", "staff:manage"];
+    mocks.listShiftTemplates.mockResolvedValue([
+      {
+        id: "night-1",
+        name: "Night",
+        startTime: "22:00",
+        endTime: "06:00",
+        overnight: true,
+        active: false,
+      },
+    ]);
+    render(<HrisView initialTab="Configuration" />);
+    await screen.findByText("22:00–06:00 · Ends next day");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(
+      screen.getByText("Ends next day (Manila time)."),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Start time*"), {
+      target: { value: "08:00" },
+    });
+    fireEvent.change(screen.getByLabelText("End time*"), {
+      target: { value: "17:00" },
+    });
+    expect(
+      screen.getByText("Ends the same day (Manila time)."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
+    await screen.findByText("Shift template updated.");
+    expect(mocks.updateShiftTemplate).toHaveBeenCalledWith("night-1", {
+      name: "Night",
+      startTime: "08:00",
+      endTime: "17:00",
+      overnight: false,
+      active: false,
+    });
+  });
+
+  it("returns to all configuration sections after visiting a daily workflow", async () => {
     render(<HrisView />);
     fireEvent.click(screen.getByRole("tab", { name: "Configuration" }));
     await screen.findByRole("heading", { name: "Departments" });
-    fireEvent.click(screen.getByRole("button", { name: "Job titles" }));
     fireEvent.click(screen.getByRole("tab", { name: "Rosters" }));
     expect(screen.getByText("Roster content")).toBeInTheDocument();
     expect(
-      screen.queryByRole("navigation", { name: "HR configuration sections" }),
+      screen.queryByRole("combobox", { name: "Section" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Configuration" }));
     expect(
       screen.getByRole("heading", { name: "Job titles" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Job titles" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(
+      screen.getByRole("heading", { name: "Departments" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Leave types" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Shift templates" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
   });
 
@@ -182,7 +258,7 @@ describe("HRIS navigation", () => {
     render(<HrisView initialTab="Configuration" />);
     expect(screen.getByText("Access denied")).toBeInTheDocument();
     expect(
-      screen.queryByRole("navigation", { name: "HR configuration sections" }),
+      screen.queryByRole("combobox", { name: "Section" }),
     ).not.toBeInTheDocument();
   });
 });

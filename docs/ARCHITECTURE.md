@@ -62,10 +62,32 @@ Physical-unit deactivation uses validated domain API contracts and a route-local
 
 HRIS keeps one top-level tab bar, status-label presentation, and the weekly roster
 view beside `/hris`, reached through Team in the People sidebar. Configuration
-is a top-level tab with a responsive settings-style section menu and the existing
-catalog dialogs. `/hris/configuration` composes the same view with Configuration
-initially selected as a compatibility entry. The weekly view consumes the same draft entries
+is a top-level tab showing all four catalog sections as compact list cards in
+a responsive grid filling the standard content width: two columns on wide
+desktops and one column on smaller screens, with natural card heights and no
+nested navigation. A route-local row
+component shares name/status/details/action layout; existing catalog dialogs
+and permission gates remain unchanged.
+The template form derives `overnight` from valid Manila clock values using
+`endTime <= startTime`, matching the backend template schema. Equal times
+represent a 24-hour shift and are explicitly labeled in the form. List timing
+uses plain Ends next day text, distinct from lifecycle status badges.
+`/hris/configuration` composes the same view with Configuration initially selected
+as a compatibility entry. The weekly view consumes the same draft entries
 as the list and passes their original indexes back for removal; neither view
 changes the versioned backend save/publish contract. Shared `Select` supports
 native option children for backend identifiers as well as its existing
 string-options API, so HRIS can reuse the durable control styling.
+
+Leave approval/rejection uses a route-local `LeaveReviewDialog` with the shared
+Dialog primitive. `src/lib/hris/leave-review.ts` loads an advisory duty preview,
+including the previous duty date for overnight overlap and batching long leave
+ranges within the backend read limit. Backend review remains authoritative for
+permissions, overlap, attendance and atomic duty release. The dialog requires
+explicit release consent for previewed conflicts, keeps errors in context and
+guards duplicate submission and dismissal while the decision is in flight.
+
+Leave creation uses a route-local `LeaveRequestDialog`, opened from the requests
+card header. It owns transient form state and calls the existing HRIS create helper;
+the parent keeps filters, queue loading and success feedback. Errors remain inside
+the form, and successful submission closes the dialog and reloads the queue.

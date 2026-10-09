@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -19,6 +21,7 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
 import {
   useCallback,
   useEffect,
@@ -199,7 +202,7 @@ export function EquipmentAssetsView() {
                   { width: 190 },
                   { width: 300 },
                   { width: 170 },
-                  { width: 152, fixed: true },
+                  { width: 104, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -229,24 +232,24 @@ export function EquipmentAssetsView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex items-center justify-start gap-2 flex-wrap">
-                          <Button
+                        <ActionPill name={asset.code}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             onClick={() => void details(asset)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() => setDialog({ type: "edit", asset })}
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

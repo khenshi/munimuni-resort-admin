@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -98,7 +100,7 @@ function StaffTableSkeleton({ rows }: { rows: number }) {
           { width: 180 },
           { width: 140 },
           { width: 190 },
-          { width: 84, fixed: true },
+          { width: 60, fixed: true },
         ]}
       >
         <TableHeader>
@@ -338,7 +340,7 @@ export function StaffAccessView() {
                 { width: 180 },
                 { width: 140 },
                 { width: 190 },
-                { width: 84, fixed: true },
+                { width: 60, fixed: true },
               ]}
             >
               <TableHeader>
@@ -380,14 +382,16 @@ export function StaffAccessView() {
                       {formatDate(user.lastLoginAt)}
                     </TableCell>
                     <TableCell sticky>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={loadingDetailsId === user.id}
-                        onClick={() => void openDetails(user)}
-                      >
-                        View
-                      </Button>
+                      <ActionPill name={`${user.firstName} ${user.lastName}`}>
+                        <ActionButton
+                          action="view"
+                          size="sm"
+                          loading={loadingDetailsId === user.id}
+                          onClick={() => void openDetails(user)}
+                        >
+                          View
+                        </ActionButton>
+                      </ActionPill>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -871,9 +875,9 @@ function StaffDetailsDialog({
           <Button onClick={() => onAction("edit")}>Edit account</Button>
         )}
         {canDelete && (
-          <Button variant="danger" onClick={onDelete}>
+          <ActionButton action="delete" size="md" onClick={onDelete}>
             Delete permanently
-          </Button>
+          </ActionButton>
         )}
       </div>
     </Dialog>
@@ -920,14 +924,16 @@ function DeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={submitting}
           onClick={() => void submit()}
         >
           {submitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -977,11 +983,7 @@ function StatusDialog({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
-          onClick={() => void submit()}
-          disabled={isSubmitting}
-        >
+        <Button onClick={() => void submit()} disabled={isSubmitting}>
           {isSubmitting
             ? "Saving…"
             : nextStatus === "ACTIVE"

@@ -1,4 +1,6 @@
 "use client";
+
+import { ActionButton } from "@/components/ui";
 import {
   Table,
   TableHeader,
@@ -292,8 +294,8 @@ export function PackagesView() {
                   { width: 220 },
                   { width: 120 },
                   {
-                    width: canUpdate ? 264 : 96,
-                    mobileWidth: canUpdate ? 128 : 96,
+                    width: canUpdate ? 148 : 60,
+                    mobileWidth: canUpdate ? 148 : 60,
                     fixed: true,
                   },
                 ]}
@@ -1170,9 +1172,14 @@ function PackageDetailsDialog({
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">
             {item.status !== "ACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
+              <ActionButton
+                action="delete"
+                size="md"
+                type="button"
+                onClick={onDelete}
+              >
                 Delete permanently
-              </Button>
+              </ActionButton>
             )}
             <Button type="button" onClick={onEdit}>
               Edit package
@@ -1225,14 +1232,16 @@ function PackageDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

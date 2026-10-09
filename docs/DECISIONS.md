@@ -29,3 +29,13 @@ Observe container resizing to resolve native table column widths in pixels.
 Headers, values and actions remain left aligned with tabular numeric formatting.
 Readable minimum widths permit horizontal scrolling without clipping references.
 Pinned cells have no divider shadows.
+
+Use one neutral action pill for repeated table controls. View/Details (blue eye),
+Edit (neutral dark pencil), and Review (blue eye) stay visible as icons with
+accessible labels and tooltips. Rows with one to three permitted actions show all controls directly. Rows with
+four or more keep View/Details, Review and Edit visible and move secondary
+actions into a labeled ellipsis menu on all screen sizes. Every inline action,
+including Activate/Deactivate, uses an icon with a tooltip and accessible label.
+Single icon actions use matching circular controls.
+Only icons carry semantic color; pill surfaces and menu text remain neutral.
+Permissions, confirmation workflows and loading guards remain route-owned.

@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -176,7 +178,7 @@ export function GuestsView() {
                   { width: 260 },
                   { width: 120 },
                   { width: 170 },
-                  { width: 84, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -211,14 +213,16 @@ export function GuestsView() {
                           : "None"}
                       </TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === item.id}
-                          onClick={() => void details(item)}
-                        >
-                          View
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
+                            size="sm"
+                            loading={loadingId === item.id}
+                            onClick={() => void details(item)}
+                          >
+                            View
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

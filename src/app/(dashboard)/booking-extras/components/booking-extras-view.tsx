@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -270,7 +272,7 @@ export function BookingExtrasView() {
                   { width: 160 },
                   { width: 180 },
                   { width: 120 },
-                  { width: 240, mobileWidth: 144, fixed: true },
+                  { width: canUpdate ? 148 : 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -310,37 +312,42 @@ export function BookingExtrasView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex items-center justify-start gap-2 flex-wrap">
-                          <Button
+                        <ActionPill name={extra.name}>
+                          <ActionButton
+                            action="view"
                             size="sm"
-                            variant="secondary"
                             loading={loadingId === extra.id}
                             onClick={() => void openDetails(extra)}
                           >
                             View
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
                             <>
-                              <Button
+                              <ActionButton
+                                action="edit"
                                 size="sm"
-                                variant="secondary"
                                 onClick={() => setEditing(extra)}
                               >
                                 Edit
-                              </Button>
-                              <Button
+                              </ActionButton>
+                              <ActionButton
+                                action={
+                                  extra.status === "ACTIVE"
+                                    ? "deactivate"
+                                    : "activate"
+                                }
                                 size="sm"
-                                variant="secondary"
+
                                 className="min-w-24 justify-center"
                                 onClick={() => setChangingStatus(extra)}
                               >
                                 {extra.status === "ACTIVE"
-                                  ? "Inactivate"
+                                  ? "Deactivate"
                                   : "Activate"}
-                              </Button>
+                              </ActionButton>
                             </>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -775,11 +782,7 @@ function BookingExtraStatusDialog({
         <Button variant="secondary" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant={activating ? "primary" : "danger"}
-          disabled={saving}
-          onClick={() => void submit()}
-        >
+        <Button disabled={saving} onClick={() => void submit()}>
           {saving ? "Saving…" : activating ? "Activate" : "Inactivate"}
         </Button>
       </div>

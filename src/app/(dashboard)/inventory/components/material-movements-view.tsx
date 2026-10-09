@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -309,7 +311,7 @@ export function MaterialMovementsView({
                   { width: 300 },
                   { width: 190 },
                   { width: 200 },
-                  { width: 84, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -356,14 +358,16 @@ export function MaterialMovementsView({
                       </TableCell>
                       <TableCell>{dateTime(movement.createdAt)}</TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === movement.id}
-                          onClick={() => void openDetails(movement)}
-                        >
-                          View
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
+                            size="sm"
+                            loading={loadingId === movement.id}
+                            onClick={() => void openDetails(movement)}
+                          >
+                            View
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

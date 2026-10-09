@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -273,7 +275,7 @@ export function InventoryView() {
                   { width: 120 },
                   { width: 130 },
                   { width: 120 },
-                  { width: 144, fixed: true },
+                  { width: 104, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -318,27 +320,27 @@ export function InventoryView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex items-center justify-start gap-2 flex-wrap">
-                          <Button
+                        <ActionPill name={material.name}>
+                          <ActionButton
+                            action="view"
                             size="sm"
-                            variant="secondary"
                             loading={loadingId === material.id}
                             onClick={() => void openDetails(material)}
                           >
                             View
-                          </Button>
+                          </ActionButton>
                           {canManage && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ mode: "edit", material })
                               }
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

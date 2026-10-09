@@ -30,22 +30,29 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Table actions now use shared neutral pills and circles: blue View/Details and
+Review icons and neutral dark Edit icons. Rows with up to three permitted actions show
+all controls directly; larger sets use an ellipsis menu for secondary actions.
+All inline actions, including Activate/Deactivate, are icons with tooltips. Permissions,
+loading guards and existing confirmation dialogs are preserved. `/design-system`
+uses these same primitives for interactive examples without backend calls.
+
 All 29 dashboard table instances now use shared Table/Header/Body/Row/Head/Cell
 primitives, including loading skeletons, self-service, roster views and detail
 records. All 29 instances have been reviewed for column spacing. Tables fill their cards, sharing surplus width equally across minimum data-column
 budgets while keeping action columns fixed. All headers, values and action groups align left consistently; action widths
-reflect complete labels and the actual controls. Front-desk review links stay on
-one line, and equipment-category controls fit one desktop row. Package and Physical Unit actions share a single desktop row and a 128px mobile
-Details/menu layout; Edit and Change
-status open from a keyboard-accessible portal menu with dismissal/focus handling. TruncatedText provides disclosure
+reflect complete labels and the actual controls. Front-desk review links use circular eye controls. Package, Physical
+Unit and three-action catalog pills use 148px columns on desktop and mobile;
+two-action amenity pills use 104px columns. Larger action sets open secondary actions
+from a keyboard-accessible portal menu. TruncatedText provides disclosure
 for names, emails and descriptions; reservation, payment and rental references
 remain visible in full. Material movement quantities sit beside their names. Full
 values remain in the DOM and are revealed on hover, focus or tap only when clipped.
 Dates, status labels and amounts remain complete. Numeric cells use tabular digits, and
 action headers/cells stay pinned at the right edge while scrolling without a
 vertical divider or shadow. Multi-action
-columns narrow and wrap on mobile; equipment actions keep their permission-aware
-slots in a two-column desktop/one-column mobile arrangement. The weekly roster
+pills keep the same action-count rule on desktop and mobile; readable table
+minimum widths permit scrolling where needed. The weekly roster
 pins its staff column on the left. Existing table pagination and mutation logic
 remain in their routes. Focused regressions cover semantics, clipping disclosure,
 content widths and action permissions; no live mutation was submitted during checks.

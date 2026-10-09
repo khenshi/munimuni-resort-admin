@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -14,6 +16,7 @@ import {
   Select,
   EmptyState,
 } from "@/components/ui";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { HrisStatus } from "./hris-status";
@@ -194,7 +197,7 @@ export function LeavePanel({
                 { width: 180 },
                 { width: 220 },
                 { width: 120 },
-                { width: 180, fixed: true },
+                { width: 148, fixed: true },
               ]}
             >
               <TableHeader>
@@ -229,40 +232,41 @@ export function LeavePanel({
                       <HrisStatus value={item.status} />
                     </TableCell>
                     <TableCell sticky>
-                      <div className="flex justify-start gap-2 flex-wrap">
+                      <ActionPill>
                         {item.status === "PENDING" && canApprove && (
-                          <span className="inline-flex flex-wrap gap-2">
-                            <Button
+                          <>
+                            <ActionButton
+                              action="approve"
                               size="sm"
                               onClick={() =>
                                 setReview({ item, decision: "APPROVED" })
                               }
                             >
                               Approve
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action="reject"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setReview({ item, decision: "REJECTED" })
                               }
                             >
                               Reject
-                            </Button>
-                          </span>
+                            </ActionButton>
+                          </>
                         )}
                         {(item.status === "PENDING" ||
                           item.status === "APPROVED") &&
                           canManage && (
-                            <Button
+                            <ActionButton
+                              action="cancel"
                               size="sm"
-                              variant="secondary"
                               onClick={() => void cancel(item)}
                             >
                               Cancel
-                            </Button>
+                            </ActionButton>
                           )}
-                      </div>
+                      </ActionPill>
                     </TableCell>
                   </TableRow>
                 ))}

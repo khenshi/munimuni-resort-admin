@@ -175,9 +175,14 @@ Controls use gently rounded 9px corners. Grouped controls use 10px corners, card
 
 - **Shape:** Compact gently rounded controls.
 - **Primary:** Resort Ocean background with white text; use for the single leading action in a group.
-- **Hover / Focus:** Darken on hover and show a visible blue focus ring for keyboard users.
+- **Hover / Focus:** Strengthen the border or background on hover and show a visible blue focus ring for keyboard users.
 - **Secondary / Ghost:** White bordered secondary actions and transparent low-emphasis actions.
-- **Danger:** A red-tinted treatment for destructive actions only.
+- **Table actions:** One white bordered pill; neutral hover surfaces and 36px icon hit areas. Single primary actions use matching circles.
+- **View / Details:** Blue eye icon, with a tooltip and accessible name.
+- **Edit:** Neutral dark pencil icon.
+- **Review:** Blue eye icon for a distinct review workflow.
+- **Action count:** Show all permitted actions inline when there are three or fewer. For four or more, keep View/Review and Edit visible and move secondary actions into an ellipsis menu with icons and explicit text on every screen size. Activate icons are green; Deactivate/Delete icons are red; Change status stays gray. Menu text and backgrounds stay neutral.
+- **Inline labels:** Every inline pill action is icon-only, with a tooltip and accessible name. Explicit text appears in the More menu.
 
 ### Chips
 

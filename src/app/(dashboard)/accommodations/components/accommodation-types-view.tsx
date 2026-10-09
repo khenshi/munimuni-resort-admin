@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -270,7 +272,7 @@ export function AccommodationTypesView() {
                   { width: 110 },
                   { width: 130 },
                   { width: 100 },
-                  { width: 250, mobileWidth: 144, fixed: true },
+                  { width: canUpdate ? 148 : 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -323,27 +325,31 @@ export function AccommodationTypesView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex items-center justify-start gap-2 flex-wrap">
-                          <Button
+                        <ActionPill name={item.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             onClick={() => void openDetails(item)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() => setDialog({ type: "edit", item })}
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                item.status === "ACTIVE"
+                                  ? "deactivate"
+                                  : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", item })
@@ -352,9 +358,9 @@ export function AccommodationTypesView() {
                               {item.status === "ACTIVE"
                                 ? "Deactivate"
                                 : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -917,9 +923,14 @@ function AccommodationTypeDetailsDialog({
           {canUpdate && (
             <div className="flex items-center gap-2">
               {item.status === "INACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
               <Button type="button" onClick={onEdit}>
                 Edit type
@@ -1015,14 +1026,16 @@ function AccommodationTypeDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           onClick={() => void submit()}
           disabled={isSubmitting}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -1076,9 +1089,10 @@ function AccommodationTypeStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextStatus === "ACTIVE" ? "activate" : "deactivate"}
           type="button"
-          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
@@ -1087,7 +1101,7 @@ function AccommodationTypeStatusDialog({
             : nextStatus === "ACTIVE"
               ? "Activate"
               : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

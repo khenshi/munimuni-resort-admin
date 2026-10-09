@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -286,7 +288,7 @@ function PaymentProofReviewView() {
                   { width: 250 },
                   { width: 140 },
                   { width: 130 },
-                  { width: 84, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -334,14 +336,16 @@ function PaymentProofReviewView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === item.id}
-                          onClick={() => void openDetails(item)}
-                        >
-                          Review
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="review"
+                            size="sm"
+                            loading={loadingId === item.id}
+                            onClick={() => void openDetails(item)}
+                          >
+                            Review
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

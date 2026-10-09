@@ -16,7 +16,7 @@ import {
   Tabs,
 } from "@/components/ui";
 
-import Link from "next/link";
+import { ActionLink } from "@/components/ui/action-link";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
@@ -166,7 +166,7 @@ export function FrontDeskView({
                   { width: 210 },
                   { width: 200 },
                   { width: 210 },
-                  { width: 164, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -229,13 +229,11 @@ export function FrontDeskView({
                         )}
                       </TableCell>
                       <TableCell sticky>
-                        <Link
+                        <ActionLink
                           href={`/bookings?search=${encodeURIComponent(item.bookingReference)}`}
-                          className="inline-flex whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground no-underline hover:bg-background"
                         >
-                          Review{" "}
-                          {active === "Arrivals" ? "check-in" : "check-out"}
-                        </Link>
+                          Review
+                        </ActionLink>
                       </TableCell>
                     </TableRow>
                   ))}

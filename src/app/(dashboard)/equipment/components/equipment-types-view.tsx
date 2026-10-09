@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -21,6 +23,7 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
 import {
   useCallback,
   useEffect,
@@ -223,7 +226,7 @@ export function EquipmentTypesView() {
                   { width: 140 },
                   { width: 150 },
                   { width: 120 },
-                  { width: 224, mobileWidth: 144, fixed: true },
+                  { width: canUpdate ? 148 : 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -279,53 +282,51 @@ export function EquipmentTypesView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div
-                          className={`grid items-center justify-start gap-2 ${
-                            canUpdate
-                              ? "grid-cols-[5rem_6rem] max-sm:grid-cols-[6rem]"
-                              : "grid-cols-[4rem]"
-                          }`}
-                        >
-                          <Button
+                        <ActionPill name={item.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             className="justify-center"
                             onClick={() => void details(item)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               className="justify-center"
                               onClick={() => void edit(item)}
                               loading={openingEditId === item.id}
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <div>
+                            <>
                               {item.trackingMode === "QUANTITY" && (
-                                <Button
+                                <ActionButton
+                                  action="stock"
                                   size="sm"
-                                  variant="secondary"
                                   className="w-full justify-center"
                                   onClick={() =>
                                     setDialog({ type: "stock", item })
                                   }
                                 >
                                   Set stock
-                                </Button>
+                                </ActionButton>
                               )}
-                            </div>
+                            </>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                item.status === "ACTIVE"
+                                  ? "deactivate"
+                                  : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
-                              className="w-24 justify-center"
+                              className="w-32 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", item })
                               }
@@ -333,9 +334,9 @@ export function EquipmentTypesView() {
                               {item.status === "ACTIVE"
                                 ? "Deactivate"
                                 : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -739,9 +740,14 @@ function TypeDetails({
             </Button>
             <div className="flex flex-wrap gap-2">
               {item.status !== "ACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
             </div>
           </div>
@@ -788,14 +794,16 @@ function DeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -890,9 +898,13 @@ function StatusDialog({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => void save()}>
+        <ActionButton
+          size="md"
+          action={next === "ACTIVE" ? "activate" : "deactivate"}
+          onClick={() => void save()}
+        >
           {next === "ACTIVE" ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

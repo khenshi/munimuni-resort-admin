@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -217,7 +219,7 @@ export function RentalOperationsView() {
                   { width: 120 },
                   { width: 190 },
                   { width: 110 },
-                  { width: 96, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -254,13 +256,15 @@ export function RentalOperationsView() {
                         {money(item.paymentSummary.balanceDue)}
                       </TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void open(item)}
-                        >
-                          Review
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="review"
+                            size="sm"
+                            onClick={() => void open(item)}
+                          >
+                            Review
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

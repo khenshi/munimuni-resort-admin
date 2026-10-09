@@ -29,3 +29,6 @@ export {
 export { TruncatedText } from "./truncated-text";
 
 export { RecordActions } from "./record-actions";
+
+export { ActionButton } from "./action-button";
+export { ActionPill } from "./action-pill";

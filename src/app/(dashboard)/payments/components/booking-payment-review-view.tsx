@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -194,7 +196,7 @@ export function BookingPaymentReviewView() {
                   { width: 250 },
                   { width: 220 },
                   { width: 150 },
-                  { width: 84, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -243,14 +245,16 @@ export function BookingPaymentReviewView() {
                         </p>
                       </TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === item.id}
-                          onClick={() => void open(item)}
-                        >
-                          Review
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="review"
+                            size="sm"
+                            loading={loadingId === item.id}
+                            onClick={() => void open(item)}
+                          >
+                            Review
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

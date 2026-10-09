@@ -1,4 +1,6 @@
 "use client";
+
+import { ActionButton } from "@/components/ui";
 import {
   Table,
   TableHeader,
@@ -289,8 +291,8 @@ export function AccommodationUnitsView() {
                   { width: 210 },
                   { width: 130 },
                   {
-                    width: canUpdate ? 264 : 96,
-                    mobileWidth: canUpdate ? 128 : 96,
+                    width: canUpdate ? 148 : 60,
+                    mobileWidth: canUpdate ? 148 : 60,
                     fixed: true,
                   },
                 ]}
@@ -622,9 +624,14 @@ function AccommodationUnitDetailsDialog({
           {canUpdate && (
             <div className="flex items-center gap-2">
               {unit.status !== "ACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
               <Button type="button" onClick={onEdit}>
                 Edit unit
@@ -723,14 +730,16 @@ function AccommodationUnitDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

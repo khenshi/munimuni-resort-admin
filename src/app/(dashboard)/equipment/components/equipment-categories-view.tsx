@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -211,7 +213,7 @@ export function EquipmentCategoriesView() {
                   { width: 300 },
                   { width: 140 },
                   { width: 120 },
-                  { width: 250, mobileWidth: 144, fixed: true },
+                  { width: canUpdate ? 148 : 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -248,38 +250,40 @@ export function EquipmentCategoriesView() {
                         </StatusBadge>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex items-center justify-start gap-2 flex-wrap">
-                          <Button
+                        <ActionPill name={category.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             onClick={() => void openDetails(category)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ type: "edit", category })
                               }
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                category.isActive ? "deactivate" : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", category })
                               }
                             >
                               {category.isActive ? "Deactivate" : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -506,9 +510,14 @@ function CategoryDetailsDialog({
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">
             {!category.isActive && (
-              <Button type="button" variant="danger" onClick={onDelete}>
+              <ActionButton
+                action="delete"
+                size="md"
+                type="button"
+                onClick={onDelete}
+              >
                 Delete permanently
-              </Button>
+              </ActionButton>
             )}
             <Button type="button" onClick={onEdit}>
               Edit category
@@ -561,14 +570,16 @@ function CategoryDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -621,14 +632,15 @@ function CategoryStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextActive ? "activate" : "deactivate"}
           type="button"
-          variant={nextActive ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : nextActive ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

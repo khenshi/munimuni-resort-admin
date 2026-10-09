@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionButton,
   Button,
   Card,
   Dialog,
@@ -496,13 +497,14 @@ function DepartmentPanel({
                     >
                       Managers
                     </Button>
-                    <Button
+                    <ActionButton
+                      action="edit"
+                      iconOnly={false}
                       size="sm"
-                      variant="secondary"
                       onClick={() => onEdit(department)}
                     >
                       Edit
-                    </Button>
+                    </ActionButton>
                   </>
                 ) : undefined
               }
@@ -552,13 +554,14 @@ function CatalogPanel({
               active={item.active}
               actions={
                 canConfigure ? (
-                  <Button
+                  <ActionButton
+                    action="edit"
+                    iconOnly={false}
                     size="sm"
-                    variant="secondary"
                     onClick={() => onEdit(item)}
                   >
                     Edit
-                  </Button>
+                  </ActionButton>
                 ) : undefined
               }
             />
@@ -614,13 +617,14 @@ function TemplatePanel({
               }
               actions={
                 canConfigure ? (
-                  <Button
+                  <ActionButton
+                    action="edit"
+                    iconOnly={false}
                     size="sm"
-                    variant="secondary"
                     onClick={() => onEdit(item)}
                   >
                     Edit
-                  </Button>
+                  </ActionButton>
                 ) : undefined
               }
             />
@@ -872,7 +876,6 @@ function DepartmentManagersDialog({
                 </div>
                 <Button
                   size="sm"
-                  variant={assigned ? "secondary" : "primary"}
                   disabled={busy}
                   onClick={async () => {
                     setSaving(user.id);

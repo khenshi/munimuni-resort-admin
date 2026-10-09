@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -348,7 +350,7 @@ export function RostersPanel({
                       { width: 140 },
                       { width: 120 },
                       { width: 180 },
-                      ...(canManage ? [{ width: 100, fixed: true }] : []),
+                      ...(canManage ? [{ width: 60, fixed: true }] : []),
                     ]}
                   >
                     <TableHeader>
@@ -382,20 +384,22 @@ export function RostersPanel({
                           <TableCell>{rosterHours(entry)}</TableCell>
                           {canManage && (
                             <TableCell sticky>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled={saving}
-                                onClick={() =>
-                                  setEntries((current) =>
-                                    current.filter(
-                                      (_, itemIndex) => itemIndex !== index,
-                                    ),
-                                  )
-                                }
-                              >
-                                Remove
-                              </Button>
+                              <ActionPill>
+                                <ActionButton
+                                  action="remove"
+                                  size="sm"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    setEntries((current) =>
+                                      current.filter(
+                                        (_, itemIndex) => itemIndex !== index,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  Remove
+                                </ActionButton>
+                              </ActionPill>
                             </TableCell>
                           )}
                         </TableRow>

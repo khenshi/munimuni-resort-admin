@@ -5,58 +5,32 @@ import { afterEach, expect, it, vi } from "vitest";
 import { RecordActions } from "@/components/ui/record-actions";
 
 afterEach(cleanup);
-it("supports keyboard navigation, Escape focus restoration and invoking a mobile action once", () => {
+it("exposes all three catalog actions directly and invokes each once", () => {
+  const details = vi.fn();
   const edit = vi.fn();
   const status = vi.fn();
   render(
     <RecordActions
       name="Family escape"
       canUpdate
-      onDetails={vi.fn()}
+      onDetails={details}
       onEdit={edit}
       onStatus={status}
     />,
   );
-  const trigger = screen.getByRole("button", {
-    name: "More actions for Family escape",
-  });
-  fireEvent.keyDown(trigger, { key: "ArrowDown" });
-  expect(trigger).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("menuitem", { name: "Edit" })).toHaveFocus();
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
-  expect(screen.getByRole("menuitem", { name: "Change status" })).toHaveFocus();
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
-  expect(edit).not.toHaveBeenCalled();
-  expect(status).not.toHaveBeenCalled();
-  fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Change status" }));
+  expect(
+    screen.queryByRole("button", { name: /More actions/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Details" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  const changeStatus = screen.getByRole("button", { name: "Change status" });
+  expect(changeStatus).toHaveTextContent("");
+  fireEvent.focus(changeStatus);
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Change status");
+  fireEvent.click(changeStatus);
+  expect(details).toHaveBeenCalledTimes(1);
+  expect(edit).toHaveBeenCalledTimes(1);
   expect(status).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-});
-it("dismisses on outside interaction, scrolling and resizing", () => {
-  render(
-    <RecordActions
-      name="Day tour"
-      canUpdate
-      onDetails={vi.fn()}
-      onEdit={vi.fn()}
-      onStatus={vi.fn()}
-    />,
-  );
-  const trigger = screen.getByRole("button", {
-    name: "More actions for Day tour",
-  });
-  fireEvent.click(trigger);
-  fireEvent.pointerDown(document.body);
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  fireEvent.click(trigger);
-  fireEvent.scroll(window);
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-  fireEvent.click(trigger);
-  fireEvent(window, new Event("resize"));
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });
 it("keeps only Details for staff without update permission", () => {
   const details = vi.fn();

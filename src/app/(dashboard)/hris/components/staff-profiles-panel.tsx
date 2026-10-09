@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -254,7 +256,7 @@ export function StaffProfilesPanel({
                 { width: 200 },
                 { width: 140 },
                 { width: 120 },
-                { width: 240, mobileWidth: 144, fixed: true },
+                { width: 148, fixed: true },
               ]}
             >
               <TableHeader>
@@ -307,49 +309,53 @@ export function StaffProfilesPanel({
                       {profile.userId ? "Linked" : "Not linked"}
                     </TableCell>
                     <TableCell sticky>
-                      <div className="flex justify-start gap-2 flex-wrap">
-                        <Button
+                      <ActionPill
+                        name={`${profile.firstName} ${profile.lastName}`}
+                      >
+                        <ActionButton
+                          action="details"
                           size="sm"
-                          variant="secondary"
                           onClick={() =>
                             setDialog({ kind: "history", profile })
                           }
                         >
                           Details
-                        </Button>
+                        </ActionButton>
                         {canManage && (
                           <>
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ kind: "edit", profile })
                               }
                             >
                               Edit
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action="account"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ kind: "account", profile })
                               }
                             >
                               Account
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action={
+                                profile.status === "ACTIVE" ? "end" : "rehire"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="min-w-18 justify-center"
                               onClick={() =>
                                 setDialog({ kind: "employment", profile })
                               }
                             >
                               {profile.status === "ACTIVE" ? "End" : "Rehire"}
-                            </Button>
+                            </ActionButton>
                           </>
                         )}
-                      </div>
+                      </ActionPill>
                     </TableCell>
                   </TableRow>
                 ))}

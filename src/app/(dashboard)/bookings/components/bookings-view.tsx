@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -551,7 +553,7 @@ export function BookingsView() {
                   { width: 125 },
                   { width: 128 },
                   { width: 110 },
-                  { width: 104, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -630,17 +632,17 @@ export function BookingsView() {
                         </p>
                       </TableCell>
                       <TableCell sticky>
-                        <div className="flex justify-start flex-wrap">
-                          <Button
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
                             size="sm"
-                            variant="secondary"
-                            className="w-20 justify-center"
+                            className="justify-center"
                             loading={loadingDetails === item.id}
                             onClick={() => void openDetails(item)}
                           >
                             View
-                          </Button>
-                        </div>
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

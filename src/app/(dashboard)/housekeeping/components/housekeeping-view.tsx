@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -509,7 +511,7 @@ export function HousekeepingView() {
                   { width: 130 },
                   { width: 220 },
                   { width: 190 },
-                  { width: 96, fixed: true },
+                  { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
@@ -564,15 +566,17 @@ export function HousekeepingView() {
                         {dateTime(task.createdAt)}
                       </TableCell>
                       <TableCell sticky>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isLoadingDetail}
-                          loading={isLoadingDetail}
-                          onClick={() => void openTask(task)}
-                        >
-                          Details
-                        </Button>
+                        <ActionPill>
+                          <ActionButton
+                            action="details"
+                            size="sm"
+                            disabled={isLoadingDetail}
+                            loading={isLoadingDetail}
+                            onClick={() => void openTask(task)}
+                          >
+                            Details
+                          </ActionButton>
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1013,11 +1017,7 @@ function HousekeepingTaskActionDialog({
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={busy}
-            variant={action.type === "cancel" ? "danger" : "primary"}
-          >
+          <Button type="submit" disabled={busy}>
             {busy ? "Working…" : title}
           </Button>
         </div>

@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -13,6 +15,7 @@ import {
   Select,
   EmptyState,
 } from "@/components/ui";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { HrisStatus, hrisLabel } from "./hris-status";
@@ -216,7 +219,7 @@ export function AttendancePanel({
                 { width: 150 },
                 { width: 140 },
                 { width: 220 },
-                { width: 160, fixed: true },
+                { width: 60, fixed: true },
               ]}
             >
               <TableHeader>
@@ -250,31 +253,34 @@ export function AttendancePanel({
                         )}
                       </TableCell>
                       <TableCell sticky>
-                        {canRecord &&
-                          d.kind === "SHIFT" &&
-                          (d.attendance ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => {
-                                setSelected(d);
-                                setCorrecting(true);
-                                setOutcome(d.attendance!.outcome);
-                              }}
-                            >
-                              Request correction
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setSelected(d);
-                                setCorrecting(false);
-                              }}
-                            >
-                              Record
-                            </Button>
-                          ))}
+                        <ActionPill>
+                          {canRecord &&
+                            d.kind === "SHIFT" &&
+                            (d.attendance ? (
+                              <ActionButton
+                                action="correction"
+                                size="sm"
+                                onClick={() => {
+                                  setSelected(d);
+                                  setCorrecting(true);
+                                  setOutcome(d.attendance!.outcome);
+                                }}
+                              >
+                                Request correction
+                              </ActionButton>
+                            ) : (
+                              <ActionButton
+                                action="record"
+                                size="sm"
+                                onClick={() => {
+                                  setSelected(d);
+                                  setCorrecting(false);
+                                }}
+                              >
+                                Record
+                              </ActionButton>
+                            ))}
+                        </ActionPill>
                       </TableCell>
                     </TableRow>
                   ))}

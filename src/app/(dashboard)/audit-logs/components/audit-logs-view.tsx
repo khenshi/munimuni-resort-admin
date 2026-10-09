@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -354,7 +356,7 @@ export function AuditLogsView() {
                 { width: 260 },
                 { width: 220 },
                 { width: 280 },
-                { width: 84, fixed: true },
+                { width: 60, fixed: true },
               ]}
             >
               <TableHeader>
@@ -405,9 +407,14 @@ export function AuditLogsView() {
                       )}
                     </TableCell>
                     <TableCell sticky>
-                      <Button variant="link" onClick={() => setSelected(entry)}>
-                        Inspect
-                      </Button>
+                      <ActionPill>
+                        <ActionButton
+                          action="view"
+                          onClick={() => setSelected(entry)}
+                        >
+                          Inspect
+                        </ActionButton>
+                      </ActionPill>
                     </TableCell>
                   </TableRow>
                 ))}

@@ -1,5 +1,7 @@
 "use client";
 import {
+  ActionPill,
+  ActionButton,
   Table,
   TableHeader,
   TableRow,
@@ -204,7 +206,7 @@ export function AmenitiesView() {
                   { width: 240 },
                   { width: 320 },
                   { width: 120 },
-                  ...(canUpdate ? [{ width: 180, fixed: true }] : []),
+                  ...(canUpdate ? [{ width: 104, fixed: true }] : []),
                 ]}
               >
                 <TableHeader>
@@ -237,23 +239,25 @@ export function AmenitiesView() {
                       </TableCell>
                       {canUpdate && (
                         <TableCell sticky>
-                          <div className="flex items-center justify-start gap-2 flex-wrap">
-                            <Button
+                          <ActionPill name={amenity.name}>
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() => setEditingAmenity(amenity)}
                             >
                               Edit
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action={
+                                amenity.isActive ? "deactivate" : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() => setStatusAmenity(amenity)}
                             >
                               {amenity.isActive ? "Deactivate" : "Activate"}
-                            </Button>
-                          </div>
+                            </ActionButton>
+                          </ActionPill>
                         </TableCell>
                       )}
                     </TableRow>
@@ -473,14 +477,15 @@ function AmenityStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextActive ? "activate" : "deactivate"}
           type="button"
-          variant={nextActive ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : nextActive ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

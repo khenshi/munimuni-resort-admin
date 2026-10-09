@@ -19,7 +19,7 @@ Browser UI -> /api/backend/* -> Next.js proxy -> backend /api/v1
 - `src/lib/<domain>`: domain API functions, contract types, and boundary parsers
 - `src/components/layout`: dashboard shell, navigation, and account controls
 - `src/components/ui`: shared accessible interaction primitives
-- `src/app/(dashboard)/design-system`: development-only visual and component reference; resolves to the not-found UI in production
+- `src/app/(dashboard)/design-system`: development-only visual and component reference; resolves to the not-found UI in production. The action-pill playground exercises the shared production action primitives without backend calls.
 - `DESIGN.md`: durable dashboard design tokens, component conventions, and visual guardrails
 - `tests`: focused Vitest regressions for integration and contract boundaries
 - `ROUTE_INTEGRATION_STATUS.md`: detailed backend-to-frontend route coverage
@@ -116,8 +116,19 @@ focus or tap. It adds a focusable control only for clipped text, dismisses on Es
 outside interaction or table scrolling, and permits hovering/scrolling the tooltip.
 Page queries, permission checks and record actions remain route-owned.
 
-Package and Physical Unit table actions share `src/components/ui/record-actions.tsx`: desktop exposes
-all three controls, while phones retain Details plus an overflow menu. The menu
-portals outside the table scroll container, preserves permission gates and routes
-to the existing dialogs. It supports arrow navigation, Escape, outside dismissal,
-scroll/resize dismissal and focus restoration.
+`ActionPill` composes permission-filtered `ActionButton` children, including fragments.
+Rows with up to three permitted controls show every action inline. Larger sets
+keep View/Details, Edit and Review visible while secondary controls portal into
+an ellipsis menu. Every inline action is icon-only with a tooltip and accessible
+label; menu actions retain text. Counts are computed after permission filtering.
+`RecordActions` adapts catalog Details/Edit/Change status callbacks to this shared
+composition. `ActionAppearance` supplies standalone, segment or menu styling.
+Menus support arrow/Home/End navigation, skip disabled controls, restore focus
+and dismiss on Escape, outside interaction, scrolling or resizing. Table action
+budgets remain compact and consistent on desktop and mobile.
+
+`ActionButton` owns icons, semantic icon colors and hover/focus portal tooltips;
+`Button` retains loading, disabled and focus behavior. Pill and menu surfaces stay
+neutral. `ActionLink` supplies the matching circular Review control while keeping
+front-desk navigation a real link. The development-only design-system route uses
+these same primitives for three-control, two-control and single-control examples.

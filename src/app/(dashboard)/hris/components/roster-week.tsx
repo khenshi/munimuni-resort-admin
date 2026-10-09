@@ -1,5 +1,5 @@
 import {
-  Button,
+  ActionButton,
   StatusBadge,
   Table,
   TableHeader,
@@ -133,15 +133,16 @@ export function RosterWeek({
                                   </>
                                 )}
                                 {onRemove && (
-                                  <Button
+                                  <ActionButton
+                                    action="remove"
+                                    iconOnly
                                     size="sm"
-                                    variant="link"
                                     className="mt-2"
                                     aria-label={`Remove ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
                                     onClick={() => onRemove(index)}
                                   >
                                     Remove
-                                  </Button>
+                                  </ActionButton>
                                 )}
                               </div>
                             ))}

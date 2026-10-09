@@ -200,6 +200,21 @@ Controls use gently rounded 9px corners. Grouped controls use 10px corners, card
 
 ### Tables And Search
 
+Use shared `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead` and
+`TableCell` for all dashboard tables. Tables fill the card width. Declare minimum content budgets in pixels and mark
+control columns fixed. Share extra width equally between data columns rather than
+stretching one identity column or scaling compact actions. Weekly roster days
+intentionally share available space. On narrow screens, scroll at the readable
+minimum instead of clipping references or controls. Headers, data and actions
+align left consistently, including counts and amounts; numeric cells keep tabular
+digits. Use `TruncatedText` for names, emails and descriptions, with full text
+available by hover, focus or tap. Reservation, payment and rental references stay
+visible in full and wrap if unusually long. Do not truncate money or action labels.
+Pin action cells during horizontal scrolling without vertical dividers or shadows.
+Give buttons enough width for complete labels; multiple actions wrap only when their
+mobile budget requires it. Weekly rosters may pin staff on the left.
+Use `TablePagination` with 10/20/50 rows, defaulting to 10, for paginated lists.
+
 Dashboard table headers remain on plain white surfaces with
 `text-muted-foreground` labels and a subtle bottom border, without colored
 header bands or corner clipping. Table bodies remain on white surfaces.

@@ -1,8 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -14,6 +18,10 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   createAmenity,
@@ -189,42 +197,47 @@ export function AmenitiesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Description</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
+            <div className="min-w-0">
+              <Table
+                label="Amenities"
+                columns={[
+                  { width: 240 },
+                  { width: 320 },
+                  { width: 120 },
+                  ...(canUpdate ? [{ width: 180, fixed: true }] : []),
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Status</TableHead>
                     {canUpdate && (
-                      <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+                      <TableHead sticky className="whitespace-nowrap">
                         Actions
-                      </th>
+                      </TableHead>
                     )}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {amenities.map((amenity) => (
-                    <tr
-                      key={amenity.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold text-foreground">
-                        {amenity.name}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                    <TableRow key={amenity.id}>
+                      <TableCell className="font-semibold text-foreground">
+                        <TruncatedText>{amenity.name}</TruncatedText>
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         <DescriptionPreview description={amenity.description} />
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={amenity.isActive ? "success" : "neutral"}
                         >
                           {amenity.isActive ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
+                      </TableCell>
                       {canUpdate && (
-                        <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
+                        <TableCell sticky>
+                          <div className="flex items-center justify-start gap-2 flex-wrap">
                             <Button
                               size="sm"
                               variant="secondary"
@@ -241,12 +254,12 @@ export function AmenitiesView() {
                               {amenity.isActive ? "Deactivate" : "Activate"}
                             </Button>
                           </div>
-                        </td>
+                        </TableCell>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

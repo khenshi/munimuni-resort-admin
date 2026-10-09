@@ -1,8 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -15,6 +19,10 @@ import {
   Select,
   StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -82,40 +90,42 @@ function getFieldErrors(error: unknown): Record<string, string> {
 
 function StaffTableSkeleton({ rows }: { rows: number }) {
   return (
-    <div
-      className="overflow-x-auto"
-      role="status"
-      aria-label="Loading staff accounts"
-    >
-      <table className="w-full min-w-180 border-collapse text-left text-sm">
-        <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
-            <th className="px-3 py-3 font-semibold">Staff member</th>
-            <th className="px-3 py-3 font-semibold">Role</th>
-            <th className="px-3 py-3 font-semibold">Status</th>
-            <th className="px-3 py-3 font-semibold">Last login</th>
-            <th className="px-3 py-3 text-right font-semibold">Action</th>
-          </tr>
-        </thead>
-        <tbody aria-hidden="true">
+    <div className="min-w-0" role="status" aria-label="Loading staff accounts">
+      <Table
+        label="Staff accounts"
+        columns={[
+          { width: 300 },
+          { width: 180 },
+          { width: 140 },
+          { width: 190 },
+          { width: 84, fixed: true },
+        ]}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>Staff member</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Last login</TableHead>
+            <TableHead sticky>Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody aria-hidden="true">
           {Array.from({ length: rows }, (_, index) => (
-            <tr
-              key={index}
-              className="border-b border-border-soft last:border-0"
-            >
+            <TableRow key={index}>
               {["w-40", "w-20", "w-20", "w-28", "ml-auto w-20"].map(
                 (width, cellIndex) => (
-                  <td key={cellIndex} className="px-3 py-4">
+                  <TableCell key={cellIndex} sticky={cellIndex === 4}>
                     <span
-                      className={`block h-3 animate-pulse rounded bg-border-soft ${width}`}
+                      className={`block h-3 max-w-full animate-pulse rounded bg-border-soft ${width}`}
                     />
-                  </td>
+                  </TableCell>
                 ),
               )}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -320,33 +330,41 @@ export function StaffAccessView() {
             description="No visible accounts match the current filters. Privileged accounts may also be intentionally hidden by the backend."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180 border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-semibold">Staff member</th>
-                  <th className="px-3 py-3 font-semibold">Role</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold">Last login</th>
-                  <th className="px-3 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Staff accounts"
+              columns={[
+                { width: 300 },
+                { width: 180 },
+                { width: 140 },
+                { width: 190 },
+                { width: 84, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Staff member</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last login</TableHead>
+                  <TableHead sticky>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {users.map((user) => (
-                  <tr
-                    key={user.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="px-3 py-3">
+                  <TableRow key={user.id}>
+                    <TableCell>
                       <p className="font-semibold text-foreground">
-                        {user.firstName} {user.lastName}
+                        <TruncatedText>
+                          {user.firstName} {user.lastName}
+                        </TruncatedText>
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {user.email}
+                        <TruncatedText>{user.email}</TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">{roleLabels[user.role]}</td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>{roleLabels[user.role]}</TableCell>
+                    <TableCell>
                       <StatusBadge
                         tone={user.status === "ACTIVE" ? "success" : "danger"}
                       >
@@ -357,11 +375,11 @@ export function StaffAccessView() {
                           Password change required
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {formatDate(user.lastLoginAt)}
-                    </td>
-                    <td className="px-3 py-3 text-right">
+                    </TableCell>
+                    <TableCell sticky>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -370,11 +388,11 @@ export function StaffAccessView() {
                       >
                         View
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 

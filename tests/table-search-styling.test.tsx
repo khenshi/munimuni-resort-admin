@@ -167,7 +167,7 @@ describe("table and search color treatments", () => {
     expect(heading.closest("thead")).not.toHaveClass(
       "[clip-path:inset(0_round_8px)]",
     );
-    expect(heading.closest("tr")).toHaveClass("text-muted-foreground");
+    expect(heading.closest("thead")).toHaveClass("text-muted-foreground");
     expect(guest.closest("tr")).not.toHaveClass("bg-primary-soft");
   });
 });

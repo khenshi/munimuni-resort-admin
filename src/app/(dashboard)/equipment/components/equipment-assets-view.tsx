@@ -1,13 +1,12 @@
 "use client";
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -20,6 +19,15 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -184,33 +192,44 @@ export function EquipmentAssetsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-160 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Code</th>
-                    <th className="px-3 py-3 font-semibold">Profile</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Equipment assets"
+                columns={[
+                  { width: 190 },
+                  { width: 300 },
+                  { width: 170 },
+                  { width: 152, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Profile</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {assets.map((asset) => (
-                    <tr
-                      key={asset.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">{asset.code}</td>
-                      <td className="px-3 py-4">{asset.equipmentType.name}</td>
-                      <td className="px-3 py-4">
+                    <TableRow key={asset.id}>
+                      <TableCell className="font-semibold">
+                        <TruncatedText>{asset.code}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {asset.equipmentType.name}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(asset.status)}>
                           {asset.status}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                      </TableCell>
+                      <TableCell sticky>
+                        <div className="flex items-center justify-start gap-2 flex-wrap">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -228,11 +247,11 @@ export function EquipmentAssetsView() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

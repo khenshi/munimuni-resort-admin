@@ -1,8 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -14,6 +18,10 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -196,42 +204,51 @@ export function EquipmentCategoriesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Equipment types</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Equipment categories"
+                columns={[
+                  { width: 300 },
+                  { width: 140 },
+                  { width: 120 },
+                  { width: 250, mobileWidth: 144, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead numeric>Equipment types</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {categories.map((category) => (
-                    <tr
-                      key={category.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
-                        <p className="font-semibold">{category.name}</p>
-                        <p className="mt-1 max-w-lg text-xs text-muted-foreground">
-                          {category.description || "No description"}
+                    <TableRow key={category.id}>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <TruncatedText>{category.name}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                        <p className="mt-1 max-w-lg text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {category.description || "No description"}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric className="text-foreground-muted">
                         {category.typeCount}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={category.isActive ? "success" : "neutral"}
                         >
                           {category.isActive ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                      </TableCell>
+                      <TableCell sticky>
+                        <div className="flex items-center justify-start gap-2 flex-wrap">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -263,11 +280,11 @@ export function EquipmentCategoriesView() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

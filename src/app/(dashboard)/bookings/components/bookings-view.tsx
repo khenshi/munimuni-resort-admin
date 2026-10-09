@@ -1,15 +1,12 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -21,6 +18,17 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -532,56 +540,66 @@ export function BookingsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-320 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
-                    <th className="px-3 py-3 font-semibold">Guest Name</th>
-                    <th className="px-3 py-3 font-semibold">Booked item</th>
-                    <th className="px-3 py-3 font-semibold">Stay</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 font-semibold">Deposit</th>
-                    <th className="px-3 py-3 font-semibold">Balance</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Reservations"
+                columns={[
+                  { width: 210 },
+                  { width: 130 },
+                  { width: 180 },
+                  { width: 140 },
+                  { width: 125 },
+                  { width: 128 },
+                  { width: 110 },
+                  { width: 104, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Guest Name</TableHead>
+                    <TableHead>Booked item</TableHead>
+                    <TableHead>Stay</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Deposit</TableHead>
+                    <TableHead numeric>Balance</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
-                        <p className="font-semibold">{item.bookingReference}</p>
-                      </td>
-                      <td className="px-3 py-4 font-medium">
-                        {guestName(item)}
-                      </td>
-                      <td className="max-w-64 px-3 py-4">
-                        <p
-                          className="w-64 truncate font-semibold"
-                          title={item.package.name}
-                        >
-                          {item.package.name}
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <span className="[overflow-wrap:anywhere]">
+                            {item.bookingReference}
+                          </span>
+                        </p>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <TruncatedText>{guestName(item)}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <TruncatedText>{item.package.name}</TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.package.type === "DAY_TOUR"
-                            ? "Day tour"
-                            : "Overnight"}
+                          <TruncatedText>
+                            {item.package.type === "DAY_TOUR"
+                              ? "Day tour"
+                              : "Overnight"}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <p>{date(item.stay.startDate)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.package.type === "OVERNIGHT"
                             ? `Checkout ${date(item.stay.endDate)}`
                             : "Day tour"}
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
@@ -590,8 +608,8 @@ export function BookingsView() {
                             Deposit verified; unit assignment needed
                           </p>
                         )}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={item.deposit.satisfied ? "success" : "warning"}
                         >
@@ -600,8 +618,8 @@ export function BookingsView() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           {money(item.deposit.requiredAmount)} required
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell numeric>
                         <p className="font-medium">
                           {money(item.paymentSummary.balanceDue)}
                         </p>
@@ -610,9 +628,9 @@ export function BookingsView() {
                             .replaceAll("_", " ")
                             .toLowerCase()}
                         </p>
-                      </td>
-                      <td className="w-28 px-3 py-4">
-                        <div className="flex justify-end">
+                      </TableCell>
+                      <TableCell sticky>
+                        <div className="flex justify-start flex-wrap">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -623,11 +641,11 @@ export function BookingsView() {
                             View
                           </Button>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}
@@ -912,53 +930,63 @@ function ReservationDialog({
                 No extras were selected.
               </p>
             ) : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-145 border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border-soft text-xs text-muted-foreground">
-                      <th className="py-2 pr-3 font-semibold">Extra</th>
-                      <th className="px-3 py-2 font-semibold">Pricing</th>
-                      <th className="px-3 py-2 text-right font-semibold">
-                        Unit price
-                      </th>
-                      <th className="px-3 py-2 text-right font-semibold">
-                        Quantity
-                      </th>
-                      <th className="py-2 pl-3 text-right font-semibold">
+              <div className="mt-3 min-w-0">
+                <Table
+                  label="Reservations details"
+                  columns={[
+                    { width: 220 },
+                    { width: 150 },
+                    { width: 110 },
+                    { width: 90 },
+                    { width: 110 },
+                  ]}
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pr-3">Extra</TableHead>
+                      <TableHead>Pricing</TableHead>
+                      <TableHead numeric>Unit price</TableHead>
+                      <TableHead numeric>Quantity</TableHead>
+                      <TableHead numeric className="pl-3">
                         Subtotal
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {reservation.extras.map((extra) => (
-                      <tr
-                        key={extra.id}
-                        className="border-b border-border-soft last:border-0"
-                      >
-                        <td className="py-3 pr-3">
-                          <p className="font-medium">{extra.name}</p>
+                      <TableRow key={extra.id}>
+                        <TableCell className="pr-3">
+                          <p className="font-medium">
+                            <TruncatedText>{extra.name}</TruncatedText>
+                          </p>
+
                           {extra.effect === "EARLY_CHECK_IN" && (
                             <p className="mt-1 text-xs text-muted-foreground">
-                              Early check-in at {extra.earlyCheckInTime}
+                              <TruncatedText>
+                                Early check-in at {extra.earlyCheckInTime}
+                              </TruncatedText>
                             </p>
                           )}
-                        </td>
-                        <td className="px-3 py-3">
+                        </TableCell>
+                        <TableCell>
                           {extraPricingLabels[extra.pricingMode]}
-                        </td>
-                        <td className="px-3 py-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell numeric className="tabular-nums">
                           {money(extra.unitPrice)}
-                        </td>
-                        <td className="px-3 py-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell numeric className="tabular-nums">
                           {extra.quantity}
-                        </td>
-                        <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                        </TableCell>
+                        <TableCell
+                          numeric
+                          className="pl-3 font-medium tabular-nums"
+                        >
                           {money(extra.subtotal)}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </section>

@@ -1,13 +1,12 @@
 "use client";
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -22,6 +21,15 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -207,26 +215,32 @@ export function EquipmentTypesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Profile</th>
-                    <th className="px-3 py-3 font-semibold">Tracking</th>
-                    <th className="px-3 py-3 font-semibold">Stock</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-88 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Equipment profiles"
+                columns={[
+                  { width: 300 },
+                  { width: 140 },
+                  { width: 150 },
+                  { width: 120 },
+                  { width: 224, mobileWidth: 144, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Profile</TableHead>
+                    <TableHead>Tracking</TableHead>
+                    <TableHead>Stock</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectCoverImage(item.images)}
@@ -235,23 +249,27 @@ export function EquipmentTypesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>
-                            <b>{item.name}</b>
+                            <b>
+                              <TruncatedText>{item.name}</TruncatedText>
+                            </b>
                             <p className="text-xs text-muted-foreground">
-                              {item.category.name}
+                              <TruncatedText>
+                                {item.category.name}
+                              </TruncatedText>
                             </p>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {item.trackingMode === "QUANTITY"
                           ? "Quantity"
                           : "Individual"}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {item.stock.available} available / {item.stock.total}{" "}
                         total
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -259,12 +277,12 @@ export function EquipmentTypesView() {
                         >
                           {item.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <div
-                          className={`grid items-center justify-end gap-2 ${
+                          className={`grid items-center justify-start gap-2 ${
                             canUpdate
-                              ? "grid-cols-[4rem_3rem_5rem_6rem]"
+                              ? "grid-cols-[5rem_6rem] max-sm:grid-cols-[6rem]"
                               : "grid-cols-[4rem]"
                           }`}
                         >
@@ -318,11 +336,11 @@ export function EquipmentTypesView() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

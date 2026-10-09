@@ -1,14 +1,12 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -19,6 +17,16 @@ import {
   Input,
   PageHeader,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   getIdempotencyAttempt,
@@ -200,36 +208,52 @@ export function RentalOperationsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Reference</th>
-                    <th className="p-3">Equipment</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Due</th>
-                    <th className="p-3">Balance</th>
-                    <th className="p-3 text-right">Details</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Rentals"
+                columns={[
+                  { width: 230 },
+                  { width: 260 },
+                  { width: 120 },
+                  { width: 190 },
+                  { width: 110 },
+                  { width: 96, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Equipment</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Due</TableHead>
+                    <TableHead numeric>Balance</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr key={item.id} className="border-b border-border-soft">
-                      <td className="p-3 font-semibold">{item.reference}</td>
-                      <td className="p-3">
-                        {item.quantity} × {item.equipmentTypeName}
-                      </td>
-                      <td className="p-3">
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.reference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {item.quantity} × {item.equipmentTypeName}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         {item.status === "ISSUED" &&
                         Date.parse(item.dueAt) <= Date.now()
                           ? "OVERDUE"
                           : item.status}
-                      </td>
-                      <td className="p-3">{dateTime(item.dueAt)}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>{dateTime(item.dueAt)}</TableCell>
+                      <TableCell numeric>
                         {money(item.paymentSummary.balanceDue)}
-                      </td>
-                      <td className="p-3 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -237,11 +261,11 @@ export function RentalOperationsView() {
                         >
                           Review
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

@@ -1,8 +1,12 @@
 "use client";
-
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -11,6 +15,10 @@ import {
   PageHeader,
   Tabs,
 } from "@/components/ui";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
@@ -149,42 +157,55 @@ export function FrontDeskView({
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Reservation</th>
-                    <th className="p-3">Guest</th>
-                    <th className="p-3">Package</th>
-                    <th className="p-3">Schedule</th>
-                    <th className="p-3">Readiness summary</th>
-                    <th className="p-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Front Desk reservations"
+                columns={[
+                  { width: 210 },
+                  { width: 170 },
+                  { width: 210 },
+                  { width: 200 },
+                  { width: 210 },
+                  { width: 164, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Guest</TableHead>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Schedule</TableHead>
+                    <TableHead>Readiness summary</TableHead>
+                    <TableHead sticky>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="p-3 font-semibold">
-                        {item.bookingReference}
-                      </td>
-                      <td className="p-3">
-                        {item.contact.firstName} {item.contact.lastName}
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.bookingReference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {item.contact.firstName} {item.contact.lastName}
+                        </TruncatedText>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {item.stay.guestCount} guests
                         </span>
-                      </td>
-                      <td className="p-3">{item.package.name}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>{item.package.name}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         {dateTime(
                           active === "Arrivals"
                             ? item.schedule.scheduledCheckInAt
                             : item.schedule.scheduledCheckOutAt,
                         )}
-                      </td>
-                      <td className="p-3 text-xs">
+                      </TableCell>
+                      <TableCell className="text-xs">
                         <span
                           className={
                             item.occupantRegistration.complete
@@ -206,20 +227,20 @@ export function FrontDeskView({
                               .join(", ")}
                           </span>
                         )}
-                      </td>
-                      <td className="p-3 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Link
                           href={`/bookings?search=${encodeURIComponent(item.bookingReference)}`}
-                          className="inline-flex rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground no-underline hover:bg-background"
+                          className="inline-flex whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground no-underline hover:bg-background"
                         >
                           Review{" "}
                           {active === "Arrivals" ? "check-in" : "check-out"}
                         </Link>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

@@ -1,7 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -10,6 +15,9 @@ import {
   EmptyState,
   Field,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -177,49 +185,64 @@ export function BookingPaymentReviewView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Submitted</th>
-                    <th className="px-3 py-3 font-semibold">Reference</th>
-                    <th className="px-3 py-3 font-semibold">Customer</th>
-                    <th className="px-3 py-3 font-semibold">Package</th>
-                    <th className="px-3 py-3 font-semibold">Payment</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Booking payment requests"
+                columns={[
+                  { width: 190 },
+                  { width: 210 },
+                  { width: 250 },
+                  { width: 220 },
+                  { width: 150 },
+                  { width: 84, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Submitted</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Payment</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="whitespace-nowrap px-3 py-4 text-muted-foreground">
+                    <TableRow key={item.id}>
+                      <TableCell className="text-muted-foreground">
                         {dateTime(item.submittedAt)}
-                      </td>
-                      <td className="px-3 py-4 font-semibold">
-                        {item.reference}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.reference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
                         <p>
-                          {item.booking.contact.firstName}{" "}
-                          {item.booking.contact.lastName}
+                          <TruncatedText>
+                            {item.booking.contact.firstName}{" "}
+                            {item.booking.contact.lastName}
+                          </TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.booking.contact.email}
+                          <TruncatedText>
+                            {item.booking.contact.email}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">{item.booking.package.name}</td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {item.booking.package.name}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         <p className="font-medium">{money(item.amount)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           Total {money(item.totalAmount)}
                         </p>
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -228,11 +251,11 @@ export function BookingPaymentReviewView() {
                         >
                           Review
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}
@@ -383,53 +406,63 @@ function ReviewDialog({
             No extras were selected.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-150 border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border-soft text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-semibold">Extra</th>
-                  <th className="px-3 py-2 font-semibold">Pricing</th>
-                  <th className="px-3 py-2 text-right font-semibold">
-                    Unit price
-                  </th>
-                  <th className="px-3 py-2 text-right font-semibold">
-                    Quantity
-                  </th>
-                  <th className="py-2 pl-3 text-right font-semibold">
+          <div className="mt-3 min-w-0">
+            <Table
+              label="Booking payment requests details"
+              columns={[
+                { width: 220 },
+                { width: 150 },
+                { width: 110 },
+                { width: 90 },
+                { width: 110 },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pr-3">Extra</TableHead>
+                  <TableHead>Pricing</TableHead>
+                  <TableHead numeric>Unit price</TableHead>
+                  <TableHead numeric>Quantity</TableHead>
+                  <TableHead numeric className="pl-3">
                     Subtotal
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {request.booking.extras.map((extra) => (
-                  <tr
-                    key={extra.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="py-3 pr-3">
-                      <p className="font-medium">{extra.name}</p>
+                  <TableRow key={extra.id}>
+                    <TableCell className="pr-3">
+                      <p className="font-medium">
+                        <TruncatedText>{extra.name}</TruncatedText>
+                      </p>
+
                       {extra.effect === "EARLY_CHECK_IN" && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Early check-in at {extra.earlyCheckInTime}
+                          <TruncatedText>
+                            Early check-in at {extra.earlyCheckInTime}
+                          </TruncatedText>
                         </p>
                       )}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       {extraPricingLabels[extra.pricingMode]}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
+                    </TableCell>
+                    <TableCell numeric className="tabular-nums">
                       {money(extra.unitPrice)}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
+                    </TableCell>
+                    <TableCell numeric className="tabular-nums">
                       {extra.quantity}
-                    </td>
-                    <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                    </TableCell>
+                    <TableCell
+                      numeric
+                      className="pl-3 font-medium tabular-nums"
+                    >
                       {money(extra.subtotal)}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <dl className="mt-4 grid gap-3 rounded-lg bg-background p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">

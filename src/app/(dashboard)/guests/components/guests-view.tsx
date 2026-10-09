@@ -1,8 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -15,6 +19,10 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { getGuest, listGuests, updateGuest } from "@/lib/guests/guests-api";
@@ -160,43 +168,49 @@ export function GuestsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Guest</th>
-                    <th className="px-3 py-3 font-semibold">Contact</th>
-                    <th className="px-3 py-3 font-semibold">Reservations</th>
-                    <th className="px-3 py-3 font-semibold">
-                      Last reservation
-                    </th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Guests"
+                columns={[
+                  { width: 220 },
+                  { width: 260 },
+                  { width: 120 },
+                  { width: 170 },
+                  { width: 84, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Guest</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead numeric>Reservations</TableHead>
+                    <TableHead>Last reservation</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">
-                        {item.firstName} {item.lastName}
-                      </td>
-                      <td className="px-3 py-4">
-                        <p>{item.email}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.phone}
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <TruncatedText>
+                          {item.firstName} {item.lastName}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p>
+                          <TruncatedText>{item.email}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">{item.reservationCount}</td>
-                      <td className="px-3 py-4 text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <TruncatedText>{item.phone}</TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric>{item.reservationCount}</TableCell>
+                      <TableCell className="text-muted-foreground">
                         {item.lastReservationAt
                           ? date(item.lastReservationAt)
                           : "None"}
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -205,11 +219,11 @@ export function GuestsView() {
                         >
                           View
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

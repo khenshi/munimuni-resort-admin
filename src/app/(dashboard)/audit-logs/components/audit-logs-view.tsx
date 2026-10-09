@@ -1,7 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -11,6 +16,9 @@ import {
   Input,
   PageHeader,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import { listAuditLogs } from "@/lib/audit/audit-api";
 import {
@@ -338,36 +346,42 @@ export function AuditLogsView() {
             description="No security or administrative events match the current filters."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-200 border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-semibold">Date</th>
-                  <th className="px-3 py-3 font-semibold">Actor</th>
-                  <th className="px-3 py-3 font-semibold">Action</th>
-                  <th className="px-3 py-3 font-semibold">Target</th>
-                  <th className="px-3 py-3 text-right font-semibold">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Audit logs"
+              columns={[
+                { width: 190 },
+                { width: 260 },
+                { width: 220 },
+                { width: 280 },
+                { width: 84, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Actor</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Target</TableHead>
+                  <TableHead sticky>Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {entries.map((entry) => (
-                  <tr
-                    key={entry.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">
+                  <TableRow key={entry.id}>
+                    <TableCell className="text-muted-foreground">
                       {formatDate(entry.createdAt)}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       {entry.actor ? (
                         <>
                           <p className="font-medium">
-                            {entry.actor.firstName} {entry.actor.lastName}
+                            <TruncatedText>
+                              {entry.actor.firstName} {entry.actor.lastName}
+                            </TruncatedText>
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {entry.actor.email}
+                            <TruncatedText>{entry.actor.email}</TruncatedText>
                           </p>
                         </>
                       ) : (
@@ -375,27 +389,30 @@ export function AuditLogsView() {
                           System or unavailable actor
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 font-medium">
-                      {actionLabels[entry.action]}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <TruncatedText>
+                        {actionLabels[entry.action]}
+                      </TruncatedText>
+                    </TableCell>
+                    <TableCell>
                       <span>{targetTypeLabels[entry.targetType]}</span>
+
                       {entry.targetId && (
                         <code className="mt-0.5 block text-xs text-muted-foreground">
                           {entry.targetId}
                         </code>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-right">
+                    </TableCell>
+                    <TableCell sticky>
                       <Button variant="link" onClick={() => setSelected(entry)}>
                         Inspect
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 

@@ -1,8 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -14,6 +18,10 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   createBookingExtra,
@@ -253,43 +261,46 @@ export function BookingExtrasView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Extra</th>
-                    <th className="px-3 py-3 font-semibold">Price</th>
-                    <th className="px-3 py-3 font-semibold">Pricing</th>
-                    <th className="px-3 py-3 font-semibold">Applies to</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Booking extras"
+                columns={[
+                  { width: 280 },
+                  { width: 110 },
+                  { width: 160 },
+                  { width: 180 },
+                  { width: 120 },
+                  { width: 240, mobileWidth: 144, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Extra</TableHead>
+                    <TableHead numeric>Price</TableHead>
+                    <TableHead>Pricing</TableHead>
+                    <TableHead>Applies to</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {extras.map((extra) => (
-                    <tr
-                      key={extra.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={extra.id}>
+                      <TableCell>
                         <p className="font-semibold text-foreground">
-                          {extra.name}
+                          <TruncatedText>{extra.name}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 font-medium tabular-nums">
+                      </TableCell>
+                      <TableCell numeric className="font-medium tabular-nums">
                         {money(extra.price)}
-                      </td>
-                      <td className="px-3 py-4">
-                        {pricingLabels[extra.pricingMode]}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell>{pricingLabels[extra.pricingMode]}</TableCell>
+                      <TableCell className="text-foreground-muted">
                         {extra.applicablePackageTypes
                           .map((type) => packageTypeLabels[type])
                           .join(", ")}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             extra.status === "ACTIVE" ? "success" : "neutral"
@@ -297,9 +308,9 @@ export function BookingExtrasView() {
                         >
                           {extra.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      </TableCell>
+                      <TableCell sticky>
+                        <div className="flex items-center justify-start gap-2 flex-wrap">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -330,11 +341,11 @@ export function BookingExtrasView() {
                             </>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

@@ -99,3 +99,25 @@ result range and a 10/20/50 size selector. Every paginated table owns size state
 and resets to page one on a size change, keeping filters. Client-filtered booking
 queues slice their existing snapshot for display;
 calendar and discovery requests are separate from table pagination.
+
+Dashboard table presentation is centralized in `src/components/ui/table.tsx`:
+Table owns keyboard-focusable horizontal scrolling and a fixed column layout.
+Its client boundary observes container size to share extra width equally between
+explicit data-column budgets, while fixed action columns keep their declared
+widths. Tables fill their cards; mobile control budgets and readable minimums
+preserve horizontal scrolling. Weekly roster days remain equally flexible.
+Header/Body/Row/Head/Cell preserve native semantics, uniform left alignment,
+spacing, tabular numeric formatting and horizontal row borders. Routes own column
+budgets and permission-aware controls. Pinned cells have no divider shadow;
+reservation/payment/rental references remain complete. `TruncatedText` is a
+separate client boundary that
+measures clipping, keeps full values intact and exposes a portal tooltip on hover,
+focus or tap. It adds a focusable control only for clipped text, dismisses on Escape,
+outside interaction or table scrolling, and permits hovering/scrolling the tooltip.
+Page queries, permission checks and record actions remain route-owned.
+
+Package and Physical Unit table actions share `src/components/ui/record-actions.tsx`: desktop exposes
+all three controls, while phones retain Details plus an overflow menu. The menu
+portals outside the table scroll container, preserves permission gates and routes
+to the existing dialogs. It supports arrow navigation, Escape, outside dismissal,
+scroll/resize dismissal and focus restoration.

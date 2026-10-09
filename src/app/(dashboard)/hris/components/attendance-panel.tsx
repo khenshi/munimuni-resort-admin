@@ -1,6 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
   Button,
   Card,
   Field,
@@ -8,6 +13,8 @@ import {
   Select,
   EmptyState,
 } from "@/components/ui";
+import { useCallback, useEffect, useState } from "react";
+
 import { HrisStatus, hrisLabel } from "./hris-status";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -201,44 +208,39 @@ export function AttendancePanel({
             description="Try loading this date range again."
           />
         ) : duties.some((d) => !d.released) ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180 text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Date
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Duty
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Status
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Attendance
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-3 text-right font-semibold"
-                  >
+          <div className="min-w-0">
+            <Table
+              label="Attendance"
+              columns={[
+                { width: 140 },
+                { width: 150 },
+                { width: 140 },
+                { width: 220 },
+                { width: 160, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Date</TableHead>
+                  <TableHead scope="col">Duty</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                  <TableHead scope="col">Attendance</TableHead>
+                  <TableHead sticky scope="col">
                     Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {duties
                   .filter((d) => !d.released)
                   .map((d) => (
-                    <tr
-                      key={d.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-3">{d.date}</td>
-                      <td className="px-3 py-3">{hrisLabel(d.kind)}</td>
-                      <td className="px-3 py-3">
+                    <TableRow key={d.id}>
+                      <TableCell>{d.date}</TableCell>
+                      <TableCell>{hrisLabel(d.kind)}</TableCell>
+                      <TableCell>
                         <HrisStatus value={d.attendanceState} />
-                      </td>
-                      <td className="px-3 py-3">
+                      </TableCell>
+                      <TableCell>
                         {d.attendance ? (
                           <HrisStatus value={d.attendance.outcome} />
                         ) : (
@@ -246,8 +248,8 @@ export function AttendancePanel({
                             Not recorded
                           </span>
                         )}
-                      </td>
-                      <td className="px-3 py-3 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         {canRecord &&
                           d.kind === "SHIFT" &&
                           (d.attendance ? (
@@ -273,11 +275,11 @@ export function AttendancePanel({
                               Record
                             </Button>
                           ))}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState

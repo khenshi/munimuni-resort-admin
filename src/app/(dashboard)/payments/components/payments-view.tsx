@@ -1,9 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -15,6 +18,11 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -269,50 +277,63 @@ function PaymentProofReviewView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Submitted</th>
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
-                    <th className="px-3 py-3 font-semibold">Customer</th>
-                    <th className="px-3 py-3 font-semibold">Claim</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Payment proofs"
+                columns={[
+                  { width: 190 },
+                  { width: 210 },
+                  { width: 250 },
+                  { width: 140 },
+                  { width: 130 },
+                  { width: 84, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Submitted</TableHead>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead numeric>Claim</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="whitespace-nowrap px-3 py-4 text-muted-foreground">
+                    <TableRow key={item.id}>
+                      <TableCell className="text-muted-foreground">
                         {dateTime(item.submittedAt)}
-                      </td>
-                      <td className="px-3 py-4 font-semibold">
-                        {item.reservation.bookingReference}
-                      </td>
-                      <td className="px-3 py-4">
-                        <p>{item.reservation.contactName}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.reservation.contactEmail}
+                      </TableCell>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.reservation.bookingReference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <p>
+                          <TruncatedText>
+                            {item.reservation.contactName}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {item.reservation.contactEmail}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric>
                         <p className="font-medium">{money(item.amount)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {methodLabels[item.method]}
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -321,11 +342,11 @@ function PaymentProofReviewView() {
                         >
                           Review
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

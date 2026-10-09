@@ -18,3 +18,14 @@ Admin table pagination defaults to 10 rows and uses one shared footer for ranges
 page labels, navigation and 10/20/50 row choices. Size changes reset to page one
 and preserve filters; backend counts and limits remain authoritative. Calendar
 and lookup reads use their own limits rather than the table default.
+
+Use composable native table primitives rather than a single data-fetching grid.
+Shared components own layout, spacing, truncation and pinned cells; each route
+owns column budgets, data, permissions and actions. Short descriptive values may
+ellipsis with full-text disclosure; references, monetary values and action labels stay complete.
+Keep tables full width. Use minimum content budgets and distribute surplus width
+equally among data columns; fixed action columns keep their declared widths.
+Observe container resizing to resolve native table column widths in pixels.
+Headers, values and actions remain left aligned with tabular numeric formatting.
+Readable minimum widths permit horizontal scrolling without clipping references.
+Pinned cells have no divider shadows.

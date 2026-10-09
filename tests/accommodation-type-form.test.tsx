@@ -90,16 +90,21 @@ afterEach(() => {
 });
 
 describe("AccommodationTypeFormDialog", () => {
-  it("keeps the table Name column at 440px without long names expanding it", async () => {
+  it("uses a deliberate Name column within the shared full-width table", async () => {
     mocks.listTypes.mockResolvedValue({
       data: [existingType],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
     });
     render(<AccommodationTypesView />);
     expect(await screen.findByText("Seaside")).toBeInTheDocument();
-    expect(screen.getByRole("table")).toHaveClass("table-fixed", "min-w-280");
-    expect(screen.getByRole("columnheader", { name: "Name" })).toHaveClass(
+    expect(screen.getByRole("table")).toHaveClass("table-fixed");
+    expect(screen.getByRole("table")).toHaveClass("w-full");
+    expect(screen.getByRole("columnheader", { name: "Name" })).not.toHaveClass(
       "w-110",
+    );
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass(
+      "sticky",
+      "right-0",
     );
     expect(screen.getByText("Seaside")).toHaveClass("truncate");
   });

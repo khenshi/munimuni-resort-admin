@@ -44,9 +44,7 @@ describe("equipment profile action slots", () => {
       const name = await screen.findByText(`${mode} profile`);
       const row = name.closest("tr")!;
       const details = within(row).getByRole("button", { name: "Details" });
-      expect(details.parentElement).toHaveClass(
-        "grid-cols-[4rem_3rem_5rem_6rem]",
-      );
+      expect(details.parentElement).toHaveClass("grid-cols-[5rem_6rem]");
       expect(within(row).getByRole("button", { name: "Edit" })).toHaveClass(
         "bg-surface",
       );

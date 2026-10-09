@@ -1,7 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   Button,
   Card,
   EmptyState,
@@ -11,6 +16,9 @@ import {
   StatusBadge,
   Tabs,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { RosterWeek } from "./roster-week";
 import { rosterHours } from "./roster-time";
 import { ApiRequestError } from "@/lib/api";
@@ -332,38 +340,48 @@ export function RostersPanel({
                   }
                 />
               ) : view === "List" && entries.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-180 text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-xs text-muted-foreground">
-                        <th className="px-3 py-3">Staff</th>
-                        <th className="px-3 py-3">Date</th>
-                        <th className="px-3 py-3">Duty</th>
-                        <th className="px-3 py-3">Hours (Manila)</th>
-                        {canManage && (
-                          <th className="px-3 py-3 text-right">Action</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
+                <div className="min-w-0">
+                  <Table
+                    label="Roster entries"
+                    columns={[
+                      { width: 250 },
+                      { width: 140 },
+                      { width: 120 },
+                      { width: 180 },
+                      ...(canManage ? [{ width: 100, fixed: true }] : []),
+                    ]}
+                  >
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Staff</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Duty</TableHead>
+                        <TableHead>Hours (Manila)</TableHead>
+                        {canManage && <TableHead sticky>Action</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {entries.map((entry, index) => (
-                        <tr
+                        <TableRow
                           key={`${entry.staffId}-${entry.date}-${index}`}
-                          className="border-b border-border-soft"
                         >
-                          <td className="px-3 py-3">
-                            {staff.find((person) => person.id === entry.staffId)
-                              ?.firstName ?? entry.staffId}{" "}
-                            {staff.find((person) => person.id === entry.staffId)
-                              ?.lastName ?? ""}
-                          </td>
-                          <td className="px-3 py-3">{entry.date}</td>
-                          <td className="px-3 py-3">
+                          <TableCell>
+                            <TruncatedText>
+                              {staff.find(
+                                (person) => person.id === entry.staffId,
+                              )?.firstName ?? entry.staffId}{" "}
+                              {staff.find(
+                                (person) => person.id === entry.staffId,
+                              )?.lastName ?? ""}
+                            </TruncatedText>
+                          </TableCell>
+                          <TableCell>{entry.date}</TableCell>
+                          <TableCell>
                             {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
-                          </td>
-                          <td className="px-3 py-3">{rosterHours(entry)}</td>
+                          </TableCell>
+                          <TableCell>{rosterHours(entry)}</TableCell>
                           {canManage && (
-                            <td className="px-3 py-3 text-right">
+                            <TableCell sticky>
                               <Button
                                 size="sm"
                                 variant="secondary"
@@ -378,12 +396,12 @@ export function RostersPanel({
                               >
                                 Remove
                               </Button>
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               ) : null}
               {!entries.length && (

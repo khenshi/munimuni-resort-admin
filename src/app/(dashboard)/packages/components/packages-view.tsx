@@ -1,15 +1,13 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  RecordActions,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -26,6 +24,17 @@ import {
   StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
 import type { AccommodationType } from "@/lib/accommodations/types";
 import { ApiRequestError } from "@/lib/api";
@@ -274,26 +283,36 @@ export function PackagesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Package</th>
-                    <th className="px-3 py-3 font-semibold">Type</th>
-                    <th className="px-3 py-3 font-semibold">Price</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Packages"
+                columns={[
+                  { width: 310 },
+                  { width: 110 },
+                  { width: 220 },
+                  { width: 120 },
+                  {
+                    width: canUpdate ? 264 : 96,
+                    mobileWidth: canUpdate ? 128 : 96,
+                    fixed: true,
+                  },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead numeric>Price</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {packages.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectPackageCoverImage(
@@ -305,17 +324,19 @@ export function PackagesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>
-                            <p className="font-semibold">{item.name}</p>
+                            <p className="font-semibold">
+                              <TruncatedText>{item.name}</TruncatedText>
+                            </p>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell numeric wrap className="text-foreground-muted">
                         {formatPackagePricing(item)}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -323,42 +344,20 @@ export function PackagesView() {
                         >
                           {statusLabels[item.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void openDetails(item)}
-                          >
-                            Details
-                          </Button>
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", item })}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setDialog({ type: "status", item })
-                              }
-                            >
-                              Change status
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <RecordActions
+                          name={item.name}
+                          canUpdate={canUpdate}
+                          onDetails={() => void openDetails(item)}
+                          onEdit={() => setDialog({ type: "edit", item })}
+                          onStatus={() => setDialog({ type: "status", item })}
+                        />
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

@@ -1,16 +1,12 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -27,6 +23,18 @@ import {
   StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import {
   createAccommodationType,
   deleteAccommodationType,
@@ -254,26 +262,32 @@ export function AccommodationTypesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-280 table-fixed border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="w-110 px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Capacity</th>
-                    <th className="px-3 py-3 font-semibold">Units</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Accommodation types"
+                columns={[
+                  { width: 310 },
+                  { width: 110 },
+                  { width: 130 },
+                  { width: 100 },
+                  { width: 250, mobileWidth: 144, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Capacity</TableHead>
+                    <TableHead>Units</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectCoverImage(item.images)}
@@ -282,11 +296,8 @@ export function AccommodationTypesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div className="min-w-0 flex-1">
-                            <p
-                              className="truncate font-semibold"
-                              title={item.name}
-                            >
-                              {item.name}
+                            <p className="truncate font-semibold">
+                              <TruncatedText>{item.name}</TruncatedText>
                             </p>
                             <div className="mt-1 text-xs text-muted-foreground">
                               <DescriptionPreview
@@ -295,14 +306,14 @@ export function AccommodationTypesView() {
                             </div>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.maxGuests} guests
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.activeUnitCount} active / {item.unitCount} total
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -310,9 +321,9 @@ export function AccommodationTypesView() {
                         >
                           {item.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                      </TableCell>
+                      <TableCell sticky>
+                        <div className="flex items-center justify-start gap-2 flex-wrap">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -344,11 +355,11 @@ export function AccommodationTypesView() {
                             </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

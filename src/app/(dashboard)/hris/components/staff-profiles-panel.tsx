@@ -1,7 +1,12 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -13,6 +18,9 @@ import {
   Select,
   StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   createStaffProfile,
@@ -238,38 +246,50 @@ export function StaffProfilesPanel({
             Loading staff profiles…
           </p>
         ) : profiles.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-220 text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3">Employee</th>
-                  <th className="px-3 py-3">Department</th>
-                  <th className="px-3 py-3">Employment</th>
-                  <th className="px-3 py-3">Account</th>
-                  <th className="px-3 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Staff profiles"
+              columns={[
+                { width: 270 },
+                { width: 200 },
+                { width: 140 },
+                { width: 120 },
+                { width: 240, mobileWidth: 144, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Employment</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead sticky>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {profiles.map((profile) => (
-                  <tr
-                    key={profile.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="px-3 py-3">
+                  <TableRow key={profile.id}>
+                    <TableCell>
                       <p className="font-medium">
-                        {profile.firstName} {profile.lastName}
+                        <TruncatedText>
+                          {profile.firstName} {profile.lastName}
+                        </TruncatedText>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {profile.employeeNumber}
+                        <TruncatedText>{profile.employeeNumber}</TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">
-                      {labelFor(departments, profile.departmentId)}
+                    </TableCell>
+                    <TableCell>
+                      <TruncatedText>
+                        {labelFor(departments, profile.departmentId)}
+                      </TruncatedText>
                       <p className="text-xs text-muted-foreground">
-                        {labelFor(jobTitles, profile.jobTitleId)}
+                        <TruncatedText>
+                          {labelFor(jobTitles, profile.jobTitleId)}
+                        </TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       <StatusBadge
                         tone={
                           profile.status === "ACTIVE" ? "success" : "neutral"
@@ -282,12 +302,12 @@ export function StaffProfilesPanel({
                           {profile.endDate}
                         </p>
                       )}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       {profile.userId ? "Linked" : "Not linked"}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex justify-end gap-2">
+                    </TableCell>
+                    <TableCell sticky>
+                      <div className="flex justify-start gap-2 flex-wrap">
                         <Button
                           size="sm"
                           variant="secondary"
@@ -330,11 +350,11 @@ export function StaffProfilesPanel({
                           </>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState

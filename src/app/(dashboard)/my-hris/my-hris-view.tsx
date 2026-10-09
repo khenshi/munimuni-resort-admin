@@ -1,7 +1,11 @@
 "use client";
-
-import { useCallback, useEffect, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
   Button,
   Card,
   EmptyState,
@@ -9,6 +13,9 @@ import {
   Input,
   PageHeader,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import { getMyProfile, getMySummary, listMyDuties } from "@/lib/hris";
 import type { HrisDuty, HrisSummary, StaffProfile } from "@/lib/hris";
@@ -140,36 +147,43 @@ export function MyHrisView() {
                 </div>
               </Card>
               <Card title="Published duties">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-160 text-sm">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Duty</th>
-                        <th>Schedule</th>
-                        <th>Attendance</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <div className="min-w-0">
+                  <Table
+                    label="Published duties"
+                    columns={[
+                      { width: 130 },
+                      { width: 160 },
+                      { width: 190 },
+                      { width: 220 },
+                    ]}
+                  >
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Duty</TableHead>
+                        <TableHead>Schedule</TableHead>
+                        <TableHead>Attendance</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {duties.map((duty) => (
-                        <tr
-                          key={duty.id}
-                          className="border-t border-border-soft"
-                        >
-                          <td className="py-3">{duty.date}</td>
-                          <td>{duty.released ? "Released" : duty.kind}</td>
-                          <td>
+                        <TableRow key={duty.id}>
+                          <TableCell>{duty.date}</TableCell>
+                          <TableCell>
+                            {duty.released ? "Released" : duty.kind}
+                          </TableCell>
+                          <TableCell>
                             {duty.startsAt
                               ? `${new Date(duty.startsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}–${duty.endsAt ? new Date(duty.endsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}`
                               : "—"}
-                          </td>
-                          <td>
+                          </TableCell>
+                          <TableCell>
                             {duty.attendance?.outcome ?? duty.attendanceState}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
                 {!duties.length && (
                   <p className="py-8 text-center text-sm text-muted-foreground">

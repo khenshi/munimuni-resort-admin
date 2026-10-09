@@ -1,15 +1,13 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  RecordActions,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -22,6 +20,17 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import {
   createAccommodationUnit,
   deleteAccommodationUnit,
@@ -271,75 +280,69 @@ export function AccommodationUnitsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Code</th>
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Type</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Physical units"
+                columns={[
+                  { width: 150 },
+                  { width: 240 },
+                  { width: 210 },
+                  { width: 130 },
+                  {
+                    width: canUpdate ? 264 : 96,
+                    mobileWidth: canUpdate ? 128 : 96,
+                    fixed: true,
+                  },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {units.map((unit) => (
-                    <tr
-                      key={unit.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">{unit.code}</td>
-                      <td className="px-3 py-4">
-                        <p className="font-medium">{unit.name}</p>
+                    <TableRow key={unit.id}>
+                      <TableCell className="font-semibold">
+                        <TruncatedText>{unit.code}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-medium">
+                          <TruncatedText>{unit.name}</TruncatedText>
+                        </p>
                         <div className="mt-1 text-xs text-muted-foreground">
                           <DescriptionPreview description={unit.description} />
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
-                        {unit.accommodationType.name}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
+                        <TruncatedText>
+                          {unit.accommodationType.name}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(unit.status)}>
                           {statusLabels[unit.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void openDetails(unit)}
-                          >
-                            Details
-                          </Button>
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", unit })}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setDialog({ type: "status", unit })
-                              }
-                            >
-                              Change status
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <RecordActions
+                          name={unit.name}
+                          canUpdate={canUpdate}
+                          onDetails={() => void openDetails(unit)}
+                          onEdit={() => setDialog({ type: "edit", unit })}
+                          onStatus={() => setDialog({ type: "status", unit })}
+                        />
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

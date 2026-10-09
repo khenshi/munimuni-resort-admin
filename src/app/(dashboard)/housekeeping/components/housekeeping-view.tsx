@@ -1,13 +1,12 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
@@ -18,6 +17,15 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiRequestError } from "@/lib/api";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
@@ -491,61 +499,71 @@ export function HousekeepingView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-230 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Unit</th>
-                    <th className="px-3 py-3 font-semibold">Source</th>
-                    <th className="px-3 py-3 font-semibold">Priority</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 font-semibold">Assigned to</th>
-                    <th className="px-3 py-3 font-semibold">Created</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Housekeeping tasks"
+                columns={[
+                  { width: 230 },
+                  { width: 110 },
+                  { width: 90 },
+                  { width: 130 },
+                  { width: 220 },
+                  { width: 190 },
+                  { width: 96, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Assigned to</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((task) => (
-                    <tr
-                      key={task.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={task.id}>
+                      <TableCell>
                         <p className="font-semibold">
-                          {task.accommodationUnit.name}
+                          <TruncatedText>
+                            {task.accommodationUnit.name}
+                          </TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {task.accommodationUnit.code}
+                          <TruncatedText>
+                            {task.accommodationUnit.code}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {task.source === "CHECKOUT" ? "Checkout" : "Manual"}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {task.status === "COMPLETED" ||
                         task.status === "CANCELLED"
                           ? "N/A"
                           : priorityLabels[task.priority]}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTones[task.status]}>
                           {statusLabels[task.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {staffName(task.assignedTo)}
                         {task.needsReassignment && (
                           <p className="mt-1 text-xs text-warning-foreground">
-                            Needs reassignment
+                            <TruncatedText>Needs reassignment</TruncatedText>
                           </p>
                         )}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {dateTime(task.createdAt)}
-                      </td>
-                      <td className="px-3 py-4 text-right">
+                      </TableCell>
+                      <TableCell sticky>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -555,11 +573,11 @@ export function HousekeepingView() {
                         >
                           Details
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </>
         )}

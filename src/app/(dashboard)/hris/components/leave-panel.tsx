@@ -1,6 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
 import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
   Button,
   Card,
   Field,
@@ -8,6 +14,8 @@ import {
   Select,
   EmptyState,
 } from "@/components/ui";
+import { useCallback, useEffect, useState } from "react";
+
 import { HrisStatus } from "./hris-status";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
@@ -178,52 +186,52 @@ export function LeavePanel({
             description="Try loading this date range again."
           />
         ) : leaves.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180 text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Staff
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Leave
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Dates
-                  </th>
-                  <th scope="col" className="px-3 py-3 font-semibold">
-                    Status
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-3 py-3 text-right font-semibold"
-                  >
+          <div className="min-w-0">
+            <Table
+              label="Leave requests"
+              columns={[
+                { width: 280 },
+                { width: 180 },
+                { width: 220 },
+                { width: 120 },
+                { width: 180, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Staff</TableHead>
+                  <TableHead scope="col">Leave</TableHead>
+                  <TableHead scope="col">Dates</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                  <TableHead sticky scope="col">
                     Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {leaves.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="px-3 py-3">
-                      {staff.find((s) => s.id === item.staffId)?.firstName ??
-                        item.staffId}{" "}
-                      {staff.find((s) => s.id === item.staffId)?.lastName ?? ""}
-                    </td>
-                    <td className="px-3 py-3">{item.leaveTypeName}</td>
-                    <td className="px-3 py-3">
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <TruncatedText>
+                        {staff.find((s) => s.id === item.staffId)?.firstName ??
+                          item.staffId}{" "}
+                        {staff.find((s) => s.id === item.staffId)?.lastName ??
+                          ""}
+                      </TruncatedText>
+                    </TableCell>
+                    <TableCell>
+                      <TruncatedText>{item.leaveTypeName}</TruncatedText>
+                    </TableCell>
+                    <TableCell>
                       {item.from}–{item.to}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       <HrisStatus value={item.status} />
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <div className="flex justify-end gap-2">
+                    </TableCell>
+                    <TableCell sticky>
+                      <div className="flex justify-start gap-2 flex-wrap">
                         {item.status === "PENDING" && canApprove && (
-                          <span className="inline-flex gap-2">
+                          <span className="inline-flex flex-wrap gap-2">
                             <Button
                               size="sm"
                               onClick={() =>
@@ -255,11 +263,11 @@ export function LeavePanel({
                             </Button>
                           )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState

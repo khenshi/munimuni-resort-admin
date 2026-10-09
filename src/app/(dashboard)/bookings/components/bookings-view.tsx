@@ -24,6 +24,8 @@ import {
 import {
   useCallback,
   useEffect,
+  useRef,
+  useMemo,
   useState,
   type FormEvent,
   type ReactNode,
@@ -33,15 +35,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
-import {
-  getReservation,
-  listReservations,
-} from "@/lib/reservations/reservations-api";
+import { getReservation } from "@/lib/reservations/reservations-api";
 import type {
   ReservationStatus,
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
+import { createReservationViewCache } from "@/lib/reservations/reservation-view-cache";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
@@ -198,90 +198,172 @@ export function BookingsView() {
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const derivedQueue = Boolean(queue && queue !== "arrivals");
-      const calendarRange = monthBounds(calendarMonth);
-      const isCalendarView = viewMode === "calendar";
-      const result = await listReservations({
-        search: search || undefined,
-        status:
-          status ||
-          (queue === "expiring" || queue === "assignment"
-            ? "PENDING"
-            : undefined),
-        type: type || undefined,
-        from: isCalendarView ? calendarRange.from : from || undefined,
-        to: isCalendarView ? calendarRange.to : to || undefined,
-        page: derivedQueue || isCalendarView ? 1 : page,
-        limit: derivedQueue || isCalendarView ? 100 : pageSize,
-      });
-      const now = Date.now();
-      const filtered = result.data.filter((item) => {
-        if (queue === "departures") return item.stay.endDate === today;
-        if (queue === "expiring") {
-          const deadline = item.deposit.paymentDeadline
-            ? Date.parse(item.deposit.paymentDeadline)
-            : Number.NaN;
-          return (
-            !item.deposit.satisfied &&
-            deadline >= now &&
-            deadline <= now + 48 * 60 * 60 * 1000
-          );
-        }
-        if (queue === "incomplete-guests") {
-          return (
-            ["PENDING", "CONFIRMED"].includes(item.status) &&
-            !item.occupantRegistration.complete
-          );
-        }
-        if (queue === "assignment") return needsAssignment(item);
-        if (queue === "balance") {
-          return (
-            ["PENDING", "CONFIRMED"].includes(item.status) &&
-            Number(item.paymentSummary.balanceDue) > 0
-          );
-        }
-        return true;
-      });
-      setItems(
-        derivedQueue && !isCalendarView
-          ? filtered.slice((page - 1) * pageSize, page * pageSize)
-          : filtered,
-      );
-      setTotal(derivedQueue ? filtered.length : result.pagination.total);
-      setTotalPages(
-        isCalendarView
-          ? 1
-          : derivedQueue
-            ? Math.ceil(filtered.length / pageSize)
-            : result.pagination.totalPages,
-      );
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    calendarMonth,
-    from,
-    page,
-    pageSize,
-    queue,
-    search,
-    status,
-    today,
-    to,
-    type,
-    viewMode,
-  ]);
+  const [viewCache] = useState(createReservationViewCache);
+  const requestSequence = useRef(0);
+  const filterScope = useRef("");
+  const calendarRange = monthBounds(calendarMonth);
+  const calendarQuery = useMemo(
+    () => ({
+      search: search || undefined,
+      status:
+        status ||
+        (queue === "expiring" || queue === "assignment"
+          ? "PENDING"
+          : undefined),
+      type: type || undefined,
+      from: from && from > calendarRange.from ? from : calendarRange.from,
+      to: to && to < calendarRange.to ? to : calendarRange.to,
+      page: 1,
+      limit: 100,
+    }),
+    [
+      search,
+      status,
+      queue,
+      type,
+      from,
+      to,
+      calendarRange.from,
+      calendarRange.to,
+    ],
+  );
+  const load = useCallback(
+    async (force = false) => {
+      if (force) viewCache.clear();
+      const request = ++requestSequence.current;
+      const scope = JSON.stringify([search, status, type, queue, from, to]);
+      if (filterScope.current !== scope) {
+        setItems([]);
+        filterScope.current = scope;
+      }
+
+      setLoading(true);
+      setError(null);
+      try {
+        if (from && to && from > to)
+          throw new ApiRequestError({
+            status: 400,
+            message: "End date must be on or after start date.",
+          });
+        const derivedQueue = Boolean(queue && queue !== "arrivals");
+        const calendarRange = monthBounds(calendarMonth);
+        const isCalendarView = viewMode === "calendar";
+        const query = {
+          search: search || undefined,
+          status:
+            status ||
+            (queue === "expiring" || queue === "assignment"
+              ? "PENDING"
+              : undefined),
+          type: type || undefined,
+          from: isCalendarView
+            ? from && from > calendarRange.from
+              ? from
+              : calendarRange.from
+            : from || undefined,
+          to: isCalendarView
+            ? to && to < calendarRange.to
+              ? to
+              : calendarRange.to
+            : to || undefined,
+          page: derivedQueue || isCalendarView ? 1 : page,
+          limit: derivedQueue || isCalendarView ? 100 : pageSize,
+        };
+        const cached = viewCache.peek(query, derivedQueue || isCalendarView);
+        if (cached) setLoading(false);
+        const result =
+          isCalendarView && query.from && query.to && query.from > query.to
+            ? {
+                data: [],
+                pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+              }
+            : (cached ??
+              (await viewCache.read(query, derivedQueue || isCalendarView)));
+        if (request !== requestSequence.current) return;
+        const now = Date.now();
+        const filtered = result.data.filter((item) => {
+          if (queue === "departures") return item.stay.endDate === today;
+          if (queue === "expiring") {
+            const deadline = item.deposit.paymentDeadline
+              ? Date.parse(item.deposit.paymentDeadline)
+              : Number.NaN;
+            return (
+              !item.deposit.satisfied &&
+              deadline >= now &&
+              deadline <= now + 48 * 60 * 60 * 1000
+            );
+          }
+          if (queue === "incomplete-guests") {
+            return (
+              ["PENDING", "CONFIRMED"].includes(item.status) &&
+              !item.occupantRegistration.complete
+            );
+          }
+          if (queue === "assignment") return needsAssignment(item);
+          if (queue === "balance") {
+            return (
+              ["PENDING", "CONFIRMED"].includes(item.status) &&
+              Number(item.paymentSummary.balanceDue) > 0
+            );
+          }
+          return true;
+        });
+        setItems(
+          derivedQueue && !isCalendarView
+            ? filtered.slice((page - 1) * pageSize, page * pageSize)
+            : filtered,
+        );
+        setTotal(derivedQueue ? filtered.length : result.pagination.total);
+        setTotalPages(
+          isCalendarView
+            ? 1
+            : derivedQueue
+              ? Math.ceil(filtered.length / pageSize)
+              : result.pagination.totalPages,
+        );
+      } catch (caught) {
+        if (request === requestSequence.current) setError(errorMessage(caught));
+      } finally {
+        if (request === requestSequence.current) setLoading(false);
+      }
+    },
+    [
+      calendarMonth,
+      from,
+      page,
+      pageSize,
+      queue,
+      search,
+      status,
+      today,
+      to,
+      type,
+      viewMode,
+      viewCache,
+    ],
+  );
   useEffect(() => {
+    const sequence = requestSequence;
     void load();
+    return () => {
+      sequence.current++;
+    };
   }, [load]);
+  useEffect(() => {
+    if (
+      viewMode !== "list" ||
+      loading ||
+      error ||
+      calendarQuery.from > calendarQuery.to
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void viewCache.read(calendarQuery, true).catch(() => undefined);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [calendarQuery, viewMode, loading, error, viewCache]);
   const refreshUnitAssignments = useCallback(() => {
-    void load();
+    void load(true);
     if (selected) {
       void getReservation(selected.id)
         .then(setSelected)
@@ -292,8 +374,11 @@ export function BookingsView() {
 
   function applySearch(event: FormEvent) {
     event.preventDefault();
+    const nextSearch = searchInput.trim();
+    viewCache.clear();
     setPage(1);
-    setSearch(searchInput.trim());
+    setSearch(nextSearch);
+    if (page === 1 && nextSearch === search) void load();
   }
   function clearFilters() {
     setSearchInput("");
@@ -341,11 +426,7 @@ export function BookingsView() {
             type="button"
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${viewMode === "calendar" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             aria-pressed={viewMode === "calendar"}
-            onClick={() => {
-              setPage(1);
-              setQueue("");
-              setViewMode("calendar");
-            }}
+            onClick={() => setViewMode("calendar")}
           >
             Calendar view
           </button>
@@ -465,42 +546,30 @@ export function BookingsView() {
               Search
             </Button>
           </div>
-          {viewMode === "list" ? (
-            <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <Input
-                value={from}
-                onChange={(e) => {
-                  setPage(1);
-                  setFrom(e.target.value);
-                }}
-                type="date"
-                aria-label="Start date from"
-              />
-              <Input
-                value={to}
-                min={from || undefined}
-                onChange={(e) => {
-                  setPage(1);
-                  setTo(e.target.value);
-                }}
-                type="date"
-                aria-label="Start date to"
-              />
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-              <p>
-                Calendar results use the selected month. Search, status, and
-                type filters still apply.
-              </p>
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
-          )}
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Input
+              value={from}
+              onChange={(e) => {
+                setPage(1);
+                setFrom(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date from"
+            />
+            <Input
+              value={to}
+              min={from || undefined}
+              onChange={(e) => {
+                setPage(1);
+                setTo(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date to"
+            />
+            <Button type="button" variant="ghost" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
         </form>
       </Card>
       {error && (
@@ -509,19 +578,29 @@ export function BookingsView() {
           className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
         >
           <span>{error}</span>
-          <Button size="sm" variant="secondary" onClick={() => void load()}>
+          <Button size="sm" variant="secondary" onClick={() => void load(true)}>
             Retry
           </Button>
         </div>
       )}
       <Card>
-        {loading ? (
+        {loading && viewMode === "list" ? (
           <p
             role="status"
             className="py-20 text-center text-sm text-muted-foreground"
           >
             Loading reservations&hellip;
           </p>
+        ) : viewMode === "calendar" ? (
+          <BookingsCalendar
+            month={calendarMonth}
+            today={today}
+            reservations={items}
+            total={total}
+            updating={loading}
+            loadingDetails={loadingDetails}
+            onOpenDetails={openDetails}
+          />
         ) : items.length === 0 ? (
           <EmptyState
             title="No reservations found"
@@ -530,15 +609,6 @@ export function BookingsView() {
                 ? "No reservations match the current filters."
                 : "Reservations created through the connected booking service will appear here."
             }
-          />
-        ) : viewMode === "calendar" ? (
-          <BookingsCalendar
-            month={calendarMonth}
-            today={today}
-            reservations={items}
-            total={total}
-            loadingDetails={loadingDetails}
-            onOpenDetails={openDetails}
           />
         ) : (
           <>
@@ -673,7 +743,7 @@ export function BookingsView() {
           onClose={() => setSelected(null)}
           onUpdated={(reservation) => {
             setSelected(reservation);
-            void load();
+            void load(true);
           }}
         />
       )}
@@ -687,6 +757,7 @@ function BookingsCalendar({
   reservations,
   total,
   loadingDetails,
+  updating,
   onOpenDetails,
 }: {
   month: Date;
@@ -694,6 +765,7 @@ function BookingsCalendar({
   reservations: StaffReservation[];
   total: number;
   loadingDetails: string | null;
+  updating: boolean;
   onOpenDetails: (reservation: StaffReservation) => Promise<void>;
 }) {
   const days = calendarDays(month);
@@ -791,10 +863,15 @@ function BookingsCalendar({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-sm text-muted-foreground">
-        <p>
-          {total} {total === 1 ? "reservation" : "reservations"} in {monthLabel}
-        </p>
-        {total > reservations.length && (
+        {updating ? (
+          <p role="status">Updating calendar…</p>
+        ) : (
+          <p>
+            {total} {total === 1 ? "reservation" : "reservations"} in{" "}
+            {monthLabel}
+          </p>
+        )}
+        {!updating && total > reservations.length && (
           <p>
             Showing the first {reservations.length} reservations. Refine the
             filters to narrow the calendar.

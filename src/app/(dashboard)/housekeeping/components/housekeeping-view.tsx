@@ -453,8 +453,8 @@ export function HousekeepingView() {
             </select>
           </Field>
           <div className="flex items-end gap-2 lg:col-span-3">
-            <Button type="submit" variant="secondary">
-              Apply filters
+            <Button type="submit" variant="primary">
+              Search
             </Button>
             <Button
               type="button"

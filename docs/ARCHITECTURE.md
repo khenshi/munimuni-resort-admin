@@ -188,3 +188,10 @@ accept status and paging, so `filterReviewList` reads every required page before
 filtering and paginating locally; unfiltered single-status reads retain remote
 pagination. The all-reservations ledger remains unavailable until its read
 contract is supplied. Missing routes show an error, never mock transactions.
+
+`createReservationViewCache` is owned by each mounted Bookings view. It keys
+results by API query and read scope, joins in-flight reads, expires entries after
+60 seconds and bounds retained queries. Calendar/derived-queue reads collect
+all pages. View switching reuses fresh results; explicit searches, retry and
+mutations invalidate them. Background month prefetch does not replace list
+pagination. Request sequencing guards rendering independently of the cache.

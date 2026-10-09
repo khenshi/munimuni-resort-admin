@@ -304,7 +304,7 @@ export function AuditLogsView() {
               aria-label="Filter by target UUID"
             />
             <Button type="submit" variant="primary" className="justify-center">
-              Apply filters
+              Search
             </Button>
             <Button
               type="button"

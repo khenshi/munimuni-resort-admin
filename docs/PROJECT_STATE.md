@@ -420,3 +420,16 @@ scenarios remain subject to the documented manual verification checklist.
   unsupported status parameter.
 - Reservation payment history remains available for record/refund/void workflows
   and now uses a shared paginated transaction table.
+
+### Booking view reuse and filter actions (2026-10-09)
+
+- List and calendar views share a route-instance cache keyed by filters, range,
+  page and size. The current month prefetches after the list loads, joins pending
+  reads, and shows existing bookings while remaining calendar data loads.
+- Switching views preserves filters, the active queue and list page. Date filters
+  apply to both views; the calendar intersects them with its visible month.
+- Calendar and derived-queue reads fetch all required pages. Empty months keep
+  the calendar visible. Failed reads are not cached, and mutations invalidate
+  cached results. Request sequencing prevents stale responses from winning.
+- Filter submit buttons consistently use the primary blue Search style,
+  including Housekeeping and Audit Logs.

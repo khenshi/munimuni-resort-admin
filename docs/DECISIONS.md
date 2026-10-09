@@ -51,3 +51,10 @@ filters read complete status queues before client filtering, rather than
 filtering only the current page or sending unsupported query parameters. The
 all-reservations ledger reports unavailable when its route is missing; this UI
 work does not change the backend.
+
+Booking view switches reuse loaded records and prefetch the visible month's
+complete result. Filters and list pagination survive presentation changes.
+Calendar date ranges intersect the same filters with the visible month.
+Keep this cache local to the mounted route; clear it after mutations and explicit
+refreshes. A 60-second freshness limit avoids indefinitely reusing old reads.
+Filter submission actions use the primary blue Search button consistently.

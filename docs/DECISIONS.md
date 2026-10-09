@@ -39,3 +39,9 @@ including Activate/Deactivate, uses an icon with a tooltip and accessible label.
 Single icon actions use matching circular controls.
 Only icons carry semantic color; pill surfaces and menu text remain neutral.
 Permissions, confirmation workflows and loading guards remain route-owned.
+
+Roster Publish saves pending local edits and then publishes the returned saved
+version. Save draft remains a separate private action. The two API calls are
+not atomic: publication failure keeps the saved draft and retry uses its current
+version. Drag-and-drop and modal edits change only the local draft until one of
+these explicit persistence actions; backend validation remains authoritative.

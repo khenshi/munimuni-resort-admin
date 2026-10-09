@@ -79,18 +79,23 @@ describe("HRIS polished workflows", () => {
       draft: [entries[1]],
     });
     render(<RostersPanel departments={departments} templates={[]} canManage />);
-    fireEvent.change(screen.getByLabelText(/^Week starting Monday/), {
+    fireEvent.change(screen.getByLabelText(/^Week of/), {
       target: { value: "2026-10-05" },
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
       target: { value: "dept-1" },
     });
     await screen.findByRole("button", {
-      name: "Remove day off for Mara Reyes on 2026-10-06",
+      name: "More actions for day off for Mara Reyes on 2026-10-06",
     });
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove day off for Mara Reyes on 2026-10-06",
+        name: "More actions for day off for Mara Reyes on 2026-10-06",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Delete day off for Mara Reyes on 2026-10-06",
       }),
     );
     fireEvent.click(screen.getByRole("tab", { name: "List" }));
@@ -105,7 +110,7 @@ describe("HRIS polished workflows", () => {
         entries: [entries[1]],
       }),
     );
-    await screen.findByText("Draft v4");
+    await screen.findByText("Draft saved.");
     fireEvent.click(screen.getByRole("tab", { name: "Week" }));
     expect(
       screen.queryByRole("button", { name: /Remove day off/ }),
@@ -117,15 +122,13 @@ describe("HRIS polished workflows", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
       target: { value: "dept-1" },
     });
-    await screen.findByText("Roster could not be loaded");
+    await screen.findByText("Roster unavailable");
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Publish saved draft" }),
-    ).toBeDisabled();
-    expect(screen.queryByText("No roster entries")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+    expect(screen.queryByText("No duties this week")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await screen.findByText("No roster entries");
-    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+    await screen.findByRole("region", { name: "Weekly roster" });
+    expect(screen.getByRole("button", { name: "Add duty" })).toBeEnabled();
   });
   it("distinguishes an attendance loading failure from an empty queue and retries", async () => {
     let reject!: (reason: Error) => void;

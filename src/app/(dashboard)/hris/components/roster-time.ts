@@ -25,3 +25,28 @@ export function rosterEndsNextDay(entry: RosterEntry) {
     day.format(new Date(entry.endsAt)) > day.format(new Date(entry.startsAt))
   );
 }
+
+export function rosterClock(value: string) {
+  return clock.format(new Date(value));
+}
+export function rosterAddDays(value: string, days: number) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+export function moveRosterEntry(
+  entry: RosterEntry,
+  staffId: string,
+  date: string,
+): RosterEntry {
+  if (entry.kind === "DAY_OFF") return { staffId, date, kind: entry.kind };
+  const delta =
+    Date.parse(`${date}T00:00:00Z`) - Date.parse(`${entry.date}T00:00:00Z`);
+  return {
+    ...entry,
+    staffId,
+    date,
+    startsAt: new Date(Date.parse(entry.startsAt) + delta).toISOString(),
+    endsAt: new Date(Date.parse(entry.endsAt) + delta).toISOString(),
+  };
+}

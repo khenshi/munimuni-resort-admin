@@ -74,8 +74,25 @@ represent a 24-hour shift and are explicitly labeled in the form. List timing
 uses plain Ends next day text, distinct from lifecycle status badges.
 `/hris/configuration` composes the same view with Configuration initially selected
 as a compatibility entry. The weekly view consumes the same draft entries
-as the list and passes their original indexes back for removal; neither view
-changes the versioned backend save/publish contract. Shared `Select` supports
+as the list and passes original indexes for editing, removal and drag moves.
+Weekly duty cards use a compact ellipsis menu for Edit/Delete, with no visible
+drag grip or inline action pill. The cards themselves remain draggable. Shared
+`ActionPill` accepts an optional menu-only mode; other tables retain their
+existing action-count behavior.
+`RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
+end times at or before the start automatically end next day. Moving a duty
+preserves its duration and template while changing its staff/date. Empty staff
+cells open the prefilled dialog; keyboard/touch users can move duties by editing
+those same fields. Occupied cells cannot be replaced by drag-and-drop.
+
+Roster controls share one card and a single draft/publication status. Save draft
+persists privately. Publish first saves local edits when needed, then publishes
+the returned version through the existing API. These are separate backend calls;
+a failed publication retains the saved draft for retry. Duplicate submissions,
+editing during writes, stale load responses and unsaved filter/refresh changes
+are guarded. Backend permission, overlap and attendance rules remain authoritative.
+The first active department is selected initially, and an empty week keeps the
+staff/date grid visible. Shared `Select` supports
 native option children for backend identifiers as well as its existing
 string-options API, so HRIS can reuse the durable control styling.
 

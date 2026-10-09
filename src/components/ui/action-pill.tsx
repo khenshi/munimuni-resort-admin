@@ -49,15 +49,20 @@ function controls(
 export function ActionPill({
   children,
   name = "record",
+  menuOnly = false,
 }: {
   children: ReactNode;
   name?: string;
+  menuOnly?: boolean;
 }) {
   const items = controls(children);
   const primary = items.filter(
     (item) =>
-      items.length <= 3 ||
-      ["view", "details", "edit", "review"].includes(item.props.action ?? ""),
+      !menuOnly &&
+      (items.length <= 3 ||
+        ["view", "details", "edit", "review"].includes(
+          item.props.action ?? "",
+        )),
   );
   const secondary = items.filter((item) => !primary.includes(item));
   const id = useId();

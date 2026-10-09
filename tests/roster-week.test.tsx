@@ -60,20 +60,31 @@ describe("weekly roster presentation", () => {
     );
     expect(screen.getAllByRole("columnheader")).toHaveLength(8);
     expect(screen.getByText("22:00–06:00")).toBeInTheDocument();
-    expect(screen.getByText("Shift · Next day")).toBeInTheDocument();
+    expect(screen.getByText("Ends next day")).toBeInTheDocument();
     expect(screen.getByText("08:00–17:00")).toBeInTheDocument();
     expect(
       screen.getByRole("rowheader", { name: "unknown-staff" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole("button", {
-        name: "Remove shift for Mara Reyes on 2026-10-05",
+        name: "More actions for shift for Mara Reyes on 2026-10-05",
       })[1],
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Delete shift for Mara Reyes on 2026-10-05",
+      }),
     );
     expect(onRemove).toHaveBeenCalledWith(2);
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remove day off for unknown-staff on 2026-10-06",
+        name: "More actions for day off for unknown-staff on 2026-10-06",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Delete day off for unknown-staff on 2026-10-06",
       }),
     );
     expect(onRemove).toHaveBeenLastCalledWith(0);

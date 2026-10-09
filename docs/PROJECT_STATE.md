@@ -30,6 +30,20 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Rosters now use one compact planning card with department/week controls, Week/List
+views and a single Unsaved changes/Draft/Unpublished changes/Published status.
+Empty weeks retain the staff-day grid. Duty cards hide Edit/Delete in a compact
+ellipsis menu and remain draggable without a grip icon. Add and Edit use a route-local modal;
+empty cells prefill staff/date. Desktop drag moves duties into empty cells while
+preserving shift duration; editing provides the keyboard/touch alternative.
+Duplicate staff-day entries are blocked. Save draft stays private; Publish saves
+current local edits before publishing the returned version. Partial publication
+failure retains the saved draft, and conflicts reload authoritative data.
+Navigation/refresh guards protect unsaved edits; controls lock during writes.
+Focused mocked regressions cover these paths. Desktop/mobile modal and grid
+checks use the shared preview. A live drag move and discard were verified locally;
+no live save or publish was submitted.
+
 My Schedule now defaults to the current Monday–Sunday week in Manila time,
 showing all seven dates even when no published duties exist. Week arrows and
 Today align beside the shared Week/List switch; the calendar uses desktop

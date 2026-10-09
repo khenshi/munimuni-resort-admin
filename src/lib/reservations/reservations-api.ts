@@ -103,6 +103,9 @@ export function parseReservation(value: unknown): StaffReservation {
   const valid =
     typeof value.id === "string" &&
     typeof value.bookingReference === "string" &&
+    (value.bookingType === undefined ||
+      value.bookingType === "ADVANCE_RESERVATION" ||
+      value.bookingType === "WALK_IN") &&
     isReservationStatus(value.status) &&
     typeof packageValue.id === "string" &&
     typeof packageValue.name === "string" &&
@@ -127,7 +130,7 @@ export function parseReservation(value: unknown): StaffReservation {
     isNullableString(lifecycle.checkedOutByUserId) &&
     typeof contact.firstName === "string" &&
     typeof contact.lastName === "string" &&
-    typeof contact.email === "string" &&
+    isNullableString(contact.email) &&
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
     Array.isArray(value.extras) &&

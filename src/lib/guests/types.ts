@@ -4,7 +4,7 @@ export interface GuestProfile {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string;
   address: string | null;
   reservationCount: number;
@@ -43,7 +43,7 @@ export interface GuestListQuery {
 export interface UpdateGuestProfileInput {
   firstName?: string;
   lastName?: string;
-  email?: string;
+  email?: string | null;
   phone?: string;
   address?: string | null;
 }

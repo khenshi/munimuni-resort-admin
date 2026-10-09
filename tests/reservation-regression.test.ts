@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createWalkInBooking } from "@/lib/reservations/create-booking";
+
+afterEach(() => vi.unstubAllGlobals());
 import {
   parseReservation,
   parseStayReadiness,
@@ -74,6 +77,58 @@ function reservation(paymentDeadline: string | null) {
   };
 }
 describe("reservation compatibility", () => {
+  it("accepts a walk-in contact without email and retains its booking type", () => {
+    const value = reservation(null);
+    expect(
+      parseReservation({
+        ...value,
+        bookingType: "WALK_IN",
+        contact: { ...value.contact, email: null },
+      }),
+    ).toMatchObject({ bookingType: "WALK_IN", contact: { email: null } });
+    expect(() =>
+      parseReservation({ ...value, bookingType: "UNKNOWN" }),
+    ).toThrow();
+  });
+  it("sends authenticated multipart walk-ins without cash screenshots, empty email, or payment-option fields", async () => {
+    const response = { ...reservation(null), bookingType: "WALK_IN" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify(response), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await createWalkInBooking({
+      packageId: "p1",
+      startDate: "2026-10-09",
+      guestCount: 2,
+      firstName: "Ana",
+      lastName: "Guest",
+      email: "",
+      phone: "+639171234567",
+      quotedTotalAmount: "1000.00",
+      amount: "1000.00",
+      method: "CASH",
+      idempotencyKey: "test-key",
+    });
+    expect(result.bookingType).toBe("WALK_IN");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/reservations/walk-ins",
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    );
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const form = request.body as FormData;
+    expect(form.get("amount")).toBe("1000.00");
+    expect(form.get("idempotencyKey")).toBe("test-key");
+    expect(form.has("email")).toBe(false);
+    expect(form.has("endDate")).toBe(false);
+    expect(form.has("file")).toBe(false);
+    expect(form.has("paymentOption")).toBe(false);
+    expect(new Headers(request.headers).has("content-type")).toBe(false);
+  });
   it("keeps historical deadline snapshots readable and unchanged", () => {
     const deadline = "2026-09-10T00:00:00.000Z";
     expect(

@@ -58,3 +58,12 @@ Calendar date ranges intersect the same filters with the visible month.
 Keep this cache local to the mounted route; clear it after mutations and explicit
 refreshes. A 60-second freshness limit avoids indefinitely reusing old reads.
 Filter submission actions use the primary blue Search button consistently.
+
+Staff-assisted creation exposes the two supported backend paths explicitly:
+fully paid walk-ins arriving today, and phone/advance payment requests requiring
+proof and approval. The retired generic reservation POST is never used. Walk-in
+creation requires both `reservations:create` and `payments:create`, leaves
+occupant registration/check-in to existing workflows, and permits absent email.
+Identical uncertain retries retain their original UUID and file-content digest,
+including across Manila midnight. Changed details are a new intent; conflicts
+require a fresh quote. Prices and payment amounts remain server decimal strings.

@@ -195,3 +195,17 @@ results by API query and read scope, joins in-flight reads, expires entries afte
 all pages. View switching reuses fresh results; explicit searches, retry and
 mutations invalidate them. Background month prefetch does not replace list
 pagination. Request sequencing guards rendering independently of the cache.
+
+Staff booking creation lives beside Bookings in `create-booking-dialog.tsx`.
+`src/lib/reservations/create-booking.ts` owns the authenticated multipart walk-in
+request and evidence fingerprint; existing catalog/payment domain helpers own
+quotes and advance payment-proof submissions. Both creation permissions are
+required. Confirmed walk-ins invalidate the list/calendar cache and open existing
+reservation details. Advance requests retain their review/reconciliation outcome
+and never synthesize a reservation. Nullable email is validated at reservation
+and guest-profile boundaries.
+
+The route-local PackagePicker presents catalog names, type badges and starting
+prices in a searchable, bounded inline panel. The package input filters options directly;
+selection keeps focus in the same input; Escape closes the picker before the dialog.
+Displayed starting prices are catalog guidance; the quote remains authoritative.

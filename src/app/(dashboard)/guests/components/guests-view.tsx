@@ -200,7 +200,7 @@ export function GuestsView() {
                       </TableCell>
                       <TableCell>
                         <p>
-                          <TruncatedText>{item.email}</TruncatedText>
+                          <TruncatedText>{item.email ?? "—"}</TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           <TruncatedText>{item.phone}</TruncatedText>
@@ -285,7 +285,7 @@ function GuestDetails({
   return (
     <Dialog title={`${guest.firstName} ${guest.lastName}`} onClose={onClose}>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <Detail label="Email" value={guest.email} />
+        <Detail label="Email" value={guest.email ?? "—"} />
         <Detail label="Phone" value={guest.phone} />
         <Detail label="Address" value={guest.address ?? "Not provided"} />
         <Detail label="Reservations" value={String(guest.reservationCount)} />
@@ -344,11 +344,14 @@ function GuestEdit({
   onSaved: () => Promise<void>;
 }) {
   const [values, setValues] = useState<
-    Required<Omit<UpdateGuestProfileInput, "address">> & { address: string }
+    Required<Omit<UpdateGuestProfileInput, "address" | "email">> & {
+      address: string;
+      email: string;
+    }
   >({
     firstName: guest.firstName,
     lastName: guest.lastName,
-    email: guest.email,
+    email: guest.email ?? "",
     phone: guest.phone,
     address: guest.address ?? "",
   });
@@ -361,6 +364,7 @@ function GuestEdit({
     try {
       await updateGuest(guest.id, {
         ...values,
+        email: values.email.trim() || null,
         address: values.address.trim() || null,
       });
       await onSaved();
@@ -403,13 +407,12 @@ function GuestEdit({
             required
           />
         </Field>
-        <Field label="Email" required>
+        <Field label="Email">
           <Input
             type="email"
             value={values.email}
             onChange={(event) => set("email", event.target.value)}
             maxLength={320}
-            required
           />
         </Field>
         <Field label="Phone" required>

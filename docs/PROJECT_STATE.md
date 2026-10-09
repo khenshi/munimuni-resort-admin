@@ -331,7 +331,8 @@ returned rentals.
 Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
 queries for today's confirmed arrivals, active stays within their paid time,
 and overdue stays. Each queue links into reservation details and the Phase 7
-readiness workflow; the undocumented walk-in flow remains explicitly unavailable.
+readiness workflow. Walk-in creation is now available in Bookings; the Walk-ins
+tab links staff to that flow.
 
 Phase 10 is complete. The rental lifecycle supports full returns with condition
 capture, manual charges, full-balance payments, payment voids, and timed
@@ -395,7 +396,7 @@ scenarios remain subject to the documented manual verification checklist.
 1. Complete manual HRIS regression verification with linked employee, manager, and HR accounts.
 2. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
 3. Add controlled database fixtures before automating destructive end-to-end workflows.
-4. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.
+4. Keep unsupported workflows unavailable until the backend publishes a contract.
 
 ### Attendance UI polish (2026-10-09)
 
@@ -433,3 +434,18 @@ scenarios remain subject to the documented manual verification checklist.
   cached results. Request sequencing prevents stale responses from winning.
 - Filter submit buttons consistently use the primary blue Search style,
   including Housekeeping and Audit Logs.
+
+### Staff booking creation (2026-10-09)
+
+- Bookings has a permission-gated Create booking modal with separate phone/advance
+  and walk-in paths, authoritative quotes, dates, guest contact, and payment.
+  Package selection uses a searchable inline panel with type badges and catalog
+  starting prices, a bounded list, keyboard selection, and direct editing in the package input.
+- Paid walk-ins arriving today create confirmed reservations with full payment;
+  creation opens reservation details and invalidates both list/calendar caches.
+- Phone/advance submissions require email and payment proof, with full payment
+  or backend-offered downpayment. Approval in Payments creates the reservation;
+  reconciliation is reported without claiming a booking exists.
+- Identical retries retain a UUID and file-content fingerprint. Conflicts require
+  another quote. Contact email can be absent for walk-ins and guest profiles.
+- Backend files remain unchanged. Direct unpaid advance creation is unsupported.

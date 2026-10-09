@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {
   Table,
   TableHeader,
@@ -139,10 +140,18 @@ export function FrontDeskView({
       )}
       <Card>
         {active === "Walk-ins" ? (
-          <EmptyState
-            title="Walk-in registration is not connected"
-            description="Walk-in reservations are not available yet."
-          />
+          <div className="flex flex-col items-center pb-6">
+            <EmptyState
+              title="Create a walk-in booking"
+              description="Open Bookings and choose Walk-in today to record a fully paid reservation."
+            />
+            <Link
+              href="/bookings"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Open bookings
+            </Link>
+          </div>
         ) : loading ? (
           <p
             role="status"

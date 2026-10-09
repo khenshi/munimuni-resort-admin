@@ -1,0 +1,87 @@
+import { ApiRequestError, apiRequest } from "@/lib/api";
+import type { BookingPaymentMethod } from "@/lib/booking-payments/types";
+import { parseReservation } from "./reservations-api";
+
+export function bookingQuoteError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Availability could not be checked. Refresh and try again.";
+  if (
+    error.status === 502 &&
+    error.detail === "The server returned an unexpected catalog response."
+  )
+    return "Availability details could not be read. Refresh and try again.";
+  if (error.status === 404 || error.status === 410)
+    return "This package is no longer available. Choose another package.";
+  if (error.status >= 500)
+    return "Availability could not be checked. Try again shortly.";
+  if (error.status === 409)
+    return "This booking could not be priced. Refresh and check the package again.";
+  return error.message;
+}
+
+export interface WalkInBookingInput {
+  packageId: string;
+  startDate: string;
+  endDate?: string;
+  guestCount: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email?: string;
+  specialRequests?: string;
+  quotedTotalAmount: string;
+  amount: string;
+  method: BookingPaymentMethod;
+  externalReference?: string;
+  idempotencyKey: string;
+  file?: File;
+}
+
+export async function createWalkInBooking(input: WalkInBookingInput) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined || value === "") continue;
+    form.set(key, value instanceof File ? value : String(value));
+  }
+  return parseReservation(
+    await apiRequest<unknown>("/reservations/walk-ins", {
+      method: "POST",
+      body: form,
+    }),
+  );
+}
+
+export function manilaBookingToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function paymentProofError(file: File | null): string | null {
+  if (!file) return null;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+    return "Choose a JPEG, PNG, or WebP image.";
+  if (file.size === 0) return "Choose a non-empty image.";
+  if (file.size > 5 * 1024 * 1024) return "The image must be 5 MB or smaller.";
+  return null;
+}
+
+// File bytes, rather than names alone, bind a retry to the same evidence.
+export async function bookingFileFingerprint(file: File | null) {
+  if (!file) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    await file.arrayBuffer(),
+  );
+  return {
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    sha256: Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join(""),
+  };
+}

@@ -254,7 +254,18 @@ function parseQuote(value: unknown): PublicReservationQuote {
     value.schedule.timezone !== "Asia/Manila" ||
     typeof value.schedule.scheduledCheckInAt !== "string" ||
     typeof value.schedule.scheduledCheckOutAt !== "string" ||
-    value.payment.fullPaymentRequired !== true ||
+    typeof value.payment.fullPaymentRequired !== "boolean" ||
+    !(
+      value.payment.downpaymentPercentage === undefined ||
+      (typeof value.payment.downpaymentPercentage === "number" &&
+        Number.isInteger(value.payment.downpaymentPercentage) &&
+        value.payment.downpaymentPercentage >= 1 &&
+        value.payment.downpaymentPercentage <= 99)
+    ) ||
+    !(
+      value.payment.fullAmount === undefined ||
+      typeof value.payment.fullAmount === "string"
+    ) ||
     typeof value.payment.requiredAmount !== "string"
   )
     invalidResponse();

@@ -50,6 +50,7 @@ export interface ReservationDeposit {
 export interface StaffReservation {
   id: string;
   bookingReference: string;
+  bookingType?: "ADVANCE_RESERVATION" | "WALK_IN";
   status: ReservationStatus;
   package: ReservationPackage;
   stay: {
@@ -74,7 +75,7 @@ export interface StaffReservation {
   contact: {
     firstName: string;
     lastName: string;
-    email: string;
+    email: string | null;
     phone: string;
   };
   specialRequests: string | null;

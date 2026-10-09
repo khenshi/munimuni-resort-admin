@@ -374,7 +374,19 @@ and immutable movement history with idempotent mutations.
 | Method | API route              | Current frontend status                                 |
 | ------ | ---------------------- | ------------------------------------------------------- |
 | `POST` | `/public/reservations` | Retired with `410`; no frontend call or fallback        |
-| `POST` | `/reservations`        | Retired with `410`; creation controls have been removed |
+| `POST` | `/reservations`        | Retired with `410`; no frontend call or fallback |
+
+### Staff-assisted booking creation
+
+| Method | API route | Current frontend status |
+| ------ | --------- | ----------------------- |
+| `POST` | `/reservations/walk-ins` | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
+| `POST` | `/public/reservations/quote` | Shared authoritative pricing/availability check before staff submission |
+| `POST` | `/public/booking-payment-requests` | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation |
+
+Nullable emails are accepted for reservation contacts and guest profiles.
+Walk-ins are labeled in booking rows and details. No direct unpaid advance
+booking is exposed, and creating a walk-in does not register or check in guests.
 
 ### Authentication and diagnostics
 
@@ -428,7 +440,7 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 | Frontend route  | Backend capability not covered by the current guide                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
+| `/front-desk`   | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                                |
 | `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
 | `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
 | `/hris`         | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending |

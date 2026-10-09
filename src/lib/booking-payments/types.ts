@@ -11,6 +11,7 @@ export type BookingPaymentConflict =
   "PRICE_CHANGED" | "INVENTORY_UNAVAILABLE" | "AMOUNT_MISMATCH";
 
 export interface SubmitBookingPaymentRequestInput {
+  paymentOption?: "FULL" | "DOWNPAYMENT";
   packageId: string;
   startDate: string;
   endDate?: string;

@@ -15,6 +15,9 @@ import type {
   StaffReservation,
 } from "@/lib/reservations/types";
 const mocks = vi.hoisted(() => ({ listReservations: vi.fn() }));
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ user: { id: "staff-1", permissions: [] } }),
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));

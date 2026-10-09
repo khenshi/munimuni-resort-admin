@@ -45,6 +45,7 @@ import { createReservationViewCache } from "@/lib/reservations/reservation-view-
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
+import { CreateBookingButton } from "./create-booking-dialog";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -407,7 +408,14 @@ export function BookingsView() {
       <PageHeader
         title="Reservations"
         description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
-      />
+      >
+        <CreateBookingButton
+          onCreated={(booking) => {
+            setSelected(booking);
+            void load(true);
+          }}
+        />
+      </PageHeader>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
@@ -657,6 +665,7 @@ export function BookingsView() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           <TruncatedText>
+                            {item.bookingType === "WALK_IN" && "Walk-in · "}
                             {item.package.type === "DAY_TOUR"
                               ? "Day tour"
                               : "Overnight"}
@@ -908,6 +917,9 @@ function ReservationDialog({
           <StatusBadge tone={statusTone(reservation.status)}>
             {statusLabels[reservation.status]}
           </StatusBadge>
+          {reservation.bookingType === "WALK_IN" && (
+            <StatusBadge tone="neutral">Walk-in</StatusBadge>
+          )}
           <span>
             {reservation.package.type === "OVERNIGHT"
               ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
@@ -994,7 +1006,7 @@ function ReservationDialog({
             rows={[
               ["Name", guestName(reservation)],
               ["Phone", reservation.contact.phone],
-              ["Email", reservation.contact.email],
+              ["Email", reservation.contact.email ?? "—"],
               ["Special requests", reservation.specialRequests ?? "None"],
             ]}
           />

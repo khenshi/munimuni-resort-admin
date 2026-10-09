@@ -156,6 +156,7 @@ export async function submitBookingPaymentRequest(
   form.set("phone", input.phone);
   if (input.specialRequests) form.set("specialRequests", input.specialRequests);
   form.set("quotedTotalAmount", input.quotedTotalAmount);
+  if (input.paymentOption) form.set("paymentOption", input.paymentOption);
   form.set("amount", input.amount);
   form.set("method", input.method);
   if (input.externalReference)

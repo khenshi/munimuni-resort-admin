@@ -426,9 +426,6 @@ function PublishedDuties({
   return (
     <Card title="Your schedule">
       {toolbar}
-      <p className="mb-4 text-xs text-muted-foreground">
-        Your published duties · Manila time
-      </p>
       {highlight}
       {calendar ? (
         calendar

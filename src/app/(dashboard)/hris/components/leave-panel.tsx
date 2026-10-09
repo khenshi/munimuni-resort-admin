@@ -1,14 +1,29 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Field, Input } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
 import {
-  cancelLeave,
-  createLeave,
-  listLeaves,
-  listStaffProfiles,
-  reviewLeave,
-} from "@/lib/hris";
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  Button,
+  Card,
+  Field,
+  Input,
+  Select,
+  EmptyState,
+} from "@/components/ui";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { HrisStatus } from "./hris-status";
+import { LeaveRequestDialog } from "./leave-request-dialog";
+import { LeaveReviewDialog } from "./leave-review-dialog";
+import { ApiRequestError } from "@/lib/api";
+import { cancelLeave, listLeaves, listStaffProfiles } from "@/lib/hris";
 import type {
   HrisCatalogItem,
   HrisDepartment,
@@ -33,18 +48,25 @@ export function LeavePanel({
   canManage: boolean;
   canApprove: boolean;
 }) {
+  const [review, setReview] = useState<{
+    item: HrisLeave;
+    decision: "APPROVED" | "REJECTED";
+  } | null>(null);
+  const closeReview = useCallback(() => setReview(null), []);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [departmentId, setDepartmentId] = useState("");
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [leaves, setLeaves] = useState<HrisLeave[]>([]);
-  const [staffId, setStaffId] = useState("");
-  const [typeId, setTypeId] = useState("");
-  const [requestFrom, setRequestFrom] = useState(today);
-  const [requestTo, setRequestTo] = useState(today);
-  const [reason, setReason] = useState("");
+  const [requestOpen, setRequestOpen] = useState(false);
+  const closeRequest = useCallback(() => setRequestOpen(false), []);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [noticeIsError, setNoticeIsError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const q = { from, to, departmentId: departmentId || undefined };
       const [l, p] = await Promise.all([
@@ -59,66 +81,31 @@ export function LeavePanel({
       setLeaves(l);
       setStaff(p.data);
     } catch (e) {
-      setNotice(msg(e));
+      setLoadError(msg(e));
+    } finally {
+      setLoading(false);
     }
   }, [from, to, departmentId]);
   useEffect(() => {
     void load();
   }, [load]);
-  async function create() {
-    try {
-      await createLeave({
-        staffId,
-        leaveTypeId: typeId,
-        from: requestFrom,
-        to: requestTo,
-        reason,
-      });
-      setReason("");
-      setNotice("Leave request submitted.");
-      await load();
-    } catch (e) {
-      setNotice(msg(e));
-    }
-  }
-  async function review(item: HrisLeave, decision: "APPROVED" | "REJECTED") {
-    const reason = window.prompt(
-      `${decision === "APPROVED" ? "Approval" : "Rejection"} reason`,
-    );
-    if (!reason?.trim()) return;
-    const releaseDuties =
-      decision === "APPROVED"
-        ? window.confirm(
-            "Release conflicting published duties? Select Cancel if there are none or they were already resolved.",
-          )
-        : undefined;
-    try {
-      await reviewLeave(item.id, {
-        decision,
-        reason: reason.trim(),
-        ...(releaseDuties ? { releaseDuties: true } : {}),
-      });
-      setNotice("Leave request reviewed.");
-      await load();
-    } catch (e) {
-      setNotice(msg(e));
-    }
-  }
   async function cancel(item: HrisLeave) {
     const reason = window.prompt("Cancellation reason");
     if (!reason?.trim()) return;
     try {
       await cancelLeave(item.id, { reason: reason.trim() });
+      setNoticeIsError(false);
       setNotice("Leave request cancelled.");
       await load();
     } catch (e) {
+      setNoticeIsError(true);
       setNotice(msg(e));
     }
   }
   return (
     <section className="space-y-4">
-      <Card title="Leave requests">
-        <div className="grid gap-3 md:grid-cols-4">
+      <Card title="Leave filters">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="From">
             <Input
               type="date"
@@ -134,8 +121,7 @@ export function LeavePanel({
             />
           </Field>
           <Field label="Department">
-            <select
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            <Select
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
             >
@@ -145,153 +131,181 @@ export function LeavePanel({
                   {d.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="flex items-end">
-            <Button variant="secondary" onClick={() => void load()}>
+            <Button
+              variant="secondary"
+              onClick={() => void load()}
+              disabled={loading}
+            >
               Refresh
             </Button>
           </div>
         </div>
       </Card>
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{loadError}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
       {notice && (
         <p
-          role="status"
-          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+          role={noticeIsError ? "alert" : "status"}
+          className={`rounded-lg border px-4 py-3 text-sm ${noticeIsError ? "border-destructive-border bg-destructive-soft text-destructive" : "border-primary/20 bg-primary-soft"}`}
         >
           {notice}
         </p>
       )}
-      {canManage && (
-        <Card title="Submit leave request">
-          <div className="grid gap-3 md:grid-cols-3">
-            <Field label="Staff" required>
-              <select
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                value={staffId}
-                onChange={(e) => setStaffId(e.target.value)}
-              >
-                <option value="">Select staff</option>
-                {staff.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.firstName} {s.lastName} · {s.employeeNumber}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Leave type" required>
-              <select
-                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                value={typeId}
-                onChange={(e) => setTypeId(e.target.value)}
-              >
-                <option value="">Select type</option>
-                {leaveTypes
-                  .filter((t) => t.active)
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label="From" required>
-              <Input
-                type="date"
-                value={requestFrom}
-                onChange={(e) => setRequestFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="To" required>
-              <Input
-                type="date"
-                value={requestTo}
-                onChange={(e) => setRequestTo(e.target.value)}
-              />
-            </Field>
-            <Field label="Reason" required>
-              <Input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="mt-4">
+      <Card
+        title="Requests in range"
+        action={
+          canManage ? (
             <Button
-              disabled={!staffId || !typeId || !reason.trim()}
-              onClick={() => void create()}
+              onClick={() => setRequestOpen(true)}
+              disabled={loading || Boolean(loadError)}
             >
-              Submit request
+              Request leave
             </Button>
-          </div>
-        </Card>
-      )}
-      <Card title="Requests in range">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-sm">
-            <thead>
-              <tr>
-                <th>Staff</th>
-                <th>Leave</th>
-                <th>Dates</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {leaves.map((item) => (
-                <tr key={item.id} className="border-t border-border-soft">
-                  <td className="py-3">
-                    {staff.find((s) => s.id === item.staffId)?.firstName ??
-                      item.staffId}{" "}
-                    {staff.find((s) => s.id === item.staffId)?.lastName ?? ""}
-                  </td>
-                  <td>{item.leaveTypeName}</td>
-                  <td>
-                    {item.from}–{item.to}
-                  </td>
-                  <td>{item.status}</td>
-                  <td className="text-right">
-                    {item.status === "PENDING" && canApprove && (
-                      <span className="inline-flex gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => void review(item, "APPROVED")}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void review(item, "REJECTED")}
-                        >
-                          Reject
-                        </Button>
-                      </span>
-                    )}
-                    {(item.status === "PENDING" ||
-                      item.status === "APPROVED") &&
-                      canManage && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void cancel(item)}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!leaves.length && (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No leave requests in this range.
+          ) : undefined
+        }
+      >
+        {loading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading leave requests…
           </p>
+        ) : loadError ? (
+          <EmptyState
+            title="Leave requests could not be loaded"
+            description="Try loading this date range again."
+          />
+        ) : leaves.length ? (
+          <div className="min-w-0">
+            <Table
+              label="Leave requests"
+              columns={[
+                { width: 280 },
+                { width: 180 },
+                { width: 220 },
+                { width: 120 },
+                { width: 148, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Staff</TableHead>
+                  <TableHead scope="col">Leave</TableHead>
+                  <TableHead scope="col">Dates</TableHead>
+                  <TableHead scope="col">Status</TableHead>
+                  <TableHead sticky scope="col">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {leaves.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <TruncatedText>
+                        {staff.find((s) => s.id === item.staffId)?.firstName ??
+                          item.staffId}{" "}
+                        {staff.find((s) => s.id === item.staffId)?.lastName ??
+                          ""}
+                      </TruncatedText>
+                    </TableCell>
+                    <TableCell>
+                      <TruncatedText>{item.leaveTypeName}</TruncatedText>
+                    </TableCell>
+                    <TableCell>
+                      {item.from}–{item.to}
+                    </TableCell>
+                    <TableCell>
+                      <HrisStatus value={item.status} />
+                    </TableCell>
+                    <TableCell sticky>
+                      <ActionPill>
+                        {item.status === "PENDING" && canApprove && (
+                          <>
+                            <ActionButton
+                              action="approve"
+                              size="sm"
+                              onClick={() =>
+                                setReview({ item, decision: "APPROVED" })
+                              }
+                            >
+                              Approve
+                            </ActionButton>
+                            <ActionButton
+                              action="reject"
+                              size="sm"
+                              onClick={() =>
+                                setReview({ item, decision: "REJECTED" })
+                              }
+                            >
+                              Reject
+                            </ActionButton>
+                          </>
+                        )}
+                        {(item.status === "PENDING" ||
+                          item.status === "APPROVED") &&
+                          canManage && (
+                            <ActionButton
+                              action="cancel"
+                              size="sm"
+                              onClick={() => void cancel(item)}
+                            >
+                              Cancel
+                            </ActionButton>
+                          )}
+                      </ActionPill>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <EmptyState
+            title="No leave requests"
+            description="No requests match this department and date range."
+          />
         )}
       </Card>
+      {requestOpen && canManage && (
+        <LeaveRequestDialog
+          staff={staff}
+          leaveTypes={leaveTypes}
+          onClose={closeRequest}
+          onSubmitted={() => {
+            setNoticeIsError(false);
+            setNotice("Leave request submitted.");
+            void load();
+          }}
+        />
+      )}
+      {review && (
+        <LeaveReviewDialog
+          leave={review.item}
+          staff={staff.find((item) => item.id === review.item.staffId)}
+          decision={review.decision}
+          onClose={closeReview}
+          onConflict={load}
+          onReviewed={() => {
+            setNoticeIsError(false);
+            setNotice("Leave request reviewed.");
+            void load();
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -1,13 +1,24 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
+  StatusBadge,
+  TruncatedText,
   Button,
   Card,
   Dialog,
-  EmptyState,
   Field,
   Input,
 } from "@/components/ui";
@@ -79,7 +90,7 @@ function message(error: unknown) {
   if (error.status === 404)
     return "The reservation or financial record no longer exists.";
   if (error.status === 409)
-    return `${error.message} Payment history was reloaded; review the current balance before retrying.`;
+    return "Payment history changed. Review the current balance and try again.";
   return error.message;
 }
 function followUp(reservation: StaffReservation | null) {
@@ -100,7 +111,13 @@ function followUp(reservation: StaffReservation | null) {
     : "The deposit is satisfied but the reservation remains pending; review its confirmation state.";
 }
 
-export function PaymentLedgerView() {
+export function ReservationPaymentLedgerView({
+  reservationId,
+  onUpdated,
+}: {
+  reservationId?: string;
+  onUpdated?: () => Promise<void>;
+}) {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
@@ -114,17 +131,46 @@ export function PaymentLedgerView() {
   const [ledger, setLedger] = useState<PaymentLedger | null>(null);
   const [reservation, setReservation] = useState<StaffReservation | null>(null);
   const [action, setAction] = useState<Action | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(reservationId));
   const [error, setError] = useState<string | null>(null);
 
   async function loadLedger(reservationId: string) {
     const [history, current] = await Promise.all([
       getPaymentHistory(reservationId),
-      getReservation(reservationId),
+      canSearchReservations
+        ? getReservation(reservationId)
+        : Promise.resolve(null),
     ]);
     setLedger(history);
     setReservation(current);
   }
+  useEffect(() => {
+    if (!reservationId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    void Promise.all([
+      getPaymentHistory(reservationId),
+      canSearchReservations
+        ? getReservation(reservationId)
+        : Promise.resolve(null),
+    ])
+      .then(([history, current]) => {
+        if (!cancelled) {
+          setLedger(history);
+          setReservation(current);
+        }
+      })
+      .catch((caught) => {
+        if (!cancelled) setError(message(caught));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reservationId, canSearchReservations]);
   async function find(event: FormEvent) {
     event.preventDefault();
     setLoading(true);
@@ -159,31 +205,34 @@ export function PaymentLedgerView() {
   }
   async function refreshAfterMutation() {
     if (ledger) await loadLedger(ledger.reservation.id);
+    await onUpdated?.();
   }
 
   return (
     <div>
-      <Card className="mb-4">
-        <form onSubmit={find} className="flex flex-col gap-3 sm:flex-row">
-          <Input
-            autoFocus={searchParams.get("action") === "record"}
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            placeholder={
-              canSearchReservations
-                ? "MUNI-A1B2C3D4E5F60708"
-                : "Reservation UUID"
-            }
-            aria-label={
-              canSearchReservations ? "Booking reference" : "Reservation ID"
-            }
-            required
-          />
-          <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? "Loading…" : "Load payments"}
-          </Button>
-        </form>
-      </Card>
+      {!reservationId && (
+        <Card className="mb-4">
+          <form onSubmit={find} className="flex flex-col gap-3 sm:flex-row">
+            <Input
+              autoFocus={searchParams.get("action") === "record"}
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder={
+                canSearchReservations
+                  ? "MUNI-A1B2C3D4E5F60708"
+                  : "Reservation UUID"
+              }
+              aria-label={
+                canSearchReservations ? "Booking reference" : "Reservation ID"
+              }
+              required
+            />
+            <Button type="submit" variant="primary" disabled={loading}>
+              {loading ? "Loading…" : "Load payments"}
+            </Button>
+          </form>
+        </Card>
+      )}
       {error && (
         <p
           role="alert"
@@ -192,12 +241,17 @@ export function PaymentLedgerView() {
           {error}
         </p>
       )}
-      {!ledger ? (
+      {loading ? (
         <Card>
-          <EmptyState
-            title="No reservation payment history loaded"
-            description={`Enter an exact ${canSearchReservations ? "booking reference" : "reservation ID"} to view its server-backed balance and transactions.`}
-          />
+          <p role="status" className="py-10 text-sm text-muted-foreground">
+            Loading reservation payments…
+          </p>
+        </Card>
+      ) : !ledger ? (
+        <Card>
+          <p className="text-sm text-muted-foreground">
+            Choose a reservation to record a payment.
+          </p>
         </Card>
       ) : (
         <>
@@ -245,100 +299,12 @@ export function PaymentLedgerView() {
             </dl>
           </Card>
           <Card title="Transaction history">
-            {ledger.payments.length === 0 ? (
-              <EmptyState
-                title="No verified payments"
-                description="Approved proofs and externally recorded payments will appear here."
-              />
-            ) : (
-              <div className="space-y-4">
-                {ledger.payments.map((payment) => (
-                  <article
-                    key={payment.id}
-                    className="rounded-lg border border-border p-3"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">
-                          {payment.reference} · {money(payment.amount)}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {methodLabels[payment.method]} ·{" "}
-                          {dateTime(payment.receivedAt)} ·{" "}
-                          {payment.recordedBy.firstName}{" "}
-                          {payment.recordedBy.lastName}
-                        </p>
-                        {payment.voidedAt && (
-                          <p className="mt-2 text-xs font-medium text-destructive">
-                            Voided: {payment.voidReason}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        {canRefund && !payment.voidedAt && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() =>
-                              setAction({ type: "refund", payment })
-                            }
-                          >
-                            Refund
-                          </Button>
-                        )}
-                        {canVoid &&
-                          !payment.voidedAt &&
-                          payment.refunds.every((item) => item.voidedAt) && (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              onClick={() =>
-                                setAction({ type: "void-payment", payment })
-                              }
-                            >
-                              Void payment
-                            </Button>
-                          )}
-                      </div>
-                    </div>
-                    {payment.refunds.length > 0 && (
-                      <div className="mt-3 border-t border-border-soft pt-3">
-                        <p className="text-xs font-semibold text-muted-foreground">
-                          Refunds
-                        </p>
-                        {payment.refunds.map((refund) => (
-                          <div
-                            key={refund.id}
-                            className="mt-2 flex items-start justify-between gap-3 rounded-lg bg-background px-3 py-2 text-sm"
-                          >
-                            <span>
-                              <b>{refund.reference}</b> · {money(refund.amount)}{" "}
-                              · {refund.reason}
-                              {refund.voidedAt && (
-                                <span className="block text-xs text-destructive">
-                                  Voided: {refund.voidReason}
-                                </span>
-                              )}
-                            </span>
-                            {canVoid && !refund.voidedAt && (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() =>
-                                  setAction({ type: "void-refund", refund })
-                                }
-                              >
-                                Void refund
-                              </Button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
+            <ReservationTransactionsTable
+              payments={ledger.payments}
+              canRefund={canRefund}
+              canVoid={canVoid}
+              onAction={setAction}
+            />
           </Card>
         </>
       )}
@@ -355,6 +321,156 @@ export function PaymentLedgerView() {
         />
       )}
     </div>
+  );
+}
+
+function ReservationTransactionsTable({
+  payments,
+  canRefund,
+  canVoid,
+  onAction,
+}: {
+  payments: LedgerPayment[];
+  canRefund: boolean;
+  canVoid: boolean;
+  onAction: (action: Action) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+  const entries = payments
+    .flatMap((payment) => [
+      { kind: "Payment", record: payment, payment, date: payment.receivedAt },
+      ...payment.refunds.map((refund) => ({
+        kind: "Refund",
+        record: refund,
+        payment,
+        date: refund.refundedAt,
+      })),
+    ])
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const currentPage = Math.min(
+    page,
+    Math.max(1, Math.ceil(entries.length / size)),
+  );
+  const rows = entries.slice((currentPage - 1) * size, currentPage * size);
+  return (
+    <>
+      <Table
+        label="Reservation transactions"
+        columns={[
+          { width: 190 },
+          { width: 180 },
+          { width: 140 },
+          { width: 140 },
+          { width: 110 },
+          { width: 150, fixed: true },
+        ]}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead>Transaction</TableHead>
+            <TableHead>Method</TableHead>
+            <TableHead numeric>Amount</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead sticky>Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.length ? (
+            rows.map((entry) => (
+              <TableRow key={entry.record.id}>
+                <TableCell>{dateTime(entry.date)}</TableCell>
+                <TableCell>
+                  <span>{entry.kind}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    <TruncatedText>{entry.record.reference}</TruncatedText>
+                  </span>
+                </TableCell>
+                <TableCell>{methodLabels[entry.record.method]}</TableCell>
+                <TableCell numeric>
+                  {entry.kind === "Refund" ? "−" : ""}
+                  {money(entry.record.amount)}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge
+                    tone={entry.record.voidedAt ? "neutral" : "success"}
+                  >
+                    {entry.record.voidedAt ? "Voided" : "Recorded"}
+                  </StatusBadge>
+                  {entry.record.voidReason && (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      <TruncatedText>{entry.record.voidReason}</TruncatedText>
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell sticky>
+                  <ActionPill>
+                    {entry.kind === "Payment" &&
+                      canRefund &&
+                      !entry.record.voidedAt && (
+                        <ActionButton
+                          action="refund"
+                          onClick={() =>
+                            onAction({ type: "refund", payment: entry.payment })
+                          }
+                        >
+                          Refund
+                        </ActionButton>
+                      )}
+                    {canVoid &&
+                      !entry.record.voidedAt &&
+                      (entry.kind === "Refund" ||
+                        entry.payment.refunds.every(
+                          (refund) => refund.voidedAt,
+                        )) && (
+                        <ActionButton
+                          action="cancel"
+                          onClick={() =>
+                            onAction(
+                              entry.kind === "Payment"
+                                ? {
+                                    type: "void-payment",
+                                    payment: entry.payment,
+                                  }
+                                : {
+                                    type: "void-refund",
+                                    refund: entry.record as PaymentRefund,
+                                  },
+                            )
+                          }
+                        >
+                          {entry.kind === "Payment"
+                            ? "Void payment"
+                            : "Void refund"}
+                        </ActionButton>
+                      )}
+                  </ActionPill>
+                </TableCell>
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={6} className="py-8 text-muted-foreground">
+                No transactions for this reservation.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <TablePagination
+        page={currentPage}
+        pageSize={size}
+        total={entries.length}
+        totalPages={Math.ceil(entries.length / size)}
+        count={rows.length}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setSize(size);
+          setPage(1);
+        }}
+      />
+    </>
   );
 }
 

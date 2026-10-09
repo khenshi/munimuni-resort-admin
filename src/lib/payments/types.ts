@@ -1,6 +1,7 @@
 export type PaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
-export type PaymentSubmissionStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type PaymentSubmissionStatus =
+  "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
 
 export interface StaffPaymentSubmission {
   id: string;
@@ -40,8 +41,8 @@ export interface PaymentSubmissionList {
   };
 }
 
-export interface PaymentSubmissionListQuery {
-  status?: PaymentSubmissionStatus;
+export interface PaymentSubmissionListQuery extends PaymentListFilters {
+  status?: PaymentSubmissionStatus | "ALL";
   page?: number;
   limit?: number;
 }
@@ -101,4 +102,48 @@ export interface RecordRefundInput {
   reason: string;
   refundedAt: string;
   idempotencyKey: string;
+}
+
+export interface PaymentListFilters {
+  search?: string;
+  method?: PaymentMethod;
+  from?: string;
+  to?: string;
+}
+export interface PaymentLedgerEntry {
+  id: string;
+  paymentId: string;
+  reference: string;
+  kind: "PAYMENT" | "REFUND";
+  purpose:
+    | "RESERVATION_INITIAL"
+    | "RESERVATION_BALANCE"
+    | "RESERVATION_ADDITIONAL"
+    | "EQUIPMENT_RENTAL";
+  amount: string;
+  method: PaymentMethod;
+  occurredAt: string;
+  voidedAt: string | null;
+  voidReason: string | null;
+  note: string | null;
+  externalReference: string | null;
+  recordedBy: string;
+  reservationId: string | null;
+  bookingReference: string | null;
+  contactName: string | null;
+}
+export interface PaymentLedgerList {
+  data: PaymentLedgerEntry[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+export interface PaymentLedgerListQuery extends PaymentListFilters {
+  page?: number;
+  limit?: number;
+  kind?: "PAYMENT" | "REFUND";
+  status?: "ACTIVE" | "VOIDED";
 }

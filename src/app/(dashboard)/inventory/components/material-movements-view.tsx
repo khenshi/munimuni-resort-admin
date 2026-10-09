@@ -1,4 +1,24 @@
 "use client";
+import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  StatusBadge,
+} from "@/components/ui";
 
 import {
   useCallback,
@@ -8,16 +28,9 @@ import {
   type FormEvent,
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+
 import {
-  Button,
-  Card,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  StatusBadge,
-} from "@/components/ui";
-import {
+  getValidationErrorMessage,
   ApiRequestError,
   getIdempotencyAttempt,
   type IdempotencyAttempt,
@@ -82,7 +95,10 @@ function validationErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -119,6 +135,7 @@ export function MaterialMovementsView({
   const [type, setType] = useState<"" | HousekeepingMaterialMovementType>("");
   const [materialId, setMaterialId] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -138,7 +155,7 @@ export function MaterialMovementsView({
         type: type || undefined,
         materialId: materialId || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setMovements(result.data);
       setTotal(result.pagination.total);
@@ -148,7 +165,7 @@ export function MaterialMovementsView({
     } finally {
       setLoading(false);
     }
-  }, [materialId, page, type]);
+  }, [materialId, page, pageSize, type]);
 
   useEffect(() => {
     void load();
@@ -290,92 +307,93 @@ export function MaterialMovementsView({
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Movement</th>
-                    <th className="px-3 py-3 font-semibold">Materials</th>
-                    <th className="px-3 py-3 font-semibold">By</th>
-                    <th className="px-3 py-3 font-semibold">When</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Material movements"
+                columns={[
+                  { width: 220 },
+                  { width: 300 },
+                  { width: 190 },
+                  { width: 200 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Movement</TableHead>
+                    <TableHead>Materials</TableHead>
+                    <TableHead>By</TableHead>
+                    <TableHead>When</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {movements.map((movement) => (
-                    <tr
-                      key={movement.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={movement.id}>
+                      <TableCell>
                         <StatusBadge tone={movementTone(movement.type)}>
                           {movementLabels[movement.type]}
                         </StatusBadge>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {movement.reference || movement.reason || movement.id}
+                          <TruncatedText>
+                            {movement.reference ||
+                              movement.reason ||
+                              movement.id}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {movement.lines.map((line) => (
-                          <p key={line.id}>
-                            {line.material.name}:{" "}
-                            <span className="font-medium tabular-nums">
+                          <p key={line.id} className="flex items-center gap-2">
+                            <TruncatedText className="min-w-0 max-w-56">
+                              {line.material.name}
+                            </TruncatedText>
+                            <span className="shrink-0 font-medium tabular-nums">
                               {line.quantity} {line.material.unitOfMeasure}
                             </span>
                           </p>
                         ))}
-                      </td>
-                      <td className="px-3 py-4">
-                        {movement.createdBy.firstName}{" "}
-                        {movement.createdBy.lastName}
-                      </td>
-                      <td className="px-3 py-4 whitespace-nowrap">
-                        {dateTime(movement.createdAt)}
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === movement.id}
-                          onClick={() => void openDetails(movement)}
-                        >
-                          View
-                        </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {movement.createdBy.firstName}{" "}
+                          {movement.createdBy.lastName}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>{dateTime(movement.createdAt)}</TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
+                            size="sm"
+                            loading={loadingId === movement.id}
+                            onClick={() => void openDetails(movement)}
+                          >
+                            View
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "movement" : "movements"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={movements.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {action && (
@@ -440,34 +458,42 @@ function MovementDetailsDialog({
           value={movement.sourceMovementId || "None"}
         />
       </dl>
-      <div className="mt-6 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-border text-xs text-muted-foreground">
-              <th className="py-2">Material</th>
-              <th className="py-2">Quantity</th>
-              <th className="py-2">Before</th>
-              <th className="py-2">After</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="mt-6 min-w-0">
+        <Table
+          label="Material movements details"
+          columns={[
+            { width: 260 },
+            { width: 140 },
+            { width: 110 },
+            { width: 110 },
+          ]}
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Material</TableHead>
+              <TableHead numeric>Quantity</TableHead>
+              <TableHead numeric>Before</TableHead>
+              <TableHead numeric>After</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {movement.lines.map((line) => (
-              <tr key={line.id} className="border-b border-border-soft">
-                <td className="py-3">
-                  {line.material.name}
+              <TableRow key={line.id}>
+                <TableCell>
+                  <TruncatedText>{line.material.name}</TruncatedText>
                   <span className="block text-xs text-muted-foreground">
-                    {line.material.sku}
+                    <TruncatedText>{line.material.sku}</TruncatedText>
                   </span>
-                </td>
-                <td className="py-3">
+                </TableCell>
+                <TableCell numeric>
                   {line.quantity} {line.material.unitOfMeasure}
-                </td>
-                <td className="py-3">{line.beforeQuantity}</td>
-                <td className="py-3">{line.afterQuantity}</td>
-              </tr>
+                </TableCell>
+                <TableCell numeric>{line.beforeQuantity}</TableCell>
+                <TableCell numeric>{line.afterQuantity}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </Dialog>
   );

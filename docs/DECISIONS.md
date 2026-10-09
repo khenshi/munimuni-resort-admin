@@ -13,3 +13,63 @@
 | Bind idempotency keys to one serialized payload and actor intent.                  | Retrying an ambiguous response must not duplicate a mutation, while changed input must be a new action.                   | Identical retries reuse the key; changing any submitted field or file requires a newly generated UUID.                                                                                                                                                 |
 | Use focused Vitest regressions without production mock fallbacks.                  | Security-sensitive helpers and response compatibility need repeatable checks without mutating backend data.               | `npm test` covers deterministic boundaries; destructive credentialed workflows remain explicitly manual.                                                                                                                                               |
 | Treat accommodation-type unit provisioning as one authoritative backend mutation.  | Type totals and generated physical units must remain consistent under retries, validation failures, and concurrent edits. | Creation and increases send generation/provisioning instructions, decreases remain backend-enforced, success feedback uses returned unit names/codes, the type list reloads after success, and the Physical Units route fetches backend records fresh. |
+
+Admin table pagination defaults to 10 rows and uses one shared footer for ranges,
+page labels, navigation and 10/20/50 row choices. Size changes reset to page one
+and preserve filters; backend counts and limits remain authoritative. Calendar
+and lookup reads use their own limits rather than the table default.
+
+Use composable native table primitives rather than a single data-fetching grid.
+Shared components own layout, spacing, truncation and pinned cells; each route
+owns column budgets, data, permissions and actions. Short descriptive values may
+ellipsis with full-text disclosure; references, monetary values and action labels stay complete.
+Keep tables full width. Use minimum content budgets and distribute surplus width
+equally among data columns; fixed action columns keep their declared widths.
+Observe container resizing to resolve native table column widths in pixels.
+Headers, values and actions remain left aligned with tabular numeric formatting.
+Readable minimum widths permit horizontal scrolling without clipping references.
+Pinned cells have no divider shadows.
+
+Use one neutral action pill for repeated table controls. View/Details (blue eye),
+Edit (neutral dark pencil), and Review (blue eye) stay visible as icons with
+accessible labels and tooltips. Rows with one to three permitted actions show all controls directly. Rows with
+four or more keep View/Details, Review and Edit visible and move secondary
+actions into a labeled ellipsis menu on all screen sizes. Every inline action,
+including Activate/Deactivate, uses an icon with a tooltip and accessible label.
+Single icon actions use matching circular controls.
+Only icons carry semantic color; pill surfaces and menu text remain neutral.
+Permissions, confirmation workflows and loading guards remain route-owned.
+
+Roster Publish saves pending local edits and then publishes the returned saved
+version. Save draft remains a separate private action. The two API calls are
+not atomic: publication failure keeps the saved draft and retry uses its current
+version. Drag-and-drop and modal edits change only the local draft until one of
+these explicit persistence actions; backend validation remains authoritative.
+
+Payment review filters stay within the existing backend contract. Advanced
+filters read complete status queues before client filtering, rather than
+filtering only the current page or sending unsupported query parameters. The
+all-reservations ledger reports unavailable when its route is missing; this UI
+work does not change the backend.
+
+Booking view switches reuse loaded records and prefetch the visible month's
+complete result. Filters and list pagination survive presentation changes.
+Calendar date ranges intersect the same filters with the visible month.
+Keep this cache local to the mounted route; clear it after mutations and explicit
+refreshes. A 60-second freshness limit avoids indefinitely reusing old reads.
+Filter submission actions use the primary blue Search button consistently.
+
+Staff-assisted creation exposes the two supported backend paths explicitly:
+fully paid walk-ins arriving today, and phone/advance payment requests requiring
+proof and approval. The retired generic reservation POST is never used. Walk-in
+creation requires both `reservations:create` and `payments:create`, leaves
+occupant registration/check-in to existing workflows, and permits absent email.
+Identical uncertain retries retain their original UUID and file-content digest,
+including across Manila midnight. Changed details are a new intent; conflicts
+require a fresh quote. Prices and payment amounts remain server decimal strings.
+
+Staff booking discovery starts with stay type, dates and guest count. Existing
+per-package GET availability reads discover eligible packages; only the chosen
+package uses POST quote, avoiding catalog-wide calls to the rate-limited quote
+route. Cached discovery is short-lived and local to the modal. The selected quote
+and final backend submission remain authoritative; no backend routes are added.

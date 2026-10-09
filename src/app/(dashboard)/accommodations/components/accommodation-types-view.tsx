@@ -1,16 +1,16 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -25,6 +25,18 @@ import {
   StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import {
   createAccommodationType,
   deleteAccommodationType,
@@ -96,6 +108,7 @@ export function AccommodationTypesView() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -113,7 +126,7 @@ export function AccommodationTypesView() {
         search: search || undefined,
         status: status || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setTotal(result.pagination.total);
@@ -123,7 +136,7 @@ export function AccommodationTypesView() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, status]);
+  }, [page, pageSize, search, status]);
 
   useEffect(() => {
     void loadTypes();
@@ -251,26 +264,32 @@ export function AccommodationTypesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-280 table-fixed border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="w-110 px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Capacity</th>
-                    <th className="px-3 py-3 font-semibold">Units</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Accommodation types"
+                columns={[
+                  { width: 310 },
+                  { width: 110 },
+                  { width: 130 },
+                  { width: 100 },
+                  { width: canUpdate ? 148 : 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Capacity</TableHead>
+                    <TableHead>Units</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectCoverImage(item.images)}
@@ -279,11 +298,8 @@ export function AccommodationTypesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div className="min-w-0 flex-1">
-                            <p
-                              className="truncate font-semibold"
-                              title={item.name}
-                            >
-                              {item.name}
+                            <p className="truncate font-semibold">
+                              <TruncatedText>{item.name}</TruncatedText>
                             </p>
                             <div className="mt-1 text-xs text-muted-foreground">
                               <DescriptionPreview
@@ -292,14 +308,14 @@ export function AccommodationTypesView() {
                             </div>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.maxGuests} guests
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.activeUnitCount} active / {item.unitCount} total
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -307,29 +323,33 @@ export function AccommodationTypesView() {
                         >
                           {item.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill name={item.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             onClick={() => void openDetails(item)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() => setDialog({ type: "edit", item })}
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                item.status === "ACTIVE"
+                                  ? "deactivate"
+                                  : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", item })
@@ -338,42 +358,31 @@ export function AccommodationTypesView() {
                               {item.status === "ACTIVE"
                                 ? "Deactivate"
                                 : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "type" : "types"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 
@@ -914,9 +923,14 @@ function AccommodationTypeDetailsDialog({
           {canUpdate && (
             <div className="flex items-center gap-2">
               {item.status === "INACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
               <Button type="button" onClick={onEdit}>
                 Edit type
@@ -1012,14 +1026,16 @@ function AccommodationTypeDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           onClick={() => void submit()}
           disabled={isSubmitting}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -1073,9 +1089,10 @@ function AccommodationTypeStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextStatus === "ACTIVE" ? "activate" : "deactivate"}
           type="button"
-          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
@@ -1084,7 +1101,7 @@ function AccommodationTypeStatusDialog({
             : nextStatus === "ACTIVE"
               ? "Activate"
               : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

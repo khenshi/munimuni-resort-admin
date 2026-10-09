@@ -1,3 +1,4 @@
+import { filterReviewList } from "./filter-review-list";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   PaymentMethod,
@@ -25,7 +26,9 @@ function isMethod(value: unknown): value is PaymentMethod {
   );
 }
 function isStatus(value: unknown): value is PaymentSubmissionStatus {
-  return ["PENDING", "APPROVED", "REJECTED"].includes(String(value));
+  return ["PENDING", "APPROVED", "REJECTED", "SUPERSEDED"].includes(
+    String(value),
+  );
 }
 
 function parseSubmission(value: unknown): StaffPaymentSubmission {
@@ -90,12 +93,26 @@ function parseList(value: unknown): PaymentSubmissionList {
 export async function listPaymentSubmissions(
   query: PaymentSubmissionListQuery = {},
 ): Promise<PaymentSubmissionList> {
-  const params = new URLSearchParams();
-  if (query.status) params.set("status", query.status);
-  if (query.page !== undefined) params.set("page", String(query.page));
-  if (query.limit !== undefined) params.set("limit", String(query.limit));
-  const suffix = params.size ? `?${params.toString()}` : "";
-  return parseList(await apiRequest<unknown>(`/payment-submissions${suffix}`));
+  return filterReviewList(
+    query,
+    ["PENDING", "APPROVED", "REJECTED", "SUPERSEDED"],
+    async (status, page, limit) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+      });
+      if (status) params.set("status", status);
+      return parseList(
+        await apiRequest<unknown>(`/payment-submissions?${params}`),
+      );
+    },
+    (item) => [
+      item.reservation.bookingReference,
+      item.reservation.contactName,
+      item.reservation.contactEmail,
+      item.externalReference,
+    ],
+  );
 }
 export async function getPaymentSubmission(
   id: string,

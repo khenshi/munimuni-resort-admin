@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EquipmentTypesView } from "@/app/(dashboard)/equipment/components/equipment-types-view";
 
@@ -44,19 +50,33 @@ describe("equipment profile action slots", () => {
       const name = await screen.findByText(`${mode} profile`);
       const row = name.closest("tr")!;
       const details = within(row).getByRole("button", { name: "Details" });
-      expect(details.parentElement).toHaveClass(
-        "grid-cols-[4rem_3rem_5rem_6rem]",
-      );
-      expect(within(row).getByRole("button", { name: "Edit" })).toHaveClass(
-        "bg-surface",
-      );
-      const stockSlot = details.parentElement!.children[2];
-      expect(stockSlot.childElementCount).toBe(mode === "QUANTITY" ? 1 : 0);
-      expect(stockSlot.querySelector("button:disabled")).toBeNull();
+      expect(details.parentElement).toHaveClass("rounded-full");
+      expect(
+        within(row).getByRole("button", { name: "Edit" }),
+      ).toBeInTheDocument();
+      if (mode === "QUANTITY") {
+        fireEvent.click(
+          within(row).getByRole("button", { name: /More actions/ }),
+        );
+        expect(
+          screen.getByRole("menuitem", { name: "Set stock" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("menuitem", { name: "Deactivate" }),
+        ).toBeInTheDocument();
+        fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      } else {
+        expect(
+          within(row).queryByRole("button", { name: /More actions/ }),
+        ).not.toBeInTheDocument();
+        expect(
+          within(row).getByRole("button", { name: "Activate" }),
+        ).toBeInTheDocument();
+        expect(
+          within(row).queryByRole("button", { name: "Set stock" }),
+        ).not.toBeInTheDocument();
+      }
     }
-    expect(screen.getAllByRole("button", { name: "Set stock" })).toHaveLength(
-      1,
-    );
   });
 
   it("does not reserve mutation slots for read-only staff", async () => {
@@ -64,7 +84,7 @@ describe("equipment profile action slots", () => {
     render(<EquipmentTypesView />);
     await screen.findByText("QUANTITY profile");
     for (const details of screen.getAllByRole("button", { name: "Details" })) {
-      expect(details.parentElement).toHaveClass("grid-cols-[4rem]");
+      expect(details).toHaveClass("rounded-full", "bg-surface");
     }
     expect(
       screen.queryByRole("button", { name: "Edit" }),

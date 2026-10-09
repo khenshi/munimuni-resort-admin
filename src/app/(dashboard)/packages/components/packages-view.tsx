@@ -1,15 +1,17 @@
 "use client";
 
+import { ActionButton } from "@/components/ui";
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  RecordActions,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -24,9 +26,20 @@ import {
   StatusBadge,
   type InitialImageUpload,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
 import type { AccommodationType } from "@/lib/accommodations/types";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { formatPackagePricing } from "@/lib/catalog/public-catalog-api";
 import {
@@ -92,7 +105,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -106,6 +122,7 @@ export function PackagesView() {
   const [packageType, setPackageType] = useState<PackageType | "">("");
   const [status, setStatus] = useState<PackageStatus | "">("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -124,7 +141,7 @@ export function PackagesView() {
         type: packageType || undefined,
         status: status || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setPackages(result.data);
       setTotal(result.pagination.total);
@@ -134,7 +151,7 @@ export function PackagesView() {
     } finally {
       setIsLoading(false);
     }
-  }, [packageType, page, search, status]);
+  }, [packageType, page, pageSize, search, status]);
 
   useEffect(() => {
     void loadPackages();
@@ -271,26 +288,36 @@ export function PackagesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Package</th>
-                    <th className="px-3 py-3 font-semibold">Type</th>
-                    <th className="px-3 py-3 font-semibold">Price</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Packages"
+                columns={[
+                  { width: 310 },
+                  { width: 110 },
+                  { width: 220 },
+                  { width: 120 },
+                  {
+                    width: canUpdate ? 148 : 60,
+                    mobileWidth: canUpdate ? 148 : 60,
+                    fixed: true,
+                  },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead numeric>Price</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {packages.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectPackageCoverImage(
@@ -302,17 +329,19 @@ export function PackagesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>
-                            <p className="font-semibold">{item.name}</p>
+                            <p className="font-semibold">
+                              <TruncatedText>{item.name}</TruncatedText>
+                            </p>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell numeric wrap className="text-foreground-muted">
                         {formatPackagePricing(item)}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -320,70 +349,37 @@ export function PackagesView() {
                         >
                           {statusLabels[item.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void openDetails(item)}
-                          >
-                            Details
-                          </Button>
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", item })}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setDialog({ type: "status", item })
-                              }
-                            >
-                              Change status
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <RecordActions
+                          name={item.name}
+                          canUpdate={canUpdate}
+                          onDetails={() => void openDetails(item)}
+                          onEdit={() => setDialog({ type: "edit", item })}
+                          onStatus={() => setDialog({ type: "status", item })}
+                        />
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "package" : "packages"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={packages.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.type === "create" && (
@@ -1179,9 +1175,14 @@ function PackageDetailsDialog({
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">
             {item.status !== "ACTIVE" && (
-              <Button type="button" variant="danger" onClick={onDelete}>
+              <ActionButton
+                action="delete"
+                size="md"
+                type="button"
+                onClick={onDelete}
+              >
                 Delete permanently
-              </Button>
+              </ActionButton>
             )}
             <Button type="button" onClick={onEdit}>
               Edit package
@@ -1234,14 +1235,16 @@ function PackageDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

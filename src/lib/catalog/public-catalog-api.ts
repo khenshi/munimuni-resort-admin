@@ -254,7 +254,18 @@ function parseQuote(value: unknown): PublicReservationQuote {
     value.schedule.timezone !== "Asia/Manila" ||
     typeof value.schedule.scheduledCheckInAt !== "string" ||
     typeof value.schedule.scheduledCheckOutAt !== "string" ||
-    value.payment.fullPaymentRequired !== true ||
+    typeof value.payment.fullPaymentRequired !== "boolean" ||
+    !(
+      value.payment.downpaymentPercentage === undefined ||
+      (typeof value.payment.downpaymentPercentage === "number" &&
+        Number.isInteger(value.payment.downpaymentPercentage) &&
+        value.payment.downpaymentPercentage >= 1 &&
+        value.payment.downpaymentPercentage <= 99)
+    ) ||
+    !(
+      value.payment.fullAmount === undefined ||
+      typeof value.payment.fullAmount === "string"
+    ) ||
     typeof value.payment.requiredAmount !== "string"
   )
     invalidResponse();
@@ -321,6 +332,7 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
 export async function getPublicPackageAvailability(
   slug: string,
   input: Omit<PublicReservationQuoteInput, "packageId">,
+  signal?: AbortSignal,
 ): Promise<PackageAvailability> {
   const params = new URLSearchParams({
     startDate: input.startDate,
@@ -330,19 +342,21 @@ export async function getPublicPackageAvailability(
   return parseAvailability(
     await apiRequest<unknown>(
       `/public/packages/${encodeURIComponent(slug)}/availability?${params}`,
-      { authenticated: false, retryOnUnauthorized: false },
+      { authenticated: false, retryOnUnauthorized: false, signal },
     ),
   );
 }
 
 export async function quotePublicReservation(
   input: PublicReservationQuoteInput,
+  signal?: AbortSignal,
 ): Promise<PublicReservationQuote> {
   return parseQuote(
     await apiRequest<unknown>("/public/reservations/quote", {
       method: "POST",
       authenticated: false,
       retryOnUnauthorized: false,
+      signal,
       body: JSON.stringify(input),
     }),
   );

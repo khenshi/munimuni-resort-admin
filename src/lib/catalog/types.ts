@@ -128,7 +128,9 @@ export interface PublicReservationQuote {
     scheduledCheckOutAt: string;
   };
   payment: {
-    fullPaymentRequired: true;
+    fullPaymentRequired: boolean;
+    downpaymentPercentage?: number;
+    fullAmount?: string;
     requiredAmount: string;
   };
 }

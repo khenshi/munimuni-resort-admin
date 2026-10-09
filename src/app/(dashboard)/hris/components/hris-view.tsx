@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionButton,
   Button,
   Card,
   Dialog,
@@ -10,6 +11,7 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
   Tabs,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
@@ -44,17 +46,12 @@ import type {
   ShiftTemplateInput,
 } from "@/lib/hris";
 
-const tabs = [
+const workflowTabs = [
   "Staff profiles",
   "Rosters",
   "Attendance",
   "Leave",
-  "Departments",
-  "Job titles",
-  "Leave types",
-  "Shift templates",
-];
-type Tab = (typeof tabs)[number];
+] as const;
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -76,7 +73,11 @@ function isHrisAdministrator(role: string | undefined): boolean {
   return role === "SUPERADMIN" || role === "ADMIN" || role === "HR";
 }
 
-export function HrisView() {
+export function HrisView({
+  initialTab = "Staff profiles",
+}: {
+  initialTab?: (typeof workflowTabs)[number] | "Configuration";
+}) {
   const { user } = useAuth();
   const canRead =
     hasPermission(user, permissions.hrisRead) ||
@@ -92,7 +93,21 @@ export function HrisView() {
   const canConfigure =
     hasPermission(user, permissions.staffManage) &&
     isHrisAdministrator(user?.role);
-  const [active, setActive] = useState<Tab>("Staff profiles");
+  const [selectedTab, setSelectedTab] = useState<
+    (typeof workflowTabs)[number] | "Configuration"
+  >(initialTab);
+  const accessibleWorkflows = workflowTabs.filter((tab) => {
+    if (tab === "Staff profiles") return canReadStaff;
+    if (tab === "Rosters") return canSchedule;
+    if (tab === "Attendance") return canAttendance;
+    return canLeave;
+  });
+  const availableTabs = [...accessibleWorkflows, "Configuration"] as const;
+  const activeTab = availableTabs.some((tab) => tab === selectedTab)
+    ? selectedTab
+    : availableTabs[0];
+  const showingConfiguration = activeTab === "Configuration";
+  const active = activeTab;
   const [departments, setDepartments] = useState<HrisDepartment[]>([]);
   const [jobTitles, setJobTitles] = useState<HrisCatalogItem[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<HrisCatalogItem[]>([]);
@@ -179,10 +194,7 @@ export function HrisView() {
 
   return (
     <div>
-      <PageHeader
-        title="Human resources"
-        description="Manage staff profiles and the departments, titles, leave types, and Manila shift templates that support them."
-      />
+      <PageHeader title="Human resources" />
       {notice && (
         <p
           role="status"
@@ -203,116 +215,130 @@ export function HrisView() {
         </div>
       )}
       <Tabs
-        tabs={tabs}
-        active={active}
-        onChange={(tab) => setActive(tab as Tab)}
-        ariaLabel="HRIS configuration sections"
+        tabs={[...availableTabs]}
+        active={activeTab}
+        onChange={(tab) => setSelectedTab(tab as typeof selectedTab)}
+        ariaLabel="Human resources sections"
       />
-      {active === "Staff profiles" ? (
-        canReadStaff ? (
-          <StaffProfilesPanel
-            departments={departments}
-            jobTitles={jobTitles}
-            users={users}
-            canManage={canConfigure}
-          />
-        ) : (
-          <Card>
-            <EmptyState
-              title="Access denied"
-              description="Your account does not have permission to view staff profiles."
-            />
-          </Card>
-        )
-      ) : active === "Rosters" ? (
-        canSchedule ? (
-          <RostersPanel
-            departments={departments}
-            templates={shiftTemplates}
-            canManage={canSchedule}
-          />
-        ) : (
-          <Card>
-            <EmptyState
-              title="Access denied"
-              description="Your account does not have permission to manage HRIS rosters."
-            />
-          </Card>
-        )
-      ) : active === "Attendance" ? (
-        canAttendance ? (
-          <AttendancePanel
-            departments={departments}
-            canRecord={canAttendance}
-            canApprove={canApprove}
-          />
-        ) : (
-          <Card>
-            <EmptyState
-              title="Access denied"
-              description="Your account does not have permission to manage attendance."
-            />
-          </Card>
-        )
-      ) : active === "Leave" ? (
-        canLeave ? (
-          <LeavePanel
-            departments={departments}
-            leaveTypes={leaveTypes}
-            canManage={canLeave}
-            canApprove={canApprove}
-          />
-        ) : (
-          <Card>
-            <EmptyState
-              title="Access denied"
-              description="Your account does not have permission to manage leave."
-            />
-          </Card>
-        )
-      ) : loading ? (
-        <Card>
-          <p
-            role="status"
-            className="py-16 text-center text-sm text-muted-foreground"
-          >
-            Loading HRIS configuration…
-          </p>
-        </Card>
-      ) : active === "Departments" ? (
-        <DepartmentPanel
-          departments={departments}
-          canConfigure={canConfigure}
-          onAdd={() => setDepartmentDialog("new")}
-          onEdit={setDepartmentDialog}
-          onManagers={setManagerDepartment}
-        />
-      ) : active === "Job titles" ? (
-        <CatalogPanel
-          title="Job titles"
-          description="Use active titles when creating staff profiles."
-          items={jobTitles}
-          canConfigure={canConfigure}
-          onAdd={() => setCatalogDialog({ tab: "Job titles", item: "new" })}
-          onEdit={(item) => setCatalogDialog({ tab: "Job titles", item })}
-        />
-      ) : active === "Leave types" ? (
-        <CatalogPanel
-          title="Leave types"
-          description="Leave types are selected when staff submit or receive a leave request."
-          items={leaveTypes}
-          canConfigure={canConfigure}
-          onAdd={() => setCatalogDialog({ tab: "Leave types", item: "new" })}
-          onEdit={(item) => setCatalogDialog({ tab: "Leave types", item })}
-        />
-      ) : (
-        <TemplatePanel
-          items={shiftTemplates}
-          canConfigure={canConfigure}
-          onAdd={() => setTemplateDialog("new")}
-          onEdit={setTemplateDialog}
-        />
-      )}
+      <div>
+        <div
+          className={
+            showingConfiguration
+              ? "grid items-start gap-5 xl:grid-cols-2"
+              : "min-w-0"
+          }
+        >
+          {active === "Staff profiles" ? (
+            canReadStaff ? (
+              <StaffProfilesPanel
+                departments={departments}
+                jobTitles={jobTitles}
+                users={users}
+                canManage={canConfigure}
+              />
+            ) : (
+              <Card>
+                <EmptyState
+                  title="Access denied"
+                  description="Your account does not have permission to view staff profiles."
+                />
+              </Card>
+            )
+          ) : active === "Rosters" ? (
+            canSchedule ? (
+              <RostersPanel
+                departments={departments}
+                templates={shiftTemplates}
+                canManage={canSchedule}
+              />
+            ) : (
+              <Card>
+                <EmptyState
+                  title="Access denied"
+                  description="Your account does not have permission to manage HRIS rosters."
+                />
+              </Card>
+            )
+          ) : active === "Attendance" ? (
+            canAttendance ? (
+              <AttendancePanel
+                departments={departments}
+                canRecord={canAttendance}
+                canApprove={canApprove}
+                canReadStaff={canReadStaff}
+              />
+            ) : (
+              <Card>
+                <EmptyState
+                  title="Access denied"
+                  description="Your account does not have permission to manage attendance."
+                />
+              </Card>
+            )
+          ) : active === "Leave" ? (
+            canLeave ? (
+              <LeavePanel
+                departments={departments}
+                leaveTypes={leaveTypes}
+                canManage={canLeave}
+                canApprove={canApprove}
+              />
+            ) : (
+              <Card>
+                <EmptyState
+                  title="Access denied"
+                  description="Your account does not have permission to manage leave."
+                />
+              </Card>
+            )
+          ) : loading ? (
+            <Card>
+              <p
+                role="status"
+                className="py-16 text-center text-sm text-muted-foreground"
+              >
+                Loading HRIS configuration…
+              </p>
+            </Card>
+          ) : (
+            <>
+              <DepartmentPanel
+                departments={departments}
+                canConfigure={canConfigure}
+                onAdd={() => setDepartmentDialog("new")}
+                onEdit={setDepartmentDialog}
+                onManagers={setManagerDepartment}
+              />
+              <CatalogPanel
+                title="Job titles"
+                items={jobTitles}
+                canConfigure={canConfigure}
+                onAdd={() =>
+                  setCatalogDialog({ tab: "Job titles", item: "new" })
+                }
+                onEdit={(item) => setCatalogDialog({ tab: "Job titles", item })}
+              />
+              <CatalogPanel
+                title="Leave types"
+                items={leaveTypes}
+                canConfigure={canConfigure}
+                onAdd={() =>
+                  setCatalogDialog({ tab: "Leave types", item: "new" })
+                }
+                onEdit={(item) =>
+                  setCatalogDialog({ tab: "Leave types", item })
+                }
+              />
+              <TemplatePanel
+                items={shiftTemplates}
+                canConfigure={canConfigure}
+                onAdd={() => setTemplateDialog("new")}
+                onEdit={setTemplateDialog}
+              />
+            </>
+          )}
+        </div>
+      </div>
       {departmentDialog && (
         <DepartmentDialog
           item={departmentDialog}
@@ -397,6 +423,39 @@ export function HrisView() {
   );
 }
 
+function ConfigurationRow({
+  name,
+  active,
+  details,
+  actions,
+}: {
+  name: string;
+  active: boolean;
+  details?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 basis-48">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="break-words text-sm font-medium">{name}</span>
+          <StatusBadge tone={active ? "success" : "neutral"}>
+            {active ? "Active" : "Inactive"}
+          </StatusBadge>
+        </div>
+        {details && (
+          <div className="mt-1 text-xs text-muted-foreground">{details}</div>
+        )}
+      </div>
+      {actions && (
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {actions}
+        </div>
+      )}
+    </li>
+  );
+}
+
 function DepartmentPanel({
   departments,
   canConfigure,
@@ -421,61 +480,38 @@ function DepartmentPanel({
         ) : undefined
       }
     >
-      <p className="mb-4 text-sm text-muted-foreground">
-        Enable housekeeping only for departments whose active staff may be
-        assigned cleaning work.
-      </p>
       {departments.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="px-3 py-3">Department</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Housekeeping</th>
-                {canConfigure && (
-                  <th className="px-3 py-3 text-right">Actions</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {departments.map((department) => (
-                <tr
-                  key={department.id}
-                  className="border-b border-border-soft last:border-0"
-                >
-                  <td className="px-3 py-3 font-medium">{department.name}</td>
-                  <td className="px-3 py-3">
-                    {department.active ? "Active" : "Inactive"}
-                  </td>
-                  <td className="px-3 py-3">
-                    {department.housekeepingEnabled ? "Enabled" : "Disabled"}
-                  </td>
-                  {canConfigure && (
-                    <td className="px-3 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onManagers(department)}
-                        >
-                          Managers
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onEdit(department)}
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul aria-label="Departments" className="divide-y divide-border-soft">
+          {departments.map((department) => (
+            <ConfigurationRow
+              key={department.id}
+              name={department.name}
+              active={department.active}
+              details={`Housekeeping ${department.housekeepingEnabled ? "enabled" : "disabled"}`}
+              actions={
+                canConfigure ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onManagers(department)}
+                    >
+                      Managers
+                    </Button>
+                    <ActionButton
+                      action="edit"
+                      iconOnly={false}
+                      size="sm"
+                      onClick={() => onEdit(department)}
+                    >
+                      Edit
+                    </ActionButton>
+                  </>
+                ) : undefined
+              }
+            />
+          ))}
+        </ul>
       ) : (
         <EmptyState
           title="No departments configured"
@@ -488,14 +524,12 @@ function DepartmentPanel({
 
 function CatalogPanel({
   title,
-  description,
   items,
   canConfigure,
   onAdd,
   onEdit,
 }: {
   title: string;
-  description: string;
   items: HrisCatalogItem[];
   canConfigure: boolean;
   onAdd: () => void;
@@ -507,41 +541,37 @@ function CatalogPanel({
       action={
         canConfigure ? (
           <Button size="sm" onClick={onAdd}>
-            Add {title.slice(0, -1)}
+            Add {title.slice(0, -1).toLowerCase()}
           </Button>
         ) : undefined
       }
     >
-      <p className="mb-4 text-sm text-muted-foreground">{description}</p>
       {items.length ? (
-        <ul className="divide-y divide-border-soft">
+        <ul aria-label={title} className="divide-y divide-border-soft">
           {items.map((item) => (
-            <li
+            <ConfigurationRow
               key={item.id}
-              className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-            >
-              <div>
-                <p className="font-medium">{item.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.active ? "Active" : "Inactive"}
-                </p>
-              </div>
-              {canConfigure && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onEdit(item)}
-                >
-                  Edit
-                </Button>
-              )}
-            </li>
+              name={item.name}
+              active={item.active}
+              actions={
+                canConfigure ? (
+                  <ActionButton
+                    action="edit"
+                    iconOnly={false}
+                    size="sm"
+                    onClick={() => onEdit(item)}
+                  >
+                    Edit
+                  </ActionButton>
+                ) : undefined
+              }
+            />
           ))}
         </ul>
       ) : (
         <EmptyState
           title={`No ${title.toLowerCase()} configured`}
-          description="Create the first entry to make it available to later HRIS workflows."
+          description="Add an entry to make it available for your team."
         />
       )}
     </Card>
@@ -570,53 +600,37 @@ function TemplatePanel({
         ) : undefined
       }
     >
-      <p className="mb-4 text-sm text-muted-foreground">
-        Times use the Asia/Manila 24-hour clock. Overnight shifts end on the
-        following day.
-      </p>
       {items.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-180 text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
-                <th className="px-3 py-3">Template</th>
-                <th className="px-3 py-3">Hours</th>
-                <th className="px-3 py-3">Status</th>
-                {canConfigure && (
-                  <th className="px-3 py-3 text-right">Action</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-b border-border-soft last:border-0"
-                >
-                  <td className="px-3 py-3 font-medium">{item.name}</td>
-                  <td className="px-3 py-3">
-                    {item.startTime}–{item.endTime}
-                    {item.overnight ? " · Overnight" : ""}
-                  </td>
-                  <td className="px-3 py-3">
-                    {item.active ? "Active" : "Inactive"}
-                  </td>
-                  {canConfigure && (
-                    <td className="px-3 py-3 text-right">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onEdit(item)}
-                      >
-                        Edit
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul
+          aria-label="Shift templates"
+          className="divide-y divide-border-soft"
+        >
+          {items.map((item) => (
+            <ConfigurationRow
+              key={item.id}
+              name={item.name}
+              active={item.active}
+              details={
+                <span className="tabular-nums">
+                  {item.startTime}–{item.endTime}
+                  {item.overnight ? " · Ends next day" : ""}
+                </span>
+              }
+              actions={
+                canConfigure ? (
+                  <ActionButton
+                    action="edit"
+                    iconOnly={false}
+                    size="sm"
+                    onClick={() => onEdit(item)}
+                  >
+                    Edit
+                  </ActionButton>
+                ) : undefined
+              }
+            />
+          ))}
+        </ul>
       ) : (
         <EmptyState
           title="No shift templates configured"
@@ -676,7 +690,7 @@ function DepartmentDialog({
           label="Housekeeping enabled"
           checked={housekeepingEnabled}
           onChange={setHousekeepingEnabled}
-          help="Only active staff in enabled departments are available for housekeeping assignment."
+          help="Active staff in this department can be assigned cleaning tasks."
         />
       </SimpleForm>
     </Dialog>
@@ -742,9 +756,8 @@ function ShiftTemplateDialog({
   const [endTime, setEndTime] = useState(
     item === "new" ? "17:00" : item.endTime,
   );
-  const [overnight, setOvernight] = useState(
-    item === "new" ? false : item.overnight,
-  );
+  const hasTimes = Boolean(startTime && endTime);
+  const overnight = hasTimes && endTime <= startTime;
   const [active, setActive] = useState(item === "new" ? true : item.active);
   return (
     <Dialog
@@ -767,6 +780,9 @@ function ShiftTemplateDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
+        <p className="text-xs text-muted-foreground">
+          Times use the Manila 24-hour clock.
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Start time" required>
             <Input
@@ -785,12 +801,13 @@ function ShiftTemplateDialog({
             />
           </Field>
         </div>
-        <Toggle
-          label="Overnight shift"
-          checked={overnight}
-          onChange={setOvernight}
-          help="Use when this shift ends on the next Manila date."
-        />
+        <p role="status" className="text-xs text-muted-foreground">
+          {hasTimes
+            ? overnight
+              ? `Ends next day${startTime === endTime ? " · 24-hour shift" : ""} (Manila time).`
+              : "Ends the same day (Manila time)."
+            : "Enter start and end times to see the shift timing."}
+        </p>
         <Toggle
           label="Active"
           checked={active}
@@ -860,7 +877,6 @@ function DepartmentManagersDialog({
                 </div>
                 <Button
                   size="sm"
-                  variant={assigned ? "secondary" : "primary"}
                   disabled={busy}
                   onClick={async () => {
                     setSaving(user.id);
@@ -958,8 +974,8 @@ function SimpleForm({
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : submitLabel}
+        <Button type="submit" loading={saving}>
+          {submitLabel}
         </Button>
       </div>
     </form>

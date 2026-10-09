@@ -1,3 +1,5 @@
+import { filterReviewList } from "@/lib/payments/filter-review-list";
+import type { PaymentListFilters } from "@/lib/payments/types";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import type {
@@ -154,6 +156,7 @@ export async function submitBookingPaymentRequest(
   form.set("phone", input.phone);
   if (input.specialRequests) form.set("specialRequests", input.specialRequests);
   form.set("quotedTotalAmount", input.quotedTotalAmount);
+  if (input.paymentOption) form.set("paymentOption", input.paymentOption);
   form.set("amount", input.amount);
   form.set("method", input.method);
   if (input.externalReference)
@@ -187,33 +190,46 @@ export async function lookupBookingPaymentRequest(input: {
 
 export async function listStaffBookingPaymentRequests(
   query: {
-    status?: BookingPaymentRequestStatus;
+    status?: BookingPaymentRequestStatus | "ALL";
     page?: number;
     limit?: number;
-  } = {},
+  } & PaymentListFilters = {},
 ): Promise<StaffBookingPaymentRequestList> {
-  const params = new URLSearchParams();
-  if (query.status) params.set("status", query.status);
-  if (query.page !== undefined) params.set("page", String(query.page));
-  if (query.limit !== undefined) params.set("limit", String(query.limit));
-  const suffix = params.size ? `?${params}` : "";
-  const response = await apiRequest<unknown>(
-    `/booking-payment-requests${suffix}`,
+  return filterReviewList(
+    query,
+    ["PENDING_REVIEW", "REQUIRES_RECONCILIATION", "APPROVED", "REJECTED"],
+    async (status, page, limit) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+      });
+      if (status) params.set("status", status);
+      const suffix = params.size ? `?${params}` : "";
+      const response = await apiRequest<unknown>(
+        `/booking-payment-requests${suffix}`,
+      );
+      if (!record(response) || !Array.isArray(response.data)) invalidResponse();
+      const pagination = response.pagination;
+      if (
+        !record(pagination) ||
+        !["page", "limit", "total", "totalPages"].every(
+          (key) => typeof pagination[key] === "number",
+        )
+      )
+        invalidResponse();
+      return {
+        data: response.data.map(parseStaffBookingPaymentRequest),
+        pagination:
+          pagination as unknown as StaffBookingPaymentRequestList["pagination"],
+      };
+    },
+    (item) => [
+      item.reference,
+      item.booking.contact.firstName + " " + item.booking.contact.lastName,
+      item.booking.contact.email,
+      item.externalReference,
+    ],
   );
-  if (!record(response) || !Array.isArray(response.data)) invalidResponse();
-  const pagination = response.pagination;
-  if (
-    !record(pagination) ||
-    !["page", "limit", "total", "totalPages"].every(
-      (key) => typeof pagination[key] === "number",
-    )
-  )
-    invalidResponse();
-  return {
-    data: response.data.map(parseStaffBookingPaymentRequest),
-    pagination:
-      pagination as unknown as StaffBookingPaymentRequestList["pagination"],
-  };
 }
 
 export async function getStaffBookingPaymentRequest(

@@ -1,9 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -13,6 +20,17 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useSearchParams } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -28,12 +46,19 @@ import type {
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
-import { PaymentLedgerView } from "./payment-ledger-view";
+import { PaymentLedgerView } from "./payment-ledger-table";
+
+import {
+  PaymentFilters,
+  emptyPaymentFilters,
+  paymentFilterQuery,
+} from "./payment-filters";
 
 const statusLabels: Record<PaymentSubmissionStatus, string> = {
   PENDING: "Pending review",
   APPROVED: "Approved",
   REJECTED: "Rejected",
+  SUPERSEDED: "Superseded",
 };
 const methodLabels = {
   CASH: "Cash",
@@ -159,8 +184,14 @@ function PaymentProofReviewView() {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.paymentsReview);
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
-  const [status, setStatus] = useState<PaymentSubmissionStatus>("PENDING");
+  const [filters, setFilters] = useState({
+    ...emptyPaymentFilters,
+    status: "PENDING",
+  });
+  const status = filters.status as PaymentSubmissionStatus | "ALL";
+  const requestSequence = useRef(0);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffPaymentSubmission | null>(null);
@@ -171,21 +202,32 @@ function PaymentProofReviewView() {
 
   const load = useCallback(async () => {
     if (!canReview) return;
+    const request = ++requestSequence.current;
     setLoading(true);
     setError(null);
     try {
-      const result = await listPaymentSubmissions({ status, page, limit: 20 });
+      const result = await listPaymentSubmissions({
+        ...paymentFilterQuery(filters),
+        status,
+        page,
+        limit: pageSize,
+      });
+      if (request !== requestSequence.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (request === requestSequence.current) setError(errorMessage(caught));
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
-  }, [canReview, page, status]);
+  }, [canReview, page, pageSize, status, filters]);
   useEffect(() => {
+    const sequence = requestSequence;
     void load();
+    return () => {
+      sequence.current++;
+    };
   }, [load]);
 
   async function openDetails(item: StaffPaymentSubmission) {
@@ -214,28 +256,15 @@ function PaymentProofReviewView() {
 
   return (
     <div>
-      <Card className="mb-4">
-        <div className="max-w-56">
-          <label htmlFor="proof-status" className="sr-only">
-            Submission status
-          </label>
-          <select
-            id="proof-status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as PaymentSubmissionStatus);
-            }}
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          >
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </Card>
+      <PaymentFilters
+        initialStatus="PENDING"
+        statuses={statusLabels}
+        disabled={loading}
+        onApply={(values) => {
+          setPage(1);
+          setFilters(values);
+        }}
+      />
       {error && (
         <div
           role="alert"
@@ -257,96 +286,100 @@ function PaymentProofReviewView() {
           </p>
         ) : items.length === 0 ? (
           <EmptyState
-            title={`No ${statusLabels[status].toLowerCase()} submissions`}
+            title={`No ${status === "ALL" ? "matching" : statusLabels[status].toLowerCase()} submissions`}
             description="Payment submissions in this review state will appear here."
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Submitted</th>
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
-                    <th className="px-3 py-3 font-semibold">Customer</th>
-                    <th className="px-3 py-3 font-semibold">Claim</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Payment proofs"
+                columns={[
+                  { width: 190 },
+                  { width: 210 },
+                  { width: 250 },
+                  { width: 140 },
+                  { width: 130 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Submitted</TableHead>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead numeric>Claim</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="whitespace-nowrap px-3 py-4 text-muted-foreground">
+                    <TableRow key={item.id}>
+                      <TableCell className="text-muted-foreground">
                         {dateTime(item.submittedAt)}
-                      </td>
-                      <td className="px-3 py-4 font-semibold">
-                        {item.reservation.bookingReference}
-                      </td>
-                      <td className="px-3 py-4">
-                        <p>{item.reservation.contactName}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.reservation.contactEmail}
+                      </TableCell>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.reservation.bookingReference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <p>
+                          <TruncatedText>
+                            {item.reservation.contactName}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {item.reservation.contactEmail}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric>
                         <p className="font-medium">{money(item.amount)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {methodLabels[item.method]}
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === item.id}
-                          onClick={() => void openDetails(item)}
-                        >
-                          Review
-                        </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="review"
+                            size="sm"
+                            loading={loadingId === item.id}
+                            onClick={() => void openDetails(item)}
+                          >
+                            Review
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "submission" : "submissions"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (

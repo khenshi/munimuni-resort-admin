@@ -1,13 +1,16 @@
 "use client";
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -20,6 +23,16 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -76,6 +89,8 @@ export function EquipmentTypesView() {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<EquipmentTrackingMode | "">("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,16 +105,17 @@ export function EquipmentTypesView() {
         search: search || undefined,
         trackingMode: mode || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
+      setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (e) {
       setError(message(e));
     } finally {
       setLoading(false);
     }
-  }, [mode, page, search]);
+  }, [mode, page, pageSize, search]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -202,26 +218,32 @@ export function EquipmentTypesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Profile</th>
-                    <th className="px-3 py-3 font-semibold">Tracking</th>
-                    <th className="px-3 py-3 font-semibold">Stock</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-88 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Equipment profiles"
+                columns={[
+                  { width: 300 },
+                  { width: 140 },
+                  { width: 150 },
+                  { width: 120 },
+                  { width: canUpdate ? 148 : 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Profile</TableHead>
+                    <TableHead>Tracking</TableHead>
+                    <TableHead>Stock</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={item.id}>
+                      <TableCell>
                         <div className="flex items-center gap-3">
                           <MediaImageView
                             image={selectCoverImage(item.images)}
@@ -230,23 +252,27 @@ export function EquipmentTypesView() {
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
                           <div>
-                            <b>{item.name}</b>
+                            <b>
+                              <TruncatedText>{item.name}</TruncatedText>
+                            </b>
                             <p className="text-xs text-muted-foreground">
-                              {item.category.name}
+                              <TruncatedText>
+                                {item.category.name}
+                              </TruncatedText>
                             </p>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {item.trackingMode === "QUANTITY"
                           ? "Quantity"
                           : "Individual"}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {item.stock.available} available / {item.stock.total}{" "}
                         total
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             item.status === "ACTIVE" ? "success" : "neutral"
@@ -254,55 +280,53 @@ export function EquipmentTypesView() {
                         >
                           {item.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <div
-                          className={`grid items-center justify-end gap-2 ${
-                            canUpdate
-                              ? "grid-cols-[4rem_3rem_5rem_6rem]"
-                              : "grid-cols-[4rem]"
-                          }`}
-                        >
-                          <Button
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill name={item.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             className="justify-center"
                             onClick={() => void details(item)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               className="justify-center"
                               onClick={() => void edit(item)}
                               loading={openingEditId === item.id}
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <div>
+                            <>
                               {item.trackingMode === "QUANTITY" && (
-                                <Button
+                                <ActionButton
+                                  action="stock"
                                   size="sm"
-                                  variant="secondary"
                                   className="w-full justify-center"
                                   onClick={() =>
                                     setDialog({ type: "stock", item })
                                   }
                                 >
                                   Set stock
-                                </Button>
+                                </ActionButton>
                               )}
-                            </div>
+                            </>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                item.status === "ACTIVE"
+                                  ? "deactivate"
+                                  : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
-                              className="w-24 justify-center"
+                              className="w-32 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", item })
                               }
@@ -310,17 +334,31 @@ export function EquipmentTypesView() {
                               {item.status === "ACTIVE"
                                 ? "Deactivate"
                                 : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
-            <Pager page={page} total={totalPages} setPage={setPage} />
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.type === "create" && (
@@ -702,9 +740,14 @@ function TypeDetails({
             </Button>
             <div className="flex flex-wrap gap-2">
               {item.status !== "ACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
             </div>
           </div>
@@ -751,14 +794,16 @@ function DeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -853,44 +898,15 @@ function StatusDialog({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => void save()}>
+        <ActionButton
+          size="md"
+          action={next === "ACTIVE" ? "activate" : "deactivate"}
+          onClick={() => void save()}
+        >
           {next === "ACTIVE" ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
-  );
-}
-function Pager({
-  page,
-  total,
-  setPage,
-}: {
-  page: number;
-  total: number;
-  setPage: (value: number | ((v: number) => number)) => void;
-}) {
-  return (
-    <div className="mt-4 flex justify-end gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={page <= 1}
-        onClick={() => setPage((v) => v - 1)}
-      >
-        Previous
-      </Button>
-      <span className="py-2 text-sm">
-        Page {page} of {Math.max(total, 1)}
-      </span>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={page >= total}
-        onClick={() => setPage((v) => v + 1)}
-      >
-        Next
-      </Button>
-    </div>
   );
 }
 function ErrorState({ text, retry }: { text: string; retry: () => void }) {

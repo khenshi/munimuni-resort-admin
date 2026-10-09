@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { ActionPillPlayground } from "./action-pill-playground";
 
 export const metadata: Metadata = {
   title: "Design system · Muni-Muni PMS",
@@ -48,8 +49,10 @@ export default function DesignSystemPage() {
     <div className="space-y-6">
       <PageHeader
         title="Design system"
-        description="A development-only reference for the dashboard’s visual foundations and shared interface patterns. This route is intentionally excluded from production and dashboard navigation."
+        description="Development playground for interface patterns and visual foundations."
       />
+
+      <ActionPillPlayground />
 
       <Card title="Color foundations">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

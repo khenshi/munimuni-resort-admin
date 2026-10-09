@@ -1,15 +1,16 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -19,20 +20,32 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
-import {
-  getReservation,
-  listReservations,
-} from "@/lib/reservations/reservations-api";
+import { getReservation } from "@/lib/reservations/reservations-api";
 import type {
   ReservationStatus,
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
+import { createReservationViewCache } from "@/lib/reservations/reservation-view-cache";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
+import { CreateBookingButton } from "./create-booking-dialog";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -179,87 +192,179 @@ export function BookingsView() {
     () => new Date(`${today}T00:00:00.000Z`),
   );
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffReservation | null>(null);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const derivedQueue = Boolean(queue && queue !== "arrivals");
-      const calendarRange = monthBounds(calendarMonth);
-      const isCalendarView = viewMode === "calendar";
-      const result = await listReservations({
-        search: search || undefined,
-        status:
-          status ||
-          (queue === "expiring" || queue === "assignment"
-            ? "PENDING"
-            : undefined),
-        type: type || undefined,
-        from: isCalendarView ? calendarRange.from : from || undefined,
-        to: isCalendarView ? calendarRange.to : to || undefined,
-        page: derivedQueue || isCalendarView ? 1 : page,
-        limit: derivedQueue || isCalendarView ? 100 : 20,
-      });
-      const now = Date.now();
-      const filtered = result.data.filter((item) => {
-        if (queue === "departures") return item.stay.endDate === today;
-        if (queue === "expiring") {
-          const deadline = item.deposit.paymentDeadline
-            ? Date.parse(item.deposit.paymentDeadline)
-            : Number.NaN;
-          return (
-            !item.deposit.satisfied &&
-            deadline >= now &&
-            deadline <= now + 48 * 60 * 60 * 1000
-          );
-        }
-        if (queue === "incomplete-guests") {
-          return (
-            ["PENDING", "CONFIRMED"].includes(item.status) &&
-            !item.occupantRegistration.complete
-          );
-        }
-        if (queue === "assignment") return needsAssignment(item);
-        if (queue === "balance") {
-          return (
-            ["PENDING", "CONFIRMED"].includes(item.status) &&
-            Number(item.paymentSummary.balanceDue) > 0
-          );
-        }
-        return true;
-      });
-      setItems(filtered);
-      setTotal(derivedQueue ? filtered.length : result.pagination.total);
-      setTotalPages(
-        derivedQueue || isCalendarView ? 1 : result.pagination.totalPages,
-      );
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    calendarMonth,
-    from,
-    page,
-    queue,
-    search,
-    status,
-    today,
-    to,
-    type,
-    viewMode,
-  ]);
+  const [viewCache] = useState(createReservationViewCache);
+  const requestSequence = useRef(0);
+  const filterScope = useRef("");
+  const calendarRange = monthBounds(calendarMonth);
+  const calendarQuery = useMemo(
+    () => ({
+      search: search || undefined,
+      status:
+        status ||
+        (queue === "expiring" || queue === "assignment"
+          ? "PENDING"
+          : undefined),
+      type: type || undefined,
+      from: from && from > calendarRange.from ? from : calendarRange.from,
+      to: to && to < calendarRange.to ? to : calendarRange.to,
+      page: 1,
+      limit: 100,
+    }),
+    [
+      search,
+      status,
+      queue,
+      type,
+      from,
+      to,
+      calendarRange.from,
+      calendarRange.to,
+    ],
+  );
+  const load = useCallback(
+    async (force = false) => {
+      if (force) viewCache.clear();
+      const request = ++requestSequence.current;
+      const scope = JSON.stringify([search, status, type, queue, from, to]);
+      if (filterScope.current !== scope) {
+        setItems([]);
+        filterScope.current = scope;
+      }
+
+      setLoading(true);
+      setError(null);
+      try {
+        if (from && to && from > to)
+          throw new ApiRequestError({
+            status: 400,
+            message: "End date must be on or after start date.",
+          });
+        const derivedQueue = Boolean(queue && queue !== "arrivals");
+        const calendarRange = monthBounds(calendarMonth);
+        const isCalendarView = viewMode === "calendar";
+        const query = {
+          search: search || undefined,
+          status:
+            status ||
+            (queue === "expiring" || queue === "assignment"
+              ? "PENDING"
+              : undefined),
+          type: type || undefined,
+          from: isCalendarView
+            ? from && from > calendarRange.from
+              ? from
+              : calendarRange.from
+            : from || undefined,
+          to: isCalendarView
+            ? to && to < calendarRange.to
+              ? to
+              : calendarRange.to
+            : to || undefined,
+          page: derivedQueue || isCalendarView ? 1 : page,
+          limit: derivedQueue || isCalendarView ? 100 : pageSize,
+        };
+        const cached = viewCache.peek(query, derivedQueue || isCalendarView);
+        if (cached) setLoading(false);
+        const result =
+          isCalendarView && query.from && query.to && query.from > query.to
+            ? {
+                data: [],
+                pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+              }
+            : (cached ??
+              (await viewCache.read(query, derivedQueue || isCalendarView)));
+        if (request !== requestSequence.current) return;
+        const now = Date.now();
+        const filtered = result.data.filter((item) => {
+          if (queue === "departures") return item.stay.endDate === today;
+          if (queue === "expiring") {
+            const deadline = item.deposit.paymentDeadline
+              ? Date.parse(item.deposit.paymentDeadline)
+              : Number.NaN;
+            return (
+              !item.deposit.satisfied &&
+              deadline >= now &&
+              deadline <= now + 48 * 60 * 60 * 1000
+            );
+          }
+          if (queue === "incomplete-guests") {
+            return (
+              ["PENDING", "CONFIRMED"].includes(item.status) &&
+              !item.occupantRegistration.complete
+            );
+          }
+          if (queue === "assignment") return needsAssignment(item);
+          if (queue === "balance") {
+            return (
+              ["PENDING", "CONFIRMED"].includes(item.status) &&
+              Number(item.paymentSummary.balanceDue) > 0
+            );
+          }
+          return true;
+        });
+        setItems(
+          derivedQueue && !isCalendarView
+            ? filtered.slice((page - 1) * pageSize, page * pageSize)
+            : filtered,
+        );
+        setTotal(derivedQueue ? filtered.length : result.pagination.total);
+        setTotalPages(
+          isCalendarView
+            ? 1
+            : derivedQueue
+              ? Math.ceil(filtered.length / pageSize)
+              : result.pagination.totalPages,
+        );
+      } catch (caught) {
+        if (request === requestSequence.current) setError(errorMessage(caught));
+      } finally {
+        if (request === requestSequence.current) setLoading(false);
+      }
+    },
+    [
+      calendarMonth,
+      from,
+      page,
+      pageSize,
+      queue,
+      search,
+      status,
+      today,
+      to,
+      type,
+      viewMode,
+      viewCache,
+    ],
+  );
   useEffect(() => {
+    const sequence = requestSequence;
     void load();
+    return () => {
+      sequence.current++;
+    };
   }, [load]);
+  useEffect(() => {
+    if (
+      viewMode !== "list" ||
+      loading ||
+      error ||
+      calendarQuery.from > calendarQuery.to
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void viewCache.read(calendarQuery, true).catch(() => undefined);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [calendarQuery, viewMode, loading, error, viewCache]);
   const refreshUnitAssignments = useCallback(() => {
-    void load();
+    void load(true);
     if (selected) {
       void getReservation(selected.id)
         .then(setSelected)
@@ -270,8 +375,11 @@ export function BookingsView() {
 
   function applySearch(event: FormEvent) {
     event.preventDefault();
+    const nextSearch = searchInput.trim();
+    viewCache.clear();
     setPage(1);
-    setSearch(searchInput.trim());
+    setSearch(nextSearch);
+    if (page === 1 && nextSearch === search) void load();
   }
   function clearFilters() {
     setSearchInput("");
@@ -300,7 +408,14 @@ export function BookingsView() {
       <PageHeader
         title="Reservations"
         description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
-      />
+      >
+        <CreateBookingButton
+          onCreated={(booking) => {
+            setSelected(booking);
+            void load(true);
+          }}
+        />
+      </PageHeader>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"
@@ -319,11 +434,7 @@ export function BookingsView() {
             type="button"
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${viewMode === "calendar" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             aria-pressed={viewMode === "calendar"}
-            onClick={() => {
-              setPage(1);
-              setQueue("");
-              setViewMode("calendar");
-            }}
+            onClick={() => setViewMode("calendar")}
           >
             Calendar view
           </button>
@@ -443,42 +554,30 @@ export function BookingsView() {
               Search
             </Button>
           </div>
-          {viewMode === "list" ? (
-            <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <Input
-                value={from}
-                onChange={(e) => {
-                  setPage(1);
-                  setFrom(e.target.value);
-                }}
-                type="date"
-                aria-label="Start date from"
-              />
-              <Input
-                value={to}
-                min={from || undefined}
-                onChange={(e) => {
-                  setPage(1);
-                  setTo(e.target.value);
-                }}
-                type="date"
-                aria-label="Start date to"
-              />
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-              <p>
-                Calendar results use the selected month. Search, status, and
-                type filters still apply.
-              </p>
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
-          )}
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Input
+              value={from}
+              onChange={(e) => {
+                setPage(1);
+                setFrom(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date from"
+            />
+            <Input
+              value={to}
+              min={from || undefined}
+              onChange={(e) => {
+                setPage(1);
+                setTo(e.target.value);
+              }}
+              type="date"
+              aria-label="Start date to"
+            />
+            <Button type="button" variant="ghost" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          </div>
         </form>
       </Card>
       {error && (
@@ -487,19 +586,29 @@ export function BookingsView() {
           className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
         >
           <span>{error}</span>
-          <Button size="sm" variant="secondary" onClick={() => void load()}>
+          <Button size="sm" variant="secondary" onClick={() => void load(true)}>
             Retry
           </Button>
         </div>
       )}
       <Card>
-        {loading ? (
+        {loading && viewMode === "list" ? (
           <p
             role="status"
             className="py-20 text-center text-sm text-muted-foreground"
           >
             Loading reservations&hellip;
           </p>
+        ) : viewMode === "calendar" ? (
+          <BookingsCalendar
+            month={calendarMonth}
+            today={today}
+            reservations={items}
+            total={total}
+            updating={loading}
+            loadingDetails={loadingDetails}
+            onOpenDetails={openDetails}
+          />
         ) : items.length === 0 ? (
           <EmptyState
             title="No reservations found"
@@ -509,67 +618,69 @@ export function BookingsView() {
                 : "Reservations created through the connected booking service will appear here."
             }
           />
-        ) : viewMode === "calendar" ? (
-          <BookingsCalendar
-            month={calendarMonth}
-            today={today}
-            reservations={items}
-            total={total}
-            loadingDetails={loadingDetails}
-            onOpenDetails={openDetails}
-          />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-320 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Reservation</th>
-                    <th className="px-3 py-3 font-semibold">Guest Name</th>
-                    <th className="px-3 py-3 font-semibold">Booked item</th>
-                    <th className="px-3 py-3 font-semibold">Stay</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 font-semibold">Deposit</th>
-                    <th className="px-3 py-3 font-semibold">Balance</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Reservations"
+                columns={[
+                  { width: 210 },
+                  { width: 130 },
+                  { width: 180 },
+                  { width: 140 },
+                  { width: 125 },
+                  { width: 128 },
+                  { width: 110 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Guest Name</TableHead>
+                    <TableHead>Booked item</TableHead>
+                    <TableHead>Stay</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Deposit</TableHead>
+                    <TableHead numeric>Balance</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
-                        <p className="font-semibold">{item.bookingReference}</p>
-                      </td>
-                      <td className="px-3 py-4 font-medium">
-                        {guestName(item)}
-                      </td>
-                      <td className="max-w-64 px-3 py-4">
-                        <p
-                          className="w-64 truncate font-semibold"
-                          title={item.package.name}
-                        >
-                          {item.package.name}
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <span className="[overflow-wrap:anywhere]">
+                            {item.bookingReference}
+                          </span>
+                        </p>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <TruncatedText>{guestName(item)}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <TruncatedText>{item.package.name}</TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.package.type === "DAY_TOUR"
-                            ? "Day tour"
-                            : "Overnight"}
+                          <TruncatedText>
+                            {item.bookingType === "WALK_IN" && "Walk-in · "}
+                            {item.package.type === "DAY_TOUR"
+                              ? "Day tour"
+                              : "Overnight"}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <p>{date(item.stay.startDate)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.package.type === "OVERNIGHT"
                             ? `Checkout ${date(item.stay.endDate)}`
                             : "Day tour"}
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
@@ -578,8 +689,8 @@ export function BookingsView() {
                             Deposit verified; unit assignment needed
                           </p>
                         )}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={item.deposit.satisfied ? "success" : "warning"}
                         >
@@ -588,8 +699,8 @@ export function BookingsView() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           {money(item.deposit.requiredAmount)} required
                         </p>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell numeric>
                         <p className="font-medium">
                           {money(item.paymentSummary.balanceDue)}
                         </p>
@@ -598,52 +709,41 @@ export function BookingsView() {
                             .replaceAll("_", " ")
                             .toLowerCase()}
                         </p>
-                      </td>
-                      <td className="w-28 px-3 py-4">
-                        <div className="flex justify-end">
-                          <Button
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
                             size="sm"
-                            variant="secondary"
-                            className="w-20 justify-center"
+                            className="justify-center"
                             loading={loadingDetails === item.id}
                             onClick={() => void openDetails(item)}
                           >
                             View
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "reservation" : "reservations"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((v) => v - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((v) => v + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {viewMode === "list" && !loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (
@@ -652,7 +752,7 @@ export function BookingsView() {
           onClose={() => setSelected(null)}
           onUpdated={(reservation) => {
             setSelected(reservation);
-            void load();
+            void load(true);
           }}
         />
       )}
@@ -666,6 +766,7 @@ function BookingsCalendar({
   reservations,
   total,
   loadingDetails,
+  updating,
   onOpenDetails,
 }: {
   month: Date;
@@ -673,6 +774,7 @@ function BookingsCalendar({
   reservations: StaffReservation[];
   total: number;
   loadingDetails: string | null;
+  updating: boolean;
   onOpenDetails: (reservation: StaffReservation) => Promise<void>;
 }) {
   const days = calendarDays(month);
@@ -770,10 +872,15 @@ function BookingsCalendar({
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-sm text-muted-foreground">
-        <p>
-          {total} {total === 1 ? "reservation" : "reservations"} in {monthLabel}
-        </p>
-        {total > reservations.length && (
+        {updating ? (
+          <p role="status">Updating calendar…</p>
+        ) : (
+          <p>
+            {total} {total === 1 ? "reservation" : "reservations"} in{" "}
+            {monthLabel}
+          </p>
+        )}
+        {!updating && total > reservations.length && (
           <p>
             Showing the first {reservations.length} reservations. Refine the
             filters to narrow the calendar.
@@ -810,6 +917,9 @@ function ReservationDialog({
           <StatusBadge tone={statusTone(reservation.status)}>
             {statusLabels[reservation.status]}
           </StatusBadge>
+          {reservation.bookingType === "WALK_IN" && (
+            <StatusBadge tone="neutral">Walk-in</StatusBadge>
+          )}
           <span>
             {reservation.package.type === "OVERNIGHT"
               ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
@@ -896,7 +1006,7 @@ function ReservationDialog({
             rows={[
               ["Name", guestName(reservation)],
               ["Phone", reservation.contact.phone],
-              ["Email", reservation.contact.email],
+              ["Email", reservation.contact.email ?? "—"],
               ["Special requests", reservation.specialRequests ?? "None"],
             ]}
           />
@@ -911,53 +1021,63 @@ function ReservationDialog({
                 No extras were selected.
               </p>
             ) : (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full min-w-145 border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border-soft text-xs text-muted-foreground">
-                      <th className="py-2 pr-3 font-semibold">Extra</th>
-                      <th className="px-3 py-2 font-semibold">Pricing</th>
-                      <th className="px-3 py-2 text-right font-semibold">
-                        Unit price
-                      </th>
-                      <th className="px-3 py-2 text-right font-semibold">
-                        Quantity
-                      </th>
-                      <th className="py-2 pl-3 text-right font-semibold">
+              <div className="mt-3 min-w-0">
+                <Table
+                  label="Reservations details"
+                  columns={[
+                    { width: 220 },
+                    { width: 150 },
+                    { width: 110 },
+                    { width: 90 },
+                    { width: 110 },
+                  ]}
+                >
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="pr-3">Extra</TableHead>
+                      <TableHead>Pricing</TableHead>
+                      <TableHead numeric>Unit price</TableHead>
+                      <TableHead numeric>Quantity</TableHead>
+                      <TableHead numeric className="pl-3">
                         Subtotal
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {reservation.extras.map((extra) => (
-                      <tr
-                        key={extra.id}
-                        className="border-b border-border-soft last:border-0"
-                      >
-                        <td className="py-3 pr-3">
-                          <p className="font-medium">{extra.name}</p>
+                      <TableRow key={extra.id}>
+                        <TableCell className="pr-3">
+                          <p className="font-medium">
+                            <TruncatedText>{extra.name}</TruncatedText>
+                          </p>
+
                           {extra.effect === "EARLY_CHECK_IN" && (
                             <p className="mt-1 text-xs text-muted-foreground">
-                              Early check-in at {extra.earlyCheckInTime}
+                              <TruncatedText>
+                                Early check-in at {extra.earlyCheckInTime}
+                              </TruncatedText>
                             </p>
                           )}
-                        </td>
-                        <td className="px-3 py-3">
+                        </TableCell>
+                        <TableCell>
                           {extraPricingLabels[extra.pricingMode]}
-                        </td>
-                        <td className="px-3 py-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell numeric className="tabular-nums">
                           {money(extra.unitPrice)}
-                        </td>
-                        <td className="px-3 py-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell numeric className="tabular-nums">
                           {extra.quantity}
-                        </td>
-                        <td className="py-3 pl-3 text-right font-medium tabular-nums">
+                        </TableCell>
+                        <TableCell
+                          numeric
+                          className="pl-3 font-medium tabular-nums"
+                        >
                           {money(extra.subtotal)}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </section>

@@ -43,7 +43,11 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
 function LoadingLogo({ label }: { label: string }) {
   return (
-    <div className="flex flex-col items-center gap-5" role="status" aria-label={label}>
+    <div
+      className="flex flex-col items-center gap-5"
+      role="status"
+      aria-label={label}
+    >
       <div className="relative flex h-24 w-24 items-center justify-center">
         <div
           aria-hidden="true"

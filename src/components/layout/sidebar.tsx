@@ -129,7 +129,7 @@ export function Sidebar({
                   <ChevronDown
                     aria-hidden="true"
                     size={14}
-                    className={`transition-transform duration-150 ${expandedGroups[group.label] ?? true ? "rotate-0" : "-rotate-90"}`}
+                    className={`transition-transform duration-150 ${(expandedGroups[group.label] ?? true) ? "rotate-0" : "-rotate-90"}`}
                   />
                 </button>
               )}
@@ -152,7 +152,8 @@ export function Sidebar({
                       aria-current={active ? "page" : undefined}
                       onMouseEnter={(event) => {
                         if (!isCollapsed) return;
-                        const bounds = event.currentTarget.getBoundingClientRect();
+                        const bounds =
+                          event.currentTarget.getBoundingClientRect();
                         setHoveredItem({
                           label: item.label,
                           top: bounds.top + bounds.height / 2,
@@ -162,7 +163,8 @@ export function Sidebar({
                       onMouseLeave={() => setHoveredItem(null)}
                       onFocus={(event) => {
                         if (!isCollapsed) return;
-                        const bounds = event.currentTarget.getBoundingClientRect();
+                        const bounds =
+                          event.currentTarget.getBoundingClientRect();
                         setHoveredItem({
                           label: item.label,
                           top: bounds.top + bounds.height / 2,

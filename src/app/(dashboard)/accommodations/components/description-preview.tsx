@@ -4,8 +4,7 @@ export function DescriptionPreview({
   description: string | null;
 }) {
   return (
-    <p title={description ?? undefined} className="w-64 truncate">
-      {description?.trim() || "No description"}
-    </p>
+    <TruncatedText>{description?.trim() || "No description"}</TruncatedText>
   );
 }
+import { TruncatedText } from "@/components/ui";

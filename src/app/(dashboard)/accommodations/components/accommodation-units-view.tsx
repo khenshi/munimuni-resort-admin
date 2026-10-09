@@ -1,15 +1,17 @@
 "use client";
 
+import { ActionButton } from "@/components/ui";
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useAuth } from "@/components/auth/auth-provider";
-import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  RecordActions,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -20,6 +22,17 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import {
   createAccommodationUnit,
   deleteAccommodationUnit,
@@ -35,7 +48,7 @@ import type {
   CreateAccommodationUnitInput,
   UpdateAccommodationUnitInput,
 } from "@/lib/accommodations/types";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
 import { UnitDeactivationDialog } from "./unit-deactivation-dialog";
@@ -90,7 +103,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -104,6 +120,7 @@ export function AccommodationUnitsView() {
   const [typeId, setTypeId] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -122,7 +139,7 @@ export function AccommodationUnitsView() {
         accommodationTypeId: typeId || undefined,
         status: status || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setUnits(result.data);
       setTotal(result.pagination.total);
@@ -132,7 +149,7 @@ export function AccommodationUnitsView() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, status, typeId]);
+  }, [page, pageSize, search, status, typeId]);
 
   useEffect(() => {
     void loadUnits();
@@ -268,103 +285,86 @@ export function AccommodationUnitsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Code</th>
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Type</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Physical units"
+                columns={[
+                  { width: 150 },
+                  { width: 240 },
+                  { width: 210 },
+                  { width: 130 },
+                  {
+                    width: canUpdate ? 148 : 60,
+                    mobileWidth: canUpdate ? 148 : 60,
+                    fixed: true,
+                  },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {units.map((unit) => (
-                    <tr
-                      key={unit.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">{unit.code}</td>
-                      <td className="px-3 py-4">
-                        <p className="font-medium">{unit.name}</p>
+                    <TableRow key={unit.id}>
+                      <TableCell className="font-semibold">
+                        <TruncatedText>{unit.code}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-medium">
+                          <TruncatedText>{unit.name}</TruncatedText>
+                        </p>
                         <div className="mt-1 text-xs text-muted-foreground">
                           <DescriptionPreview description={unit.description} />
                         </div>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
-                        {unit.accommodationType.name}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
+                        <TruncatedText>
+                          {unit.accommodationType.name}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(unit.status)}>
                           {statusLabels[unit.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => void openDetails(unit)}
-                          >
-                            Details
-                          </Button>
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setDialog({ type: "edit", unit })}
-                            >
-                              Edit
-                            </Button>
-                          )}
-                          {canUpdate && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setDialog({ type: "status", unit })
-                              }
-                            >
-                              Change status
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <RecordActions
+                          name={unit.name}
+                          canUpdate={canUpdate}
+                          onDetails={() => void openDetails(unit)}
+                          onEdit={() => setDialog({ type: "edit", unit })}
+                          onStatus={() => setDialog({ type: "status", unit })}
+                        />
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "unit" : "units"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={units.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 
@@ -627,9 +627,14 @@ function AccommodationUnitDetailsDialog({
           {canUpdate && (
             <div className="flex items-center gap-2">
               {unit.status !== "ACTIVE" && (
-                <Button type="button" variant="danger" onClick={onDelete}>
+                <ActionButton
+                  action="delete"
+                  size="md"
+                  type="button"
+                  onClick={onDelete}
+                >
                   Delete permanently
-                </Button>
+                </ActionButton>
               )}
               <Button type="button" onClick={onEdit}>
                 Edit unit
@@ -728,14 +733,16 @@ function AccommodationUnitDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

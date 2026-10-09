@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Card, Field, Input, PageHeader } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getResortSettings,
@@ -58,7 +58,10 @@ function fieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 

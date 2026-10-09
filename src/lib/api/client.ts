@@ -72,8 +72,7 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiRequestError({
       status: 0,
-      message:
-        "Unable to reach the server. Check the API connection and try again.",
+      message: "Connection lost. Check your connection and try again.",
     });
   }
 

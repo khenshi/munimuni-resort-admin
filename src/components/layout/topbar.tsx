@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { LogOut, Menu, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Dialog, Field, Input, ThemeToggle } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 
 interface TopbarProps {
   todayLabel: string;
@@ -128,7 +128,10 @@ function ProfileDialog({ onClose }: { onClose: () => void }) {
         const fields = Object.fromEntries(
           (caught.body?.errors ?? [])
             .filter((issue) => typeof issue.path[0] === "string")
-            .map((issue) => [String(issue.path[0]), issue.message]),
+            .map((issue) => [
+              String(issue.path[0]),
+              getValidationErrorMessage(issue),
+            ]),
         );
         setFieldErrors(fields);
         if (Object.keys(fields).length === 0) {

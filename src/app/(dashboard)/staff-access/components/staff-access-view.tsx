@@ -1,8 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -13,7 +21,11 @@ import {
   Select,
   StatusBadge,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createStaff,
@@ -74,46 +86,51 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
 function StaffTableSkeleton({ rows }: { rows: number }) {
   return (
-    <div
-      className="overflow-x-auto"
-      role="status"
-      aria-label="Loading staff accounts"
-    >
-      <table className="w-full min-w-180 border-collapse text-left text-sm">
-        <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground">
-            <th className="px-3 py-3 font-semibold">Staff member</th>
-            <th className="px-3 py-3 font-semibold">Role</th>
-            <th className="px-3 py-3 font-semibold">Status</th>
-            <th className="px-3 py-3 font-semibold">Last login</th>
-            <th className="px-3 py-3 text-right font-semibold">Action</th>
-          </tr>
-        </thead>
-        <tbody aria-hidden="true">
+    <div className="min-w-0" role="status" aria-label="Loading staff accounts">
+      <Table
+        label="Staff accounts"
+        columns={[
+          { width: 300 },
+          { width: 180 },
+          { width: 140 },
+          { width: 190 },
+          { width: 60, fixed: true },
+        ]}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>Staff member</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Last login</TableHead>
+            <TableHead sticky>Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody aria-hidden="true">
           {Array.from({ length: rows }, (_, index) => (
-            <tr
-              key={index}
-              className="border-b border-border-soft last:border-0"
-            >
+            <TableRow key={index}>
               {["w-40", "w-20", "w-20", "w-28", "ml-auto w-20"].map(
                 (width, cellIndex) => (
-                  <td key={cellIndex} className="px-3 py-4">
+                  <TableCell key={cellIndex} sticky={cellIndex === 4}>
                     <span
-                      className={`block h-3 animate-pulse rounded bg-border-soft ${width}`}
+                      className={`block h-3 max-w-full animate-pulse rounded bg-border-soft ${width}`}
                     />
-                  </td>
+                  </TableCell>
                 ),
               )}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -126,7 +143,7 @@ export function StaffAccessView() {
     PermissionOption[]
   >([]);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -315,36 +332,44 @@ export function StaffAccessView() {
         ) : users.length === 0 ? (
           <EmptyState
             title="No staff accounts found"
-            description="No visible accounts match the current filters. Privileged accounts may also be intentionally hidden by the backend."
+            description="No accounts match these filters."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180 border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-semibold">Staff member</th>
-                  <th className="px-3 py-3 font-semibold">Role</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold">Last login</th>
-                  <th className="px-3 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Staff accounts"
+              columns={[
+                { width: 300 },
+                { width: 180 },
+                { width: 140 },
+                { width: 190 },
+                { width: 60, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Staff member</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last login</TableHead>
+                  <TableHead sticky>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {users.map((user) => (
-                  <tr
-                    key={user.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="px-3 py-3">
+                  <TableRow key={user.id}>
+                    <TableCell>
                       <p className="font-semibold text-foreground">
-                        {user.firstName} {user.lastName}
+                        <TruncatedText>
+                          {user.firstName} {user.lastName}
+                        </TruncatedText>
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {user.email}
+                        <TruncatedText>{user.email}</TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">{roleLabels[user.role]}</td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>{roleLabels[user.role]}</TableCell>
+                    <TableCell>
                       <StatusBadge
                         tone={user.status === "ACTIVE" ? "success" : "danger"}
                       >
@@ -355,74 +380,43 @@ export function StaffAccessView() {
                           Password change required
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {formatDate(user.lastLoginAt)}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={loadingDetailsId === user.id}
-                        onClick={() => void openDetails(user)}
-                      >
-                        View
-                      </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell sticky>
+                      <ActionPill name={`${user.firstName} ${user.lastName}`}>
+                        <ActionButton
+                          action="view"
+                          size="sm"
+                          loading={loadingDetailsId === user.id}
+                          onClick={() => void openDetails(user)}
+                        >
+                          View
+                        </ActionButton>
+                      </ActionPill>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
-        {!isLoading && users.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4 text-sm text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-4">
-              <span>
-                {total} visible account{total === 1 ? "" : "s"}
-              </span>
-              <label className="flex items-center gap-2">
-                <span>Rows per page</span>
-                <select
-                  value={pageSize}
-                  onChange={(event) => {
-                    setPage(1);
-                    setPageSize(Number(event.target.value));
-                  }}
-                  aria-label="Rows per page"
-                  className="rounded-[9px] border border-border bg-surface px-2 py-1.5 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                >
-                  {[5, 10, 20, 50].map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((value) => value - 1)}
-              >
-                Previous
-              </Button>
-              <span>
-                Page {page} of {Math.max(totalPages, 1)}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+        {!isLoading && !error && (
+          <TablePagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={users.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+          />
         )}
       </Card>
 
@@ -884,9 +878,9 @@ function StaffDetailsDialog({
           <Button onClick={() => onAction("edit")}>Edit account</Button>
         )}
         {canDelete && (
-          <Button variant="danger" onClick={onDelete}>
+          <ActionButton action="delete" size="md" onClick={onDelete}>
             Delete permanently
-          </Button>
+          </ActionButton>
         )}
       </div>
     </Dialog>
@@ -933,14 +927,16 @@ function DeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={submitting}
           onClick={() => void submit()}
         >
           {submitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -990,11 +986,7 @@ function StatusDialog({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant={nextStatus === "ACTIVE" ? "primary" : "danger"}
-          onClick={() => void submit()}
-          disabled={isSubmitting}
-        >
+        <Button onClick={() => void submit()} disabled={isSubmitting}>
           {isSubmitting
             ? "Saving…"
             : nextStatus === "ACTIVE"

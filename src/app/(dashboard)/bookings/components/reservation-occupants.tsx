@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, CircleAlert, Plus, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Field, Input } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   getReservationOccupants,
@@ -67,12 +67,12 @@ function fieldErrors(error: unknown): Record<string, string> {
         return [];
 
       const categoryMismatch = /category does not match date of birth/i.test(
-        issue.message,
+        getValidationErrorMessage(issue),
       );
       return [
         [
           categoryMismatch ? `${index}._guest` : `${index}.${field}`,
-          categoryMismatch ? mismatchMessage : issue.message,
+          categoryMismatch ? mismatchMessage : getValidationErrorMessage(issue),
         ],
       ];
     }),

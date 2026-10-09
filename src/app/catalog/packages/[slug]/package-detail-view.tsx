@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button, Card, Field, Input, MediaImageView } from "@/components/ui";
 import {
+  getValidationErrorMessage,
   ApiRequestError,
   getIdempotencyAttempt,
   type IdempotencyAttempt,
@@ -308,7 +309,10 @@ function QuoteCard({ item }: { item: PublicPackage }) {
         const fieldErrors = Object.fromEntries(
           (caught.body?.errors ?? [])
             .filter((issue) => typeof issue.path[0] === "string")
-            .map((issue) => [String(issue.path[0]), issue.message]),
+            .map((issue) => [
+              String(issue.path[0]),
+              getValidationErrorMessage(issue),
+            ]),
         );
         setErrors(fieldErrors);
         if (Object.keys(fieldErrors).length === 0)
@@ -569,7 +573,10 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
         const fieldErrors = Object.fromEntries(
           (caught.body?.errors ?? [])
             .filter((issue) => typeof issue.path[0] === "string")
-            .map((issue) => [String(issue.path[0]), issue.message]),
+            .map((issue) => [
+              String(issue.path[0]),
+              getValidationErrorMessage(issue),
+            ]),
         );
         setErrors(fieldErrors);
         if (Object.keys(fieldErrors).length === 0)

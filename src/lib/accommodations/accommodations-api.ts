@@ -1,4 +1,8 @@
-import { ApiRequestError, apiRequest } from "@/lib/api";
+import {
+  getValidationErrorMessage,
+  ApiRequestError,
+  apiRequest,
+} from "@/lib/api";
 import { isMediaImage, type MediaImage } from "@/lib/media/types";
 import type {
   AccommodationType,
@@ -143,16 +147,19 @@ export function getAccommodationValidationFieldErrors(
           path === "unitGeneration.count" ||
           path === "unitProvisioning.targetCount"
         ) {
-          return ["physicalUnitCount", issue.message] as const;
+          return [
+            "physicalUnitCount",
+            getValidationErrorMessage(issue),
+          ] as const;
         }
         if (
           path === "unitGeneration.codePrefix" ||
           path === "unitProvisioning.codePrefix"
         ) {
-          return ["unitCodePrefix", issue.message] as const;
+          return ["unitCodePrefix", getValidationErrorMessage(issue)] as const;
         }
         return typeof issue.path[0] === "string"
-          ? ([String(issue.path[0]), issue.message] as const)
+          ? ([String(issue.path[0]), getValidationErrorMessage(issue)] as const)
           : null;
       })
       .filter((entry): entry is readonly [string, string] => entry !== null),

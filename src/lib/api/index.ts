@@ -7,6 +7,7 @@ export { API_PROXY_PATH } from "./config";
 export {
   ApiRequestError,
   getDefaultApiErrorMessage,
+  getValidationErrorMessage,
   type ApiErrorBody,
   type ApiValidationError,
 } from "./errors";

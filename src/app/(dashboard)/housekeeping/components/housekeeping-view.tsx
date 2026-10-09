@@ -1,13 +1,16 @@
 "use client";
-
 import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -16,6 +19,15 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
+
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiRequestError } from "@/lib/api";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
@@ -124,7 +136,7 @@ export function HousekeepingView() {
   const [items, setItems] = useState<HousekeepingTask[]>([]);
   const [query, setQuery] = useState<HousekeepingTaskListQuery>({
     page: 1,
-    limit: 20,
+    limit: DEFAULT_PAGE_SIZE,
   });
   const [draft, setDraft] = useState<HousekeepingTaskListQuery>(query);
   const [total, setTotal] = useState(0);
@@ -267,7 +279,7 @@ export function HousekeepingView() {
       assignedToStaffId: draft.assignedToStaffId?.trim() || undefined,
       reservationId: draft.reservationId?.trim() || undefined,
       page: 1,
-      limit: 20,
+      limit: query.limit ?? DEFAULT_PAGE_SIZE,
     });
   }
 
@@ -310,6 +322,7 @@ export function HousekeepingView() {
   }
 
   const page = query.page ?? 1;
+  const pageSize = query.limit ?? DEFAULT_PAGE_SIZE;
   return (
     <div>
       <PageHeader
@@ -440,14 +453,14 @@ export function HousekeepingView() {
             </select>
           </Field>
           <div className="flex items-end gap-2 lg:col-span-3">
-            <Button type="submit" variant="secondary">
-              Apply filters
+            <Button type="submit" variant="primary">
+              Search
             </Button>
             <Button
               type="button"
               variant="ghost"
               onClick={() => {
-                const reset = { page: 1, limit: 20 };
+                const reset = { page: 1, limit: pageSize };
                 setDraft(reset);
                 setQuery(reset);
               }}
@@ -488,107 +501,106 @@ export function HousekeepingView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-230 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Unit</th>
-                    <th className="px-3 py-3 font-semibold">Source</th>
-                    <th className="px-3 py-3 font-semibold">Priority</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 font-semibold">Assigned to</th>
-                    <th className="px-3 py-3 font-semibold">Created</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Housekeeping tasks"
+                columns={[
+                  { width: 230 },
+                  { width: 110 },
+                  { width: 90 },
+                  { width: 130 },
+                  { width: 220 },
+                  { width: 190 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Assigned to</TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((task) => (
-                    <tr
-                      key={task.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={task.id}>
+                      <TableCell>
                         <p className="font-semibold">
-                          {task.accommodationUnit.name}
+                          <TruncatedText>
+                            {task.accommodationUnit.name}
+                          </TruncatedText>
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {task.accommodationUnit.code}
+                          <TruncatedText>
+                            {task.accommodationUnit.code}
+                          </TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {task.source === "CHECKOUT" ? "Checkout" : "Manual"}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {task.status === "COMPLETED" ||
                         task.status === "CANCELLED"
                           ? "N/A"
                           : priorityLabels[task.priority]}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTones[task.status]}>
                           {statusLabels[task.status]}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         {staffName(task.assignedTo)}
                         {task.needsReassignment && (
                           <p className="mt-1 text-xs text-warning-foreground">
-                            Needs reassignment
+                            <TruncatedText>Needs reassignment</TruncatedText>
                           </p>
                         )}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         {dateTime(task.createdAt)}
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isLoadingDetail}
-                          loading={isLoadingDetail}
-                          onClick={() => void openTask(task)}
-                        >
-                          Details
-                        </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="details"
+                            size="sm"
+                            disabled={isLoadingDetail}
+                            loading={isLoadingDetail}
+                            onClick={() => void openTask(task)}
+                          >
+                            Details
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "task" : "tasks"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1 || isLoading}
-                  onClick={() =>
-                    setQuery((current) => ({ ...current, page: page - 1 }))
-                  }
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages || isLoading}
-                  onClick={() =>
-                    setQuery((current) => ({ ...current, page: page + 1 }))
-                  }
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setQuery((current) => ({ ...current, page: 1, limit: size }));
+              setDraft((current) => ({ ...current, page: 1, limit: size }));
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={isLoading}
+            onPageChange={(page) =>
+              setQuery((current) => ({ ...current, page }))
+            }
+          />
         )}
       </Card>
       {selected && (
@@ -1005,11 +1017,7 @@ function HousekeepingTaskActionDialog({
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
-            disabled={busy}
-            variant={action.type === "cancel" ? "danger" : "primary"}
-          >
+          <Button type="submit" disabled={busy}>
             {busy ? "Working…" : title}
           </Button>
         </div>

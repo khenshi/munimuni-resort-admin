@@ -1,8 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -12,7 +20,11 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createEquipmentCategory,
@@ -56,7 +68,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -67,6 +82,7 @@ export function EquipmentCategoriesView() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,7 +100,7 @@ export function EquipmentCategoriesView() {
         search: search || undefined,
         isActive: activeFilter === "" ? undefined : activeFilter === "true",
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setCategories(result.data);
       setTotal(result.pagination.total);
@@ -94,7 +110,7 @@ export function EquipmentCategoriesView() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, page, search]);
+  }, [activeFilter, page, pageSize, search]);
 
   useEffect(() => {
     void loadCategories();
@@ -193,106 +209,106 @@ export function EquipmentCategoriesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Equipment types</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+            <div className="min-w-0">
+              <Table
+                label="Equipment categories"
+                columns={[
+                  { width: 300 },
+                  { width: 140 },
+                  { width: 120 },
+                  { width: canUpdate ? 148 : 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead numeric>Equipment types</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky className="whitespace-nowrap">
                       Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {categories.map((category) => (
-                    <tr
-                      key={category.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
-                        <p className="font-semibold">{category.name}</p>
-                        <p className="mt-1 max-w-lg text-xs text-muted-foreground">
-                          {category.description || "No description"}
+                    <TableRow key={category.id}>
+                      <TableCell>
+                        <p className="font-semibold">
+                          <TruncatedText>{category.name}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                        <p className="mt-1 max-w-lg text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {category.description || "No description"}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric className="text-foreground-muted">
                         {category.typeCount}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={category.isActive ? "success" : "neutral"}
                         >
                           {category.isActive ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill name={category.name}>
+                          <ActionButton
+                            action="details"
                             size="sm"
-                            variant="secondary"
                             onClick={() => void openDetails(category)}
                           >
                             Details
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ type: "edit", category })
                               }
                             >
                               Edit
-                            </Button>
+                            </ActionButton>
                           )}
                           {canUpdate && (
-                            <Button
+                            <ActionButton
+                              action={
+                                category.isActive ? "deactivate" : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() =>
                                 setDialog({ type: "status", category })
                               }
                             >
                               {category.isActive ? "Deactivate" : "Activate"}
-                            </Button>
+                            </ActionButton>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "category" : "categories"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={categories.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       <Card className="mt-5">
@@ -497,9 +513,14 @@ function CategoryDetailsDialog({
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">
             {!category.isActive && (
-              <Button type="button" variant="danger" onClick={onDelete}>
+              <ActionButton
+                action="delete"
+                size="md"
+                type="button"
+                onClick={onDelete}
+              >
                 Delete permanently
-              </Button>
+              </ActionButton>
             )}
             <Button type="button" onClick={onEdit}>
               Edit category
@@ -552,14 +573,16 @@ function CategoryDeleteDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          action="delete"
+          size="md"
           type="button"
-          variant="danger"
+
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );
@@ -612,14 +635,15 @@ function CategoryStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextActive ? "activate" : "deactivate"}
           type="button"
-          variant={nextActive ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : nextActive ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

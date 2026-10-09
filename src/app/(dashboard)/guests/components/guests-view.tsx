@@ -1,8 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -13,6 +21,10 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { getGuest, listGuests, updateGuest } from "@/lib/guests/guests-api";
@@ -49,6 +61,7 @@ export function GuestsView() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<GuestProfileDetail | null>(null);
@@ -63,7 +76,7 @@ export function GuestsView() {
       const result = await listGuests({
         search: search || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setTotal(result.pagination.total);
@@ -73,7 +86,7 @@ export function GuestsView() {
     } finally {
       setLoading(false);
     }
-  }, [page, search]);
+  }, [page, pageSize, search]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -157,84 +170,81 @@ export function GuestsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Guest</th>
-                    <th className="px-3 py-3 font-semibold">Contact</th>
-                    <th className="px-3 py-3 font-semibold">Reservations</th>
-                    <th className="px-3 py-3 font-semibold">
-                      Last reservation
-                    </th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Guests"
+                columns={[
+                  { width: 220 },
+                  { width: 260 },
+                  { width: 120 },
+                  { width: 170 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Guest</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead numeric>Reservations</TableHead>
+                    <TableHead>Last reservation</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold">
-                        {item.firstName} {item.lastName}
-                      </td>
-                      <td className="px-3 py-4">
-                        <p>{item.email}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.phone}
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <TruncatedText>
+                          {item.firstName} {item.lastName}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
+                        <p>
+                          <TruncatedText>{item.email ?? "—"}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4">{item.reservationCount}</td>
-                      <td className="px-3 py-4 text-muted-foreground">
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <TruncatedText>{item.phone}</TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell numeric>{item.reservationCount}</TableCell>
+                      <TableCell className="text-muted-foreground">
                         {item.lastReservationAt
                           ? date(item.lastReservationAt)
                           : "None"}
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={loadingId === item.id}
-                          onClick={() => void details(item)}
-                        >
-                          View
-                        </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="view"
+                            size="sm"
+                            loading={loadingId === item.id}
+                            onClick={() => void details(item)}
+                          >
+                            View
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "guest" : "guests"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && !editing && (
@@ -275,7 +285,7 @@ function GuestDetails({
   return (
     <Dialog title={`${guest.firstName} ${guest.lastName}`} onClose={onClose}>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <Detail label="Email" value={guest.email} />
+        <Detail label="Email" value={guest.email ?? "—"} />
         <Detail label="Phone" value={guest.phone} />
         <Detail label="Address" value={guest.address ?? "Not provided"} />
         <Detail label="Reservations" value={String(guest.reservationCount)} />
@@ -334,11 +344,14 @@ function GuestEdit({
   onSaved: () => Promise<void>;
 }) {
   const [values, setValues] = useState<
-    Required<Omit<UpdateGuestProfileInput, "address">> & { address: string }
+    Required<Omit<UpdateGuestProfileInput, "address" | "email">> & {
+      address: string;
+      email: string;
+    }
   >({
     firstName: guest.firstName,
     lastName: guest.lastName,
-    email: guest.email,
+    email: guest.email ?? "",
     phone: guest.phone,
     address: guest.address ?? "",
   });
@@ -351,6 +364,7 @@ function GuestEdit({
     try {
       await updateGuest(guest.id, {
         ...values,
+        email: values.email.trim() || null,
         address: values.address.trim() || null,
       });
       await onSaved();
@@ -393,13 +407,12 @@ function GuestEdit({
             required
           />
         </Field>
-        <Field label="Email" required>
+        <Field label="Email">
           <Input
             type="email"
             value={values.email}
             onChange={(event) => set("email", event.target.value)}
             maxLength={320}
-            required
           />
         </Field>
         <Field label="Phone" required>

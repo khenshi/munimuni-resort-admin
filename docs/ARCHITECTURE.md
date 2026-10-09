@@ -19,7 +19,7 @@ Browser UI -> /api/backend/* -> Next.js proxy -> backend /api/v1
 - `src/lib/<domain>`: domain API functions, contract types, and boundary parsers
 - `src/components/layout`: dashboard shell, navigation, and account controls
 - `src/components/ui`: shared accessible interaction primitives
-- `src/app/(dashboard)/design-system`: development-only visual and component reference; resolves to the not-found UI in production
+- `src/app/(dashboard)/design-system`: development-only visual and component reference; resolves to the not-found UI in production. The action-pill playground exercises the shared production action primitives without backend calls.
 - `DESIGN.md`: durable dashboard design tokens, component conventions, and visual guardrails
 - `tests`: focused Vitest regressions for integration and contract boundaries
 - `ROUTE_INTEGRATION_STATUS.md`: detailed backend-to-frontend route coverage
@@ -59,3 +59,161 @@ detail and edit actions use this instead of replacing labels with loading text.
 - Maintain keyboard access, visible focus, labeled inputs, and explicit loading/error/forbidden states.
 
 Physical-unit deactivation uses validated domain API contracts and a route-local review dialog. Backend suggestions are selected individually and confirmation rechecks all availability. A payload-free BroadcastChannel notification plus a same-tab event reloads mounted reservation and held-unit views after success; normal route mounts also fetch fresh data. No payment details are broadcast.
+
+HRIS keeps one top-level tab bar, status-label presentation, and the weekly roster
+view beside `/hris`, reached through Team in the People sidebar. Configuration
+is a top-level tab showing all four catalog sections as compact list cards in
+a responsive grid filling the standard content width: two columns on wide
+desktops and one column on smaller screens, with natural card heights and no
+nested navigation. A route-local row
+component shares name/status/details/action layout; existing catalog dialogs
+and permission gates remain unchanged.
+The template form derives `overnight` from valid Manila clock values using
+`endTime <= startTime`, matching the backend template schema. Equal times
+represent a 24-hour shift and are explicitly labeled in the form. List timing
+uses plain Ends next day text, distinct from lifecycle status badges.
+`/hris/configuration` composes the same view with Configuration initially selected
+as a compatibility entry. The weekly view consumes the same draft entries
+as the list and passes original indexes for editing, removal and drag moves.
+Weekly duty cards use a compact ellipsis menu for Edit/Delete, with no visible
+drag grip or inline action pill. The cards themselves remain draggable. Shared
+`ActionPill` accepts an optional menu-only mode; other tables retain their
+existing action-count behavior.
+`RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
+end times at or before the start automatically end next day. Moving a duty
+preserves its duration and template while changing its staff/date. Empty staff
+cells open the prefilled dialog; keyboard/touch users can move duties by editing
+those same fields. Occupied cells cannot be replaced by drag-and-drop.
+
+Roster controls share one card and a single draft/publication status. Save draft
+persists privately. Publish first saves local edits when needed, then publishes
+the returned version through the existing API. These are separate backend calls;
+a failed publication retains the saved draft for retry. Duplicate submissions,
+editing during writes, stale load responses and unsaved filter/refresh changes
+are guarded. Backend permission, overlap and attendance rules remain authoritative.
+The first active department is selected initially, and an empty week keeps the
+staff/date grid visible. Shared `Select` supports
+native option children for backend identifiers as well as its existing
+string-options API, so HRIS can reuse the durable control styling.
+
+Leave approval/rejection uses a route-local `LeaveReviewDialog` with the shared
+Dialog primitive. `src/lib/hris/leave-review.ts` loads an advisory duty preview,
+including the previous duty date for overnight overlap and batching long leave
+ranges within the backend read limit. Backend review remains authoritative for
+permissions, overlap, attendance and atomic duty release. The dialog requires
+explicit release consent for previewed conflicts, keeps errors in context and
+guards duplicate submission and dismissal while the decision is in flight.
+
+Leave creation uses a route-local `LeaveRequestDialog`, opened from the requests
+card header. It owns transient form state and calls the existing HRIS create helper;
+the parent keeps filters, queue loading and success feedback. Errors remain inside
+the form, and successful submission closes the dialog and reloads the queue.
+
+Paginated admin tables use shared `TablePagination` and `DEFAULT_PAGE_SIZE` (10)
+from `src/components/ui`. Routes retain authoritative backend totals and page
+counts, their existing filters and request helpers. The footer reports the loaded
+result range and a 10/20/50 size selector. Every paginated table owns size state
+and resets to page one on a size change, keeping filters. Client-filtered booking
+queues slice their existing snapshot for display;
+calendar and discovery requests are separate from table pagination.
+
+Dashboard table presentation is centralized in `src/components/ui/table.tsx`:
+Table owns keyboard-focusable horizontal scrolling and a fixed column layout.
+Its client boundary observes container size to share extra width equally between
+explicit data-column budgets, while fixed action columns keep their declared
+widths. Tables fill their cards; mobile control budgets and readable minimums
+preserve horizontal scrolling. Weekly roster days remain equally flexible.
+Header/Body/Row/Head/Cell preserve native semantics, uniform left alignment,
+spacing, tabular numeric formatting and horizontal row borders. Routes own column
+budgets and permission-aware controls. Pinned cells have no divider shadow;
+reservation/payment/rental references remain complete. `TruncatedText` is a
+separate client boundary that
+measures clipping, keeps full values intact and exposes a portal tooltip on hover,
+focus or tap. It adds a focusable control only for clipped text, dismisses on Escape,
+outside interaction or table scrolling, and permits hovering/scrolling the tooltip.
+Page queries, permission checks and record actions remain route-owned.
+
+`ActionPill` composes permission-filtered `ActionButton` children, including fragments.
+Rows with up to three permitted controls show every action inline. Larger sets
+keep View/Details, Edit and Review visible while secondary controls portal into
+an ellipsis menu. Every inline action is icon-only with a tooltip and accessible
+label; menu actions retain text. Counts are computed after permission filtering.
+`RecordActions` adapts catalog Details/Edit/Change status callbacks to this shared
+composition. `ActionAppearance` supplies standalone, segment or menu styling.
+Menus support arrow/Home/End navigation, skip disabled controls, restore focus
+and dismiss on Escape, outside interaction, scrolling or resizing. Table action
+budgets remain compact and consistent on desktop and mobile.
+
+`ActionButton` owns icons, semantic icon colors and hover/focus portal tooltips;
+`Button` retains loading, disabled and focus behavior. Pill and menu surfaces stay
+neutral. `ActionLink` supplies the matching circular Review control while keeping
+front-desk navigation a real link. The development-only design-system route uses
+these same primitives for three-control, two-control and single-control examples.
+
+My Schedule defaults to the current Monday–Sunday week in Manila time. Its
+route-local `ScheduleWeek` shows seven dated day cards even without duties,
+in columns on wide desktops and stacked rows on smaller screens. Week arrows
+navigate complete weeks; Today returns to the current week. A shared Week/List
+switch retains the paginated table and custom date-range controls in List.
+Days without records say No published duty, separately from explicit day offs,
+leave and released duties. Calendar attendance labels identify attendance
+status rather than implying that a shift is pending publication.
+
+The page reads only `/hris/me` endpoints for the authenticated account's linked
+staff profile. Roster draft assignments become staff duties only after save and
+publication; the calendar does not infer duties from drafts. HRIS domain labels
+are reused from the Team status component. Date-only values and timestamp hours
+format in Asia/Manila. List mode paginates the returned array in memory using
+shared table, loading, empty-state and pagination primitives.
+
+The route-local shift highlight derives only from unreleased shift records in
+the selected range. Employee metadata sits in the page header; attendance totals
+use a native details section below the schedule. A request sequence prevents
+stale range results from replacing the latest view. EmptyState supports an
+optional contextual icon while retaining its default for existing callers.
+
+`ApiRequestError.message` is presentation-safe and concise; `detail`, `body` and
+`requestId` retain diagnostic context. HTTP/network failures and technical or
+lengthy messages receive short fallbacks. Form adapters use
+`getValidationErrorMessage` without altering authoritative validation paths.
+
+Attendance uses the shared table and pagination, with persistent headers during
+loading, failures and empty results. Staff lookup follows `staff:read` and loads
+all pages. Route-local attendance and correction-review dialogs keep mutations
+in forms with guarded submission. Actual timestamps use explicit Manila dates
+to support overnight work; corrections retain the attendance version.
+
+Payment views share a route-local filter form. Existing review endpoints only
+accept status and paging, so `filterReviewList` reads every required page before
+filtering and paginating locally; unfiltered single-status reads retain remote
+pagination. The all-reservations ledger remains unavailable until its read
+contract is supplied. Missing routes show an error, never mock transactions.
+
+`createReservationViewCache` is owned by each mounted Bookings view. It keys
+results by API query and read scope, joins in-flight reads, expires entries after
+60 seconds and bounds retained queries. Calendar/derived-queue reads collect
+all pages. View switching reuses fresh results; explicit searches, retry and
+mutations invalidate them. Background month prefetch does not replace list
+pagination. Request sequencing guards rendering independently of the cache.
+
+Staff booking creation lives beside Bookings in `create-booking-dialog.tsx`.
+`src/lib/reservations/create-booking.ts` owns the authenticated multipart walk-in
+request and evidence fingerprint; existing catalog/payment domain helpers own
+quotes and advance payment-proof submissions. Both creation permissions are
+required. Confirmed walk-ins invalidate the list/calendar cache and open existing
+reservation details. Advance requests retain their review/reconciliation outcome
+and never synthesize a reservation. Nullable email is validated at reservation
+and guest-profile boundaries.
+
+The route-local PackagePicker presents catalog names, type badges and starting
+prices in a searchable, bounded inline panel. The package input filters options directly;
+selection keeps focus in the same input; Escape closes the picker before the dialog.
+Displayed starting prices are catalog guidance; the quote remains authoritative.
+
+The route-local `useBookingAvailability` checks the selected stay type and date/guest
+criteria automatically, with a 150 ms debounce and a bounded 30-second cache.
+`loadAvailableBookingPackages` uses existing public availability reads with at most
+four concurrent requests; failed reads report an error rather than a partial list.
+Abort signals and request identity prevent older results replacing current criteria.
+Only the selected package is quoted, and Continue waits for that exact quote.
+Back navigation and booking conflicts refresh availability.

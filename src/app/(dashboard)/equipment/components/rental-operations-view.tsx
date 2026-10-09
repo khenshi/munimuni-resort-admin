@@ -1,4 +1,24 @@
 "use client";
+import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+} from "@/components/ui";
 
 import {
   useCallback,
@@ -8,15 +28,7 @@ import {
   type FormEvent,
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import {
-  Button,
-  Card,
-  Dialog,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-} from "@/components/ui";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   getIdempotencyAttempt,
@@ -84,6 +96,7 @@ export function RentalOperationsView() {
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<EquipmentRental[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<EquipmentRental | null>(null);
@@ -99,7 +112,7 @@ export function RentalOperationsView() {
         overdue: overdue ? overdue === "true" : undefined,
         search: search || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setPages(result.pagination.totalPages);
@@ -109,7 +122,7 @@ export function RentalOperationsView() {
     } finally {
       setLoading(false);
     }
-  }, [overdue, page, search, status]);
+  }, [overdue, page, pageSize, search, status]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -197,74 +210,83 @@ export function RentalOperationsView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-200 text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Reference</th>
-                    <th className="p-3">Equipment</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3">Due</th>
-                    <th className="p-3">Balance</th>
-                    <th className="p-3 text-right">Details</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Rentals"
+                columns={[
+                  { width: 230 },
+                  { width: 260 },
+                  { width: 120 },
+                  { width: 190 },
+                  { width: 110 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Equipment</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Due</TableHead>
+                    <TableHead numeric>Balance</TableHead>
+                    <TableHead sticky>Details</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr key={item.id} className="border-b border-border-soft">
-                      <td className="p-3 font-semibold">{item.reference}</td>
-                      <td className="p-3">
-                        {item.quantity} × {item.equipmentTypeName}
-                      </td>
-                      <td className="p-3">
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.reference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {item.quantity} × {item.equipmentTypeName}
+                        </TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         {item.status === "ISSUED" &&
                         Date.parse(item.dueAt) <= Date.now()
                           ? "OVERDUE"
                           : item.status}
-                      </td>
-                      <td className="p-3">{dateTime(item.dueAt)}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>{dateTime(item.dueAt)}</TableCell>
+                      <TableCell numeric>
                         {money(item.paymentSummary.balanceDue)}
-                      </td>
-                      <td className="p-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void open(item)}
-                        >
-                          Review
-                        </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="review"
+                            size="sm"
+                            onClick={() => void open(item)}
+                          >
+                            Review
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex justify-between border-t border-border-soft pt-4 text-sm">
-              <span>{total} rentals</span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((v) => v - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="py-2">
-                  {page} / {Math.max(pages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((v) => v + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={pages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (

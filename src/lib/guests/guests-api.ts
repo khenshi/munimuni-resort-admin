@@ -42,7 +42,7 @@ function profile(value: unknown): GuestProfile {
     typeof value.id !== "string" ||
     typeof value.firstName !== "string" ||
     typeof value.lastName !== "string" ||
-    typeof value.email !== "string" ||
+    !nullable(value.email) ||
     typeof value.phone !== "string" ||
     !nullable(value.address) ||
     typeof value.reservationCount !== "number" ||

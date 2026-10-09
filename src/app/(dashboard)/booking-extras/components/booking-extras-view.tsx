@@ -1,8 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -12,7 +20,11 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import {
   createBookingExtra,
   getBookingExtra,
@@ -83,7 +95,10 @@ function fieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -100,6 +115,7 @@ export function BookingExtrasView() {
   const [status, setStatus] = useState<StatusFilter>("");
   const [packageType, setPackageType] = useState<PackageTypeFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -124,7 +140,7 @@ export function BookingExtrasView() {
         status: status || undefined,
         packageType: packageType || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setExtras(result.data);
       setTotal(result.pagination.total);
@@ -134,7 +150,7 @@ export function BookingExtrasView() {
     } finally {
       setLoading(false);
     }
-  }, [packageType, page, search, status]);
+  }, [packageType, page, pageSize, search, status]);
 
   useEffect(() => {
     void load();
@@ -250,43 +266,46 @@ export function BookingExtrasView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Extra</th>
-                    <th className="px-3 py-3 font-semibold">Price</th>
-                    <th className="px-3 py-3 font-semibold">Pricing</th>
-                    <th className="px-3 py-3 font-semibold">Applies to</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 text-right font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Booking extras"
+                columns={[
+                  { width: 280 },
+                  { width: 110 },
+                  { width: 160 },
+                  { width: 180 },
+                  { width: 120 },
+                  { width: canUpdate ? 148 : 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Extra</TableHead>
+                    <TableHead numeric>Price</TableHead>
+                    <TableHead>Pricing</TableHead>
+                    <TableHead>Applies to</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {extras.map((extra) => (
-                    <tr
-                      key={extra.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4">
+                    <TableRow key={extra.id}>
+                      <TableCell>
                         <p className="font-semibold text-foreground">
-                          {extra.name}
+                          <TruncatedText>{extra.name}</TruncatedText>
                         </p>
-                      </td>
-                      <td className="px-3 py-4 font-medium tabular-nums">
+                      </TableCell>
+                      <TableCell numeric className="font-medium tabular-nums">
                         {money(extra.price)}
-                      </td>
-                      <td className="px-3 py-4">
-                        {pricingLabels[extra.pricingMode]}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                      </TableCell>
+                      <TableCell>{pricingLabels[extra.pricingMode]}</TableCell>
+                      <TableCell className="text-foreground-muted">
                         {extra.applicablePackageTypes
                           .map((type) => packageTypeLabels[type])
                           .join(", ")}
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={
                             extra.status === "ACTIVE" ? "success" : "neutral"
@@ -294,72 +313,66 @@ export function BookingExtrasView() {
                         >
                           {extra.status === "ACTIVE" ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
-                      <td className="px-3 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill name={extra.name}>
+                          <ActionButton
+                            action="view"
                             size="sm"
-                            variant="secondary"
                             loading={loadingId === extra.id}
                             onClick={() => void openDetails(extra)}
                           >
                             View
-                          </Button>
+                          </ActionButton>
                           {canUpdate && (
                             <>
-                              <Button
+                              <ActionButton
+                                action="edit"
                                 size="sm"
-                                variant="secondary"
                                 onClick={() => setEditing(extra)}
                               >
                                 Edit
-                              </Button>
-                              <Button
+                              </ActionButton>
+                              <ActionButton
+                                action={
+                                  extra.status === "ACTIVE"
+                                    ? "deactivate"
+                                    : "activate"
+                                }
                                 size="sm"
-                                variant="secondary"
+
                                 className="min-w-24 justify-center"
                                 onClick={() => setChangingStatus(extra)}
                               >
                                 {extra.status === "ACTIVE"
-                                  ? "Inactivate"
+                                  ? "Deactivate"
                                   : "Activate"}
-                              </Button>
+                              </ActionButton>
                             </>
                           )}
-                        </div>
-                      </td>
-                    </tr>
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "extra" : "extras"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={extras.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 
@@ -772,11 +785,7 @@ function BookingExtraStatusDialog({
         <Button variant="secondary" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant={activating ? "primary" : "danger"}
-          disabled={saving}
-          onClick={() => void submit()}
-        >
+        <Button disabled={saving} onClick={() => void submit()}>
           {saving ? "Saving…" : activating ? "Activate" : "Inactivate"}
         </Button>
       </div>

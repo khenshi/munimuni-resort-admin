@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button, Field, Input } from "@/components/ui";
+import { ActionButton, Button, Field, Input } from "@/components/ui";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -298,16 +298,16 @@ export function ReservationActions({
               </Button>
             )}
             {canChangeStatus && (
-              <Button
+              <ActionButton
+                action="status"
                 size="sm"
-                variant="secondary"
                 onClick={() => {
                   setAction("status");
                   setError(null);
                 }}
               >
                 Change status
-              </Button>
+              </ActionButton>
             )}
           </div>
 

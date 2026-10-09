@@ -13,14 +13,11 @@ describe("consistent accommodation description previews", () => {
     "Wide letters WWW ".repeat(20).trim(),
     "Narrow letters iii ".repeat(20).trim(),
   ])(
-    "uses the same single-line width regardless of text: %s",
+    "uses shared single-line truncation within the available column width: %s",
     (description) => {
       render(<DescriptionPreview description={description} />);
-      expect(screen.getByText(description)).toHaveClass("w-64", "truncate");
-      expect(screen.getByText(description)).toHaveAttribute(
-        "title",
-        description,
-      );
+      expect(screen.getByText(description)).toHaveClass("truncate");
+      expect(screen.getByText(description)).not.toHaveClass("w-64");
     },
   );
 
@@ -28,10 +25,7 @@ describe("consistent accommodation description previews", () => {
     "shows a fallback for missing descriptions",
     (description) => {
       render(<DescriptionPreview description={description} />);
-      expect(screen.getByText("No description")).toHaveClass(
-        "w-64",
-        "truncate",
-      );
+      expect(screen.getByText("No description")).toHaveClass("truncate");
     },
   );
 });

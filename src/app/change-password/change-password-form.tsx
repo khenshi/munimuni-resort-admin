@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Field, Input } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 
 interface FieldErrors {
   currentPassword?: string;
@@ -81,7 +81,7 @@ export function ChangePasswordForm() {
         for (const issue of caught.body?.errors ?? []) {
           const field = issue.path[0];
           if (field === "currentPassword" || field === "newPassword") {
-            backendFields[field] = issue.message;
+            backendFields[field] = getValidationErrorMessage(issue);
           }
         }
         setFieldErrors(backendFields);

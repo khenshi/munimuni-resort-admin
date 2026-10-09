@@ -1,7 +1,33 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Card, EmptyState, Field, Input } from "@/components/ui";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  Select,
+  StatusBadge,
+  Tabs,
+} from "@/components/ui";
+import { RosterWeek } from "./roster-week";
+import { RosterEntryDialog } from "./roster-entry-dialog";
+import {
+  rosterHours,
+  rosterAddDays as addDays,
+  moveRosterEntry,
+} from "./roster-time";
 import { ApiRequestError } from "@/lib/api";
 import {
   listRosters,
@@ -22,20 +48,29 @@ function monday(value: string) {
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date.toISOString().slice(0, 10);
 }
-function addDays(value: string, days: number) {
-  const date = new Date(`${value}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+function today() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 function errorMessage(error: unknown) {
   if (!(error instanceof ApiRequestError))
-    return "Roster data could not be loaded. Please try again.";
+    return "Roster could not be updated. Please try again.";
   if (error.status === 403)
     return "You do not have permission to manage this roster.";
   if (error.status === 409)
-    return "The roster changed before your update completed. Current values were reloaded.";
+    return "The roster changed. Current values were reloaded; review them before trying again.";
   return error.message;
 }
+type Editor = {
+  index?: number;
+  entry?: RosterEntry;
+  staffId?: string;
+  date?: string;
+};
 
 export function RostersPanel({
   departments,
@@ -46,37 +81,50 @@ export function RostersPanel({
   templates: HrisShiftTemplate[];
   canManage: boolean;
 }) {
-  const [departmentId, setDepartmentId] = useState("");
-  const [weekStart, setWeekStart] = useState(() =>
-    monday(new Date().toISOString().slice(0, 10)),
+  const weekInputId = useId();
+  const [view, setView] = useState("Week");
+  const [departmentId, setDepartmentId] = useState(
+    () => departments.find((item) => item.active)?.id ?? "",
   );
+  const [weekStart, setWeekStart] = useState(() => monday(today()));
   const [roster, setRoster] = useState<HrisRoster | null>(null);
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(departmentId));
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const latest = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [staffId, setStaffId] = useState("");
-  const [date, setDate] = useState(weekStart);
-  const [kind, setKind] = useState<"SHIFT" | "DAY_OFF">("SHIFT");
-  const [templateId, setTemplateId] = useState("");
-  const [startTime, setStartTime] = useState("08:00");
-  const [endTime, setEndTime] = useState("17:00");
-  const activeDepartments = departments.filter((item) => item.active);
-  const selectedTemplate = useMemo(
-    () => templates.find((item) => item.id === templateId),
-    [templateId, templates],
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [pending, setPending] = useState<{
+    departmentId: string;
+    weekStart: string;
+    refresh?: boolean;
+  } | null>(null);
+  const dirty = JSON.stringify(entries) !== JSON.stringify(roster?.draft ?? []);
+  const editable =
+    canManage && Boolean(departmentId) && !loading && !loadFailed && !saving;
+  const published = Boolean(
+    roster && roster.publishedVersion === roster.version,
   );
   const load = useCallback(async () => {
+    const request = ++latest.current;
     if (!departmentId) {
       setRoster(null);
       setEntries([]);
       setStaff([]);
+      setLoading(false);
+      setLoadFailed(false);
+      setError(null);
+      setNotice(null);
       return;
     }
     setLoading(true);
+    setLoadFailed(false);
     setError(null);
+    setNotice(null);
     try {
       const [found, people] = await Promise.all([
         listRosters({
@@ -91,6 +139,7 @@ export function RostersPanel({
           limit: 100,
         }),
       ]);
+      if (request !== latest.current) return;
       const current =
         found.find(
           (item) =>
@@ -100,335 +149,421 @@ export function RostersPanel({
       setEntries(current?.draft ?? []);
       setStaff(people.data);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (request === latest.current) {
+        setLoadFailed(true);
+        setError(errorMessage(caught));
+      }
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [departmentId, weekStart]);
   useEffect(() => {
     void load();
   }, [load]);
-  function addEntry() {
-    if (!staffId) {
-      setError("Select an active staff profile.");
+  function navigate(next: {
+    departmentId: string;
+    weekStart: string;
+    refresh?: boolean;
+  }) {
+    if (saving) return;
+    if (
+      !next.refresh &&
+      next.departmentId === departmentId &&
+      next.weekStart === weekStart
+    )
+      return;
+    if (dirty) {
+      setPending(next);
       return;
     }
-    if (date < weekStart || date > addDays(weekStart, 6)) {
-      setError("Choose a date within the selected Monday-to-Sunday week.");
-      return;
-    }
-    if (kind === "DAY_OFF")
-      setEntries((current) => [...current, { staffId, date, kind }]);
+    applyNavigation(next);
+  }
+  function applyNavigation(next: {
+    departmentId: string;
+    weekStart: string;
+    refresh?: boolean;
+  }) {
+    setEditor(null);
+    setPending(null);
+    if (next.refresh) void load();
     else {
-      const template = selectedTemplate;
-      const endDate = template?.overnight ? addDays(date, 1) : date;
-      setEntries((current) => [
-        ...current,
-        {
-          staffId,
-          date,
-          kind,
-          startsAt: `${date}T${template?.startTime ?? startTime}:00+08:00`,
-          endsAt: `${endDate}T${template?.endTime ?? endTime}:00+08:00`,
-          ...(template ? { templateId: template.id } : {}),
-        },
-      ]);
-    }
-    setError(null);
-  }
-  async function save() {
-    if (!departmentId) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const saved = await saveRoster({
-        departmentId,
-        weekStart,
-        version: roster?.version ?? 0,
-        entries,
-      });
-      setRoster(saved);
-      setEntries(saved.draft);
-      setNotice("Roster draft saved.");
-    } catch (caught) {
-      setError(errorMessage(caught));
-      if (caught instanceof ApiRequestError && caught.status === 409)
-        await load();
-    } finally {
-      setSaving(false);
+      setDepartmentId(next.departmentId);
+      setWeekStart(next.weekStart);
     }
   }
-  async function publish() {
-    if (!roster) return;
+  function applyEntry(entry: RosterEntry, index?: number) {
+    if (!editable) return "This roster is unavailable for editing.";
+    if (
+      entries.some(
+        (existing, i) =>
+          i !== index &&
+          existing.staffId === entry.staffId &&
+          existing.date === entry.date,
+      )
+    )
+      return "This staff member already has a duty on that date. Edit it or choose another day.";
+    setEntries((current) =>
+      index === undefined
+        ? [...current, entry]
+        : current.map((item, i) => (i === index ? entry : item)),
+    );
+    setError(null);
+    setNotice(null);
+    return null;
+  }
+  function move(index: number, staffId: string, date: string) {
+    if (
+      !editable ||
+      !entries[index] ||
+      !staff.some((person) => person.id === staffId)
+    )
+      return;
+    if (date < weekStart || date > addDays(weekStart, 6)) return;
+    const failure = applyEntry(
+      moveRosterEntry(entries[index], staffId, date),
+      index,
+    );
+    if (failure) setError(failure);
+  }
+  function remove(index: number) {
+    if (editable) {
+      setEntries((current) => current.filter((_, i) => i !== index));
+      setNotice(null);
+      setError(null);
+    }
+  }
+  async function persist(publish: boolean) {
+    if (!editable || busy.current || (!roster && !entries.length)) return;
+    busy.current = true;
     setSaving(true);
     setError(null);
+    setNotice(null);
     try {
-      const saved = await publishRoster(roster.id, { version: roster.version });
-      setRoster(saved);
-      setEntries(saved.draft);
-      setNotice("Roster published. Staff can now receive its duties.");
+      let saved = roster;
+      if (dirty || !saved) {
+        saved = await saveRoster({
+          departmentId,
+          weekStart,
+          version: roster?.version ?? 0,
+          entries,
+        });
+        setRoster(saved);
+        setEntries(saved.draft);
+      }
+      if (publish && saved) {
+        const live = await publishRoster(saved.id, { version: saved.version });
+        setRoster(live);
+        setEntries(live.draft);
+        setNotice("Published to staff.");
+      } else setNotice("Draft saved.");
     } catch (caught) {
-      setError(errorMessage(caught));
       if (caught instanceof ApiRequestError && caught.status === 409)
         await load();
+      setError(errorMessage(caught));
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
   return (
-    <section className="space-y-4">
-      <Card title="Weekly roster">
-        <p className="mb-4 text-sm text-muted-foreground">
-          Drafts use Manila time. Select a department and Monday week start;
-          publishing makes the saved draft operational.
-        </p>
-        <div className="grid gap-3 md:grid-cols-3">
-          <Field label="Department" required>
-            <select
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-              value={departmentId}
-              onChange={(event) => setDepartmentId(event.target.value)}
-            >
-              <option value="">Select department</option>
-              {activeDepartments.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Week starting Monday" required>
-            <Input
-              type="date"
-              value={weekStart}
-              onChange={(event) => {
-                setWeekStart(monday(event.target.value));
-                setDate(monday(event.target.value));
-              }}
-            />
-          </Field>
-          <div className="flex items-end">
+    <section>
+      <Card
+        title="Weekly roster"
+        className="[&>header]:flex-wrap"
+        action={
+          canManage ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!editable || !dirty}
+                title="Save without making changes visible to staff"
+                onClick={() => void persist(false)}
+              >
+                Save draft
+              </Button>
+              <Button
+                size="sm"
+                disabled={
+                  !editable ||
+                  (!roster && !entries.length) ||
+                  (published && !dirty)
+                }
+                loading={saving}
+                title="Save current changes and publish them to staff"
+                onClick={() => void persist(true)}
+              >
+                Publish
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[minmax(160px,220px)_auto]">
+            <Field label="Department">
+              <Select
+                value={departmentId}
+                disabled={saving}
+                onChange={(event) =>
+                  navigate({ departmentId: event.target.value, weekStart })
+                }
+              >
+                <option value="">Select department</option>
+                {departments
+                  .filter((d) => d.active)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+            <div>
+              <label
+                htmlFor={weekInputId}
+                className="mb-1.5 block text-[12.5px] font-semibold text-foreground-soft"
+              >
+                Week of
+              </label>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  disabled={saving}
+                  aria-label="Previous week"
+                  onClick={() =>
+                    navigate({
+                      departmentId,
+                      weekStart: addDays(weekStart, -7),
+                    })
+                  }
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </Button>
+                <Input
+                  id={weekInputId}
+                  type="date"
+                  value={weekStart}
+                  disabled={saving}
+                  className="w-40"
+                  onChange={(event) => {
+                    if (event.target.value)
+                      navigate({
+                        departmentId,
+                        weekStart: monday(event.target.value),
+                      });
+                  }}
+                />
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  disabled={saving}
+                  aria-label="Next week"
+                  onClick={() =>
+                    navigate({ departmentId, weekStart: addDays(weekStart, 7) })
+                  }
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
-              onClick={() => void load()}
-              disabled={!departmentId || loading}
+              size="sm"
+              className="h-9"
+              disabled={saving || !departmentId || loading}
+              onClick={() =>
+                navigate({ departmentId, weekStart, refresh: true })
+              }
             >
               Refresh
             </Button>
+            {canManage && (
+              <Button
+                size="sm"
+                className="h-9"
+                variant="secondary"
+                disabled={!editable || !staff.length}
+                onClick={() => setEditor({})}
+              >
+                <Plus size={14} aria-hidden="true" />
+                Add duty
+              </Button>
+            )}
           </div>
         </div>
-      </Card>
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
-        >
-          {notice}
-        </p>
-      )}
-      {departmentId && (
-        <Card
-          title={
-            roster
-              ? `Draft v${roster.version}${roster.publishedVersion ? ` · Published v${roster.publishedVersion}` : " · Not published"}`
-              : "New roster draft"
-          }
-          action={
-            canManage ? (
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={saving}
-                  onClick={() => void save()}
-                >
-                  Save draft
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={saving || !roster}
-                  onClick={() => void publish()}
-                >
-                  Publish
-                </Button>
-              </div>
-            ) : undefined
-          }
-        >
-          {loading ? (
-            <p
-              role="status"
-              className="py-12 text-center text-sm text-muted-foreground"
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="sr-only">
+            {notice}
+          </p>
+        )}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <StatusBadge
+              tone={dirty ? "warning" : published ? "success" : "neutral"}
             >
-              Loading roster…
-            </p>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-180 text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="px-3 py-3">Staff</th>
-                      <th className="px-3 py-3">Date</th>
-                      <th className="px-3 py-3">Duty</th>
-                      <th className="px-3 py-3">Hours</th>
-                      {canManage && (
-                        <th className="px-3 py-3 text-right">Action</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry, index) => (
-                      <tr
-                        key={`${entry.staffId}-${entry.date}-${index}`}
-                        className="border-b border-border-soft"
-                      >
-                        <td className="px-3 py-3">
-                          {staff.find((person) => person.id === entry.staffId)
-                            ?.firstName ?? entry.staffId}{" "}
-                          {staff.find((person) => person.id === entry.staffId)
-                            ?.lastName ?? ""}
-                        </td>
-                        <td className="px-3 py-3">{entry.date}</td>
-                        <td className="px-3 py-3">
-                          {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
-                        </td>
-                        <td className="px-3 py-3">
-                          {entry.kind === "SHIFT"
-                            ? `${entry.startsAt.slice(11, 16)}–${entry.endsAt.slice(11, 16)}`
-                            : "—"}
-                        </td>
-                        {canManage && (
-                          <td className="px-3 py-3 text-right">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setEntries((current) =>
-                                  current.filter(
-                                    (_, itemIndex) => itemIndex !== index,
-                                  ),
-                                )
-                              }
-                            >
-                              Remove
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!entries.length && (
-                <EmptyState
-                  title="No roster entries"
-                  description={
-                    canManage
-                      ? "Add an active staff member, a shift, or a day off below."
-                      : "No draft entries are available."
-                  }
-                />
+              {dirty
+                ? "Unsaved changes"
+                : published
+                  ? "Published"
+                  : roster?.publishedVersion
+                    ? "Unpublished changes"
+                    : "Draft"}
+            </StatusBadge>
+            <span className="text-xs text-muted-foreground">Manila time</span>
+          </div>
+          <div className="[&>div]:mb-0">
+            <Tabs
+              tabs={["Week", "List"]}
+              active={view}
+              onChange={setView}
+              ariaLabel="Roster view"
+            />
+          </div>
+        </div>
+        {loading ? (
+          <div
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading roster…
+          </div>
+        ) : loadFailed ? (
+          <EmptyState
+            title="Roster unavailable"
+            description="Refresh to try again."
+          />
+        ) : view === "Week" ? (
+          <RosterWeek
+            weekStart={weekStart}
+            entries={entries}
+            staff={staff}
+            onRemove={editable ? remove : undefined}
+            onEdit={
+              editable
+                ? (index) => setEditor({ index, entry: entries[index] })
+                : undefined
+            }
+            onAdd={
+              editable
+                ? (staffId, date) => setEditor({ staffId, date })
+                : undefined
+            }
+            onMove={editable ? move : undefined}
+          />
+        ) : (
+          <Table
+            label="Roster entries"
+            columns={[
+              { width: 230 },
+              { width: 140 },
+              { width: 120 },
+              { width: 170 },
+              ...(canManage ? [{ width: 104, fixed: true }] : []),
+            ]}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Staff</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Duty</TableHead>
+                <TableHead>Hours</TableHead>
+                {canManage && <TableHead sticky>Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {entries.length ? (
+                entries.map((entry, index) => (
+                  <TableRow key={`${entry.staffId}-${entry.date}-${index}`}>
+                    <TableCell>
+                      <TruncatedText>
+                        {staff.find((p) => p.id === entry.staffId)?.firstName ??
+                          entry.staffId}{" "}
+                        {staff.find((p) => p.id === entry.staffId)?.lastName ??
+                          ""}
+                      </TruncatedText>
+                    </TableCell>
+                    <TableCell>{entry.date}</TableCell>
+                    <TableCell>
+                      {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
+                    </TableCell>
+                    <TableCell>{rosterHours(entry)}</TableCell>
+                    {canManage && (
+                      <TableCell sticky>
+                        <ActionPill>
+                          <ActionButton
+                            action="edit"
+                            disabled={!editable}
+                            onClick={() => setEditor({ index, entry })}
+                          >
+                            Edit
+                          </ActionButton>
+                          <ActionButton
+                            action="remove"
+                            disabled={!editable}
+                            onClick={() => remove(index)}
+                          >
+                            Remove
+                          </ActionButton>
+                        </ActionPill>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={canManage ? 5 : 4}
+                    className="py-8 text-center text-muted-foreground"
+                  >
+                    No duties this week
+                  </TableCell>
+                </TableRow>
               )}
-              {canManage && (
-                <div className="mt-5 grid gap-3 border-t border-border pt-5 md:grid-cols-3">
-                  <Field label="Staff" required>
-                    <select
-                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                      value={staffId}
-                      onChange={(event) => setStaffId(event.target.value)}
-                    >
-                      <option value="">Select active staff</option>
-                      {staff.map((person) => (
-                        <option key={person.id} value={person.id}>
-                          {person.firstName} {person.lastName} ·{" "}
-                          {person.employeeNumber}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="Date" required>
-                    <Input
-                      type="date"
-                      min={weekStart}
-                      max={addDays(weekStart, 6)}
-                      value={date}
-                      onChange={(event) => setDate(event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Duty" required>
-                    <select
-                      className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                      value={kind}
-                      onChange={(event) =>
-                        setKind(event.target.value as "SHIFT" | "DAY_OFF")
-                      }
-                    >
-                      <option value="SHIFT">Shift</option>
-                      <option value="DAY_OFF">Day off</option>
-                    </select>
-                  </Field>
-                  {kind === "SHIFT" && (
-                    <>
-                      <Field label="Shift template">
-                        <select
-                          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                          value={templateId}
-                          onChange={(event) => {
-                            setTemplateId(event.target.value);
-                            const template = templates.find(
-                              (item) => item.id === event.target.value,
-                            );
-                            if (template) {
-                              setStartTime(template.startTime);
-                              setEndTime(template.endTime);
-                            }
-                          }}
-                        >
-                          <option value="">Custom times</option>
-                          {templates
-                            .filter((item) => item.active)
-                            .map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name} · {item.startTime}–{item.endTime}
-                              </option>
-                            ))}
-                        </select>
-                      </Field>
-                      <Field label="Start time" required>
-                        <Input
-                          type="time"
-                          value={startTime}
-                          onChange={(event) => setStartTime(event.target.value)}
-                        />
-                      </Field>
-                      <Field label="End time" required>
-                        <Input
-                          type="time"
-                          value={endTime}
-                          onChange={(event) => setEndTime(event.target.value)}
-                        />
-                      </Field>
-                    </>
-                  )}
-                  <div className="md:col-span-3">
-                    <Button type="button" onClick={addEntry}>
-                      Add to draft
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </Card>
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+      {editor && (
+        <RosterEntryDialog
+          staff={staff}
+          templates={templates}
+          weekStart={weekStart}
+          initial={editor}
+          onClose={() => setEditor(null)}
+          onApply={(entry) => applyEntry(entry, editor.index)}
+        />
+      )}
+      {pending && (
+        <Dialog
+          title="Discard unsaved changes?"
+          onClose={() => setPending(null)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setPending(null)}>
+                Keep editing
+              </Button>
+              <Button variant="danger" onClick={() => applyNavigation(pending)}>
+                Discard changes
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-muted-foreground">
+            Your roster edits have not been saved.
+          </p>
+        </Dialog>
       )}
     </section>
   );

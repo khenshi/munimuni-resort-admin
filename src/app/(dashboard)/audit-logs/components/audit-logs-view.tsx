@@ -1,7 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -9,6 +18,9 @@ import {
   Input,
   PageHeader,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import { listAuditLogs } from "@/lib/audit/audit-api";
 import {
@@ -153,6 +165,7 @@ function errorMessage(error: unknown): string {
 export function AuditLogsView() {
   const [entries, setEntries] = useState<AuditLogEntry[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [action, setAction] = useState<AuditAction | "">("");
@@ -177,7 +190,7 @@ export function AuditLogsView() {
     try {
       const result = await listAuditLogs({
         page,
-        limit: 20,
+        limit: pageSize,
         action: action || undefined,
         targetType: targetType || undefined,
         actorId: filters.actorId || undefined,
@@ -193,7 +206,7 @@ export function AuditLogsView() {
     } finally {
       setIsLoading(false);
     }
-  }, [action, filters, page, targetType]);
+  }, [action, filters, page, pageSize, targetType]);
 
   useEffect(() => {
     void loadEntries();
@@ -291,7 +304,7 @@ export function AuditLogsView() {
               aria-label="Filter by target UUID"
             />
             <Button type="submit" variant="primary" className="justify-center">
-              Apply filters
+              Search
             </Button>
             <Button
               type="button"
@@ -335,36 +348,42 @@ export function AuditLogsView() {
             description="No security or administrative events match the current filters."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-200 border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3 font-semibold">Date</th>
-                  <th className="px-3 py-3 font-semibold">Actor</th>
-                  <th className="px-3 py-3 font-semibold">Action</th>
-                  <th className="px-3 py-3 font-semibold">Target</th>
-                  <th className="px-3 py-3 text-right font-semibold">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Audit logs"
+              columns={[
+                { width: 190 },
+                { width: 260 },
+                { width: 220 },
+                { width: 280 },
+                { width: 60, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Actor</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Target</TableHead>
+                  <TableHead sticky>Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {entries.map((entry) => (
-                  <tr
-                    key={entry.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">
+                  <TableRow key={entry.id}>
+                    <TableCell className="text-muted-foreground">
                       {formatDate(entry.createdAt)}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
                       {entry.actor ? (
                         <>
                           <p className="font-medium">
-                            {entry.actor.firstName} {entry.actor.lastName}
+                            <TruncatedText>
+                              {entry.actor.firstName} {entry.actor.lastName}
+                            </TruncatedText>
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {entry.actor.email}
+                            <TruncatedText>{entry.actor.email}</TruncatedText>
                           </p>
                         </>
                       ) : (
@@ -372,57 +391,52 @@ export function AuditLogsView() {
                           System or unavailable actor
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-3 font-medium">
-                      {actionLabels[entry.action]}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <TruncatedText>
+                        {actionLabels[entry.action]}
+                      </TruncatedText>
+                    </TableCell>
+                    <TableCell>
                       <span>{targetTypeLabels[entry.targetType]}</span>
+
                       {entry.targetId && (
                         <code className="mt-0.5 block text-xs text-muted-foreground">
                           {entry.targetId}
                         </code>
                       )}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <Button variant="link" onClick={() => setSelected(entry)}>
-                        Inspect
-                      </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell sticky>
+                      <ActionPill>
+                        <ActionButton
+                          action="view"
+                          onClick={() => setSelected(entry)}
+                        >
+                          Inspect
+                        </ActionButton>
+                      </ActionPill>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
-        {!isLoading && entries.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4 text-sm text-muted-foreground">
-            <span>
-              {total} event{total === 1 ? "" : "s"}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((value) => value - 1)}
-              >
-                Previous
-              </Button>
-              <span>
-                Page {page} of {Math.max(totalPages, 1)}
-              </span>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={entries.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 

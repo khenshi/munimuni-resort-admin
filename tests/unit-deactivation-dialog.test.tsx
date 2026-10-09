@@ -307,7 +307,7 @@ describe("physical-unit deactivation review", () => {
     expect(await screen.findByRole("combobox")).toHaveValue("");
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     expect(
-      screen.getByText(/This assignment was rejected/),
+      screen.getByText(/This assignment could not be changed/),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "replacement" },

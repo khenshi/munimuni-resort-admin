@@ -131,6 +131,11 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### HRIS configuration
 
+Catalog administration is available in the Configuration tab at `/hris`,
+reached through Team under People. It uses a settings-style section menu;
+`/hris/configuration` remains a compatibility entry into that tab. The existing
+backend calls and mutation permissions are unchanged.
+
 | Method  | API route                                | Frontend usage                                                        |
 | ------- | ---------------------------------------- | --------------------------------------------------------------------- |
 | `GET`   | `/hris/departments`                      | Load department configuration                                         |
@@ -369,7 +374,20 @@ and immutable movement history with idempotent mutations.
 | Method | API route              | Current frontend status                                 |
 | ------ | ---------------------- | ------------------------------------------------------- |
 | `POST` | `/public/reservations` | Retired with `410`; no frontend call or fallback        |
-| `POST` | `/reservations`        | Retired with `410`; creation controls have been removed |
+| `POST` | `/reservations`        | Retired with `410`; no frontend call or fallback |
+
+### Staff-assisted booking creation
+
+| Method | API route | Current frontend status |
+| ------ | --------- | ----------------------- |
+| `POST` | `/reservations/walk-ins` | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
+| `GET` | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria |
+| `POST` | `/public/reservations/quote` | Authoritative pricing/availability check for the selected staff package |
+| `POST` | `/public/booking-payment-requests` | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation |
+
+Nullable emails are accepted for reservation contacts and guest profiles.
+Walk-ins are labeled in booking rows and details. No direct unpaid advance
+booking is exposed, and creating a walk-in does not register or check in guests.
 
 ### Authentication and diagnostics
 
@@ -423,10 +441,11 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 | Frontend route  | Backend capability not covered by the current guide                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`   | Stay queues are connected; walk-in registration is unavailable                                                                                                |
+| `/front-desk`   | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                                |
 | `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
 | `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
-| `/hris`         | HRIS administration is connected; history schemas remain pending |
+| `/hris`         | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending |
+| `/hris/configuration` | Compatibility entry into the Configuration tab at `/hris` |
 | `/my-hris`      | Linked employee self-service profile, summary, and published duties are connected |
 
 ## Regression reconciliation
@@ -480,3 +499,9 @@ When comparing this file with live Swagger:
   frontend contract and should be reviewed before integration.
 - Do not infer frontend support merely because a similarly named page or
   disabled control exists.
+
+Payment UI note (2026-10-09): the all-reservations ledger read route is absent
+from the current backend and remains unavailable with an explicit error.
+Reservation history and financial mutations retain their existing endpoints.
+The two review queues apply advanced filters to complete status/pagination
+reads; unsupported filter parameters are not sent to those endpoints.

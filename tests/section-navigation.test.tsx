@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +35,7 @@ vi.mock(
   "@/app/(dashboard)/payments/components/booking-payment-review-view",
   () => ({ BookingPaymentReviewView: () => null }),
 );
-vi.mock("@/app/(dashboard)/payments/components/payment-ledger-view", () => ({
+vi.mock("@/app/(dashboard)/payments/components/payment-ledger-table", () => ({
   PaymentLedgerView: () => null,
 }));
 vi.mock("@/lib/reservations/reservations-api", () => ({
@@ -63,6 +64,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("neutral page navigation", () => {
+  it("uses ten-row table paging without applying table pagination to the calendar", async () => {
+    render(<BookingsView />);
+    await screen.findByRole("navigation", { name: "Table pagination" });
+    expect(mocks.listReservations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, limit: 10 }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+    await waitFor(() =>
+      expect(mocks.listReservations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, limit: 100 }),
+      ),
+    );
+    expect(
+      screen.queryByRole("navigation", { name: "Table pagination" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("provides labelled month arrows and a current-month shortcut", () => {
     render(<BookingsView />);
     fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));

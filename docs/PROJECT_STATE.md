@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-02
+Last updated: 2026-10-09
 
 ## Current status
 
@@ -29,6 +29,130 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
+
+User-facing API failures now use short messages without implementation terminology.
+Raw diagnostic detail, response bodies and request IDs remain available internally.
+Field validation preserves specific business guidance and translates framework
+format/type/length errors into plain language. Permission and unavailable notices
+no longer mention API contracts or internal services.
+
+Rosters now use one compact planning card with department/week controls, Week/List
+views and a single Unsaved changes/Draft/Unpublished changes/Published status.
+Empty weeks retain the staff-day grid. Duty cards hide Edit/Delete in a compact
+ellipsis menu and remain draggable without a grip icon. Add and Edit use a route-local modal;
+empty cells prefill staff/date. Desktop drag moves duties into empty cells while
+preserving shift duration; editing provides the keyboard/touch alternative.
+Duplicate staff-day entries are blocked. Save draft stays private; Publish saves
+current local edits before publishing the returned version. Partial publication
+failure retains the saved draft, and conflicts reload authoritative data.
+Navigation/refresh guards protect unsaved edits; controls lock during writes.
+Focused mocked regressions cover these paths. Desktop/mobile modal and grid
+checks use the shared preview. A live drag move and discard were verified locally;
+no live save or publish was submitted.
+
+My Schedule now defaults to the current Monday–Sunday week in Manila time,
+showing all seven dates even when no published duties exist. Week arrows and
+Today align beside the shared Week/List switch; the calendar uses desktop
+columns and mobile day rows. List retains custom dates and shared pagination
+with the 10-row default and 10/20/50 choices. Explicit day offs, leave and
+released shifts stay distinct from dates without published records. Attendance
+status is labeled as attendance, employee identity sits in the header, and
+attendance totals are collapsed below. Current/upcoming shift highlights are
+scoped to the loaded range; date validation and stale-response guards remain.
+Self-service stays restricted to the signed-in account's linked staff profile.
+Live verification confirmed Test 3's October 5 and 8 published shifts now appear
+in the default week; the former forward-only range had excluded them. Draft
+entries still require save and publish before appearing in self-service.
+
+Table actions now use shared neutral pills and circles: blue View/Details and
+Review icons and neutral dark Edit icons. Rows with up to three permitted actions show
+all controls directly; larger sets use an ellipsis menu for secondary actions.
+All inline actions, including Activate/Deactivate, are icons with tooltips. Permissions,
+loading guards and existing confirmation dialogs are preserved. `/design-system`
+uses these same primitives for interactive examples without backend calls.
+
+All 29 dashboard table instances now use shared Table/Header/Body/Row/Head/Cell
+primitives, including loading skeletons, self-service, roster views and detail
+records. All 29 instances have been reviewed for column spacing. Tables fill their cards, sharing surplus width equally across minimum data-column
+budgets while keeping action columns fixed. All headers, values and action groups align left consistently; action widths
+reflect complete labels and the actual controls. Front-desk review links use circular eye controls. Package, Physical
+Unit and three-action catalog pills use 148px columns on desktop and mobile;
+two-action amenity pills use 104px columns. Larger action sets open secondary actions
+from a keyboard-accessible portal menu. TruncatedText provides disclosure
+for names, emails and descriptions; reservation, payment and rental references
+remain visible in full. Material movement quantities sit beside their names. Full
+values remain in the DOM and are revealed on hover, focus or tap only when clipped.
+Dates, status labels and amounts remain complete. Numeric cells use tabular digits, and
+action headers/cells stay pinned at the right edge while scrolling without a
+vertical divider or shadow. Multi-action
+pills keep the same action-count rule on desktop and mobile; readable table
+minimum widths permit scrolling where needed. The weekly roster
+pins its staff column on the left. Existing table pagination and mutation logic
+remain in their routes. Focused regressions cover semantics, clipping disclosure,
+content widths and action permissions; no live mutation was submitted during checks.
+
+Paginated admin tables now default to 10 rows and share a responsive footer with
+result range, total count, Previous/Next buttons and Page X of Y. The footer stays
+visible for successfully loaded empty and single-page results. All paginated
+dashboard tables offer 10/20/50 row choices and reset to page one when the size
+changes, preserving filters. Client-filtered booking queues display the selected
+number of rows from their existing limited snapshot;
+calendar and form discovery reads retain their separate limits. Payment ledger is
+a reservation detail history, not a paginated API table; its reference lookup stays
+unchanged. Dashboard summary panels also retain their compact query sizes.
+
+The Leave tab keeps filters and the requests table visible, with a permission-gated
+Request leave action in the table header. A route-local dialog now contains staff,
+leave type, paired dates and a multiline reason. Errors and entered values stay in
+the dialog for retry; duplicate submission and dismissal during saving are guarded.
+Successful requests close the dialog and refresh the queue. Tests cover permission
+gates, cancellation, reset, payloads, saving guards and failed submission; no live
+leave request was submitted during verification.
+
+Leave approval and rejection now use a route-local review dialog with staff,
+leave dates, request reason and a required review reason. Approval previews
+overlapping unreleased shifts in Manila time, including prior-night shifts,
+and requires an explicit release checkbox when duties overlap. Existing
+non-Excused attendance blocks approval, matching the backend contract. Preview
+reads are chunked within the 93-day range limit. Cancel/close never submit a
+decision; all dismissal paths and repeated submission are guarded while saving.
+Errors remain inside the dialog with request IDs, and conflicts reload the
+queue/duties and clear release consent before another attempt. Focused tests
+cover these behaviors; live approval/rejection outcomes are not tested.
+The separate leave-cancellation reason prompt remains outside this change.
+
+HRIS UI polish keeps one permission-visible tab bar at `/hris`: Staff profiles,
+Rosters, Attendance, Leave, and Configuration. Team remains the sole People
+sidebar destination. Configuration shows Departments, Job titles, Leave types,
+and Shift templates together as compact catalog cards in two columns on wide
+desktop screens and a single column on smaller screens, filling the same content
+width as other Team sections. Cards retain
+their natural heights. Compact list rows pair names with status badges and Edit
+controls; departments retain housekeeping eligibility and Managers actions,
+while shifts show hours and plain Ends next day text. The template form derives
+the overnight flag from Manila clock times: end <= start means next day, with
+equal times explicitly shown as a 24-hour shift. This matches the backend
+template schema; there is no manual Overnight checkbox. There is no section dropdown
+or nested navigation. Add actions remain in each card header.
+`/hris/configuration`
+remains a compatibility entry that opens the Configuration tab. Catalog forms
+and mutation permission gates are preserved. Generic page and list subtitles
+have been removed; housekeeping eligibility and Manila/overnight timing guidance
+stay beside the relevant form controls. The roster
+has a staff-by-day Week view alongside the existing List view, explicit draft
+and published revision labels, and clearer entry guidance. Roster hours and
+overnight labels use Manila time even when timestamps arrive in UTC. Staff filters and
+HRIS forms reuse shared Select controls; employment, catalog, attendance, and
+leave states use the existing semantic badges. Attendance and leave distinguish
+loading, failed requests with retry, and empty results. Roster load failures
+hide stale draft controls and prevent saving or publishing unavailable data.
+Focused UI regressions cover navigation permissions and keyboard access,
+week/list edit consistency, versioned roster save payloads, source-index
+removal, unknown staff records, and load retries. The responsive Configuration
+list cards were checked in the shared preview at desktop and mobile widths,
+including opening an Edit
+dialog without submitting changes. Mutation outcomes and exhaustive UI state
+coverage remain separate from these visual checks.
 
 Bookings table Booked item cells show only a single-line package name and stay
 type. Accommodation quantities and assigned units are available in Details;
@@ -207,7 +331,8 @@ returned rentals.
 Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
 queries for today's confirmed arrivals, active stays within their paid time,
 and overdue stays. Each queue links into reservation details and the Phase 7
-readiness workflow; the undocumented walk-in flow remains explicitly unavailable.
+readiness workflow. Walk-in creation is now available in Bookings; the Walk-ins
+tab links staff to that flow.
 
 Phase 10 is complete. The rental lifecycle supports full returns with condition
 capture, manual charges, full-balance payments, payment voids, and timed
@@ -271,4 +396,58 @@ scenarios remain subject to the documented manual verification checklist.
 1. Complete manual HRIS regression verification with linked employee, manager, and HR accounts.
 2. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
 3. Add controlled database fixtures before automating destructive end-to-end workflows.
-4. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.
+4. Keep unsupported workflows unavailable until the backend publishes a contract.
+
+### Attendance UI polish (2026-10-09)
+
+- Persistent attendance table with staff names (when permitted), scheduled hours,
+  future-duty guards and shared 10-row pagination.
+- Recording and correction requests use a modal; overnight dates, break limits,
+  incomplete records and outcome changes receive concise validation.
+- Correction reviews use a reason dialog; the secondary queue is collapsible.
+- Focused UI tests cover modal placement, pagination, overnight payloads,
+  duplicate-submit protection, correction prefill and retained input on errors.
+
+### Payment UI and filters (2026-10-09)
+
+- All three payment views share the compact Bookings-style filter layout,
+  primary Search button and date/clear row.
+- The all-reservations ledger attempts the list route and shows a concise
+  unavailable error when it is absent. The current backend has no such route;
+  global-ledger integration remains pending. No backend changes are retained.
+- Review filters use existing status/pagination endpoints. Search, method and
+  Manila date ranges filter complete queues locally, with accurate 10-row
+  pagination. All-status reads use each supported status rather than an
+  unsupported status parameter.
+- Reservation payment history remains available for record/refund/void workflows
+  and now uses a shared paginated transaction table.
+
+### Booking view reuse and filter actions (2026-10-09)
+
+- List and calendar views share a route-instance cache keyed by filters, range,
+  page and size. The current month prefetches after the list loads, joins pending
+  reads, and shows existing bookings while remaining calendar data loads.
+- Switching views preserves filters, the active queue and list page. Date filters
+  apply to both views; the calendar intersects them with its visible month.
+- Calendar and derived-queue reads fetch all required pages. Empty months keep
+  the calendar visible. Failed reads are not cached, and mutations invalidate
+  cached results. Request sequencing prevents stale responses from winning.
+- Filter submit buttons consistently use the primary blue Search style,
+  including Housekeeping and Audit Logs.
+
+### Staff booking creation (2026-10-09)
+
+- Bookings has a permission-gated Create booking modal with separate phone/advance
+  and walk-in paths, authoritative quotes, dates, guest contact, and payment.
+  Staff choose Day tour or Overnight, then dates and guest count. Available
+  packages of that type load automatically into the searchable inline picker.
+  Package selection fetches the exact total; Continue waits for it. Changed
+  criteria cancel old reads and clear the selected package.
+- Paid walk-ins arriving today create confirmed reservations with full payment;
+  creation opens reservation details and invalidates both list/calendar caches.
+- Phone/advance submissions require email and payment proof, with full payment
+  or backend-offered downpayment. Approval in Payments creates the reservation;
+  reconciliation is reported without claiming a booking exists.
+- Identical retries retain a UUID and file-content fingerprint. Conflicts require
+  another quote. Contact email can be absent for walk-ins and guest profiles.
+- Backend files remain unchanged. Direct unpaid advance creation is unsupported.

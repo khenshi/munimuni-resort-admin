@@ -1,8 +1,25 @@
 "use client";
-
 import Link from "next/link";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Tabs,
+} from "@/components/ui";
+
+import { ActionLink } from "@/components/ui/action-link";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+
 import { ApiRequestError } from "@/lib/api";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
@@ -50,6 +67,7 @@ export function FrontDeskView({
   const [active, setActive] = useState<View>(initialView);
   const [items, setItems] = useState<StaffReservation[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -78,7 +96,7 @@ export function FrontDeskView({
               ? false
               : undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setTotal(result.pagination.total);
@@ -88,7 +106,7 @@ export function FrontDeskView({
     } finally {
       setLoading(false);
     }
-  }, [active, page]);
+  }, [active, page, pageSize]);
 
   useEffect(() => {
     void load();
@@ -122,10 +140,18 @@ export function FrontDeskView({
       )}
       <Card>
         {active === "Walk-ins" ? (
-          <EmptyState
-            title="Walk-in registration is not connected"
-            description="No walk-in reservation endpoint exists in the current backend contract."
-          />
+          <div className="flex flex-col items-center pb-6">
+            <EmptyState
+              title="Create a walk-in booking"
+              description="Open Bookings and choose Walk-in today to record a fully paid reservation."
+            />
+            <Link
+              href="/bookings"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Open bookings
+            </Link>
+          </div>
         ) : loading ? (
           <p
             role="status"
@@ -136,46 +162,59 @@ export function FrontDeskView({
         ) : items.length === 0 ? (
           <EmptyState
             title={`No ${active.toLowerCase()}`}
-            description="No reservations currently match this backend queue."
+            description="No reservations match these filters."
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-220 text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="p-3">Reservation</th>
-                    <th className="p-3">Guest</th>
-                    <th className="p-3">Package</th>
-                    <th className="p-3">Schedule</th>
-                    <th className="p-3">Readiness summary</th>
-                    <th className="p-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="min-w-0">
+              <Table
+                label="Front Desk reservations"
+                columns={[
+                  { width: 210 },
+                  { width: 170 },
+                  { width: 210 },
+                  { width: 200 },
+                  { width: 210 },
+                  { width: 60, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Reservation</TableHead>
+                    <TableHead>Guest</TableHead>
+                    <TableHead>Package</TableHead>
+                    <TableHead>Schedule</TableHead>
+                    <TableHead>Readiness summary</TableHead>
+                    <TableHead sticky>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="p-3 font-semibold">
-                        {item.bookingReference}
-                      </td>
-                      <td className="p-3">
-                        {item.contact.firstName} {item.contact.lastName}
+                    <TableRow key={item.id}>
+                      <TableCell className="font-semibold">
+                        <span className="[overflow-wrap:anywhere]">
+                          {item.bookingReference}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {item.contact.firstName} {item.contact.lastName}
+                        </TruncatedText>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {item.stay.guestCount} guests
                         </span>
-                      </td>
-                      <td className="p-3">{item.package.name}</td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>{item.package.name}</TruncatedText>
+                      </TableCell>
+                      <TableCell>
                         {dateTime(
                           active === "Arrivals"
                             ? item.schedule.scheduledCheckInAt
                             : item.schedule.scheduledCheckOutAt,
                         )}
-                      </td>
-                      <td className="p-3 text-xs">
+                      </TableCell>
+                      <TableCell className="text-xs">
                         <span
                           className={
                             item.occupantRegistration.complete
@@ -197,46 +236,35 @@ export function FrontDeskView({
                               .join(", ")}
                           </span>
                         )}
-                      </td>
-                      <td className="p-3 text-right">
-                        <Link
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionLink
                           href={`/bookings?search=${encodeURIComponent(item.bookingReference)}`}
-                          className="inline-flex rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground no-underline hover:bg-background"
                         >
-                          Review{" "}
-                          {active === "Arrivals" ? "check-in" : "check-out"}
-                        </Link>
-                      </td>
-                    </tr>
+                          Review
+                        </ActionLink>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-sm">
-              <span>{total} reservations</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span>
-                  {page} / {Math.max(pages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={pages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
     </div>

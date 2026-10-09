@@ -1,8 +1,16 @@
 "use client";
-
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -12,7 +20,11 @@ import {
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import {
   createAmenity,
   listAmenities,
@@ -49,7 +61,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -60,6 +75,7 @@ export function AmenitiesView() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,7 +95,7 @@ export function AmenitiesView() {
         search: search || undefined,
         isActive: activeFilter === "" ? undefined : activeFilter === "true",
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setAmenities(result.data);
       setTotal(result.pagination.total);
@@ -89,7 +105,7 @@ export function AmenitiesView() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, page, search]);
+  }, [activeFilter, page, pageSize, search]);
 
   useEffect(() => {
     void loadAmenities();
@@ -186,92 +202,88 @@ export function AmenitiesView() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180 border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
-                    <th className="px-3 py-3 font-semibold">Name</th>
-                    <th className="px-3 py-3 font-semibold">Description</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
+            <div className="min-w-0">
+              <Table
+                label="Amenities"
+                columns={[
+                  { width: 240 },
+                  { width: 320 },
+                  { width: 120 },
+                  ...(canUpdate ? [{ width: 104, fixed: true }] : []),
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Status</TableHead>
                     {canUpdate && (
-                      <th className="w-72 px-3 py-3 text-right font-semibold whitespace-nowrap">
+                      <TableHead sticky className="whitespace-nowrap">
                         Actions
-                      </th>
+                      </TableHead>
                     )}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {amenities.map((amenity) => (
-                    <tr
-                      key={amenity.id}
-                      className="border-b border-border-soft last:border-0"
-                    >
-                      <td className="px-3 py-4 font-semibold text-foreground">
-                        {amenity.name}
-                      </td>
-                      <td className="px-3 py-4 text-foreground-muted">
+                    <TableRow key={amenity.id}>
+                      <TableCell className="font-semibold text-foreground">
+                        <TruncatedText>{amenity.name}</TruncatedText>
+                      </TableCell>
+                      <TableCell className="text-foreground-muted">
                         <DescriptionPreview description={amenity.description} />
-                      </td>
-                      <td className="px-3 py-4">
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge
                           tone={amenity.isActive ? "success" : "neutral"}
                         >
                           {amenity.isActive ? "Active" : "Inactive"}
                         </StatusBadge>
-                      </td>
+                      </TableCell>
                       {canUpdate && (
-                        <td className="w-72 px-3 py-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
+                        <TableCell sticky>
+                          <ActionPill name={amenity.name}>
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() => setEditingAmenity(amenity)}
                             >
                               Edit
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action={
+                                amenity.isActive ? "deactivate" : "activate"
+                              }
                               size="sm"
-                              variant="secondary"
                               className="w-24 justify-center"
                               onClick={() => setStatusAmenity(amenity)}
                             >
                               {amenity.isActive ? "Deactivate" : "Activate"}
-                            </Button>
-                          </div>
-                        </td>
+                            </ActionButton>
+                          </ActionPill>
+                        </TableCell>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "amenity" : "amenities"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+                </TableBody>
+              </Table>
             </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={amenities.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 
@@ -468,14 +480,15 @@ function AmenityStatusDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button
+        <ActionButton
+          size="md"
+          action={nextActive ? "activate" : "deactivate"}
           type="button"
-          variant={nextActive ? "primary" : "danger"}
           disabled={isSubmitting}
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : nextActive ? "Activate" : "Deactivate"}
-        </Button>
+        </ActionButton>
       </div>
     </Dialog>
   );

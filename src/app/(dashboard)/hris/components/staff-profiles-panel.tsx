@@ -1,14 +1,28 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActionPill,
+  ActionButton,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  TruncatedText,
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
   EmptyState,
   Field,
   Input,
+  Select,
+  StatusBadge,
 } from "@/components/ui";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
 import { ApiRequestError } from "@/lib/api";
 import {
   createStaffProfile,
@@ -74,6 +88,8 @@ export function StaffProfilesPanel({
 }) {
   const [profiles, setProfiles] = useState<StaffProfile[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
   const [departmentId, setDepartmentId] = useState("");
@@ -96,19 +112,20 @@ export function StaffProfilesPanel({
     try {
       const response = await listStaffProfiles({
         page,
-        limit: 20,
+        limit: pageSize,
         search,
         departmentId: departmentId || undefined,
         status: status || undefined,
       });
       setProfiles(response.data);
+      setTotal(response.pagination.total);
       setTotalPages(Math.max(1, response.pagination.totalPages));
     } catch (caught) {
       setError(messageFor(caught));
     } finally {
       setLoading(false);
     }
-  }, [departmentId, page, search, status]);
+  }, [departmentId, page, pageSize, search, status]);
 
   useEffect(() => {
     void load();
@@ -173,49 +190,55 @@ export function StaffProfilesPanel({
           ) : undefined
         }
       >
-        <p className="mb-4 text-sm text-muted-foreground">
-          Personnel profiles are separate from sign-in accounts. Contact fields
-          display only when the backend permits access.
-        </p>
-        <div className="mb-4 grid gap-3 md:grid-cols-[1fr_auto_auto_auto]">
-          <Input
-            value={search}
-            placeholder="Search name or employee number"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
-          <select
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-            value={departmentId}
-            onChange={(event) => {
-              setDepartmentId(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All departments</option>
-            {departments.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as "" | EmploymentStatus);
-              setPage(1);
-            }}
-          >
-            <option value="">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="ENDED">Ended</option>
-          </select>
-          <Button variant="secondary" onClick={() => void load()}>
-            Refresh
-          </Button>
+        <div className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.75fr)_auto]">
+          <Field label="Search staff">
+            <Input
+              value={search}
+              placeholder="Name or employee number"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+          </Field>
+          <Field label="Department">
+            <Select
+              value={departmentId}
+              onChange={(event) => {
+                setDepartmentId(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All departments</option>
+              {departments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Employment status">
+            <Select
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value as "" | EmploymentStatus);
+                setPage(1);
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="ENDED">Ended</option>
+            </Select>
+          </Field>
+          <div className="flex">
+            <Button
+              variant="secondary"
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              Refresh
+            </Button>
+          </div>
         </div>
         {loading ? (
           <p
@@ -225,93 +248,119 @@ export function StaffProfilesPanel({
             Loading staff profiles…
           </p>
         ) : profiles.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-220 text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="px-3 py-3">Employee</th>
-                  <th className="px-3 py-3">Department</th>
-                  <th className="px-3 py-3">Employment</th>
-                  <th className="px-3 py-3">Account</th>
-                  <th className="px-3 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="min-w-0">
+            <Table
+              label="Staff profiles"
+              columns={[
+                { width: 270 },
+                { width: 200 },
+                { width: 140 },
+                { width: 120 },
+                { width: 148, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Employment</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead sticky>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {profiles.map((profile) => (
-                  <tr
-                    key={profile.id}
-                    className="border-b border-border-soft last:border-0"
-                  >
-                    <td className="px-3 py-3">
+                  <TableRow key={profile.id}>
+                    <TableCell>
                       <p className="font-medium">
-                        {profile.firstName} {profile.lastName}
+                        <TruncatedText>
+                          {profile.firstName} {profile.lastName}
+                        </TruncatedText>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {profile.employeeNumber}
+                        <TruncatedText>{profile.employeeNumber}</TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">
-                      {labelFor(departments, profile.departmentId)}
+                    </TableCell>
+                    <TableCell>
+                      <TruncatedText>
+                        {labelFor(departments, profile.departmentId)}
+                      </TruncatedText>
                       <p className="text-xs text-muted-foreground">
-                        {labelFor(jobTitles, profile.jobTitleId)}
+                        <TruncatedText>
+                          {labelFor(jobTitles, profile.jobTitleId)}
+                        </TruncatedText>
                       </p>
-                    </td>
-                    <td className="px-3 py-3">
-                      {profile.status === "ACTIVE"
-                        ? "Active"
-                        : `Ended${profile.endDate ? ` · ${profile.endDate}` : ""}`}
-                    </td>
-                    <td className="px-3 py-3">
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        tone={
+                          profile.status === "ACTIVE" ? "success" : "neutral"
+                        }
+                      >
+                        {profile.status === "ACTIVE" ? "Active" : "Ended"}
+                      </StatusBadge>
+                      {profile.status === "ENDED" && profile.endDate && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {profile.endDate}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       {profile.userId ? "Linked" : "Not linked"}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex justify-end gap-2">
-                        <Button
+                    </TableCell>
+                    <TableCell sticky>
+                      <ActionPill
+                        name={`${profile.firstName} ${profile.lastName}`}
+                      >
+                        <ActionButton
+                          action="details"
                           size="sm"
-                          variant="secondary"
                           onClick={() =>
                             setDialog({ kind: "history", profile })
                           }
                         >
                           Details
-                        </Button>
+                        </ActionButton>
                         {canManage && (
                           <>
-                            <Button
+                            <ActionButton
+                              action="edit"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ kind: "edit", profile })
                               }
                             >
                               Edit
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action="account"
                               size="sm"
-                              variant="secondary"
                               onClick={() =>
                                 setDialog({ kind: "account", profile })
                               }
                             >
                               Account
-                            </Button>
-                            <Button
+                            </ActionButton>
+                            <ActionButton
+                              action={
+                                profile.status === "ACTIVE" ? "end" : "rehire"
+                              }
                               size="sm"
-                              variant="secondary"
+                              className="min-w-18 justify-center"
                               onClick={() =>
                                 setDialog({ kind: "employment", profile })
                               }
                             >
                               {profile.status === "ACTIVE" ? "End" : "Rehire"}
-                            </Button>
+                            </ActionButton>
                           </>
                         )}
-                      </div>
-                    </td>
-                  </tr>
+                      </ActionPill>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <EmptyState
@@ -323,28 +372,21 @@ export function StaffProfilesPanel({
             }
           />
         )}
-        {!loading && totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-end gap-3 text-sm">
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </Button>
-          </div>
+
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={profiles.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.kind === "create" && (
@@ -536,9 +578,8 @@ function StaffFormDialog({
             />
           </Field>
           <Field label="Department" required>
-            <select
+            <Select
               required
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
               value={values.departmentId}
               onChange={(event) => change("departmentId", event.target.value)}
             >
@@ -552,12 +593,11 @@ function StaffFormDialog({
                     {item.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Job title" required>
-            <select
+            <Select
               required
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
               value={values.jobTitleId}
               onChange={(event) => change("jobTitleId", event.target.value)}
             >
@@ -571,12 +611,11 @@ function StaffFormDialog({
                     {item.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Employment type" required>
-            <select
+            <Select
               required
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
               value={values.employmentType}
               onChange={(event) => change("employmentType", event.target.value)}
             >
@@ -585,7 +624,7 @@ function StaffFormDialog({
                   {item.replace("_", " ")}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Email">
             <Input
@@ -681,8 +720,7 @@ function AccountDialog({
         }}
       >
         <Field label="Account">
-          <select
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+          <Select
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
           >
@@ -699,7 +737,7 @@ function AccountDialog({
                   : ""}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Reason" required>
           <Input

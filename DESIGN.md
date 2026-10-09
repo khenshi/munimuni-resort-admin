@@ -175,9 +175,14 @@ Controls use gently rounded 9px corners. Grouped controls use 10px corners, card
 
 - **Shape:** Compact gently rounded controls.
 - **Primary:** Resort Ocean background with white text; use for the single leading action in a group.
-- **Hover / Focus:** Darken on hover and show a visible blue focus ring for keyboard users.
+- **Hover / Focus:** Strengthen the border or background on hover and show a visible blue focus ring for keyboard users.
 - **Secondary / Ghost:** White bordered secondary actions and transparent low-emphasis actions.
-- **Danger:** A red-tinted treatment for destructive actions only.
+- **Table actions:** One white bordered pill; neutral hover surfaces and 36px icon hit areas. Single primary actions use matching circles.
+- **View / Details:** Blue eye icon, with a tooltip and accessible name.
+- **Edit:** Neutral dark pencil icon.
+- **Review:** Blue eye icon for a distinct review workflow.
+- **Action count:** Show all permitted actions inline when there are three or fewer. For four or more, keep View/Review and Edit visible and move secondary actions into an ellipsis menu with icons and explicit text on every screen size. Activate icons are green; Deactivate/Delete icons are red; Change status stays gray. Menu text and backgrounds stay neutral.
+- **Inline labels:** Every inline pill action is icon-only, with a tooltip and accessible name. Explicit text appears in the More menu.
 
 ### Chips
 
@@ -199,6 +204,21 @@ Controls use gently rounded 9px corners. Grouped controls use 10px corners, card
 - **Error / Disabled:** Errors use destructive text and explicit copy; disabled controls remain legible while visibly subdued.
 
 ### Tables And Search
+
+Use shared `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead` and
+`TableCell` for all dashboard tables. Tables fill the card width. Declare minimum content budgets in pixels and mark
+control columns fixed. Share extra width equally between data columns rather than
+stretching one identity column or scaling compact actions. Weekly roster days
+intentionally share available space. On narrow screens, scroll at the readable
+minimum instead of clipping references or controls. Headers, data and actions
+align left consistently, including counts and amounts; numeric cells keep tabular
+digits. Use `TruncatedText` for names, emails and descriptions, with full text
+available by hover, focus or tap. Reservation, payment and rental references stay
+visible in full and wrap if unusually long. Do not truncate money or action labels.
+Pin action cells during horizontal scrolling without vertical dividers or shadows.
+Give buttons enough width for complete labels; multiple actions wrap only when their
+mobile budget requires it. Weekly rosters may pin staff on the left.
+Use `TablePagination` with 10/20/50 rows, defaulting to 10, for paginated lists.
 
 Dashboard table headers remain on plain white surfaces with
 `text-muted-foreground` labels and a subtle bottom border, without colored

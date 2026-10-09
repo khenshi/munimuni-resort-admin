@@ -133,7 +133,7 @@ async function proxyRequest(
   } catch (error) {
     console.error("Backend proxy request failed", error);
     return NextResponse.json(
-      { message: "The backend service is currently unavailable." },
+      { message: "Temporarily unavailable. Try again shortly." },
       { status: 502, headers: { "cache-control": "no-store" } },
     );
   }

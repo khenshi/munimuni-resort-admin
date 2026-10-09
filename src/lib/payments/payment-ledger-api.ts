@@ -2,6 +2,8 @@ import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { PaymentSummary } from "@/lib/reservations/types";
 import type {
   LedgerPayment,
+  PaymentLedgerList,
+  PaymentLedgerListQuery,
   PaymentLedger,
   PaymentMethod,
   PaymentRefund,
@@ -143,4 +145,61 @@ export async function voidRefund(
     `/payment-refunds/${encodeURIComponent(refundId)}/void`,
     { method: "POST", body: JSON.stringify({ reason }) },
   );
+}
+
+export async function listPaymentLedger(
+  query: PaymentLedgerListQuery = {},
+): Promise<PaymentLedgerList> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query))
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  const value = await apiRequest<unknown>(
+    `/payments${params.size ? `?${params}` : ""}`,
+  );
+  if (!record(value) || !Array.isArray(value.data) || !record(value.pagination))
+    invalid();
+  const p = value.pagination;
+  if (
+    !["page", "limit", "total", "totalPages"].every(
+      (key) =>
+        typeof p[key] === "number" &&
+        Number.isInteger(p[key]) &&
+        Number(p[key]) >= (key === "page" || key === "limit" ? 1 : 0),
+    )
+  )
+    invalid();
+  if (
+    !value.data.every(
+      (entry) =>
+        record(entry) &&
+        ["id", "paymentId", "reference", "recordedBy"].every(
+          (key) => typeof entry[key] === "string",
+        ) &&
+        typeof entry.amount === "string" &&
+        /^(?:0|[1-9]\d{0,9})\.\d{2}$/.test(entry.amount) &&
+        method(entry.method) &&
+        ["PAYMENT", "REFUND"].includes(String(entry.kind)) &&
+        [
+          "RESERVATION_INITIAL",
+          "RESERVATION_BALANCE",
+          "RESERVATION_ADDITIONAL",
+          "EQUIPMENT_RENTAL",
+        ].includes(String(entry.purpose)) &&
+        typeof entry.occurredAt === "string" &&
+        Number.isFinite(Date.parse(entry.occurredAt)) &&
+        [
+          "note",
+          "externalReference",
+          "voidReason",
+          "reservationId",
+          "bookingReference",
+          "contactName",
+        ].every((key) => nullable(entry[key])) &&
+        (entry.voidedAt === null ||
+          (typeof entry.voidedAt === "string" &&
+            Number.isFinite(Date.parse(entry.voidedAt)))),
+    )
+  )
+    invalid();
+  return value as unknown as PaymentLedgerList;
 }

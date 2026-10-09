@@ -396,3 +396,13 @@ scenarios remain subject to the documented manual verification checklist.
 2. Complete manual Milestone 17 regression verification with suitable staff accounts and saved Extras records.
 3. Add controlled database fixtures before automating destructive end-to-end workflows.
 4. Keep walk-ins and other undocumented workflows unavailable until the backend publishes a contract.
+
+### Attendance UI polish (2026-10-09)
+
+- Persistent attendance table with staff names (when permitted), scheduled hours,
+  future-duty guards and shared 10-row pagination.
+- Recording and correction requests use a modal; overnight dates, break limits,
+  incomplete records and outcome changes receive concise validation.
+- Correction reviews use a reason dialog; the secondary queue is collapsible.
+- Focused UI tests cover modal placement, pagination, overnight payloads,
+  duplicate-submit protection, correction prefill and retained input on errors.

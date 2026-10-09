@@ -265,6 +265,7 @@ export function HrisView({
                 departments={departments}
                 canRecord={canAttendance}
                 canApprove={canApprove}
+                canReadStaff={canReadStaff}
               />
             ) : (
               <Card>

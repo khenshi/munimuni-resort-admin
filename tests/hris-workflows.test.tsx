@@ -141,10 +141,10 @@ describe("HRIS polished workflows", () => {
     expect(screen.getByText("Loading published duties…")).toBeInTheDocument();
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     reject(new Error("Unavailable"));
-    await screen.findByText("Attendance could not be loaded");
+    await screen.findByText("Attendance could not be loaded.");
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await screen.findByText("No published duties");
+    await screen.findByText("No duties for these filters.");
   });
   it("distinguishes leave loading failures from empty results and retries", async () => {
     mocks.listLeaves.mockRejectedValueOnce(new Error("Unavailable"));

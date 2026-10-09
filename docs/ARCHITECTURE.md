@@ -176,3 +176,9 @@ optional contextual icon while retaining its default for existing callers.
 `requestId` retain diagnostic context. HTTP/network failures and technical or
 lengthy messages receive short fallbacks. Form adapters use
 `getValidationErrorMessage` without altering authoritative validation paths.
+
+Attendance uses the shared table and pagination, with persistent headers during
+loading, failures and empty results. Staff lookup follows `staff:read` and loads
+all pages. Route-local attendance and correction-review dialogs keep mutations
+in forms with guarded submission. Actual timestamps use explicit Manila dates
+to support overnight work; corrections retain the attendance version.

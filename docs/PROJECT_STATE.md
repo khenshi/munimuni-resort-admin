@@ -30,6 +30,16 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+Paginated admin tables now default to 10 rows and share a responsive footer with
+result range, total count, Previous/Next buttons and Page X of Y. The footer stays
+visible for successfully loaded empty and single-page results. All paginated
+dashboard tables offer 10/20/50 row choices and reset to page one when the size
+changes, preserving filters. Client-filtered booking queues display the selected
+number of rows from their existing limited snapshot;
+calendar and form discovery reads retain their separate limits. Payment ledger is
+a reservation detail history, not a paginated API table; its reference lookup stays
+unchanged. Dashboard summary panels also retain their compact query sizes.
+
 The Leave tab keeps filters and the requests table visible, with a permission-gated
 Request leave action in the table header. A route-local dialog now contains staff,
 leave type, paired dates and a multiline reason. Errors and entered values stay in

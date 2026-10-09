@@ -17,3 +17,4 @@ export { Select } from "./select";
 export { StatusBadge, statusTone, type StatusTone } from "./status-badge";
 export { Tabs } from "./tabs";
 export { ThemeToggle } from "./theme-toggle";
+export { TablePagination, DEFAULT_PAGE_SIZE } from "./table-pagination";

@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -124,7 +126,7 @@ export function HousekeepingView() {
   const [items, setItems] = useState<HousekeepingTask[]>([]);
   const [query, setQuery] = useState<HousekeepingTaskListQuery>({
     page: 1,
-    limit: 20,
+    limit: DEFAULT_PAGE_SIZE,
   });
   const [draft, setDraft] = useState<HousekeepingTaskListQuery>(query);
   const [total, setTotal] = useState(0);
@@ -267,7 +269,7 @@ export function HousekeepingView() {
       assignedToStaffId: draft.assignedToStaffId?.trim() || undefined,
       reservationId: draft.reservationId?.trim() || undefined,
       page: 1,
-      limit: 20,
+      limit: query.limit ?? DEFAULT_PAGE_SIZE,
     });
   }
 
@@ -310,6 +312,7 @@ export function HousekeepingView() {
   }
 
   const page = query.page ?? 1;
+  const pageSize = query.limit ?? DEFAULT_PAGE_SIZE;
   return (
     <div>
       <PageHeader
@@ -447,7 +450,7 @@ export function HousekeepingView() {
               type="button"
               variant="ghost"
               onClick={() => {
-                const reset = { page: 1, limit: 20 };
+                const reset = { page: 1, limit: pageSize };
                 setDraft(reset);
                 setQuery(reset);
               }}
@@ -558,37 +561,24 @@ export function HousekeepingView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "task" : "tasks"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1 || isLoading}
-                  onClick={() =>
-                    setQuery((current) => ({ ...current, page: page - 1 }))
-                  }
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages || isLoading}
-                  onClick={() =>
-                    setQuery((current) => ({ ...current, page: page + 1 }))
-                  }
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setQuery((current) => ({ ...current, page: 1, limit: size }));
+              setDraft((current) => ({ ...current, page: 1, limit: size }));
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={isLoading}
+            onPageChange={(page) =>
+              setQuery((current) => ({ ...current, page }))
+            }
+          />
         )}
       </Card>
       {selected && (

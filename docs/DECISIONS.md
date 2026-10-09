@@ -13,3 +13,8 @@
 | Bind idempotency keys to one serialized payload and actor intent.                  | Retrying an ambiguous response must not duplicate a mutation, while changed input must be a new action.                   | Identical retries reuse the key; changing any submitted field or file requires a newly generated UUID.                                                                                                                                                 |
 | Use focused Vitest regressions without production mock fallbacks.                  | Security-sensitive helpers and response compatibility need repeatable checks without mutating backend data.               | `npm test` covers deterministic boundaries; destructive credentialed workflows remain explicitly manual.                                                                                                                                               |
 | Treat accommodation-type unit provisioning as one authoritative backend mutation.  | Type totals and generated physical units must remain consistent under retries, validation failures, and concurrent edits. | Creation and increases send generation/provisioning instructions, decreases remain backend-enforced, success feedback uses returned unit names/codes, the type list reloads after success, and the Physical Units route fetches backend records fresh. |
+
+Admin table pagination defaults to 10 rows and uses one shared footer for ranges,
+page labels, navigation and 10/20/50 row choices. Size changes reset to page one
+and preserve filters; backend counts and limits remain authoritative. Calendar
+and lookup reads use their own limits rather than the table default.

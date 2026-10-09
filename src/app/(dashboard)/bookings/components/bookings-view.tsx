@@ -10,6 +10,8 @@ import {
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -179,6 +181,7 @@ export function BookingsView() {
     () => new Date(`${today}T00:00:00.000Z`),
   );
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffReservation | null>(null);
@@ -203,7 +206,7 @@ export function BookingsView() {
         from: isCalendarView ? calendarRange.from : from || undefined,
         to: isCalendarView ? calendarRange.to : to || undefined,
         page: derivedQueue || isCalendarView ? 1 : page,
-        limit: derivedQueue || isCalendarView ? 100 : 20,
+        limit: derivedQueue || isCalendarView ? 100 : pageSize,
       });
       const now = Date.now();
       const filtered = result.data.filter((item) => {
@@ -233,10 +236,18 @@ export function BookingsView() {
         }
         return true;
       });
-      setItems(filtered);
+      setItems(
+        derivedQueue && !isCalendarView
+          ? filtered.slice((page - 1) * pageSize, page * pageSize)
+          : filtered,
+      );
       setTotal(derivedQueue ? filtered.length : result.pagination.total);
       setTotalPages(
-        derivedQueue || isCalendarView ? 1 : result.pagination.totalPages,
+        isCalendarView
+          ? 1
+          : derivedQueue
+            ? Math.ceil(filtered.length / pageSize)
+            : result.pagination.totalPages,
       );
     } catch (caught) {
       setError(errorMessage(caught));
@@ -247,6 +258,7 @@ export function BookingsView() {
     calendarMonth,
     from,
     page,
+    pageSize,
     queue,
     search,
     status,
@@ -617,33 +629,22 @@ export function BookingsView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "reservation" : "reservations"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((v) => v - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((v) => v + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {viewMode === "list" && !loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (

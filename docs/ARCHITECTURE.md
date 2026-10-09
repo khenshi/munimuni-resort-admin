@@ -91,3 +91,11 @@ Leave creation uses a route-local `LeaveRequestDialog`, opened from the requests
 card header. It owns transient form state and calls the existing HRIS create helper;
 the parent keeps filters, queue loading and success feedback. Errors remain inside
 the form, and successful submission closes the dialog and reloads the queue.
+
+Paginated admin tables use shared `TablePagination` and `DEFAULT_PAGE_SIZE` (10)
+from `src/components/ui`. Routes retain authoritative backend totals and page
+counts, their existing filters and request helpers. The footer reports the loaded
+result range and a 10/20/50 size selector. Every paginated table owns size state
+and resets to page one on a size change, keeping filters. Client-filtered booking
+queues slice their existing snapshot for display;
+calendar and discovery requests are separate from table pagination.

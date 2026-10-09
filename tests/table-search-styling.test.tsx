@@ -37,12 +37,102 @@ beforeEach(() => {
         updatedAt: "2026-09-30T00:00:00Z",
       },
     ],
-    pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
   });
 });
 afterEach(cleanup);
 
 describe("table and search color treatments", () => {
+  it("resets pagination and sends the selected size while preserving search", async () => {
+    const template = (await mocks.listGuests()).data[0];
+    mocks.listGuests
+      .mockClear()
+      .mockImplementation(async ({ page, limit }) => ({
+        data: Array.from(
+          { length: Math.min(limit, 67 - (page - 1) * limit) },
+          (_, index) => ({
+            ...template,
+            id: `guest-${(page - 1) * limit + index + 1}`,
+            firstName: `Guest ${(page - 1) * limit + index + 1}`,
+          }),
+        ),
+        pagination: {
+          page,
+          limit,
+          total: 67,
+          totalPages: Math.ceil(67 / limit),
+        },
+      }));
+    render(<GuestsView />);
+    await screen.findByText("1–10 of 67 results");
+    fireEvent.change(screen.getByRole("textbox", { name: "Search guests" }), {
+      target: { value: "Guest" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() =>
+      expect(mocks.listGuests).toHaveBeenLastCalledWith({
+        search: "Guest",
+        page: 1,
+        limit: 10,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("11–20 of 67 results");
+    fireEvent.change(screen.getByRole("combobox", { name: "Rows per page" }), {
+      target: { value: "20" },
+    });
+    await screen.findByText("1–20 of 67 results");
+    expect(mocks.listGuests).toHaveBeenLastCalledWith({
+      search: "Guest",
+      page: 1,
+      limit: 20,
+    });
+    expect(screen.getByText("Page 1 of 4")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Rows per page" }), {
+      target: { value: "50" },
+    });
+    await screen.findByText("1–50 of 67 results");
+    expect(mocks.listGuests).toHaveBeenLastCalledWith({
+      search: "Guest",
+      page: 1,
+      limit: 50,
+    });
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+  });
+
+  it("pages ten guests at a time and resets to the first page when searching", async () => {
+    const template = (await mocks.listGuests()).data[0];
+    mocks.listGuests.mockClear().mockImplementation(async ({ page }) => ({
+      data: Array.from({ length: page === 1 ? 10 : 1 }, (_, index) => ({
+        ...template,
+        id: `guest-${(page - 1) * 10 + index + 1}`,
+        firstName: `Guest ${(page - 1) * 10 + index + 1}`,
+      })),
+      pagination: { page, limit: 10, total: 11, totalPages: 2 },
+    }));
+    render(<GuestsView />);
+    await screen.findByText("1–10 of 11 results");
+    expect(screen.getAllByRole("row")).toHaveLength(11);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("11–11 of 11 results");
+    expect(mocks.listGuests).toHaveBeenLastCalledWith({
+      search: undefined,
+      page: 2,
+      limit: 10,
+    });
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    fireEvent.change(screen.getByRole("textbox", { name: "Search guests" }), {
+      target: { value: "Guest" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("1–10 of 11 results");
+    expect(mocks.listGuests).toHaveBeenLastCalledWith({
+      search: "Guest",
+      page: 1,
+      limit: 10,
+    });
+  });
+
   it("uses primary-blue Search while keeping Clear neutral and search behavior unchanged", async () => {
     render(<GuestsView />);
     await screen.findByText("Test Guest");
@@ -58,7 +148,7 @@ describe("table and search color treatments", () => {
       expect(mocks.listGuests).toHaveBeenLastCalledWith({
         search: "Test",
         page: 1,
-        limit: 20,
+        limit: 10,
       }),
     );
     const clear = screen.getByRole("button", { name: "Clear" });

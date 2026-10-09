@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -119,6 +121,7 @@ export function MaterialMovementsView({
   const [type, setType] = useState<"" | HousekeepingMaterialMovementType>("");
   const [materialId, setMaterialId] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -138,7 +141,7 @@ export function MaterialMovementsView({
         type: type || undefined,
         materialId: materialId || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setMovements(result.data);
       setTotal(result.pagination.total);
@@ -148,7 +151,7 @@ export function MaterialMovementsView({
     } finally {
       setLoading(false);
     }
-  }, [materialId, page, type]);
+  }, [materialId, page, pageSize, type]);
 
   useEffect(() => {
     void load();
@@ -349,33 +352,22 @@ export function MaterialMovementsView({
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "movement" : "movements"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={movements.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {action && (

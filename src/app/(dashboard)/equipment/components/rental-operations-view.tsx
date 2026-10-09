@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -84,6 +86,7 @@ export function RentalOperationsView() {
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<EquipmentRental[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<EquipmentRental | null>(null);
@@ -99,7 +102,7 @@ export function RentalOperationsView() {
         overdue: overdue ? overdue === "true" : undefined,
         search: search || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setPages(result.pagination.totalPages);
@@ -109,7 +112,7 @@ export function RentalOperationsView() {
     } finally {
       setLoading(false);
     }
-  }, [overdue, page, search, status]);
+  }, [overdue, page, pageSize, search, status]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -240,31 +243,22 @@ export function RentalOperationsView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex justify-between border-t border-border-soft pt-4 text-sm">
-              <span>{total} rentals</span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((v) => v - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="py-2">
-                  {page} / {Math.max(pages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((v) => v + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={pages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (

@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -61,6 +63,8 @@ export function EquipmentAssetsView() {
   const [search, setSearch] = useState("");
   const [typeId, setTypeId] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,16 +78,17 @@ export function EquipmentAssetsView() {
         search: search || undefined,
         equipmentTypeId: typeId || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setAssets(result.data);
+      setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (x) {
       setError(message(x));
     } finally {
       setLoading(false);
     }
-  }, [page, search, typeId]);
+  }, [page, pageSize, search, typeId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -229,28 +234,22 @@ export function EquipmentAssetsView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((v) => v - 1)}
-              >
-                Previous
-              </Button>
-              <span className="py-2 text-sm">
-                Page {page} of {Math.max(totalPages, 1)}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((v) => v + 1)}
-              >
-                Next
-              </Button>
-            </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={assets.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.type === "create" && (

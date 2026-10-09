@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -161,6 +163,7 @@ function PaymentProofReviewView() {
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
   const [status, setStatus] = useState<PaymentSubmissionStatus>("PENDING");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffPaymentSubmission | null>(null);
@@ -174,7 +177,11 @@ function PaymentProofReviewView() {
     setLoading(true);
     setError(null);
     try {
-      const result = await listPaymentSubmissions({ status, page, limit: 20 });
+      const result = await listPaymentSubmissions({
+        status,
+        page,
+        limit: pageSize,
+      });
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
@@ -183,7 +190,7 @@ function PaymentProofReviewView() {
     } finally {
       setLoading(false);
     }
-  }, [canReview, page, status]);
+  }, [canReview, page, pageSize, status]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -320,33 +327,22 @@ function PaymentProofReviewView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "submission" : "submissions"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {selected && (

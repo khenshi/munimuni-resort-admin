@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -76,6 +78,8 @@ export function StaffProfilesPanel({
 }) {
   const [profiles, setProfiles] = useState<StaffProfile[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch] = useState("");
   const [departmentId, setDepartmentId] = useState("");
@@ -98,19 +102,20 @@ export function StaffProfilesPanel({
     try {
       const response = await listStaffProfiles({
         page,
-        limit: 20,
+        limit: pageSize,
         search,
         departmentId: departmentId || undefined,
         status: status || undefined,
       });
       setProfiles(response.data);
+      setTotal(response.pagination.total);
       setTotalPages(Math.max(1, response.pagination.totalPages));
     } catch (caught) {
       setError(messageFor(caught));
     } finally {
       setLoading(false);
     }
-  }, [departmentId, page, search, status]);
+  }, [departmentId, page, pageSize, search, status]);
 
   useEffect(() => {
     void load();
@@ -341,28 +346,21 @@ export function StaffProfilesPanel({
             }
           />
         )}
-        {!loading && totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-end gap-3 text-sm">
-            <span>
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => current - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              Next
-            </Button>
-          </div>
+
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={profiles.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.kind === "create" && (

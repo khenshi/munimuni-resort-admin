@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -60,6 +62,7 @@ export function AmenitiesView() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,7 +82,7 @@ export function AmenitiesView() {
         search: search || undefined,
         isActive: activeFilter === "" ? undefined : activeFilter === "true",
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setAmenities(result.data);
       setTotal(result.pagination.total);
@@ -89,7 +92,7 @@ export function AmenitiesView() {
     } finally {
       setIsLoading(false);
     }
-  }, [activeFilter, page, search]);
+  }, [activeFilter, page, pageSize, search]);
 
   useEffect(() => {
     void loadAmenities();
@@ -245,33 +248,22 @@ export function AmenitiesView() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
-              <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "amenity" : "amenities"}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                  Page {page} of {Math.max(totalPages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!isLoading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={amenities.length}
+            disabled={isLoading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 

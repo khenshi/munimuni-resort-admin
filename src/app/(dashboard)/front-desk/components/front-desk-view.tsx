@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, EmptyState, PageHeader, Tabs } from "@/components/ui";
+import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  Tabs,
+} from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
@@ -50,6 +58,7 @@ export function FrontDeskView({
   const [active, setActive] = useState<View>(initialView);
   const [items, setItems] = useState<StaffReservation[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -78,7 +87,7 @@ export function FrontDeskView({
               ? false
               : undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
       setTotal(result.pagination.total);
@@ -88,7 +97,7 @@ export function FrontDeskView({
     } finally {
       setLoading(false);
     }
-  }, [active, page]);
+  }, [active, page, pageSize]);
 
   useEffect(() => {
     void load();
@@ -212,31 +221,22 @@ export function FrontDeskView({
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-border-soft pt-4 text-sm">
-              <span>{total} reservations</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  Previous
-                </Button>
-                <span>
-                  {page} / {Math.max(pages, 1)}
-                </span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={page >= pages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={pages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
     </div>

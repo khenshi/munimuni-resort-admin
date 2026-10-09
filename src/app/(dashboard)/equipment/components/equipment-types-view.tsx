@@ -8,6 +8,8 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  TablePagination,
+  DEFAULT_PAGE_SIZE,
   Button,
   Card,
   Dialog,
@@ -76,6 +78,8 @@ export function EquipmentTypesView() {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<EquipmentTrackingMode | "">("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,16 +94,17 @@ export function EquipmentTypesView() {
         search: search || undefined,
         trackingMode: mode || undefined,
         page,
-        limit: 20,
+        limit: pageSize,
       });
       setItems(result.data);
+      setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (e) {
       setError(message(e));
     } finally {
       setLoading(false);
     }
-  }, [mode, page, search]);
+  }, [mode, page, pageSize, search]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -319,8 +324,22 @@ export function EquipmentTypesView() {
                 </tbody>
               </table>
             </div>
-            <Pager page={page} total={totalPages} setPage={setPage} />
           </>
+        )}
+        {!loading && !error && (
+          <TablePagination
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPage(1);
+              setPageSize(size);
+            }}
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            count={items.length}
+            disabled={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
       {dialog?.type === "create" && (
@@ -858,39 +877,6 @@ function StatusDialog({
         </Button>
       </div>
     </Dialog>
-  );
-}
-function Pager({
-  page,
-  total,
-  setPage,
-}: {
-  page: number;
-  total: number;
-  setPage: (value: number | ((v: number) => number)) => void;
-}) {
-  return (
-    <div className="mt-4 flex justify-end gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={page <= 1}
-        onClick={() => setPage((v) => v - 1)}
-      >
-        Previous
-      </Button>
-      <span className="py-2 text-sm">
-        Page {page} of {Math.max(total, 1)}
-      </span>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={page >= total}
-        onClick={() => setPage((v) => v + 1)}
-      >
-        Next
-      </Button>
-    </div>
   );
 }
 function ErrorState({ text, retry }: { text: string; retry: () => void }) {

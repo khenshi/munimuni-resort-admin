@@ -486,3 +486,9 @@ When comparing this file with live Swagger:
   frontend contract and should be reviewed before integration.
 - Do not infer frontend support merely because a similarly named page or
   disabled control exists.
+
+Payment UI note (2026-10-09): the all-reservations ledger read route is absent
+from the current backend and remains unavailable with an explicit error.
+Reservation history and financial mutations retain their existing endpoints.
+The two review queues apply advanced filters to complete status/pagination
+reads; unsupported filter parameters are not sent to those endpoints.

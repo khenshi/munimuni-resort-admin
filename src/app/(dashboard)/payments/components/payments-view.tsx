@@ -21,7 +21,13 @@ import {
   statusTone,
 } from "@/components/ui";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
@@ -40,12 +46,19 @@ import type {
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
-import { PaymentLedgerView } from "./payment-ledger-view";
+import { PaymentLedgerView } from "./payment-ledger-table";
+
+import {
+  PaymentFilters,
+  emptyPaymentFilters,
+  paymentFilterQuery,
+} from "./payment-filters";
 
 const statusLabels: Record<PaymentSubmissionStatus, string> = {
   PENDING: "Pending review",
   APPROVED: "Approved",
   REJECTED: "Rejected",
+  SUPERSEDED: "Superseded",
 };
 const methodLabels = {
   CASH: "Cash",
@@ -171,7 +184,12 @@ function PaymentProofReviewView() {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.paymentsReview);
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
-  const [status, setStatus] = useState<PaymentSubmissionStatus>("PENDING");
+  const [filters, setFilters] = useState({
+    ...emptyPaymentFilters,
+    status: "PENDING",
+  });
+  const status = filters.status as PaymentSubmissionStatus | "ALL";
+  const requestSequence = useRef(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
@@ -184,25 +202,32 @@ function PaymentProofReviewView() {
 
   const load = useCallback(async () => {
     if (!canReview) return;
+    const request = ++requestSequence.current;
     setLoading(true);
     setError(null);
     try {
       const result = await listPaymentSubmissions({
+        ...paymentFilterQuery(filters),
         status,
         page,
         limit: pageSize,
       });
+      if (request !== requestSequence.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (request === requestSequence.current) setError(errorMessage(caught));
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
-  }, [canReview, page, pageSize, status]);
+  }, [canReview, page, pageSize, status, filters]);
   useEffect(() => {
+    const sequence = requestSequence;
     void load();
+    return () => {
+      sequence.current++;
+    };
   }, [load]);
 
   async function openDetails(item: StaffPaymentSubmission) {
@@ -231,28 +256,15 @@ function PaymentProofReviewView() {
 
   return (
     <div>
-      <Card className="mb-4">
-        <div className="max-w-56">
-          <label htmlFor="proof-status" className="sr-only">
-            Submission status
-          </label>
-          <select
-            id="proof-status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as PaymentSubmissionStatus);
-            }}
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          >
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </Card>
+      <PaymentFilters
+        initialStatus="PENDING"
+        statuses={statusLabels}
+        disabled={loading}
+        onApply={(values) => {
+          setPage(1);
+          setFilters(values);
+        }}
+      />
       {error && (
         <div
           role="alert"
@@ -274,7 +286,7 @@ function PaymentProofReviewView() {
           </p>
         ) : items.length === 0 ? (
           <EmptyState
-            title={`No ${statusLabels[status].toLowerCase()} submissions`}
+            title={`No ${status === "ALL" ? "matching" : statusLabels[status].toLowerCase()} submissions`}
             description="Payment submissions in this review state will appear here."
           />
         ) : (

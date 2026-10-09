@@ -13,12 +13,14 @@ import {
   Eye,
   Pencil,
   RefreshCw,
+  Undo2,
   Trash2,
 } from "lucide-react";
 import { Button } from "./button";
 import { useActionAppearance } from "./action-appearance";
 
 const actions = {
+  refund: { icon: Undo2, label: "Refund", color: "text-destructive" },
   details: { icon: Eye, label: "Details", color: "text-primary" },
   view: { icon: Eye, label: "View", color: "text-primary" },
   edit: { icon: Pencil, label: "Edit", color: "text-foreground" },

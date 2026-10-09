@@ -182,3 +182,9 @@ loading, failures and empty results. Staff lookup follows `staff:read` and loads
 all pages. Route-local attendance and correction-review dialogs keep mutations
 in forms with guarded submission. Actual timestamps use explicit Manila dates
 to support overnight work; corrections retain the attendance version.
+
+Payment views share a route-local filter form. Existing review endpoints only
+accept status and paging, so `filterReviewList` reads every required page before
+filtering and paginating locally; unfiltered single-status reads retain remote
+pagination. The all-reservations ledger remains unavailable until its read
+contract is supplied. Missing routes show an error, never mock transactions.

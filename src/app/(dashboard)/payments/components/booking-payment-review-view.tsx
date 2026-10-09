@@ -18,7 +18,13 @@ import {
   Field,
 } from "@/components/ui";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
@@ -32,6 +38,12 @@ import type {
   BookingPaymentRequestStatus,
   StaffBookingPaymentRequest,
 } from "@/lib/booking-payments/types";
+
+import {
+  PaymentFilters,
+  emptyPaymentFilters,
+  paymentFilterQuery,
+} from "./payment-filters";
 
 const statusLabels: Record<BookingPaymentRequestStatus, string> = {
   PENDING_REVIEW: "Pending review",
@@ -80,8 +92,12 @@ function errorMessage(error: unknown): string {
 
 export function BookingPaymentReviewView() {
   const [items, setItems] = useState<StaffBookingPaymentRequest[]>([]);
-  const [status, setStatus] =
-    useState<BookingPaymentRequestStatus>("PENDING_REVIEW");
+  const [filters, setFilters] = useState({
+    ...emptyPaymentFilters,
+    status: "PENDING_REVIEW",
+  });
+  const status = filters.status as BookingPaymentRequestStatus | "ALL";
+  const requestSequence = useRef(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
@@ -94,26 +110,33 @@ export function BookingPaymentReviewView() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const request = ++requestSequence.current;
     setLoading(true);
     setError(null);
     try {
       const result = await listStaffBookingPaymentRequests({
+        ...paymentFilterQuery(filters),
         status,
         page,
         limit: pageSize,
       });
+      if (request !== requestSequence.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (request === requestSequence.current) setError(errorMessage(caught));
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
-  }, [page, pageSize, status]);
+  }, [page, pageSize, status, filters]);
 
   useEffect(() => {
+    const sequence = requestSequence;
     void load();
+    return () => {
+      sequence.current++;
+    };
   }, [load]);
   const refreshUnitAssignments = useCallback(() => {
     void load();
@@ -139,28 +162,15 @@ export function BookingPaymentReviewView() {
 
   return (
     <div>
-      <Card className="mb-4">
-        <div className="max-w-64">
-          <label htmlFor="booking-request-status" className="sr-only">
-            Booking payment status
-          </label>
-          <select
-            id="booking-request-status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as BookingPaymentRequestStatus);
-            }}
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          >
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </Card>
+      <PaymentFilters
+        initialStatus="PENDING_REVIEW"
+        statuses={statusLabels}
+        disabled={loading}
+        onApply={(values) => {
+          setPage(1);
+          setFilters(values);
+        }}
+      />
       {error && (
         <div
           role="alert"
@@ -182,7 +192,7 @@ export function BookingPaymentReviewView() {
           </p>
         ) : items.length === 0 ? (
           <EmptyState
-            title={`No ${statusLabels[status].toLowerCase()} requests`}
+            title={`No ${status === "ALL" ? "matching" : statusLabels[status].toLowerCase()} requests`}
             description="Booking payment requests in this state will appear here."
           />
         ) : (

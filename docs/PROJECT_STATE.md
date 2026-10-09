@@ -406,3 +406,17 @@ scenarios remain subject to the documented manual verification checklist.
 - Correction reviews use a reason dialog; the secondary queue is collapsible.
 - Focused UI tests cover modal placement, pagination, overnight payloads,
   duplicate-submit protection, correction prefill and retained input on errors.
+
+### Payment UI and filters (2026-10-09)
+
+- All three payment views share the compact Bookings-style filter layout,
+  primary Search button and date/clear row.
+- The all-reservations ledger attempts the list route and shows a concise
+  unavailable error when it is absent. The current backend has no such route;
+  global-ledger integration remains pending. No backend changes are retained.
+- Review filters use existing status/pagination endpoints. Search, method and
+  Manila date ranges filter complete queues locally, with accurate 10-row
+  pagination. All-status reads use each supported status rather than an
+  unsupported status parameter.
+- Reservation payment history remains available for record/refund/void workflows
+  and now uses a shared paginated transaction table.

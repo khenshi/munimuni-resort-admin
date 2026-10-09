@@ -35,7 +35,7 @@ vi.mock(
   "@/app/(dashboard)/payments/components/booking-payment-review-view",
   () => ({ BookingPaymentReviewView: () => null }),
 );
-vi.mock("@/app/(dashboard)/payments/components/payment-ledger-view", () => ({
+vi.mock("@/app/(dashboard)/payments/components/payment-ledger-table", () => ({
   PaymentLedgerView: () => null,
 }));
 vi.mock("@/lib/reservations/reservations-api", () => ({

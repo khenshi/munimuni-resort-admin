@@ -45,3 +45,9 @@ version. Save draft remains a separate private action. The two API calls are
 not atomic: publication failure keeps the saved draft and retry uses its current
 version. Drag-and-drop and modal edits change only the local draft until one of
 these explicit persistence actions; backend validation remains authoritative.
+
+Payment review filters stay within the existing backend contract. Advanced
+filters read complete status queues before client filtering, rather than
+filtering only the current page or sending unsupported query parameters. The
+all-reservations ledger reports unavailable when its route is missing; this UI
+work does not change the backend.

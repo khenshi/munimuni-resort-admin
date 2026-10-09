@@ -209,3 +209,11 @@ The route-local PackagePicker presents catalog names, type badges and starting
 prices in a searchable, bounded inline panel. The package input filters options directly;
 selection keeps focus in the same input; Escape closes the picker before the dialog.
 Displayed starting prices are catalog guidance; the quote remains authoritative.
+
+The route-local `useBookingAvailability` checks the selected stay type and date/guest
+criteria automatically, with a 150 ms debounce and a bounded 30-second cache.
+`loadAvailableBookingPackages` uses existing public availability reads with at most
+four concurrent requests; failed reads report an error rather than a partial list.
+Abort signals and request identity prevent older results replacing current criteria.
+Only the selected package is quoted, and Continue waits for that exact quote.
+Back navigation and booking conflicts refresh availability.

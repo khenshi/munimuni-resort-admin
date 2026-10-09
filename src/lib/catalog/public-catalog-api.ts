@@ -332,6 +332,7 @@ export async function getPublicPackage(slug: string): Promise<PublicPackage> {
 export async function getPublicPackageAvailability(
   slug: string,
   input: Omit<PublicReservationQuoteInput, "packageId">,
+  signal?: AbortSignal,
 ): Promise<PackageAvailability> {
   const params = new URLSearchParams({
     startDate: input.startDate,
@@ -341,19 +342,21 @@ export async function getPublicPackageAvailability(
   return parseAvailability(
     await apiRequest<unknown>(
       `/public/packages/${encodeURIComponent(slug)}/availability?${params}`,
-      { authenticated: false, retryOnUnauthorized: false },
+      { authenticated: false, retryOnUnauthorized: false, signal },
     ),
   );
 }
 
 export async function quotePublicReservation(
   input: PublicReservationQuoteInput,
+  signal?: AbortSignal,
 ): Promise<PublicReservationQuote> {
   return parseQuote(
     await apiRequest<unknown>("/public/reservations/quote", {
       method: "POST",
       authenticated: false,
       retryOnUnauthorized: false,
+      signal,
       body: JSON.stringify(input),
     }),
   );

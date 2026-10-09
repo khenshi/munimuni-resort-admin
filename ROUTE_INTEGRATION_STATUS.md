@@ -381,7 +381,8 @@ and immutable movement history with idempotent mutations.
 | Method | API route | Current frontend status |
 | ------ | --------- | ----------------------- |
 | `POST` | `/reservations/walk-ins` | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
-| `POST` | `/public/reservations/quote` | Shared authoritative pricing/availability check before staff submission |
+| `GET` | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria |
+| `POST` | `/public/reservations/quote` | Authoritative pricing/availability check for the selected staff package |
 | `POST` | `/public/booking-payment-requests` | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation |
 
 Nullable emails are accepted for reservation contacts and guest profiles.

@@ -439,8 +439,10 @@ scenarios remain subject to the documented manual verification checklist.
 
 - Bookings has a permission-gated Create booking modal with separate phone/advance
   and walk-in paths, authoritative quotes, dates, guest contact, and payment.
-  Package selection uses a searchable inline panel with type badges and catalog
-  starting prices, a bounded list, keyboard selection, and direct editing in the package input.
+  Staff choose Day tour or Overnight, then dates and guest count. Available
+  packages of that type load automatically into the searchable inline picker.
+  Package selection fetches the exact total; Continue waits for it. Changed
+  criteria cancel old reads and clear the selected package.
 - Paid walk-ins arriving today create confirmed reservations with full payment;
   creation opens reservation details and invalidates both list/calendar caches.
 - Phone/advance submissions require email and payment proof, with full payment

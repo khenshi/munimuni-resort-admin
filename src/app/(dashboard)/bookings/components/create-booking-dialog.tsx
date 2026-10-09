@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -38,6 +39,7 @@ import {
 } from "@/lib/catalog/public-catalog-api";
 import type {
   PublicPackage,
+  PackageType,
   PublicReservationQuote,
 } from "@/lib/catalog/types";
 import {
@@ -49,6 +51,7 @@ import {
 } from "@/lib/reservations/create-booking";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { PackagePicker } from "./package-picker";
+import { useBookingAvailability } from "./use-booking-availability";
 
 type BookingMode = "advance" | "walk-in";
 const paymentMethods: { value: BookingPaymentMethod; label: string }[] = [
@@ -115,7 +118,8 @@ export function CreateBookingDialog({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [packageId, setPackageId] = useState("");
-  const [startDate, setStartDate] = useState(manilaBookingToday);
+  const [packageType, setPackageType] = useState<PackageType | "">("");
+  const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [guestCount, setGuestCount] = useState("1");
   const [quote, setQuote] = useState<PublicReservationQuote | null>(null);
@@ -140,7 +144,90 @@ export function CreateBookingDialog({
   const busyRef = useRef(false);
   const attempt = useRef<IdempotencyAttempt | null>(null);
   const [receipt, setReceipt] = useState<BookingPaymentRequest | null>(null);
-  const item = packages.find((entry) => entry.id === packageId);
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
+  const [selectedQuote, setSelectedQuote] = useState<{
+    key: string;
+    quote?: PublicReservationQuote;
+    error?: unknown;
+  } | null>(null);
+  const candidates = useMemo(
+    () => packages.filter((item) => item.type === packageType),
+    [packages, packageType],
+  );
+  const arrival = mode === "walk-in" ? manilaBookingToday() : startDate;
+  const validCriteria =
+    !!packageType &&
+    /^\d{4}-\d{2}-\d{2}$/.test(arrival) &&
+    arrival >= manilaBookingToday() &&
+    Number.isInteger(Number(guestCount)) &&
+    Number(guestCount) >= 1 &&
+    Number(guestCount) <= 1000 &&
+    (packageType === "DAY_TOUR" ||
+      (/^\d{4}-\d{2}-\d{2}$/.test(endDate) && endDate > arrival));
+  const availabilityInput =
+    validCriteria && !loading && !catalogError && canCreate && !quote
+      ? {
+          startDate: arrival,
+          ...(packageType === "OVERNIGHT" && { endDate }),
+          guestCount: Number(guestCount),
+        }
+      : null;
+  const availability = useBookingAvailability(
+    candidates,
+    availabilityInput,
+    availabilityRetry,
+  );
+  const item = availability.items.find((entry) => entry.id === packageId);
+  const selectionKey =
+    item && availabilityInput && !availability.pending && !availability.error
+      ? JSON.stringify({ packageId, ...availabilityInput, availabilityRetry })
+      : "";
+  const readyQuote =
+    selectionKey && selectedQuote?.key === selectionKey
+      ? selectedQuote.quote
+      : undefined;
+  const selectionError =
+    selectionKey && selectedQuote?.key === selectionKey
+      ? selectedQuote.error
+      : undefined;
+  const pricingPending = !!selectionKey && selectedQuote?.key !== selectionKey;
+  const selectionRequest = useRef(availabilityInput);
+  selectionRequest.current = availabilityInput;
+  useEffect(() => {
+    if (!selectionKey || !selectionRequest.current) return;
+    const controller = new AbortController();
+    void quotePublicReservation(
+      { packageId, ...selectionRequest.current },
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (result.availability.available)
+          setSelectedQuote({ key: selectionKey, quote: result });
+        else
+          setSelectedQuote({
+            key: selectionKey,
+            error: new ApiRequestError({
+              status: 409,
+              message:
+                "This package is no longer available. Choose another package.",
+            }),
+          });
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted)
+          setSelectedQuote({ key: selectionKey, error: caught });
+      });
+    return () => controller.abort();
+  }, [selectionKey, packageId]);
+  function resetSelection() {
+    setPackageId("");
+    setSelectedQuote(null);
+    setError(null);
+    setErrors({});
+    setErrorReference(null);
+  }
+
   const paymentAmount = quote
     ? mode === "advance" && paymentOption === "DOWNPAYMENT"
       ? quote.payment.requiredAmount
@@ -199,6 +286,8 @@ export function CreateBookingDialog({
       );
       if (mutation && caught.status === 409) {
         setQuote(null);
+        resetSelection();
+        setAvailabilityRetry((value) => value + 1);
         setError(
           "Price or availability changed. Check the booking again before collecting or resubmitting payment.",
         );
@@ -218,48 +307,21 @@ export function CreateBookingDialog({
       );
   }
 
-  async function checkBooking(event: FormEvent<HTMLFormElement>) {
+  function checkBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busyRef.current || !canCreate || !item) return;
+    if (
+      busyRef.current ||
+      !canCreate ||
+      !readyQuote ||
+      availability.pending ||
+      pricingPending
+    )
+      return;
     setError(null);
     setErrorReference(null);
     setErrors({});
-    const arrival = mode === "walk-in" ? manilaBookingToday() : startDate;
-    if (arrival < manilaBookingToday()) {
-      setError("Choose today or a future arrival date.");
-      return;
-    }
-    if (item.type === "OVERNIGHT" && endDate <= arrival) {
-      setErrors({ endDate: "Departure must be after arrival." });
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const result = await quotePublicReservation({
-        packageId,
-        startDate: arrival,
-        ...(item.type === "OVERNIGHT" && { endDate }),
-        guestCount: Number(guestCount),
-      });
-      if (!result.availability.available) {
-        const reasons = result.availability.unavailableReasons;
-        setError(
-          reasons.includes("GUEST_LIMIT_EXCEEDED")
-            ? "This package cannot accommodate that many guests."
-            : "This package is unavailable for the selected dates and guests.",
-        );
-      } else {
-        setQuote(result);
-        setPaymentOption("FULL");
-        setStartDate(arrival);
-      }
-    } catch (caught) {
-      handleError(caught);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
+    setQuote(readyQuote);
+    setPaymentOption("FULL");
   }
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
@@ -311,6 +373,8 @@ export function CreateBookingDialog({
           (mode === "walk-in" && quote.stay.startDate !== manilaBookingToday()))
       ) {
         setQuote(null);
+        resetSelection();
+        setAvailabilityRetry((value) => value + 1);
         setError("The arrival date changed. Check the booking again.");
         return;
       }
@@ -360,6 +424,8 @@ export function CreateBookingDialog({
         onClick={() => {
           if (quote) {
             setQuote(null);
+            resetSelection();
+            setAvailabilityRetry((value) => value + 1);
             setError(null);
             setErrors({});
           } else close();
@@ -371,14 +437,22 @@ export function CreateBookingDialog({
       <Button
         type="submit"
         form={formId}
-        loading={busy}
-        disabled={!canCreate || loading || !!catalogError || (!quote && !item)}
+        loading={
+          busy ||
+          (!quote && (loading || availability.pending || pricingPending))
+        }
+        disabled={
+          !canCreate ||
+          loading ||
+          !!catalogError ||
+          (!quote && (!readyQuote || availability.pending || pricingPending))
+        }
       >
         {quote
           ? mode === "walk-in"
             ? "Create paid booking"
             : "Submit for approval"
-          : "Check availability"}
+          : "Continue"}
       </Button>
     </div>
   );
@@ -488,6 +562,7 @@ export function CreateBookingDialog({
                       aria-pressed={mode === value}
                       onClick={() => {
                         setMode(value);
+                        resetSelection();
                         setQuote(null);
                         setError(null);
                         setErrors({});
@@ -518,38 +593,32 @@ export function CreateBookingDialog({
                     </button>
                   ))}
                 </div>
-                {loading ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    Loading packages…
-                  </p>
-                ) : catalogError ? (
-                  <div>
-                    <p role="alert" className="mb-2 text-sm text-destructive">
-                      {catalogError}
-                    </p>
+                <div
+                  role="group"
+                  aria-label="Stay type"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  {(["DAY_TOUR", "OVERNIGHT"] as const).map((type) => (
                     <Button
-                      variant="secondary"
-                      onClick={() => setCatalogRetry((value) => value + 1)}
+                      key={type}
+                      variant={
+                        packageType === type ? "soft-primary" : "secondary"
+                      }
+                      aria-pressed={packageType === type}
+                      onClick={() => {
+                        resetSelection();
+                        setPackageType(type);
+                      }}
+                      className="justify-center"
                     >
-                      Retry
+                      {type === "DAY_TOUR" ? "Day tour" : "Overnight"}
                     </Button>
-                  </div>
-                ) : packages.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No active packages are available.
-                  </p>
-                ) : (
-                  <PackagePicker
-                    packages={packages}
-                    value={packageId}
-                    onChange={setPackageId}
-                    disabled={busy || !canCreate}
-                    error={errors.packageId}
-                  />
-                )}
+                  ))}
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Arrival" required error={errors.startDate}>
                     <Input
+                      disabled={!packageType || loading || !!catalogError}
                       type="date"
                       required
                       min={manilaBookingToday()}
@@ -557,17 +626,23 @@ export function CreateBookingDialog({
                         mode === "walk-in" ? manilaBookingToday() : startDate
                       }
                       readOnly={mode === "walk-in"}
-                      onChange={(event) => setStartDate(event.target.value)}
+                      onChange={(event) => {
+                        resetSelection();
+                        setStartDate(event.target.value);
+                      }}
                     />
                   </Field>
-                  {item?.type === "OVERNIGHT" && (
+                  {packageType === "OVERNIGHT" && (
                     <Field label="Departure" required error={errors.endDate}>
                       <Input
                         type="date"
                         required
                         min={startDate}
                         value={endDate}
-                        onChange={(event) => setEndDate(event.target.value)}
+                        onChange={(event) => {
+                          resetSelection();
+                          setEndDate(event.target.value);
+                        }}
                       />
                     </Field>
                   )}
@@ -579,10 +654,126 @@ export function CreateBookingDialog({
                       max={1000}
                       step={1}
                       value={guestCount}
-                      onChange={(event) => setGuestCount(event.target.value)}
+                      onChange={(event) => {
+                        resetSelection();
+                        setGuestCount(event.target.value);
+                      }}
                     />
                   </Field>
                 </div>
+                <section
+                  aria-label="Available packages"
+                  className="space-y-3"
+                  aria-busy={loading || availability.pending || pricingPending}
+                >
+                  {loading ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Loading packages…
+                    </p>
+                  ) : catalogError ? (
+                    <div>
+                      <p role="alert" className="text-sm text-destructive">
+                        {catalogError}
+                      </p>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setCatalogRetry((value) => value + 1)}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : !validCriteria ? (
+                    <p className="text-sm text-muted-foreground">
+                      Choose the stay type, dates and guest count to see
+                      available packages.
+                    </p>
+                  ) : availability.pending ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Finding available packages…
+                    </p>
+                  ) : availability.error ? (
+                    <div>
+                      <p role="alert" className="text-sm text-destructive">
+                        {bookingQuoteError(availability.error)}
+                        {availability.error instanceof ApiRequestError &&
+                          availability.error.requestId && (
+                            <span className="mt-1 block text-xs">
+                              Reference: {availability.error.requestId}
+                            </span>
+                          )}
+                      </p>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          resetSelection();
+                          setAvailabilityRetry((value) => value + 1);
+                        }}
+                      >
+                        Retry availability
+                      </Button>
+                    </div>
+                  ) : availability.items.length === 0 ? (
+                    <p
+                      role="status"
+                      className="rounded-lg border border-border bg-background px-4 py-5 text-sm text-muted-foreground"
+                    >
+                      No available{" "}
+                      {packageType === "DAY_TOUR" ? "day tour" : "overnight"}{" "}
+                      packages for these dates and guests.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        {availability.items.length} available{" "}
+                        {availability.items.length === 1
+                          ? "package"
+                          : "packages"}
+                      </p>
+                      <PackagePicker
+                        autoOpen
+                        packages={availability.items}
+                        value={packageId}
+                        onChange={setPackageId}
+                        disabled={busy || !canCreate || pricingPending}
+                        error={errors.packageId}
+                      />
+                      {pricingPending && (
+                        <p
+                          role="status"
+                          className="text-sm text-muted-foreground"
+                        >
+                          Getting the booking total…
+                        </p>
+                      )}
+                      {readyQuote && (
+                        <p className="text-sm font-semibold">
+                          Booking total:{" "}
+                          {amountLabel(readyQuote.pricing.totalAmount)}
+                        </p>
+                      )}
+                      {selectionError && (
+                        <div>
+                          <p role="alert" className="text-sm text-destructive">
+                            {selectionError instanceof ApiRequestError &&
+                            selectionError.message ===
+                              "This package is no longer available. Choose another package."
+                              ? "This package is no longer available. Refresh the available packages."
+                              : bookingQuoteError(selectionError)}
+                          </p>
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              resetSelection();
+                              setAvailabilityRetry((value) => value + 1);
+                            }}
+                          >
+                            Refresh packages
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
               </fieldset>
             </form>
           ) : (

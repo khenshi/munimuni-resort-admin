@@ -67,3 +67,9 @@ occupant registration/check-in to existing workflows, and permits absent email.
 Identical uncertain retries retain their original UUID and file-content digest,
 including across Manila midnight. Changed details are a new intent; conflicts
 require a fresh quote. Prices and payment amounts remain server decimal strings.
+
+Staff booking discovery starts with stay type, dates and guest count. Existing
+per-package GET availability reads discover eligible packages; only the chosen
+package uses POST quote, avoiding catalog-wide calls to the rate-limited quote
+route. Cached discovery is short-lived and local to the modal. The selected quote
+and final backend submission remain authoritative; no backend routes are added.

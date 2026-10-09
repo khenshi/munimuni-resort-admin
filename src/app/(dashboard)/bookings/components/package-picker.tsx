@@ -35,12 +35,14 @@ export function PackagePicker({
   onChange,
   disabled = false,
   error,
+  autoOpen = false,
 }: {
   packages: PublicPackage[];
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;
   error?: string;
+  autoOpen?: boolean;
 }) {
   const id = useId();
   const searchId = `${id}-search`;
@@ -48,7 +50,7 @@ export function PackagePicker({
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const root = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(0);
   const selected = packages.find((item) => item.id === value);

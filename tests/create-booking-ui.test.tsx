@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   today: "2026-10-09",
   list: vi.fn(),
   quote: vi.fn(),
+  availability: vi.fn(),
   walkIn: vi.fn(),
   advance: vi.fn(),
 }));
@@ -29,6 +30,7 @@ vi.mock("@/lib/catalog/public-catalog-api", async (original) => ({
   ...(await original<typeof import("@/lib/catalog/public-catalog-api")>()),
   listPublicPackages: mocks.list,
   quotePublicReservation: mocks.quote,
+  getPublicPackageAvailability: mocks.availability,
 }));
 vi.mock("@/lib/reservations/create-booking", async (original) => ({
   ...(await original<typeof import("@/lib/reservations/create-booking")>()),
@@ -41,7 +43,12 @@ vi.mock("@/lib/booking-payments/booking-payments-api", () => ({
   submitBookingPaymentRequest: mocks.advance,
 }));
 
-const packageItem = { id: "package-1", name: "Day tour", type: "DAY_TOUR" };
+const packageItem = {
+  id: "package-1",
+  slug: "day-tour",
+  name: "Day tour",
+  type: "DAY_TOUR",
+};
 const quote = {
   package: packageItem,
   stay: { startDate: "2026-10-09", endDate: "2026-10-09", guestCount: 1 },
@@ -58,6 +65,7 @@ beforeEach(() => {
     pagination: { totalPages: 1 },
   });
   mocks.quote.mockResolvedValue(quote);
+  mocks.availability.mockResolvedValue({ available: true });
   mocks.walkIn.mockResolvedValue({
     id: "booking-1",
     bookingReference: "MUNI-TEST",
@@ -75,13 +83,24 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
-async function nextStep(walkIn = true) {
-  await screen.findByRole("combobox", { name: "Package" });
+async function chooseStay(walkIn = false) {
   if (walkIn)
     fireEvent.click(screen.getByRole("button", { name: /Walk-in today/ }));
-  fireEvent.click(screen.getByRole("combobox", { name: "Package" }));
+  fireEvent.click(screen.getByRole("button", { name: "Day tour" }));
+  await waitFor(() => expect(screen.getByLabelText(/^Arrival/)).toBeEnabled());
+  if (!walkIn)
+    fireEvent.change(screen.getByLabelText(/^Arrival/), {
+      target: { value: "2026-10-09" },
+    });
+}
+async function nextStep(walkIn = true) {
+  await chooseStay(walkIn);
+  await screen.findByRole("option", { name: /Day tour/ });
   fireEvent.click(screen.getByRole("option", { name: /Day tour/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Check availability" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByLabelText(/^First name/);
   fireEvent.change(screen.getByLabelText(/^First name/), {
     target: { value: "Ana" },
@@ -94,8 +113,106 @@ async function nextStep(walkIn = true) {
   });
 }
 describe("staff booking creation", () => {
+  it("automatically checks availability and waits for availability and pricing", async () => {
+    let finishAvailability!: (value: { available: boolean }) => void;
+    let finishQuote!: (value: typeof quote) => void;
+    mocks.availability.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishAvailability = resolve;
+        }),
+    );
+    mocks.quote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishQuote = resolve;
+        }),
+    );
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.getByLabelText(/^Arrival/)).toBeDisabled();
+    await chooseStay();
+    await waitFor(() => expect(mocks.availability).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Finding available packages…")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    finishAvailability({ available: true });
+    fireEvent.click(await screen.findByRole("option", { name: /Day tour/ }));
+    await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    finishQuote(quote);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled(),
+    );
+    expect(
+      screen.queryByRole("button", { name: /Check availability/ }),
+    ).not.toBeInTheDocument();
+  });
+  it("checks only overnight packages once both dates are entered", async () => {
+    const overnight = {
+      ...packageItem,
+      id: "overnight-1",
+      slug: "overnight",
+      name: "Family overnight",
+      type: "OVERNIGHT",
+    };
+    mocks.list.mockResolvedValue({
+      data: [packageItem, overnight],
+      pagination: { totalPages: 1 },
+    });
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Overnight" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Arrival/)).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText(/^Arrival/), {
+      target: { value: "2026-10-10" },
+    });
+    expect(mocks.availability).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/^Guests/), {
+      target: { value: "4" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Departure/), {
+      target: { value: "2026-10-12" },
+    });
+    await screen.findByRole("option", { name: /Family overnight/ });
+    expect(mocks.availability).toHaveBeenCalledExactlyOnceWith(
+      "overnight",
+      { startDate: "2026-10-10", endDate: "2026-10-12", guestCount: 4 },
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.queryByRole("option", { name: /Day tour/ }),
+    ).not.toBeInTheDocument();
+    expect(mocks.quote).not.toHaveBeenCalled();
+  });
+  it("ignores an older availability response after dates change", async () => {
+    let finishOld!: (value: { available: boolean }) => void;
+    mocks.availability.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOld = resolve;
+        }),
+    );
+    mocks.availability.mockResolvedValue({ available: false });
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await chooseStay();
+    await waitFor(() => expect(mocks.availability).toHaveBeenCalledTimes(1));
+    const oldSignal = mocks.availability.mock.calls[0][2] as AbortSignal;
+    fireEvent.change(screen.getByLabelText(/^Arrival/), {
+      target: { value: "2026-10-10" },
+    });
+    await screen.findByText(/No available day tour packages/);
+    expect(oldSignal.aborted).toBe(true);
+    finishOld({ available: true });
+    await waitFor(() =>
+      expect(screen.queryByRole("option")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(mocks.quote).not.toHaveBeenCalled();
+  });
   it("identifies quote failures and retains a support reference without exposing server details", async () => {
-    mocks.quote.mockRejectedValue(
+    mocks.availability.mockRejectedValue(
       new ApiRequestError({
         status: 500,
         message: "Prisma database failure",
@@ -103,18 +220,13 @@ describe("staff booking creation", () => {
       }),
     );
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
-    await screen.findByRole("combobox", { name: "Package" });
-    fireEvent.click(screen.getByRole("combobox", { name: "Package" }));
-    fireEvent.click(screen.getByRole("option", { name: /Day tour/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Check availability" }));
+    await chooseStay();
     await screen.findByText(
       "Availability could not be checked. Try again shortly.",
     );
     expect(screen.getByText("Reference: request-quote-1")).toBeInTheDocument();
     expect(screen.queryByText(/Prisma/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Check availability" }),
-    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     expect(screen.queryByLabelText(/^First name/)).not.toBeInTheDocument();
   });
   it("requires both creation permissions", () => {
@@ -183,20 +295,11 @@ describe("staff booking creation", () => {
     expect(mocks.walkIn).not.toHaveBeenCalled();
   });
   it("blocks unavailable capacity before payment", async () => {
-    mocks.quote.mockResolvedValue({
-      ...quote,
-      availability: {
-        available: false,
-        unavailableReasons: ["GUEST_LIMIT_EXCEEDED"],
-      },
-    });
+    mocks.availability.mockResolvedValue({ available: false });
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
-    await screen.findByRole("combobox", { name: "Package" });
-    fireEvent.click(screen.getByRole("combobox", { name: "Package" }));
-    fireEvent.click(screen.getByRole("option", { name: /Day tour/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Check availability" }));
+    await chooseStay();
     await screen.findByText(
-      "This package cannot accommodate that many guests.",
+      "No available day tour packages for these dates and guests.",
     );
     expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
     expect(mocks.walkIn).not.toHaveBeenCalled();
@@ -277,7 +380,7 @@ describe("staff booking creation", () => {
     );
     await screen.findByText(/Price or availability changed/);
     expect(
-      screen.getByRole("button", { name: "Check availability" }),
+      screen.getByRole("button", { name: "Continue" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Create paid booking" }),

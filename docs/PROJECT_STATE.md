@@ -30,6 +30,20 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+My Schedule now defaults to the current Monday–Sunday week in Manila time,
+showing all seven dates even when no published duties exist. Week arrows and
+Today align beside the shared Week/List switch; the calendar uses desktop
+columns and mobile day rows. List retains custom dates and shared pagination
+with the 10-row default and 10/20/50 choices. Explicit day offs, leave and
+released shifts stay distinct from dates without published records. Attendance
+status is labeled as attendance, employee identity sits in the header, and
+attendance totals are collapsed below. Current/upcoming shift highlights are
+scoped to the loaded range; date validation and stale-response guards remain.
+Self-service stays restricted to the signed-in account's linked staff profile.
+Live verification confirmed Test 3's October 5 and 8 published shifts now appear
+in the default week; the former forward-only range had excluded them. Draft
+entries still require save and publish before appearing in self-service.
+
 Table actions now use shared neutral pills and circles: blue View/Details and
 Review icons and neutral dark Edit icons. Rows with up to three permitted actions show
 all controls directly; larger sets use an ellipsis menu for secondary actions.

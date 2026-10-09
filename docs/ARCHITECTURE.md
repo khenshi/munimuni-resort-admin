@@ -132,3 +132,25 @@ budgets remain compact and consistent on desktop and mobile.
 neutral. `ActionLink` supplies the matching circular Review control while keeping
 front-desk navigation a real link. The development-only design-system route uses
 these same primitives for three-control, two-control and single-control examples.
+
+My Schedule defaults to the current Monday–Sunday week in Manila time. Its
+route-local `ScheduleWeek` shows seven dated day cards even without duties,
+in columns on wide desktops and stacked rows on smaller screens. Week arrows
+navigate complete weeks; Today returns to the current week. A shared Week/List
+switch retains the paginated table and custom date-range controls in List.
+Days without records say No published duty, separately from explicit day offs,
+leave and released duties. Calendar attendance labels identify attendance
+status rather than implying that a shift is pending publication.
+
+The page reads only `/hris/me` endpoints for the authenticated account's linked
+staff profile. Roster draft assignments become staff duties only after save and
+publication; the calendar does not infer duties from drafts. HRIS domain labels
+are reused from the Team status component. Date-only values and timestamp hours
+format in Asia/Manila. List mode paginates the returned array in memory using
+shared table, loading, empty-state and pagination primitives.
+
+The route-local shift highlight derives only from unreleased shift records in
+the selected range. Employee metadata sits in the page header; attendance totals
+use a native details section below the schedule. A request sequence prevents
+stale range results from replacing the latest view. EmptyState supports an
+optional contextual icon while retaining its default for existing callers.

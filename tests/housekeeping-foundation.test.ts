@@ -124,7 +124,7 @@ describe("housekeeping foundation", () => {
   it("rejects a malformed housekeeping task response", () => {
     expect(() =>
       parseHousekeepingTask({ ...task, priority: "IMMEDIATE" }),
-    ).toThrow("unexpected housekeeping response");
+    ).toThrow("Something went wrong. Try again.");
   });
 
   it("loads eligible HRIS staff profiles for task assignment", async () => {
@@ -366,7 +366,7 @@ describe("housekeeping foundation", () => {
   it("rejects a material response with an unknown stock state", () => {
     expect(() =>
       parseHousekeepingMaterial({ ...material, stockState: "RUNNING_LOW" }),
-    ).toThrow("unexpected housekeeping material response");
+    ).toThrow("Something went wrong. Try again.");
   });
 
   it("validates movement history and sends idempotent movement requests", async () => {
@@ -410,7 +410,7 @@ describe("housekeeping foundation", () => {
   it("rejects a material movement with an unknown movement type", () => {
     expect(() =>
       parseHousekeepingMaterialMovement({ ...movement, type: "TRANSFER" }),
-    ).toThrow("unexpected housekeeping material movement response");
+    ).toThrow("Something went wrong. Try again.");
   });
 
   it("uses the dedicated endpoint and supported movement type for every stock action", async () => {

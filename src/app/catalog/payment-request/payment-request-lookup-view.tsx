@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, Card, Field, Input } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { lookupBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { getSavedBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
 import type {
@@ -110,7 +110,10 @@ export function PaymentRequestLookupView() {
         const fieldErrors = Object.fromEntries(
           (caught.body?.errors ?? [])
             .filter((issue) => typeof issue.path[0] === "string")
-            .map((issue) => [String(issue.path[0]), issue.message]),
+            .map((issue) => [
+              String(issue.path[0]),
+              getValidationErrorMessage(issue),
+            ]),
         );
         setErrors(fieldErrors);
         if (Object.keys(fieldErrors).length === 0)

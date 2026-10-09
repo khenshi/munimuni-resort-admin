@@ -171,3 +171,8 @@ the selected range. Employee metadata sits in the page header; attendance totals
 use a native details section below the schedule. A request sequence prevents
 stale range results from replacing the latest view. EmptyState supports an
 optional contextual icon while retaining its default for existing callers.
+
+`ApiRequestError.message` is presentation-safe and concise; `detail`, `body` and
+`requestId` retain diagnostic context. HTTP/network failures and technical or
+lengthy messages receive short fallbacks. Form adapters use
+`getValidationErrorMessage` without altering authoritative validation paths.

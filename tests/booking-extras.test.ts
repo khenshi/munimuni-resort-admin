@@ -43,7 +43,7 @@ describe("booking extras contract", () => {
   it("rejects unsupported catalog enum values", () => {
     expect(() =>
       parseBookingExtra({ ...extra, pricingMode: "PER_BOOKING" }),
-    ).toThrow("unexpected booking extras response");
+    ).toThrow("Something went wrong. Try again.");
   });
 
   it("submits decimal-string catalog fields to the create route", async () => {

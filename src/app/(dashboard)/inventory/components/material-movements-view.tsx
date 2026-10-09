@@ -30,6 +30,7 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 
 import {
+  getValidationErrorMessage,
   ApiRequestError,
   getIdempotencyAttempt,
   type IdempotencyAttempt,
@@ -94,7 +95,10 @@ function validationErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 

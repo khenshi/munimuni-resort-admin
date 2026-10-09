@@ -79,7 +79,7 @@ function message(error: unknown) {
   if (error.status === 404)
     return "The reservation or financial record no longer exists.";
   if (error.status === 409)
-    return `${error.message} Payment history was reloaded; review the current balance before retrying.`;
+    return "Payment history changed. Review the current balance and try again.";
   return error.message;
 }
 function followUp(reservation: StaffReservation | null) {
@@ -196,7 +196,7 @@ export function PaymentLedgerView() {
         <Card>
           <EmptyState
             title="No reservation payment history loaded"
-            description={`Enter an exact ${canSearchReservations ? "booking reference" : "reservation ID"} to view its server-backed balance and transactions.`}
+            description={`Enter an exact ${canSearchReservations ? "booking reference" : "reservation ID"} to view its balance and transactions.`}
           />
         </Card>
       ) : (

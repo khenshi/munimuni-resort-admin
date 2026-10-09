@@ -141,7 +141,7 @@ export function FrontDeskView({
         {active === "Walk-ins" ? (
           <EmptyState
             title="Walk-in registration is not connected"
-            description="No walk-in reservation endpoint exists in the current backend contract."
+            description="Walk-in reservations are not available yet."
           />
         ) : loading ? (
           <p
@@ -153,7 +153,7 @@ export function FrontDeskView({
         ) : items.length === 0 ? (
           <EmptyState
             title={`No ${active.toLowerCase()}`}
-            description="No reservations currently match this backend queue."
+            description="No reservations match these filters."
           />
         ) : (
           <>

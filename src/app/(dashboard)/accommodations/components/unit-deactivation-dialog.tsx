@@ -235,8 +235,7 @@ export function UnitDeactivationDialog({
                 </p>
                 {failedIds.includes(row.assignmentId) && (
                   <p role="alert" className="text-destructive">
-                    This assignment was rejected by the backend. Review it
-                    again.
+                    This assignment could not be changed. Review it again.
                   </p>
                 )}
                 {row.blocker ? (

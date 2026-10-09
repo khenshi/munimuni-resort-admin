@@ -48,7 +48,7 @@ import type {
   CreateAccommodationUnitInput,
   UpdateAccommodationUnitInput,
 } from "@/lib/accommodations/types";
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
 import { UnitDeactivationDialog } from "./unit-deactivation-dialog";
@@ -103,7 +103,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 

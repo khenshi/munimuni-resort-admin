@@ -30,6 +30,12 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
+User-facing API failures now use short messages without implementation terminology.
+Raw diagnostic detail, response bodies and request IDs remain available internally.
+Field validation preserves specific business guidance and translates framework
+format/type/length errors into plain language. Permission and unavailable notices
+no longer mention API contracts or internal services.
+
 Rosters now use one compact planning card with department/week controls, Week/List
 views and a single Unsaved changes/Draft/Unpublished changes/Published status.
 Empty weeks retain the staff-day grid. Duty cards hide Edit/Delete in a compact

@@ -37,7 +37,7 @@ export function PermissionGuard({
       <Card>
         <EmptyState
           title="Access denied"
-          description="Your account does not have permission to view this area. Backend authorization remains authoritative for every protected request."
+          description="You do not have permission to view this area."
         />
       </Card>
     );

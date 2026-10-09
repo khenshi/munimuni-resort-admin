@@ -25,7 +25,7 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
-import { ApiRequestError } from "@/lib/api";
+import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createStaff,
@@ -86,7 +86,10 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return Object.fromEntries(
     (error.body?.errors ?? [])
       .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [String(issue.path[0]), issue.message]),
+      .map((issue) => [
+        String(issue.path[0]),
+        getValidationErrorMessage(issue),
+      ]),
   );
 }
 
@@ -329,7 +332,7 @@ export function StaffAccessView() {
         ) : users.length === 0 ? (
           <EmptyState
             title="No staff accounts found"
-            description="No visible accounts match the current filters. Privileged accounts may also be intentionally hidden by the backend."
+            description="No accounts match these filters."
           />
         ) : (
           <div className="min-w-0">

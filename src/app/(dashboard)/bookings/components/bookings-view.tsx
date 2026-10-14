@@ -908,10 +908,15 @@ function ReservationDialog({
   onClose: () => void;
   onUpdated: (reservation: StaffReservation) => void;
 }) {
+  const [readinessRefreshKey, setReadinessRefreshKey] = useState(0);
   const missing = Math.max(
     requiredUnits(reservation) - reservation.unitAssignments.length,
     0,
   );
+  function handleUpdated(updated: StaffReservation) {
+    setReadinessRefreshKey((current) => current + 1);
+    onUpdated(updated);
+  }
   return (
     <Dialog
       title={`Reservation ${reservation.bookingReference}`}
@@ -1189,10 +1194,17 @@ function ReservationDialog({
         <aside className="order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6">
           <ReservationOccupants
             reservation={reservation}
-            onReservationUpdated={onUpdated}
+            onReservationUpdated={handleUpdated}
           />
-          <StayOperations reservation={reservation} onUpdated={onUpdated} />
-          <ReservationActions reservation={reservation} onUpdated={onUpdated} />
+          <StayOperations
+            reservation={reservation}
+            onUpdated={handleUpdated}
+            refreshKey={readinessRefreshKey}
+          />
+          <ReservationActions
+            reservation={reservation}
+            onUpdated={handleUpdated}
+          />
         </aside>
       </div>
     </Dialog>

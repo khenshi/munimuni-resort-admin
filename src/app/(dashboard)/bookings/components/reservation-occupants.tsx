@@ -15,6 +15,7 @@ import type {
   OccupantRegistration,
   ReservationOccupantInput,
 } from "@/lib/guests/types";
+import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 
 interface EditableOccupant {
@@ -180,14 +181,7 @@ export function ReservationOccupants({
         occupants,
       );
       setRegistration(updated);
-      onReservationUpdated({
-        ...reservation,
-        occupantRegistration: {
-          expectedCount: updated.expectedCount,
-          registeredCount: updated.registeredCount,
-          complete: updated.complete,
-        },
-      });
+      onReservationUpdated(await getReservation(reservation.id));
       setEditing(false);
     } catch (caught) {
       const nextErrors = fieldErrors(caught);

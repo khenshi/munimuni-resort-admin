@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
@@ -61,9 +61,11 @@ function actionError(error: unknown): string {
 export function StayOperations({
   reservation,
   onUpdated,
+  refreshKey = 0,
 }: {
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
+  refreshKey?: number;
 }) {
   const { user } = useAuth();
   const canCheckIn = hasPermission(user, permissions.reservationsCheckIn);
@@ -80,7 +82,7 @@ export function StayOperations({
   );
   const [error, setError] = useState<string | null>(null);
 
-  async function loadReadiness() {
+  const loadReadiness = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -90,13 +92,24 @@ export function StayOperations({
     } finally {
       setLoading(false);
     }
-  }
+  }, [reservation.id]);
 
   useEffect(() => {
     if (relevant && (canCheckIn || canCheckOut)) void loadReadiness();
-    // The reservation identity/status is sufficient to refresh this advisory snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reservation.id, reservation.status, relevant, canCheckIn, canCheckOut]);
+  }, [
+    reservation.id,
+    reservation.status,
+    reservation.bookingVersion,
+    reservation.changeStatus,
+    reservation.occupantRegistration.registeredCount,
+    reservation.paymentSummary.balanceDue,
+    reservation.unitAssignments.length,
+    relevant,
+    canCheckIn,
+    canCheckOut,
+    loadReadiness,
+    refreshKey,
+  ]);
 
   if (!relevant || (!canCheckIn && !canCheckOut)) return null;
 

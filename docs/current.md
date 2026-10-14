@@ -1,6 +1,6 @@
 # Frontend integration plan
 
-Updated: 2026-10-14
+Updated: 2026-10-15
 
 Status: Phase 1 implemented; the Phase 2 settings and account-management slice and the Phase 3 extras/quote slice are implemented; remaining Phase 3–7 work is planned. Live business mutation
 and local mobile/browser verification remain pending; deployed desktop failure
@@ -232,7 +232,9 @@ be implemented independently.
       after reset. Preserve generic responses and clear authentication state. The
       `/forgot-password` flow now validates reset expiries, protects delayed
       responses, and keeps recovery credentials out of URLs and storage.
-- [ ] Validate proxy Origin forwarding for recovery and disabled/throttled states.
+- [x] Validate proxy Origin forwarding for recovery and disabled/throttled states.
+      Focused proxy coverage preserves mismatched and absent Origin headers and
+      upstream `403`, `429` and `503` responses.
 
 Acceptance: notification polling/account cleanup and safe navigation are covered;
 recovery never stores credentials and handles expiry/reuse/throttling. Verify

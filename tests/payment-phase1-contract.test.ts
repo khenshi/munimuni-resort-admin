@@ -18,6 +18,8 @@ import {
   getPaymentHistory,
   getRefundEvidence,
   recordRefund,
+  voidPayment,
+  voidRefund,
 } from "@/lib/payments/payment-ledger-api";
 import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
 import {
@@ -482,6 +484,30 @@ describe("Phase 1 payment contracts", () => {
     });
     expect(mocks.apiRequest).toHaveBeenLastCalledWith(
       "/payment-refunds/refund%2Fid/evidence",
+    );
+  });
+
+  it("serializes payment and refund correction requests with encoded IDs", async () => {
+    mocks.apiRequest.mockResolvedValue(undefined);
+
+    await voidPayment("payment/id", "Incorrect payment record");
+    expect(mocks.apiRequest).toHaveBeenNthCalledWith(
+      1,
+      "/payments/payment%2Fid/void",
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: "Incorrect payment record" }),
+      },
+    );
+
+    await voidRefund("refund/id", "Incorrect payout record");
+    expect(mocks.apiRequest).toHaveBeenNthCalledWith(
+      2,
+      "/payment-refunds/refund%2Fid/void",
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: "Incorrect payout record" }),
+      },
     );
   });
 });

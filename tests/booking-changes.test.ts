@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   approveBookingChangeRequest,
+  amendReservation,
+  cancelReservation,
+  dismissRevisionHold,
   getBookingChangeRequest,
+  listReservationRevisions,
   listBookingChangeRequests,
   parseBookingChange,
+  parseBookingChangePreview,
+  parseBookingRevisionList,
+  placeRevisionHold,
+  previewBookingChange,
   rejectBookingChangeRequest,
 } from "@/lib/booking-changes/booking-changes-api";
 
@@ -126,5 +134,94 @@ describe("booking change API", () => {
         }),
       }),
     );
+  });
+
+  it("uses preview, direct change, hold, dismissal and revision routes", async () => {
+    const preview = {
+      previewToken: "a".repeat(64),
+      expiresAt: "2026-10-14T02:05:00.000Z",
+      bookingVersion: 4,
+      kind: "CANCELLATION",
+      proposal: null,
+      feeQuote: change.feeQuote,
+      maximumRefund: "800.00",
+      balanceDue: "0.00",
+    };
+    const revision = {
+      id: "revision-1",
+      reservationId: "reservation-1",
+      version: 4,
+      source: "STAFF",
+      actorUserId: "staff-1",
+      reason: "Manual correction",
+      changeId: null,
+      before: { status: "PENDING" },
+      after: { status: "CONFIRMED" },
+      createdAt: "2026-10-14T02:00:00.000Z",
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(preview))
+      .mockResolvedValueOnce(jsonResponse(change))
+      .mockResolvedValueOnce(jsonResponse(change))
+      .mockResolvedValueOnce(jsonResponse(change))
+      .mockResolvedValueOnce(jsonResponse(change))
+      .mockResolvedValueOnce(jsonResponse({ data: [revision] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      previewBookingChange("reservation/1", { kind: "CANCELLATION" }),
+    ).resolves.toMatchObject({ previewToken: "a".repeat(64) });
+    await amendReservation("reservation/1", {
+      previewToken: "a".repeat(64),
+      internalReason: "Move dates",
+      guestMessage: "Your dates were updated.",
+      agreedRefundAmount: "0.00",
+      idempotencyKey: "idempotency-1",
+    });
+    await cancelReservation("reservation/1", {
+      previewToken: "a".repeat(64),
+      internalReason: "Approved cancellation",
+      guestMessage: "Your cancellation was approved.",
+      agreedRefundAmount: "800.00",
+      idempotencyKey: "idempotency-2",
+    });
+    await placeRevisionHold("reservation/1", {
+      internalReason: "Awaiting guest confirmation",
+      guestMessage: "Please confirm your revised dates.",
+      idempotencyKey: "idempotency-3",
+    });
+    await dismissRevisionHold("reservation/1", "change/1", {
+      internalReason: "Guest confirmed",
+      guestMessage: "The revision hold was dismissed.",
+    });
+    await expect(listReservationRevisions("reservation/1")).resolves.toEqual({
+      data: [revision],
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/backend/reservations/reservation%2F1/change-preview",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ kind: "CANCELLATION" }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      "/api/backend/reservations/reservation%2F1/revision-hold",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      6,
+      "/api/backend/reservations/reservation%2F1/revisions",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    expect(() =>
+      parseBookingChangePreview({ ...preview, feeQuote: null }),
+    ).toThrow();
+    expect(() =>
+      parseBookingRevisionList({ data: [{ ...revision, before: undefined }] }),
+    ).toThrow();
   });
 });

@@ -6,10 +6,15 @@ import type {
   BookingChangeKind,
   BookingChangeList,
   BookingChangeListQuery,
+  BookingChangePreview,
+  BookingChangePreviewInput,
   BookingChangeProposal,
   BookingChangeSettlement,
   BookingChangeSource,
   BookingChangeStatus,
+  BookingHoldInput,
+  BookingRevisionList,
+  DirectBookingChangeInput,
   RejectBookingChangeInput,
   StaffBookingChange,
 } from "./types";
@@ -158,6 +163,14 @@ function isSettlement(value: unknown): value is BookingChangeSettlement {
   );
 }
 
+function isJson(value: unknown): boolean {
+  if (value === null) return true;
+  if (typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJson);
+  return isRecord(value) && Object.values(value).every(isJson);
+}
+
 export function parseBookingChange(value: unknown): StaffBookingChange {
   if (
     !isRecord(value) ||
@@ -218,6 +231,48 @@ export function parseBookingChangeList(value: unknown): BookingChangeList {
   };
 }
 
+export function parseBookingChangePreview(
+  value: unknown,
+): BookingChangePreview {
+  if (
+    !isRecord(value) ||
+    typeof value.previewToken !== "string" ||
+    typeof value.expiresAt !== "string" ||
+    typeof value.bookingVersion !== "number" ||
+    !Number.isInteger(value.bookingVersion) ||
+    !(value.kind === "AMENDMENT" || value.kind === "CANCELLATION") ||
+    !(value.proposal === null || isProposal(value.proposal)) ||
+    !isFeeQuote(value.feeQuote) ||
+    !isMoney(value.maximumRefund) ||
+    !isMoney(value.balanceDue)
+  )
+    invalidResponse();
+  return value as unknown as BookingChangePreview;
+}
+
+export function parseBookingRevisionList(value: unknown): BookingRevisionList {
+  if (!isRecord(value) || !Array.isArray(value.data)) invalidResponse();
+  if (
+    !value.data.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.id === "string" &&
+        typeof item.reservationId === "string" &&
+        typeof item.version === "number" &&
+        Number.isInteger(item.version) &&
+        ["INITIAL", "GUEST", "STAFF"].includes(String(item.source)) &&
+        isNullableString(item.actorUserId) &&
+        typeof item.reason === "string" &&
+        isNullableString(item.changeId) &&
+        isJson(item.before) &&
+        isJson(item.after) &&
+        typeof item.createdAt === "string",
+    )
+  )
+    invalidResponse();
+  return value as unknown as BookingRevisionList;
+}
+
 export async function listBookingChangeRequests(
   query: BookingChangeListQuery = {},
 ): Promise<BookingChangeList> {
@@ -261,6 +316,77 @@ export async function rejectBookingChangeRequest(
     await apiRequest<unknown>(
       `/booking-change-requests/${encodeURIComponent(id)}/reject`,
       { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function previewBookingChange(
+  reservationId: string,
+  input: BookingChangePreviewInput,
+): Promise<BookingChangePreview> {
+  return parseBookingChangePreview(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/change-preview`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function amendReservation(
+  reservationId: string,
+  input: DirectBookingChangeInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/amend`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function cancelReservation(
+  reservationId: string,
+  input: DirectBookingChangeInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/cancel`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function placeRevisionHold(
+  reservationId: string,
+  input: BookingHoldInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/revision-hold`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function dismissRevisionHold(
+  reservationId: string,
+  changeId: string,
+  input: RejectBookingChangeInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/revision-hold/${encodeURIComponent(changeId)}/dismiss`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function listReservationRevisions(
+  reservationId: string,
+): Promise<BookingRevisionList> {
+  return parseBookingRevisionList(
+    await apiRequest<unknown>(
+      `/reservations/${encodeURIComponent(reservationId)}/revisions`,
     ),
   );
 }

@@ -126,3 +126,59 @@ export interface RejectBookingChangeInput {
   internalReason: string;
   guestMessage: string;
 }
+
+export interface BookingChangeDetailsInput {
+  packageId: string;
+  startDate: string;
+  endDate?: string;
+  guestCount: number;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string;
+  specialRequests?: string | null;
+  selectedExtras: Array<{ extraId: string; quantity?: number }>;
+}
+
+export interface BookingChangePreviewInput {
+  kind: "AMENDMENT" | "CANCELLATION";
+  details?: BookingChangeDetailsInput;
+}
+
+export interface BookingChangePreview {
+  previewToken: string;
+  expiresAt: string;
+  bookingVersion: number;
+  kind: "AMENDMENT" | "CANCELLATION";
+  proposal: BookingChangeProposal | null;
+  feeQuote: BookingChangeFeeQuote;
+  maximumRefund: string;
+  balanceDue: string;
+}
+
+export interface DirectBookingChangeInput extends ApproveBookingChangeInput {
+  previewToken: string;
+}
+
+export interface BookingHoldInput {
+  internalReason: string;
+  guestMessage: string;
+  idempotencyKey: string;
+}
+
+export interface BookingRevision {
+  id: string;
+  reservationId: string;
+  version: number;
+  source: "INITIAL" | "GUEST" | "STAFF";
+  actorUserId: string | null;
+  reason: string;
+  changeId: string | null;
+  before: unknown;
+  after: unknown;
+  createdAt: string;
+}
+
+export interface BookingRevisionList {
+  data: BookingRevision[];
+}

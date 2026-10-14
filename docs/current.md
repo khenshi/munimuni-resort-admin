@@ -92,7 +92,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
       submission; serialize multipart extras as JSON and include them in retry identity.
 - [x] Validate/display quote extras, extras subtotal and saved effective schedules.
       Refresh the authoritative quote after selection or availability changes.
-- [ ] Complete public full/downpayment selection using server amounts. Submit
+- [x] Complete public full/downpayment selection using server amounts. Submit
       `paymentOption` explicitly and display saved payment terms in review/receipts.
       Remove misleading full-payment-only copy when downpayment is offered.
 - [ ] Keep walk-ins fully paid, arriving today in Manila, and gated by both
@@ -109,12 +109,13 @@ Acceptance: extras and payment terms survive quote/submission/review; a walk-in
 returns `WALK_IN`/`CONFIRMED`, and check-in remains a distinct server action.
 Verify day-tour/overnight, cash/non-cash, absent email, evidence expiry and retries.
 
-Extras and quote verification (2026-10-14): focused contract/UI tests cover public
-active-extra loading, per-quantity selection, selected-extra JSON in quote and
-multipart requests, shared selection state, retry fingerprints, quote extra
-subtotals and effective check-in/check-out schedules. Payment-term presentation
-and live booking mutations remain separate Phase 3 work; no live booking was
-submitted.
+Extras, quote and payment-term verification (2026-10-14): focused contract/UI
+tests cover public active-extra loading, per-quantity selection, selected-extra
+JSON in quote and multipart requests, shared selection state, retry fingerprints,
+quote extra subtotals and effective check-in/check-out schedules. Public checkout
+uses the quote's exact full/downpayment amounts, sends `paymentOption` explicitly,
+and displays saved terms in the receipt, customer lookup and staff review. No live
+booking mutation was submitted.
 
 ## Phase 4 — Staff booking changes, settlements and stay operations
 

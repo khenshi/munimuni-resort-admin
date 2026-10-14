@@ -40,6 +40,9 @@ export interface BookingPaymentRequest {
   inventoryHeld: boolean;
   quotedTotalAmount: string;
   totalAmount: string;
+  paymentOption: "FULL" | "DOWNPAYMENT";
+  downpaymentPercentage: number;
+  requiredInitialAmount: string;
   amount: string;
   method: BookingPaymentMethod | null;
   booking: {

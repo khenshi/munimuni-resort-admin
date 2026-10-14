@@ -69,8 +69,8 @@ connected below.
 | `GET`  | `/public/packages/:slug`                  | Public package details by slug                                           |
 | `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images              |
 | `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                        |
-| `POST` | `/public/reservations/quote`              | Authoritative full-payment quote and saved Manila schedule               |
-| `POST` | `/public/booking-payment-requests`        | Multipart checkout and private proof without guest method classification |
+| `POST` | `/public/reservations/quote`              | Authoritative quote, payment terms, and saved Manila schedule             |
+| `POST` | `/public/booking-payment-requests`        | Multipart checkout, explicit payment option, and private proof            |
 | `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status and refreshed private proof access         |
 
 ### Accommodation administration
@@ -367,14 +367,14 @@ reason fields remain out of the report surface.
 | ------ | --------------------------------------- | --------------------------------------------------- |
 | `GET`  | `/booking-payment-requests`             | Permission-gated staff queue with status pagination |
 | `GET`  | `/booking-payment-requests/:id`         | Review details, held units, and fresh proof access  |
-| `POST` | `/booking-payment-requests/:id/approve` | Confirm an eligible fully paid booking request      |
+| `POST` | `/booking-payment-requests/:id/approve` | Confirm an eligible booking payment request         |
 | `POST` | `/booking-payment-requests/:id/reject`  | Reject a pending or reconciliation request          |
 
 Milestone 17 Phase 4 validates and renders the immutable
 `booking.extras` snapshot, `booking.pricing.extrasSubtotal`, full booking total,
-and saved effective schedule returned by the queue/detail and mutation
-responses. The review UI never resolves historical extra IDs against the live
-Booking Extras catalog.
+saved effective schedule and payment terms returned by the queue/detail and
+mutation responses. The review UI never resolves historical extra IDs against the
+live Booking Extras catalog.
 
 ## Contract routes not currently connected
 
@@ -423,7 +423,7 @@ and immutable movement history with idempotent mutations.
 | `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
 | `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
 | `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                  |
-| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras and proof; full payment or backend-offered downpayment; approval creates the reservation                 |
+| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras, explicit full/downpayment option and proof; approval creates the reservation |
 
 Nullable emails are accepted for reservation contacts and guest profiles.
 Walk-ins are labeled in booking rows and details. No direct unpaid advance

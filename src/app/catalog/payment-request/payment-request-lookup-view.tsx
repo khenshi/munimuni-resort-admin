@@ -32,7 +32,7 @@ const statusCopy: Record<
   APPROVED: {
     title: "Payment approved and booking confirmed",
     message:
-      "Staff verified the full payment and the backend created a confirmed reservation.",
+      "Staff verified the submitted payment and the backend created a confirmed reservation.",
     tone: "primary",
   },
   REJECTED: {
@@ -221,7 +221,12 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
           label="Stay dates"
           value={`${request.booking.stay.startDate} – ${request.booking.stay.endDate}`}
         />
-        <Detail label="Required total" value={money(request.totalAmount)} />
+        <Detail label="Payment option" value={paymentOptionLabel(request)} />
+        <Detail
+          label="Required initial amount"
+          value={money(request.requiredInitialAmount)}
+        />
+        <Detail label="Full booking total" value={money(request.totalAmount)} />
         <Detail label="Submitted amount" value={money(request.amount)} />
         <Detail
           label="Payment method"
@@ -257,6 +262,12 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
       </div>
     </Card>
   );
+}
+
+function paymentOptionLabel(request: BookingPaymentRequest): string {
+  return request.paymentOption === "DOWNPAYMENT"
+    ? `Downpayment (${request.downpaymentPercentage}%)`
+    : "Full payment";
 }
 
 function Detail({ label, value }: { label: string; value: string }) {

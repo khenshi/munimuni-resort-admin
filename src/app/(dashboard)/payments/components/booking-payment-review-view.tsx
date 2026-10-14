@@ -419,7 +419,19 @@ function ReviewDialog({
           label="Guests"
           value={String(request.booking.stay.guestCount)}
         />
-        <Detail label="Saved total" value={money(request.totalAmount)} />
+        <Detail
+          label="Payment option"
+          value={
+            request.paymentOption === "DOWNPAYMENT"
+              ? `Downpayment (${request.downpaymentPercentage}%)`
+              : "Full payment"
+          }
+        />
+        <Detail
+          label="Required initial amount"
+          value={money(request.requiredInitialAmount)}
+        />
+        <Detail label="Full booking total" value={money(request.totalAmount)} />
         <Detail label="Claimed payment" value={money(request.amount)} />
         <Detail
           label="Method"
@@ -578,7 +590,7 @@ function ReviewDialog({
         </div>
         <object
           data={request.proof.url}
-          aria-label="Submitted full-payment proof"
+          aria-label="Submitted payment proof"
           className="mt-3 h-96 w-full rounded-lg border border-border bg-background object-contain"
         >
           <a
@@ -626,7 +638,7 @@ function ReviewDialog({
                 )
               }
             >
-              {busy ? "Reviewing…" : "Approve full payment"}
+              {busy ? "Reviewing…" : "Approve payment"}
             </Button>
           )}
         </div>

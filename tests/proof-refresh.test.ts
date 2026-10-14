@@ -8,6 +8,9 @@ const base = {
   inventoryHeld: true,
   quotedTotalAmount: "100.00",
   totalAmount: "100.00",
+  paymentOption: "FULL",
+  downpaymentPercentage: 50,
+  requiredInitialAmount: "100.00",
   amount: "100.00",
   method: "CASH",
   booking: {

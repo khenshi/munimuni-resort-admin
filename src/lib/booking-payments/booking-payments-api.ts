@@ -71,6 +71,14 @@ export function parseBookingPaymentRequest(
     typeof value.inventoryHeld !== "boolean" ||
     typeof value.quotedTotalAmount !== "string" ||
     typeof value.totalAmount !== "string" ||
+    !(
+      value.paymentOption === "FULL" || value.paymentOption === "DOWNPAYMENT"
+    ) ||
+    typeof value.downpaymentPercentage !== "number" ||
+    !Number.isInteger(value.downpaymentPercentage) ||
+    value.downpaymentPercentage < 1 ||
+    value.downpaymentPercentage > 99 ||
+    typeof value.requiredInitialAmount !== "string" ||
     typeof value.amount !== "string" ||
     !(
       value.method === null ||
@@ -176,7 +184,7 @@ export async function submitBookingPaymentRequest(
   form.set("phone", input.phone);
   if (input.specialRequests) form.set("specialRequests", input.specialRequests);
   form.set("quotedTotalAmount", input.quotedTotalAmount);
-  if (input.paymentOption) form.set("paymentOption", input.paymentOption);
+  form.set("paymentOption", input.paymentOption ?? "FULL");
   form.set("amount", input.amount);
   form.set("externalReference", externalReference);
   form.set("idempotencyKey", input.idempotencyKey);

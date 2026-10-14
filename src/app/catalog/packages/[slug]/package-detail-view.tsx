@@ -20,7 +20,14 @@ import {
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
 import { BookingQuoteDetails } from "@/components/booking/booking-quote-details";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
-import { Button, Card, Field, Input, MediaImageView } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Field,
+  Input,
+  MediaImageView,
+  Select,
+} from "@/components/ui";
 import {
   getValidationErrorMessage,
   ApiRequestError,
@@ -341,7 +348,8 @@ function QuoteCard({ item }: { item: PublicPackage }) {
     <Card title="Check dates and authoritative price">
       <p className="mb-5 text-sm leading-6 text-foreground-muted">
         Availability is checked first, then the backend calculates the current
-        full-payment quote. Neither step holds inventory or creates a booking.
+        payment quote and any available downpayment terms. Neither step holds
+        inventory or creates a booking.
       </p>
       <form className="grid gap-4 md:grid-cols-3" onSubmit={submit}>
         <Field label="Arrival date" required>
@@ -459,11 +467,21 @@ function QuoteResult({ quote }: { quote: PublicReservationQuote }) {
         </div>
         <div className="text-right">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Full payment required
+            {quote.payment.fullPaymentRequired
+              ? "Full payment required"
+              : "Full booking total"}
           </p>
           <p className="mt-1 text-xl font-bold text-primary">
-            {money(quote.payment.requiredAmount)}
+            {money(quote.payment.fullAmount ?? quote.pricing.totalAmount)}
           </p>
+          {!quote.payment.fullPaymentRequired && (
+            <p className="mt-1 text-xs text-foreground-muted">
+              Downpayment available: {money(quote.payment.requiredAmount)}
+              {quote.payment.downpaymentPercentage
+                ? ` (${quote.payment.downpaymentPercentage}%)`
+                : ""}
+            </p>
+          )}
         </div>
       </div>
       <BookingQuoteDetails quote={quote} />
@@ -502,7 +520,12 @@ function CheckoutForm({
   quote: PublicReservationQuote;
   selectedExtras: BookingExtraSelection[];
 }) {
-  const [amount, setAmount] = useState(quote.payment.requiredAmount);
+  const fullPaymentAmount =
+    quote.payment.fullAmount ?? quote.pricing.totalAmount;
+  const [paymentOption, setPaymentOption] = useState<"FULL" | "DOWNPAYMENT">(
+    "FULL",
+  );
+  const [amount, setAmount] = useState(fullPaymentAmount);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
@@ -514,6 +537,10 @@ function CheckoutForm({
     PublicPaymentAccount[] | null
   >(null);
   const [paymentAccountsError, setPaymentAccountsError] = useState(false);
+  const requiredAmount =
+    paymentOption === "DOWNPAYMENT"
+      ? quote.payment.requiredAmount
+      : fullPaymentAmount;
 
   useEffect(() => {
     let current = true;
@@ -574,6 +601,7 @@ function CheckoutForm({
       }),
       guestCount: quote.stay.guestCount,
       selectedExtras,
+      paymentOption,
       firstName: String(data.get("firstName") ?? "").trim(),
       lastName: String(data.get("lastName") ?? "").trim(),
       email: String(data.get("email") ?? "").trim(),
@@ -635,7 +663,9 @@ function CheckoutForm({
     <section className="mt-5 border-t border-border-soft pt-5">
       <h3 className="text-base font-bold">Submit checkout and payment proof</h3>
       <p className="mt-1 text-sm leading-6 text-foreground-muted">
-        Pay the full quoted amount first, then submit one private proof image.
+        {quote.payment.fullPaymentRequired
+          ? "Pay the full quoted amount first, then submit one private proof image."
+          : "Choose full payment or the available downpayment, then submit one private proof image."}
         Successful submission creates a review request, not a confirmed booking.
       </p>
       <PaymentInstructions
@@ -680,17 +710,46 @@ function CheckoutForm({
           type="tel"
           autoComplete="tel"
         />
+        {!quote.payment.fullPaymentRequired && (
+          <Field label="Payment option">
+            <Select
+              value={paymentOption}
+              disabled={submitting}
+              onChange={(event) => {
+                const next = event.target.value as "FULL" | "DOWNPAYMENT";
+                setPaymentOption(next);
+                setAmount(
+                  next === "DOWNPAYMENT"
+                    ? quote.payment.requiredAmount
+                    : fullPaymentAmount,
+                );
+              }}
+            >
+              <option value="FULL">
+                Full payment · {money(fullPaymentAmount)}
+              </option>
+              <option value="DOWNPAYMENT">
+                Downpayment · {money(quote.payment.requiredAmount)}
+                {quote.payment.downpaymentPercentage
+                  ? ` (${quote.payment.downpaymentPercentage}%)`
+                  : ""}
+              </option>
+            </Select>
+          </Field>
+        )}
         <Field label="Amount shown on proof" required>
           <Input
             name="amount"
             inputMode="decimal"
             pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
             value={amount}
+            readOnly
             required
-            onChange={(event) => setAmount(event.target.value)}
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            Required full payment: {money(quote.payment.requiredAmount)}
+            Required{" "}
+            {paymentOption === "DOWNPAYMENT" ? "downpayment" : "full payment"}:{" "}
+            {money(requiredAmount)}
           </p>
           <FieldError message={errors.amount} />
         </Field>
@@ -888,6 +947,22 @@ function PaymentRequestReceipt({
           value={receipt.status.replaceAll("_", " ")}
         />
         <QuoteDetail label="Submitted amount" value={money(receipt.amount)} />
+        <QuoteDetail
+          label="Payment option"
+          value={
+            receipt.paymentOption === "DOWNPAYMENT"
+              ? `Downpayment (${receipt.downpaymentPercentage}%)`
+              : "Full payment"
+          }
+        />
+        <QuoteDetail
+          label="Required initial amount"
+          value={money(receipt.requiredInitialAmount)}
+        />
+        <QuoteDetail
+          label="Full booking total"
+          value={money(receipt.totalAmount)}
+        />
         <QuoteDetail
           label="Inventory held"
           value={receipt.inventoryHeld ? "Yes" : "No"}

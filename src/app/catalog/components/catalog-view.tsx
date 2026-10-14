@@ -88,7 +88,7 @@ export function CatalogView() {
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-foreground-muted sm:text-base">
             Browse active offers, then check current date availability and the
-            authoritative full-payment price from each package page.
+            authoritative price and payment terms from each package page.
           </p>
           <Link
             href="/catalog/payment-request"

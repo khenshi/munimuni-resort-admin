@@ -213,7 +213,7 @@ describe("Payments UI", () => {
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
-      const approvalName = booking ? "Approve full payment" : "Approve payment";
+      const approvalName = "Approve payment";
       const select = within(dialog).getByRole("combobox", {
         name: "Receiving account",
       });
@@ -294,7 +294,7 @@ describe("Payments UI", () => {
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
-      const approvalName = booking ? "Approve full payment" : "Approve payment";
+      const approvalName = "Approve payment";
       await within(dialog).findByText(
         "Payment accounts could not be loaded. Try again.",
       );
@@ -328,12 +328,17 @@ describe("Payments UI", () => {
     },
   );
 
-  it("looks up a saved request using only its reference and displays an unclassified method", async () => {
+  it("looks up a saved request using only its reference and displays saved payment terms", async () => {
     sessionStorage.setItem(
       "munimuni.booking-payment-request",
       JSON.stringify({ reference: "PAYREQ-SAVED", email: "old@example.com" }),
     );
-    mocks.lookup.mockResolvedValue(pendingBooking);
+    mocks.lookup.mockResolvedValue({
+      ...pendingBooking,
+      paymentOption: "DOWNPAYMENT",
+      downpaymentPercentage: 50,
+      requiredInitialAmount: "600.00",
+    });
     render(<PaymentRequestLookupView />);
     expect(screen.getByLabelText(/Request reference/)).toHaveValue(
       "PAYREQ-SAVED",
@@ -343,6 +348,10 @@ describe("Payments UI", () => {
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check status" }));
     await screen.findByText("Unclassified");
+    expect(screen.getByText("Downpayment (50%)")).toBeInTheDocument();
+    expect(screen.getByText("Required initial amount")).toBeInTheDocument();
+    expect(screen.getByText("₱600.00")).toBeInTheDocument();
+    expect(screen.getByText("Full booking total")).toBeInTheDocument();
     expect(mocks.lookup).toHaveBeenCalledExactlyOnceWith({
       reference: "PAYREQ-SAVED",
     });

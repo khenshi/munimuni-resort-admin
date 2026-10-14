@@ -41,7 +41,10 @@ policy settings and public checkout instructions on top of the Phase 1
 payment-account approval contract.
 The Phase 3 extras and quote slice now loads active extras for each package type,
 carries the same selections through staff/public quotes and submissions, and
-shows server-returned extra subtotals and effective schedules.
+shows server-returned extra subtotals, effective schedules and full/downpayment
+terms. Public checkout submits the selected payment option with the quote's exact
+required amount, and saved terms are visible in customer receipts, lookup and
+staff review.
 Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
@@ -317,8 +320,9 @@ downpayment contracts without sending retired deposit fields. Equipment type adm
 `PER_INTERVAL` pricing and its 1-to-1440-minute interval.
 
 Phase 3 is complete. Public package details now perform an advisory availability
-check and request the authoritative full-payment quote, including saved Manila
-schedule and capacity details. These calls create no booking or inventory hold.
+check and request the authoritative quote, including saved Manila schedule,
+capacity details and payment terms. These calls create no booking or inventory
+hold.
 
 Phase 4 is complete. A successful quote now exposes the public multipart
 checkout and private proof form. Identical retries retain their idempotency key,
@@ -465,7 +469,9 @@ scenarios remain subject to the documented manual verification checklist.
   packages of that type load automatically into the searchable inline picker.
   Active extras for the chosen stay type can be selected, including bounded
   per-quantity extras. Package selection fetches the exact total with those
-  selections and shows the returned extra subtotal and effective schedule;
+  selections and shows the returned extra subtotal, payment terms and effective
+  schedule; public checkout submits the selected full/downpayment option with the
+  exact server amount;
   Continue waits for the quote. Changed criteria cancel old reads and clear the
   selected package.
 - Paid walk-ins arriving today create confirmed reservations with full payment;

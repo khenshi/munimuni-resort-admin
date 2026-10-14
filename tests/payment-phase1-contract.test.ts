@@ -179,6 +179,7 @@ describe("Phase 1 payment contracts", () => {
       expect(form.has(name)).toBe(false);
     expect(form.get("externalReference")).toBe("TRANSFER-1");
     expect(form.get("selectedExtras")).toBe("[]");
+    expect(form.get("paymentOption")).toBe("FULL");
     expect(form.get("email")).toBe(input.email);
     expect(form.get("idempotencyKey")).toBe(input.idempotencyKey);
     expect(form.get("file")).toBe(input.file);
@@ -194,6 +195,17 @@ describe("Phase 1 payment contracts", () => {
     expect(form.get("selectedExtras")).toBe(
       JSON.stringify([{ extraId: "extra-1", quantity: 2 }]),
     );
+  });
+
+  it("serializes an explicitly selected downpayment option in public multipart intake", async () => {
+    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
+    await submitBookingPaymentRequest({
+      ...input,
+      paymentOption: "DOWNPAYMENT",
+      amount: "600.00",
+    });
+    const form = mocks.apiRequest.mock.calls[0][1].body as FormData;
+    expect(form.get("paymentOption")).toBe("DOWNPAYMENT");
   });
 
   it.each(["", "  ", "x".repeat(151)])(

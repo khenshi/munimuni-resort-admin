@@ -137,8 +137,8 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       The typed request list/detail and approve/reject API boundary is now ready;
       its permission-gated queue and detail UI are now connected;
       quoted guest-request approve/reject controls are now connected without
-      waiver UI, while amendment-permission staff can inspect immutable
-      reservation revisions.
+      waiver UI; amendment-permission staff can place revision holds and
+      inspect immutable reservation revisions.
 - [x] Replace generic cancellation status submissions with the dedicated preview
       and cancellation workflow. Staff cancellation now requires a fresh server
       quote, separate private and guest-visible reasons, an agreed refund, and

@@ -9,6 +9,7 @@ import { getIdempotencyAttempt, type IdempotencyAttempt } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   cancelReservation,
+  placeRevisionHold,
   previewBookingChange,
 } from "@/lib/booking-changes/booking-changes-api";
 import type { BookingChangePreview } from "@/lib/booking-changes/types";
@@ -24,7 +25,8 @@ import type {
   StaffReservation,
 } from "@/lib/reservations/types";
 
-type Action = "status" | "notes" | "assignments" | "deadline" | "cancel";
+type Action =
+  "status" | "notes" | "assignments" | "deadline" | "cancel" | "hold";
 interface UnitOption {
   id: string;
   code: string;
@@ -77,6 +79,7 @@ export function ReservationActions({
   const { user } = useAuth();
   const canUpdate = hasPermission(user, permissions.reservationsUpdate);
   const canCancel = hasPermission(user, permissions.reservationsCancel);
+  const canAmend = hasPermission(user, permissions.reservationsAmend);
   const canAssign = hasPermission(user, permissions.reservationsAssign);
   const canExtend = hasPermission(user, permissions.paymentsReview);
   const [action, setAction] = useState<Action | null>(null);
@@ -242,6 +245,45 @@ export function ReservationActions({
     }
   }
 
+  async function applyRevisionHold() {
+    const internalReason = reason.trim();
+    const guestMessage = guestMessageValue.trim();
+    const nextAttempt = getIdempotencyAttempt(
+      attempt,
+      JSON.stringify({
+        reservationId: reservation.id,
+        internalReason,
+        guestMessage,
+      }),
+    );
+    setAttempt(nextAttempt);
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await placeRevisionHold(reservation.id, {
+        internalReason,
+        guestMessage,
+        idempotencyKey: nextAttempt.key,
+      });
+      onUpdated(await getReservation(reservation.id));
+      setAction(null);
+      setNotice("Revision hold placed.");
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        setAttempt(null);
+        try {
+          onUpdated(await getReservation(reservation.id));
+        } catch {
+          setError(mutationError(caught));
+        }
+      }
+      setError(mutationError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function toggleUnit(typeId: string, unitId: string, limit: number) {
     setSelectedUnits((current) => {
       const selected = current[typeId] ?? [];
@@ -275,11 +317,16 @@ export function ReservationActions({
   const canChangeStatus = canUpdate && transitions.length > 0;
   const canStartCancellation =
     canCancel && ["PENDING", "CONFIRMED"].includes(reservation.status);
+  const canPlaceRevisionHold =
+    canAmend &&
+    reservation.changeStatus === "NONE" &&
+    ["PENDING", "CONFIRMED"].includes(reservation.status);
   const showActionSection =
     canAssignUnits ||
     canShowDeadline ||
     canChangeStatus ||
     canStartCancellation ||
+    canPlaceRevisionHold ||
     Boolean(notice || error) ||
     action === "status" ||
     action === "deadline" ||
@@ -407,6 +454,21 @@ export function ReservationActions({
                 }}
               >
                 Cancel booking
+              </ActionButton>
+            )}
+            {canPlaceRevisionHold && (
+              <ActionButton
+                action="edit"
+                size="sm"
+                onClick={() => {
+                  setAction("hold");
+                  setReason("");
+                  setGuestMessageValue("");
+                  setAttempt(null);
+                  setError(null);
+                }}
+              >
+                Place revision hold
               </ActionButton>
             )}
           </div>
@@ -596,6 +658,50 @@ export function ReservationActions({
                 label={
                   cancelPreview ? "Submit cancellation" : "Preview cancellation"
                 }
+              />
+            </form>
+          )}
+
+          {action === "hold" && (
+            <form
+              className="mt-4 space-y-3 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void applyRevisionHold();
+              }}
+            >
+              <p className="text-sm text-muted-foreground">
+                A revision hold preserves the current booking while marking it
+                for guest contact. It must be resolved before check-in.
+              </p>
+              <Field label="Internal reason" required>
+                <textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  minLength={1}
+                  maxLength={1000}
+                  rows={3}
+                  required
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              <Field label="Guest-facing message" required>
+                <textarea
+                  value={guestMessageValue}
+                  onChange={(event) => setGuestMessageValue(event.target.value)}
+                  minLength={1}
+                  maxLength={1000}
+                  rows={3}
+                  required
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              <ActionButtons
+                disabled={
+                  submitting || !reason.trim() || !guestMessageValue.trim()
+                }
+                onCancel={() => setAction(null)}
+                label="Place revision hold"
               />
             </form>
           )}

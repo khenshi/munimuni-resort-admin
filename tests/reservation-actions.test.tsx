@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
   preview: vi.fn(),
   cancel: vi.fn(),
+  hold: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -25,12 +26,15 @@ vi.mock("@/lib/reservations/reservations-api", () => ({
 
 vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
   cancelReservation: mocks.cancel,
+  placeRevisionHold: mocks.hold,
   previewBookingChange: mocks.preview,
 }));
 
 const reservation = {
   id: "booking-1",
   bookingReference: "MUNI-ACTIONS-TEST",
+  bookingVersion: 4,
+  changeStatus: "NONE",
   status: "PENDING",
   package: { accommodationRequirements: [] },
   deposit: { satisfied: true },
@@ -42,6 +46,7 @@ beforeEach(() => {
   mocks.permissions = ["reservations:update"];
   mocks.preview.mockReset();
   mocks.cancel.mockReset();
+  mocks.hold.mockReset();
 });
 
 afterEach(cleanup);
@@ -111,5 +116,37 @@ describe("ReservationActions", () => {
     expect(mocks.preview).toHaveBeenCalledWith("booking-1", {
       kind: "CANCELLATION",
     });
+  });
+
+  it("places a revision hold with separate reasons and an idempotency key", async () => {
+    mocks.permissions = ["reservations:amend"];
+    const getReservation = await import("@/lib/reservations/reservations-api");
+    vi.mocked(getReservation.getReservation).mockResolvedValue(reservation);
+    mocks.hold.mockResolvedValue({ id: "change-1" });
+    render(
+      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+    );
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Place revision hold" })[0],
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Need to confirm revised arrival" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Please contact the resort about your booking." } },
+    );
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Place revision hold" })[1],
+    );
+
+    await vi.waitFor(() =>
+      expect(mocks.hold).toHaveBeenCalledWith("booking-1", {
+        internalReason: "Need to confirm revised arrival",
+        guestMessage: "Please contact the resort about your booking.",
+        idempotencyKey: expect.any(String),
+      }),
+    );
   });
 });

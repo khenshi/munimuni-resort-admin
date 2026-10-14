@@ -257,7 +257,7 @@ response schema.
 
 | Method  | API route                            | Frontend usage                                                                     |
 | ------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `GET`   | `/reservations`                      | Search, filter, date-filter, and paginate bookings                                 |
+| `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                            |
 | `GET`   | `/reservations/:id`                  | Reservation, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
 | `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                                                  |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                    |

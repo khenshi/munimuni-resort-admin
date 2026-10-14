@@ -111,6 +111,19 @@ describe("Bookings view switching", () => {
       ),
     );
   });
+  it("passes the selected booking type to the backend query", async () => {
+    mocks.listReservations.mockResolvedValue(result);
+    render(<BookingsView />);
+    await screen.findByText("MUNI-CACHE-TEST");
+    fireEvent.change(screen.getByLabelText("Filter by booking type"), {
+      target: { value: "OVERNIGHT" },
+    });
+    await waitFor(() =>
+      expect(mocks.listReservations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: "OVERNIGHT", limit: 10 }),
+      ),
+    );
+  });
   it("preserves date filters when switching to the calendar", async () => {
     mocks.listReservations.mockResolvedValue(result);
     render(<BookingsView />);

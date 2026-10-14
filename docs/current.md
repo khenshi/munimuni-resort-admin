@@ -101,7 +101,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
       retries, including across midnight.
 - [x] Add optional walk-in payment-evidence viewing through the signed evidence
       endpoint with both read permissions and expiry refresh.
-- [ ] Add the backend-supported booking-type filter to reservation query/UI.
+- [x] Add the backend-supported booking-type filter to reservation query/UI.
 - [ ] After walk-in creation, guide staff through existing occupant registration,
       assignments, readiness and explicit check-in; creation must not imply arrival.
 
@@ -246,12 +246,13 @@ backend migration/log evidence still require backend-owner verification.
 The authenticated walk-in endpoint still requires `method` and full payment;
 the removal of guest payment classification affects public advance/balance proof
 intake. Walk-in creation returns a confirmed booking without registering guests
-or checking them in. Add extras, booking-type filtering and private evidence
-viewing while retaining today's Manila date and original retry identity.
+or checking them in. Extras, booking-type filtering and private evidence viewing
+are integrated while retaining today's Manila date and original retry identity.
 
 Check-in/check-out endpoints and their empty JSON action bodies remain supported.
 The deployed readiness enum adds `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT`
-and `REFUND_PAYOUT_DUE`, which Phase 1 now validates and labels. Pending changes and
+and `REFUND_PAYOUT_DUE`, which Phase 1 now validates and labels. Reservation
+queries now pass the selected backend booking-type filter. Pending changes and
 revision holds prevent check-in; agreed unpaid refunds prevent checkout. Full
 verified settlement, complete occupants, saved arrival times, valid free clean
 units and rental checkout requirements remain backend-owned. Walk-ins do not

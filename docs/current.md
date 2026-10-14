@@ -2,9 +2,10 @@
 
 Updated: 2026-10-15
 
-Status: Phase 1 implemented; the Phase 2 settings and account-management slice and the Phase 3 extras/quote slice are implemented; remaining Phase 3–7 work is planned. Live business mutation
-and local mobile/browser verification remain pending; deployed desktop failure
-reproduction is recorded below.
+Status: Phases 1–7 implementation slices are connected, including staff
+booking changes, settlements, revenue, notifications and recovery. Live
+business mutation and local mobile/browser verification remain pending;
+deployed desktop failure reproduction is recorded below.
 
 ## Evidence and scope
 
@@ -167,9 +168,15 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       readiness snapshot after occupant and booking mutations, including unchanged
       lifecycle status; the payment ledger reloads after payment mutations.
       Pending requests/holds block check-in; unpaid agreed refunds block checkout.
-- [ ] Handle feature-disabled, permission, stale-version, inventory and settlement
+- [x] Handle feature-disabled, permission, stale-version, inventory and settlement
       conflicts without synthesizing outcomes. Prevent new post-checkout refunds
       while retaining permitted correction voids and identical retry behavior.
+      Permission-gated booking-change and payment actions preserve server conflict
+      messages, reload authoritative state after stale conflicts, map unavailable
+      and throttled states safely, block payment voids while settlement obligations
+      remain, and keep post-checkout refund corrections available. Focused
+      regressions cover settlement, stale booking-change conflicts, feature-disabled
+      and throttled queue states. Credentialed mutation verification remains manual.
 
 Acceptance: server previews and saved settlements drive every amount/state.
 Meaningful regressions and an additional deep review are required for financial

@@ -50,8 +50,8 @@ reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
 intake no longer classifies the payment method; authenticated walk-ins retain
 their required method. Booking changes, revenue, notifications and recovery
-remain later work in `docs/current.md`. Verification results and remaining gates
-are tracked there; live business mutations remain unverified.
+implementation slices are connected in `docs/current.md`. Verification results
+and remaining gates are tracked there; live business mutations remain unverified.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.

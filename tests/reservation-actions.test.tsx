@@ -149,4 +149,13 @@ describe("ReservationActions", () => {
       }),
     );
   });
+
+  it("exposes amendment only with amendment permission", () => {
+    mocks.permissions = ["reservations:amend"];
+    render(
+      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+    );
+
+    expect(screen.getByRole("button", { name: "Amend booking" })).toBeVisible();
+  });
 });

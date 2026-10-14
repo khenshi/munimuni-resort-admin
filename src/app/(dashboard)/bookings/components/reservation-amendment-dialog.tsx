@@ -1,0 +1,587 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
+import { Button, Dialog, Field, Input } from "@/components/ui";
+import {
+  ApiRequestError,
+  getIdempotencyAttempt,
+  type IdempotencyAttempt,
+} from "@/lib/api";
+import { amendReservation, previewBookingChange } from "@/lib/booking-changes";
+import type { BookingChangePreview } from "@/lib/booking-changes/types";
+import type { BookingExtraSelection } from "@/lib/booking-extras";
+import { listPublicPackages } from "@/lib/catalog/public-catalog-api";
+import type { PackageType, PublicPackage } from "@/lib/catalog/types";
+import { getReservation } from "@/lib/reservations/reservations-api";
+import type { StaffReservation } from "@/lib/reservations/types";
+import { PackagePicker } from "./package-picker";
+
+function money(value: string): string {
+  const [whole, decimals = "00"] = value.split(".");
+  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function actionError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The booking amendment could not be completed. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to amend this booking.";
+  if (error.status === 409)
+    return `${error.message} Review the refreshed booking before trying again.`;
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "Booking amendments are temporarily unavailable.";
+  return error.message;
+}
+
+function initialExtras(reservation: StaffReservation): BookingExtraSelection[] {
+  return reservation.extras.map((extra) => ({
+    extraId: extra.id,
+    ...(extra.pricingMode === "PER_QUANTITY" && {
+      quantity: extra.quantity,
+    }),
+  }));
+}
+
+export function ReservationAmendmentDialog({
+  reservation,
+  onClose,
+  onUpdated,
+}: {
+  reservation: StaffReservation;
+  onClose: () => void;
+  onUpdated: (reservation: StaffReservation) => void;
+}) {
+  const [packages, setPackages] = useState<PublicPackage[]>([]);
+  const [loadingPackages, setLoadingPackages] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const [packageType, setPackageType] = useState<PackageType>(
+    reservation.package.type,
+  );
+  const [packageId, setPackageId] = useState(reservation.package.id);
+  const [selectedExtras, setSelectedExtras] = useState<BookingExtraSelection[]>(
+    initialExtras(reservation),
+  );
+  const [startDate, setStartDate] = useState(reservation.stay.startDate);
+  const [endDate, setEndDate] = useState(reservation.stay.endDate);
+  const [guestCount, setGuestCount] = useState(
+    String(reservation.stay.guestCount),
+  );
+  const [guest, setGuest] = useState({
+    firstName: reservation.contact.firstName,
+    lastName: reservation.contact.lastName,
+    email: reservation.contact.email ?? "",
+    phone: reservation.contact.phone,
+    specialRequests: reservation.specialRequests ?? "",
+  });
+  const [preview, setPreview] = useState<BookingChangePreview | null>(null);
+  const [internalReason, setInternalReason] = useState("");
+  const [guestMessage, setGuestMessage] = useState("");
+  const [confirmedQuote, setConfirmedQuote] = useState(false);
+  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const extraOptions = usePublicBookingExtras(packageType);
+  const candidates = packages.filter((item) => item.type === packageType);
+  const requiresEmail = reservation.bookingType !== "WALK_IN";
+
+  useEffect(() => {
+    let alive = true;
+    async function loadPackages() {
+      setLoadingPackages(true);
+      setCatalogError(null);
+      try {
+        const first = await listPublicPackages({ limit: 100 });
+        const entries = [...first.data];
+        for (let page = 2; page <= first.pagination.totalPages; page++) {
+          entries.push(
+            ...(await listPublicPackages({ page, limit: 100 })).data,
+          );
+        }
+        if (alive) setPackages(entries);
+      } catch (caught) {
+        if (alive)
+          setCatalogError(
+            caught instanceof ApiRequestError
+              ? caught.message
+              : "Packages could not be loaded. Try again.",
+          );
+      } finally {
+        if (alive) setLoadingPackages(false);
+      }
+    }
+    void loadPackages();
+    return () => {
+      alive = false;
+    };
+  }, [catalogRetry]);
+
+  function setGuestField(key: keyof typeof guest, value: string) {
+    setGuest((current) => ({ ...current, [key]: value }));
+  }
+
+  function selectPackageType(next: PackageType) {
+    if (next === packageType) return;
+    setPackageType(next);
+    setPackageId("");
+    setSelectedExtras([]);
+    setPreview(null);
+    setConfirmedQuote(false);
+    setAttempt(null);
+  }
+
+  function resetPreview() {
+    setPreview(null);
+    setConfirmedQuote(false);
+    setAttempt(null);
+    setError(null);
+  }
+
+  function details() {
+    const count = Number(guestCount);
+    if (!packageId) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return null;
+    if (packageType === "OVERNIGHT" && !/^\d{4}-\d{2}-\d{2}$/.test(endDate))
+      return null;
+    if (packageType === "OVERNIGHT" && endDate <= startDate) return null;
+    if (!Number.isInteger(count) || count < 1 || count > 1000) return null;
+    if (
+      !guest.firstName.trim() ||
+      !guest.lastName.trim() ||
+      !guest.phone.trim()
+    )
+      return null;
+    if (requiresEmail && !guest.email.trim()) return null;
+    return {
+      packageId,
+      startDate,
+      ...(packageType === "OVERNIGHT" && { endDate }),
+      guestCount: count,
+      firstName: guest.firstName.trim(),
+      lastName: guest.lastName.trim(),
+      email: guest.email.trim().toLowerCase() || null,
+      phone: guest.phone.trim(),
+      specialRequests: guest.specialRequests.trim() || null,
+      selectedExtras,
+    };
+  }
+
+  async function previewAmendment(event: FormEvent) {
+    event.preventDefault();
+    const input = details();
+    if (!input) {
+      setError(
+        "Complete the package, dates, guest count, contact details, and any required email before previewing.",
+      );
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      setPreview(
+        await previewBookingChange(reservation.id, {
+          kind: "AMENDMENT",
+          details: input,
+        }),
+      );
+      setConfirmedQuote(false);
+      setAttempt(null);
+    } catch (caught) {
+      setError(actionError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitAmendment(event: FormEvent) {
+    event.preventDefault();
+    if (!preview || !confirmedQuote) return;
+    const internal = internalReason.trim();
+    const message = guestMessage.trim();
+    setSubmitting(true);
+    setError(null);
+    const nextAttempt = getIdempotencyAttempt(
+      attempt,
+      JSON.stringify({
+        reservationId: reservation.id,
+        previewToken: preview.previewToken,
+        internalReason: internal,
+        guestMessage: message,
+        agreedRefundAmount: preview.feeQuote.netRefund,
+      }),
+    );
+    setAttempt(nextAttempt);
+    try {
+      await amendReservation(reservation.id, {
+        previewToken: preview.previewToken,
+        internalReason: internal,
+        guestMessage: message,
+        agreedRefundAmount: preview.feeQuote.netRefund,
+        idempotencyKey: nextAttempt.key,
+      });
+      onUpdated(await getReservation(reservation.id));
+      onClose();
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        setPreview(null);
+        setConfirmedQuote(false);
+        setAttempt(null);
+        try {
+          onUpdated(await getReservation(reservation.id));
+        } catch {
+          setError(actionError(caught));
+        }
+      }
+      setError(actionError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="Amend booking"
+      size="2xl"
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      description={
+        <>
+          <span>{reservation.bookingReference}</span>
+          <span>Current version {reservation.bookingVersion}</span>
+        </>
+      }
+    >
+      {error && (
+        <p
+          role="alert"
+          className="mb-5 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {!preview ? (
+        <form className="space-y-5" onSubmit={previewAmendment}>
+          <fieldset
+            disabled={submitting || loadingPackages}
+            className="space-y-5"
+          >
+            <div>
+              <p className="mb-1.5 text-[12.5px] font-semibold text-foreground-soft">
+                Package type
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {(["DAY_TOUR", "OVERNIGHT"] as const).map((value) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant={
+                      packageType === value ? "soft-primary" : "secondary"
+                    }
+                    aria-pressed={packageType === value}
+                    onClick={() => selectPackageType(value)}
+                  >
+                    {value === "DAY_TOUR" ? "Day tour" : "Overnight"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            {loadingPackages ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Loading packages…
+              </p>
+            ) : catalogError ? (
+              <div className="space-y-2">
+                <p role="alert" className="text-sm text-destructive">
+                  {catalogError}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setCatalogRetry((value) => value + 1)}
+                >
+                  Retry packages
+                </Button>
+              </div>
+            ) : (
+              <PackagePicker
+                packages={candidates}
+                value={packageId}
+                onChange={(value) => {
+                  setPackageId(value);
+                  resetPreview();
+                }}
+                disabled={submitting}
+              />
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Arrival" required>
+                <Input
+                  type="date"
+                  value={startDate}
+                  onChange={(event) => {
+                    setStartDate(event.target.value);
+                    resetPreview();
+                  }}
+                  required
+                />
+              </Field>
+              {packageType === "OVERNIGHT" && (
+                <Field label="Departure" required>
+                  <Input
+                    type="date"
+                    value={endDate}
+                    min={startDate}
+                    onChange={(event) => {
+                      setEndDate(event.target.value);
+                      resetPreview();
+                    }}
+                    required
+                  />
+                </Field>
+              )}
+              <Field label="Guests" required>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  step={1}
+                  value={guestCount}
+                  onChange={(event) => {
+                    setGuestCount(event.target.value);
+                    resetPreview();
+                  }}
+                  required
+                />
+              </Field>
+            </div>
+            <BookingExtrasPicker
+              extras={extraOptions.extras}
+              selected={selectedExtras}
+              loading={extraOptions.loading}
+              error={extraOptions.error}
+              disabled={submitting}
+              onRetry={extraOptions.retry}
+              onChange={(value) => {
+                setSelectedExtras(value);
+                resetPreview();
+              }}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="First name" required>
+                <Input
+                  value={guest.firstName}
+                  onChange={(event) =>
+                    setGuestField("firstName", event.target.value)
+                  }
+                  required
+                />
+              </Field>
+              <Field label="Last name" required>
+                <Input
+                  value={guest.lastName}
+                  onChange={(event) =>
+                    setGuestField("lastName", event.target.value)
+                  }
+                  required
+                />
+              </Field>
+              <Field label="Email" required={requiresEmail}>
+                <Input
+                  type="email"
+                  value={guest.email}
+                  onChange={(event) =>
+                    setGuestField("email", event.target.value)
+                  }
+                  required={requiresEmail}
+                />
+              </Field>
+              <Field label="Phone" required>
+                <Input
+                  value={guest.phone}
+                  onChange={(event) =>
+                    setGuestField("phone", event.target.value)
+                  }
+                  required
+                />
+              </Field>
+            </div>
+            <Field label="Special requests">
+              <textarea
+                value={guest.specialRequests}
+                onChange={(event) =>
+                  setGuestField("specialRequests", event.target.value)
+                }
+                maxLength={2000}
+                rows={3}
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+          </fieldset>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={
+                submitting || loadingPackages || !!catalogError || !packageId
+              }
+            >
+              {submitting ? "Getting quote…" : "Preview amendment"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-5">
+          <section className="rounded-xl border border-border bg-background p-4">
+            <h3 className="text-sm font-semibold">Server amendment quote</h3>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  Revised charges
+                </dt>
+                <dd className="font-medium">
+                  {money(preview.feeQuote.revisedCharges)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  Revised payable
+                </dt>
+                <dd className="font-medium">
+                  {money(preview.feeQuote.revisedPayable)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Net refund</dt>
+                <dd className="font-medium">
+                  {money(preview.feeQuote.netRefund)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Balance due</dt>
+                <dd className="font-medium">
+                  {money(preview.feeQuote.balanceDue)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Quote expires at {dateTime(preview.expiresAt)}. Approval records
+              this obligation; it does not record a refund payout.
+            </p>
+          </section>
+          {preview.proposal && (
+            <section className="rounded-xl border border-border bg-background p-4">
+              <h3 className="text-sm font-semibold">Proposed booking</h3>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Package</dt>
+                  <dd className="font-medium">
+                    {preview.proposal.package.name}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Stay</dt>
+                  <dd className="font-medium">
+                    {preview.proposal.stay.startDate} –{" "}
+                    {preview.proposal.stay.endDate}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Guests</dt>
+                  <dd className="font-medium">
+                    {preview.proposal.stay.guestCount}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Total</dt>
+                  <dd className="font-medium">
+                    {money(preview.proposal.pricing.totalAmount)}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          )}
+          <form className="space-y-3" onSubmit={submitAmendment}>
+            <Field label="Internal reason" required>
+              <textarea
+                value={internalReason}
+                onChange={(event) => setInternalReason(event.target.value)}
+                minLength={1}
+                maxLength={1000}
+                rows={3}
+                required
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+            <Field label="Guest-facing message" required>
+              <textarea
+                value={guestMessage}
+                onChange={(event) => setGuestMessage(event.target.value)}
+                minLength={1}
+                maxLength={1000}
+                rows={3}
+                required
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+            <label className="flex items-start gap-2 rounded-lg border border-border-soft bg-background px-3 py-3 text-sm">
+              <input
+                type="checkbox"
+                checked={confirmedQuote}
+                onChange={(event) => setConfirmedQuote(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                I confirm the server-quoted net refund of{" "}
+                <b>{money(preview.feeQuote.netRefund)}</b>. The amount is saved
+                exactly as quoted.
+              </span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={resetPreview}
+                disabled={submitting}
+              >
+                Back to edit
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={
+                  submitting ||
+                  !internalReason.trim() ||
+                  !guestMessage.trim() ||
+                  !confirmedQuote
+                }
+              >
+                {submitting ? "Submitting…" : "Submit amendment"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+    </Dialog>
+  );
+}

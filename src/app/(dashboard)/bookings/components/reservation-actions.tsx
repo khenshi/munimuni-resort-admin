@@ -24,6 +24,7 @@ import type {
   MutableReservationStatus,
   StaffReservation,
 } from "@/lib/reservations/types";
+import { ReservationAmendmentDialog } from "./reservation-amendment-dialog";
 
 type Action =
   "status" | "notes" | "assignments" | "deadline" | "cancel" | "hold";
@@ -96,6 +97,7 @@ export function ReservationActions({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [amendmentOpen, setAmendmentOpen] = useState(false);
   const [cancelPreview, setCancelPreview] =
     useState<BookingChangePreview | null>(null);
   const [agreedRefundAmount, setAgreedRefundAmount] = useState("");
@@ -317,6 +319,8 @@ export function ReservationActions({
   const canChangeStatus = canUpdate && transitions.length > 0;
   const canStartCancellation =
     canCancel && ["PENDING", "CONFIRMED"].includes(reservation.status);
+  const canStartAmendment =
+    canAmend && ["PENDING", "CONFIRMED"].includes(reservation.status);
   const canPlaceRevisionHold =
     canAmend &&
     reservation.changeStatus === "NONE" &&
@@ -326,6 +330,7 @@ export function ReservationActions({
     canShowDeadline ||
     canChangeStatus ||
     canStartCancellation ||
+    canStartAmendment ||
     canPlaceRevisionHold ||
     Boolean(notice || error) ||
     action === "status" ||
@@ -454,6 +459,15 @@ export function ReservationActions({
                 }}
               >
                 Cancel booking
+              </ActionButton>
+            )}
+            {canStartAmendment && (
+              <ActionButton
+                action="edit"
+                size="sm"
+                onClick={() => setAmendmentOpen(true)}
+              >
+                Amend booking
               </ActionButton>
             )}
             {canPlaceRevisionHold && (
@@ -815,6 +829,13 @@ export function ReservationActions({
             </form>
           )}
         </section>
+      )}
+      {amendmentOpen && (
+        <ReservationAmendmentDialog
+          reservation={reservation}
+          onClose={() => setAmendmentOpen(false)}
+          onUpdated={onUpdated}
+        />
       )}
     </>
   );

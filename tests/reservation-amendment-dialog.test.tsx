@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ReservationAmendmentDialog } from "@/app/(dashboard)/bookings/components/reservation-amendment-dialog";
+
+const mocks = vi.hoisted(() => ({
+  amend: vi.fn(),
+  extras: vi.fn(),
+  getReservation: vi.fn(),
+  packages: vi.fn(),
+  preview: vi.fn(),
+}));
+
+vi.mock("@/lib/booking-changes", () => ({
+  amendReservation: mocks.amend,
+  previewBookingChange: mocks.preview,
+}));
+
+vi.mock("@/lib/booking-extras", () => ({
+  listPublicBookingExtras: mocks.extras,
+}));
+
+vi.mock("@/lib/catalog/public-catalog-api", () => ({
+  formatPackagePrice: (value: string) => `₱${value} per package`,
+  listPublicPackages: mocks.packages,
+}));
+
+vi.mock("@/lib/reservations/reservations-api", () => ({
+  getReservation: mocks.getReservation,
+}));
+
+const reservation = {
+  id: "booking-1",
+  bookingReference: "MUNI-AMEND-TEST",
+  bookingType: "ADVANCE_RESERVATION",
+  bookingVersion: 4,
+  package: {
+    id: "package-1",
+    name: "Garden overnight",
+    type: "OVERNIGHT",
+  },
+  stay: {
+    startDate: "2026-10-20",
+    endDate: "2026-10-22",
+    guestCount: 2,
+  },
+  contact: {
+    firstName: "Ana",
+    lastName: "Santos",
+    email: "ana@example.com",
+    phone: "09171234567",
+  },
+  specialRequests: "Late arrival",
+  extras: [],
+} as never;
+
+const packageItem = {
+  id: "package-1",
+  name: "Garden overnight",
+  type: "OVERNIGHT",
+  pricingMode: "FIXED",
+  basePrice: "5000.00",
+  weekdayPricePerGuest: null,
+  weekendPricePerGuest: null,
+  includedGuests: 2,
+  maxGuests: 8,
+  requirements: [],
+  inclusions: [],
+  images: [],
+};
+
+beforeEach(() => {
+  mocks.amend.mockReset().mockResolvedValue({ id: "change-1" });
+  mocks.extras.mockReset().mockResolvedValue([]);
+  mocks.getReservation.mockReset().mockResolvedValue(reservation);
+  mocks.packages.mockReset().mockResolvedValue({
+    data: [packageItem],
+    pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+  });
+  mocks.preview.mockReset().mockResolvedValue({
+    previewToken: "p".repeat(64),
+    expiresAt: "2026-10-14T02:05:00.000Z",
+    bookingVersion: 4,
+    kind: "AMENDMENT",
+    proposal: null,
+    feeQuote: {
+      version: 1,
+      configuredFee: "200.00",
+      appliedFee: "200.00",
+      refundableBeforeFee: "1000.00",
+      revisedCharges: "5200.00",
+      revisedPayable: "5200.00",
+      netRefund: "0.00",
+      balanceDue: "200.00",
+      availablePayments: "5000.00",
+    },
+    maximumRefund: "0.00",
+    balanceDue: "200.00",
+  });
+});
+
+afterEach(cleanup);
+
+describe("ReservationAmendmentDialog", () => {
+  it("previews and submits against the exact server quote", async () => {
+    const onClose = vi.fn();
+    const onUpdated = vi.fn();
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={onClose}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Preview amendment" }),
+    );
+    await waitFor(() =>
+      expect(mocks.preview).toHaveBeenCalledWith("booking-1", {
+        kind: "AMENDMENT",
+        details: {
+          packageId: "package-1",
+          startDate: "2026-10-20",
+          endDate: "2026-10-22",
+          guestCount: 2,
+          firstName: "Ana",
+          lastName: "Santos",
+          email: "ana@example.com",
+          phone: "09171234567",
+          specialRequests: "Late arrival",
+          selectedExtras: [],
+        },
+      }),
+    );
+    expect(await screen.findByText("Server amendment quote")).toBeVisible();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Approved updated dates" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Your booking dates were updated." } },
+    );
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit amendment" }));
+
+    await waitFor(() =>
+      expect(mocks.amend).toHaveBeenCalledWith("booking-1", {
+        previewToken: "p".repeat(64),
+        internalReason: "Approved updated dates",
+        guestMessage: "Your booking dates were updated.",
+        agreedRefundAmount: "0.00",
+        idempotencyKey: expect.any(String),
+      }),
+    );
+    expect(onUpdated).toHaveBeenCalledWith(reservation);
+    expect(onClose).toHaveBeenCalled();
+  });
+});

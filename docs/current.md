@@ -138,8 +138,8 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       its permission-gated queue and detail UI are now connected;
       quoted guest-request approve/reject controls are now connected without
       waiver UI; amendment-permission staff can place revision holds and
-      dismiss awaiting-contact holds and inspect immutable reservation
-      revisions.
+      dismiss awaiting-contact holds, preview/submit direct amendments and
+      inspect immutable reservation revisions.
 - [x] Replace generic cancellation status submissions with the dedicated preview
       and cancellation workflow. Staff cancellation now requires a fresh server
       quote, separate private and guest-visible reasons, an agreed refund, and

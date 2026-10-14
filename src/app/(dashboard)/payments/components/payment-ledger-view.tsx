@@ -30,6 +30,11 @@ import {
 } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
+  bookingFileFingerprint,
+  paymentProofError,
+} from "@/lib/reservations/create-booking";
+import {
+  getRefundEvidence,
   getPaymentHistory,
   recordPayment,
   recordRefund,
@@ -53,7 +58,8 @@ type Action =
   | { type: "payment" }
   | { type: "refund"; payment: LedgerPayment }
   | { type: "void-payment"; payment: LedgerPayment }
-  | { type: "void-refund"; refund: PaymentRefund };
+  | { type: "void-refund"; refund: PaymentRefund }
+  | { type: "evidence"; refund: PaymentRefund };
 const methods: PaymentMethod[] = [
   "CASH",
   "BANK_TRANSFER",
@@ -328,6 +334,7 @@ export function ReservationPaymentLedgerView({
               payments={ledger.payments}
               canRefund={canRefund}
               canVoid={canVoid}
+              canReadEvidence={hasPermission(user, permissions.paymentsRead)}
               onAction={setAction}
             />
           </Card>
@@ -337,6 +344,7 @@ export function ReservationPaymentLedgerView({
         <LedgerActionDialog
           action={action}
           reservationId={ledger.reservation.id}
+          settlements={ledger.refundSettlements}
           onClose={() => setAction(null)}
           onReload={refreshAfterMutation}
           onSaved={async () => {
@@ -353,11 +361,13 @@ function ReservationTransactionsTable({
   payments,
   canRefund,
   canVoid,
+  canReadEvidence,
   onAction,
 }: {
   payments: LedgerPayment[];
   canRefund: boolean;
   canVoid: boolean;
+  canReadEvidence: boolean;
   onAction: (action: Action) => void;
 }) {
   const [page, setPage] = useState(1);
@@ -492,6 +502,21 @@ function ReservationTransactionsTable({
                               : "Void refund"}
                           </ActionButton>
                         )}
+                      {entry.kind === "Refund" &&
+                        canReadEvidence &&
+                        refund?.hasEvidence && (
+                          <ActionButton
+                            action="view"
+                            onClick={() =>
+                              onAction({
+                                type: "evidence",
+                                refund: entry.record as PaymentRefund,
+                              })
+                            }
+                          >
+                            View evidence
+                          </ActionButton>
+                        )}
                     </ActionPill>
                   </TableCell>
                 </TableRow>
@@ -555,25 +580,40 @@ function RefundSettlementSummary({
 function LedgerActionDialog({
   action,
   reservationId,
+  settlements,
   onClose,
   onReload,
   onSaved,
 }: {
   action: Action;
   reservationId: string;
+  settlements: RefundSettlement[];
   onClose: () => void;
   onReload: () => Promise<void>;
   onSaved: () => Promise<void>;
 }) {
   const monetary = action.type === "payment" || action.type === "refund";
+  const outstandingSettlements = settlements.filter(
+    (settlement) => settlement.remainingAmount !== "0.00",
+  );
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [externalReference, setExternalReference] = useState("");
+  const [settlementId, setSettlementId] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [occurredAt, setOccurredAt] = useState(localNow());
   const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [evidence, setEvidence] = useState<{
+    url: string;
+    expiresAt: string;
+  } | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(
+    action.type === "evidence",
+  );
   const title =
     action.type === "payment"
       ? "Record payment"
@@ -581,12 +621,41 @@ function LedgerActionDialog({
         ? "Record refund"
         : action.type === "void-payment"
           ? "Void payment"
-          : "Void refund";
+          : action.type === "void-refund"
+            ? "Void refund"
+            : "Refund evidence";
+  useEffect(() => {
+    if (action.type !== "evidence") return;
+    let alive = true;
+    void getRefundEvidence(action.refund.id)
+      .then((result) => {
+        if (alive) setEvidence(result);
+      })
+      .catch((caught) => {
+        if (alive) setError(message(caught));
+      })
+      .finally(() => {
+        if (alive) setEvidenceLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [action]);
   function changed() {
     setAttempt(null);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (action.type === "evidence") return;
+    if (fileError) return;
+    if (
+      action.type === "refund" &&
+      outstandingSettlements.length > 0 &&
+      !settlementId
+    ) {
+      setError("Select the settlement obligation this payout fulfills.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -614,19 +683,23 @@ function LedgerActionDialog({
           externalReference: externalReference.trim() || null,
           reason: reason.trim(),
           refundedAt: new Date(occurredAt).toISOString(),
+          ...(settlementId && { settlementId }),
         };
+        const evidenceFingerprint = await bookingFileFingerprint(file);
         const nextAttempt = getIdempotencyAttempt(
           attempt,
           JSON.stringify({
             action: action.type,
             paymentId: action.payment.id,
             ...input,
+            file: evidenceFingerprint,
           }),
         );
         setAttempt(nextAttempt);
         await recordRefund(action.payment.id, {
           ...input,
           idempotencyKey: nextAttempt.key,
+          ...(file && { file }),
         });
       } else if (action.type === "void-payment")
         await voidPayment(action.payment.id, reason.trim());
@@ -651,100 +724,179 @@ function LedgerActionDialog({
             {error}
           </p>
         )}
-        {monetary && (
+        {action.type === "evidence" ? (
+          <div className="space-y-3">
+            {evidenceLoading ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Loading private evidence link…
+              </p>
+            ) : evidence ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  This private link expires at {dateTime(evidence.expiresAt)}.
+                </p>
+                <a
+                  href={evidence.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex rounded-[9px] border border-primary px-4 py-2 text-sm font-semibold text-primary"
+                >
+                  Open refund evidence
+                </a>
+              </>
+            ) : null}
+          </div>
+        ) : (
           <>
-            <Field label="Amount" required>
-              <Input
-                value={amount}
-                onChange={(event) => {
-                  setAmount(event.target.value);
-                  changed();
-                }}
-                inputMode="decimal"
-                pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
-                placeholder="0.00"
-                required
-              />
-            </Field>
-            <Field label="Method" required>
-              <select
-                value={method}
-                onChange={(event) => {
-                  setMethod(event.target.value as PaymentMethod);
-                  changed();
-                }}
-                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
-              >
-                {methods.map((value) => (
-                  <option key={value} value={value}>
-                    {methodLabels[value]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="External reference">
-              <Input
-                value={externalReference}
-                onChange={(event) => {
-                  setExternalReference(event.target.value);
-                  changed();
-                }}
-                maxLength={150}
-              />
-            </Field>
+            {monetary && (
+              <>
+                <Field label="Amount" required>
+                  <Input
+                    value={amount}
+                    onChange={(event) => {
+                      setAmount(event.target.value);
+                      changed();
+                    }}
+                    inputMode="decimal"
+                    pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
+                    placeholder="0.00"
+                    required
+                  />
+                </Field>
+                <Field label="Method" required>
+                  <select
+                    value={method}
+                    onChange={(event) => {
+                      setMethod(event.target.value as PaymentMethod);
+                      changed();
+                    }}
+                    className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
+                  >
+                    {methods.map((value) => (
+                      <option key={value} value={value}>
+                        {methodLabels[value]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="External reference" required={method !== "CASH"}>
+                  <Input
+                    value={externalReference}
+                    onChange={(event) => {
+                      setExternalReference(event.target.value);
+                      changed();
+                    }}
+                    maxLength={150}
+                    required={method !== "CASH"}
+                  />
+                </Field>
+                {action.type === "refund" &&
+                  outstandingSettlements.length > 0 && (
+                    <Field label="Refund settlement" required>
+                      <select
+                        value={settlementId}
+                        onChange={(event) => {
+                          setSettlementId(event.target.value);
+                          changed();
+                        }}
+                        required
+                        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
+                      >
+                        <option value="">Select settlement obligation</option>
+                        {outstandingSettlements.map((settlement) => (
+                          <option key={settlement.id} value={settlement.id}>
+                            Remaining {money(settlement.remainingAmount)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+                {action.type === "refund" && (
+                  <Field label="Refund evidence">
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        const selected = event.target.files?.[0] ?? null;
+                        const nextError = paymentProofError(selected);
+                        setFileError(nextError);
+                        setFile(nextError ? null : selected);
+                        changed();
+                      }}
+                    />
+                    {fileError && (
+                      <p className="mt-1.5 text-xs text-destructive">
+                        {fileError}
+                      </p>
+                    )}
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Optional JPEG, PNG, or WebP proof up to 5 MB. It remains
+                      private and is linked to this payout.
+                    </p>
+                  </Field>
+                )}
+                <Field
+                  label={
+                    action.type === "refund" ? "Refunded at" : "Received at"
+                  }
+                  required
+                >
+                  <Input
+                    type="datetime-local"
+                    value={occurredAt}
+                    onChange={(event) => {
+                      setOccurredAt(event.target.value);
+                      changed();
+                    }}
+                    required
+                  />
+                </Field>
+              </>
+            )}
             <Field
-              label={action.type === "refund" ? "Refunded at" : "Received at"}
-              required
+              label={action.type === "payment" ? "Note" : "Reason"}
+              required={action.type !== "payment"}
             >
-              <Input
-                type="datetime-local"
-                value={occurredAt}
+              <textarea
+                value={reason}
                 onChange={(event) => {
-                  setOccurredAt(event.target.value);
+                  setReason(event.target.value);
                   changed();
                 }}
-                required
+                maxLength={500}
+                required={action.type !== "payment"}
+                rows={3}
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               />
             </Field>
+            {method === "CARD" && monetary && (
+              <p className="text-xs text-muted-foreground">
+                Record only a payment processed by an external terminal. Never
+                enter card numbers or CVVs.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" disabled={busy} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  busy ||
+                  (!amount && monetary) ||
+                  (action.type !== "payment" && !reason.trim()) ||
+                  (action.type === "refund" &&
+                    outstandingSettlements.length > 0 &&
+                    !settlementId) ||
+                  !!fileError ||
+                  (monetary && method !== "CASH" && !externalReference.trim())
+                }
+              >
+                {busy ? "Saving…" : title}
+              </Button>
+            </div>
           </>
         )}
-        <Field
-          label={action.type === "payment" ? "Note" : "Reason"}
-          required={action.type !== "payment"}
-        >
-          <textarea
-            value={reason}
-            onChange={(event) => {
-              setReason(event.target.value);
-              changed();
-            }}
-            maxLength={500}
-            required={action.type !== "payment"}
-            rows={3}
-            className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          />
-        </Field>
-        {method === "CARD" && monetary && (
-          <p className="text-xs text-muted-foreground">
-            Record only a payment processed by an external terminal. Never enter
-            card numbers or CVVs.
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={
-              busy ||
-              (!amount && monetary) ||
-              (action.type !== "payment" && !reason.trim())
-            }
-          >
-            {busy ? "Saving…" : title}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

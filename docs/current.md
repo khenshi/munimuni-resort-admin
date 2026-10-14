@@ -150,10 +150,11 @@ Depends on Phases 1–3 contract boundaries and fee settings.
 - [ ] Extend payment history/refunds with settlements, remaining obligations,
       financial adjustments, `settlementId`, evidence upload and signed evidence reads.
       Link payouts to their originating settlement; recording means completed external
-      payment. Read-only payment history now displays normalized settlement
-      obligations, financial adjustments and linked-refund/evidence metadata;
-      payout recording and signed evidence reads remain pending. Preserve void
-      history and restored obligations after correction.
+      payment. Payment history now displays normalized settlement obligations,
+      financial adjustments and linked-refund/evidence metadata; settlement-linked
+      payout recording, optional private evidence upload and signed evidence reads
+      are connected. Correction-adjustment mutation remains pending. Preserve
+      void history and restored obligations after correction.
 - [ ] Refresh reservation/readiness after relevant occupant, payment, assignment
       and change mutations, including when lifecycle status stays unchanged.
       Pending requests/holds block check-in; unpaid agreed refunds block checkout.

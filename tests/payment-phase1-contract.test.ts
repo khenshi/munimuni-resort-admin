@@ -14,7 +14,11 @@ import {
   approvePaymentSubmission,
   getPaymentSubmission,
 } from "@/lib/payments/payment-submissions-api";
-import { getPaymentHistory } from "@/lib/payments/payment-ledger-api";
+import {
+  getPaymentHistory,
+  getRefundEvidence,
+  recordRefund,
+} from "@/lib/payments/payment-ledger-api";
 import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
 import {
   accountFixture,
@@ -427,5 +431,57 @@ describe("Phase 1 payment contracts", () => {
     expect(result.financialAdjustmentsTotal).toBe("-50.00");
     expect(result.payments[0].refunds[0].settlementId).toBe("settlement");
     expect(result.payments[0].refunds[0].hasEvidence).toBe(true);
+  });
+
+  it("keeps JSON refunds compatible and serializes evidence refunds as multipart", async () => {
+    mocks.apiRequest.mockResolvedValueOnce({});
+    await recordRefund("payment/id", {
+      amount: "100.00",
+      method: "CASH",
+      reason: "Payout",
+      refundedAt: "2026-10-14T01:00:00.000Z",
+      settlementId: "settlement",
+      idempotencyKey: "retry-key",
+    });
+    expect(mocks.apiRequest).toHaveBeenLastCalledWith(
+      "/payments/payment%2Fid/refunds",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          amount: "100.00",
+          method: "CASH",
+          reason: "Payout",
+          refundedAt: "2026-10-14T01:00:00.000Z",
+          settlementId: "settlement",
+          idempotencyKey: "retry-key",
+        }),
+      },
+    );
+    const file = new File(["receipt"], "receipt.png", { type: "image/png" });
+    mocks.apiRequest.mockResolvedValueOnce({});
+    await recordRefund("payment", {
+      amount: "100.00",
+      method: "BANK_TRANSFER",
+      externalReference: "TRANSFER-1",
+      reason: "Payout",
+      refundedAt: "2026-10-14T01:00:00.000Z",
+      idempotencyKey: "retry-key-2",
+      file,
+    });
+    const body = mocks.apiRequest.mock.calls[1][1].body as FormData;
+    expect(body.get("settlementId")).toBeNull();
+    expect(body.get("externalReference")).toBe("TRANSFER-1");
+    expect(body.get("file")).toBe(file);
+    mocks.apiRequest.mockResolvedValueOnce({
+      url: "https://example.com/private-refund-proof",
+      expiresAt: "2026-10-14T01:05:00.000Z",
+    });
+    await expect(getRefundEvidence("refund/id")).resolves.toEqual({
+      url: "https://example.com/private-refund-proof",
+      expiresAt: "2026-10-14T01:05:00.000Z",
+    });
+    expect(mocks.apiRequest).toHaveBeenLastCalledWith(
+      "/payment-refunds/refund%2Fid/evidence",
+    );
   });
 });

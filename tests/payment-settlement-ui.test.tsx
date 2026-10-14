@@ -257,6 +257,14 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
     const remaining = screen.getByText("Remaining").parentElement;
     expect(remaining).not.toBeNull();
     expect(within(remaining as HTMLElement).getByText("₱500.00")).toBeVisible();
+    const refundRow = screen.getByRole("row", { name: /Refund.*REF-1/ });
+    expect(refundRow).toHaveTextContent("Settlement linked");
+    expect(refundRow).toHaveTextContent("₱300.00");
+    expect(refundRow).toHaveTextContent("Voided");
+    expect(refundRow).toHaveTextContent("Incorrect payout record");
+    expect(
+      within(refundRow).queryByRole("button", { name: "Void refund" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Void payment" }),
     ).not.toBeInTheDocument();
@@ -294,6 +302,23 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
     ).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+    mocks.history.mockResolvedValueOnce({
+      ...ledger,
+      refundSettlements: [
+        {
+          ...ledger.refundSettlements[0],
+          refundedAmount: "0.00",
+          remainingAmount: "500.00",
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(mocks.history).toHaveBeenCalledTimes(3));
+    const refreshedRemaining = screen.getByText("Remaining").parentElement;
+    expect(refreshedRemaining).not.toBeNull();
+    expect(
+      within(refreshedRemaining as HTMLElement).getByText("₱500.00"),
+    ).toBeVisible();
   });
 
   it("allows a payment correction after checkout when no settlement blocker remains", async () => {

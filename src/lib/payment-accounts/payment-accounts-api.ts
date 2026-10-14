@@ -1,8 +1,11 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
+  CreatePaymentAccountInput,
   PublicPaymentAccount,
   ReceivingAccountDetails,
   ReceivingAccountSnapshot,
+  StaffPaymentAccount,
+  UpdatePaymentAccountInput,
 } from "./types";
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -89,23 +92,105 @@ function account(value: unknown): value is PublicPaymentAccount {
   }
 }
 
-export async function listActivePaymentAccounts(): Promise<
-  PublicPaymentAccount[]
-> {
-  const value = await apiRequest<unknown>("/public/payment-accounts", {
-    authenticated: false,
-    retryOnUnauthorized: false,
-    cache: "no-store",
-  });
+function staffAccount(value: unknown): value is StaffPaymentAccount {
+  if (!account(value) || !record(value)) return false;
+  return (
+    typeof value.isActive === "boolean" &&
+    typeof value.createdAt === "string" &&
+    typeof value.updatedAt === "string"
+  );
+}
+
+function parseAccountList<T>(
+  value: unknown,
+  isAccount: (item: unknown) => item is T,
+  message: string,
+): T[] {
   if (
     !record(value) ||
     !Array.isArray(value.data) ||
-    !value.data.every(account)
+    !value.data.every(isAccount)
   ) {
-    throw new ApiRequestError({
-      status: 502,
-      message: "The payment accounts could not be read. Please try again.",
-    });
+    throw new ApiRequestError({ status: 502, message });
   }
   return value.data;
+}
+
+export async function listActivePaymentAccounts(): Promise<
+  PublicPaymentAccount[]
+> {
+  return parseAccountList(
+    await apiRequest<unknown>("/public/payment-accounts", {
+      authenticated: false,
+      retryOnUnauthorized: false,
+      cache: "no-store",
+    }),
+    account,
+    "The payment accounts could not be read. Please try again.",
+  );
+}
+
+export async function listPaymentAccounts(): Promise<StaffPaymentAccount[]> {
+  return parseAccountList(
+    await apiRequest<unknown>("/settings/payment-accounts"),
+    staffAccount,
+    "The saved payment accounts could not be read. Please try again.",
+  );
+}
+
+function parseStaffAccount(value: unknown): StaffPaymentAccount {
+  if (!staffAccount(value)) {
+    throw new ApiRequestError({
+      status: 502,
+      message: "The server returned an unexpected payment account response.",
+    });
+  }
+  return value;
+}
+
+export async function createPaymentAccount(
+  input: CreatePaymentAccountInput,
+): Promise<StaffPaymentAccount> {
+  return parseStaffAccount(
+    await apiRequest<unknown>("/settings/payment-accounts", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function updatePaymentAccount(
+  id: string,
+  input: UpdatePaymentAccountInput,
+): Promise<StaffPaymentAccount> {
+  return parseStaffAccount(
+    await apiRequest<unknown>(
+      `/settings/payment-accounts/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      },
+    ),
+  );
+}
+
+export async function uploadPaymentAccountQr(
+  id: string,
+  file: File,
+): Promise<StaffPaymentAccount> {
+  const body = new FormData();
+  body.append("file", file);
+  return parseStaffAccount(
+    await apiRequest<unknown>(
+      `/settings/payment-accounts/${encodeURIComponent(id)}/qr`,
+      { method: "POST", body },
+    ),
+  );
+}
+
+export async function removePaymentAccountQr(id: string): Promise<void> {
+  await apiRequest<unknown>(
+    `/settings/payment-accounts/${encodeURIComponent(id)}/qr`,
+    { method: "DELETE" },
+  );
 }

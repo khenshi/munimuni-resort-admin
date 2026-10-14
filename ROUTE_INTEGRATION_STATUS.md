@@ -392,6 +392,19 @@ contract that is not used by this admin catalog workflow:
 | ------ | ------------------------ | -------------------------------------------- |
 | `GET`  | `/public/booking-extras` | Active extras loaded by package type for public and staff booking selection |
 
+### Booking-change request API boundary
+
+The validated domain client now covers the staff request list/detail and
+approve/reject contracts. The queue and review UI remain unconnected until the
+preview, settlement, and revision workflows are integrated.
+
+| Method | API route                                  | Current frontend status                         |
+| ------ | ------------------------------------------ | ----------------------------------------------- |
+| `GET`  | `/booking-change-requests`                 | Typed API boundary; no queue UI yet             |
+| `GET`  | `/booking-change-requests/:id`              | Typed API boundary; no detail UI yet            |
+| `POST` | `/booking-change-requests/:id/approve`      | Typed API boundary; no approval UI yet          |
+| `POST` | `/booking-change-requests/:id/reject`       | Typed API boundary; no rejection UI yet         |
+
 ### Housekeeping tasks and materials
 
 Phases 1–5 add validated task, material, and movement API boundaries,

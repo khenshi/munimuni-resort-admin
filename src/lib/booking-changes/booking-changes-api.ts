@@ -1,0 +1,266 @@
+import { isBookingExtraSnapshot } from "@/lib/booking-extras";
+import { ApiRequestError, apiRequest } from "@/lib/api";
+import type {
+  ApproveBookingChangeInput,
+  BookingChangeFeeQuote,
+  BookingChangeKind,
+  BookingChangeList,
+  BookingChangeListQuery,
+  BookingChangeProposal,
+  BookingChangeSettlement,
+  BookingChangeSource,
+  BookingChangeStatus,
+  RejectBookingChangeInput,
+  StaffBookingChange,
+} from "./types";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function invalidResponse(): never {
+  throw new ApiRequestError({
+    status: 502,
+    message: "The server returned an unexpected booking change response.",
+  });
+}
+
+function isMoney(value: unknown): value is string {
+  return typeof value === "string" && /^(?:0|[1-9]\d{0,9})\.\d{2}$/.test(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
+}
+
+function isKind(value: unknown): value is BookingChangeKind {
+  return ["AMENDMENT", "CANCELLATION", "REVISION_HOLD"].includes(String(value));
+}
+
+function isStatus(value: unknown): value is BookingChangeStatus {
+  return [
+    "PENDING",
+    "AWAITING_CONTACT",
+    "APPROVED",
+    "REJECTED",
+    "WITHDRAWN",
+    "SUPERSEDED",
+  ].includes(String(value));
+}
+
+function isSource(value: unknown): value is BookingChangeSource {
+  return value === "GUEST" || value === "STAFF";
+}
+
+function isSchedule(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.checkInTime === "string" &&
+    typeof value.checkOutTime === "string" &&
+    value.timezone === "Asia/Manila" &&
+    typeof value.scheduledCheckInAt === "string" &&
+    typeof value.scheduledCheckOutAt === "string"
+  );
+}
+
+function isProposal(value: unknown): value is BookingChangeProposal {
+  if (!isRecord(value)) return false;
+  const packageValue = value.package;
+  const stay = value.stay;
+  const contact = value.contact;
+  const pricing = value.pricing;
+  if (
+    !isRecord(packageValue) ||
+    !isRecord(stay) ||
+    !isRecord(contact) ||
+    !isRecord(pricing) ||
+    !Array.isArray(packageValue.inclusions) ||
+    !packageValue.inclusions.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.text === "string" &&
+        typeof item.position === "number",
+    ) ||
+    !Array.isArray(packageValue.accommodationRequirements) ||
+    !packageValue.accommodationRequirements.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.accommodationTypeId === "string" &&
+        typeof item.accommodationTypeName === "string" &&
+        typeof item.maxGuestsPerUnit === "number" &&
+        typeof item.quantity === "number",
+    ) ||
+    !Array.isArray(value.extras) ||
+    !value.extras.every(isBookingExtraSnapshot)
+  )
+    return false;
+  return (
+    typeof packageValue.id === "string" &&
+    typeof packageValue.name === "string" &&
+    (packageValue.type === "DAY_TOUR" || packageValue.type === "OVERNIGHT") &&
+    (packageValue.pricingMode === "PER_PERSON" ||
+      packageValue.pricingMode === "FIXED") &&
+    (isMoney(packageValue.basePrice) || packageValue.basePrice === null) &&
+    (isMoney(packageValue.entrancePricePerGuest) ||
+      packageValue.entrancePricePerGuest === null) &&
+    (typeof packageValue.includedGuests === "number" ||
+      packageValue.includedGuests === null) &&
+    typeof stay.startDate === "string" &&
+    typeof stay.endDate === "string" &&
+    typeof stay.guestCount === "number" &&
+    typeof stay.numberOfNights === "number" &&
+    typeof contact.firstName === "string" &&
+    typeof contact.lastName === "string" &&
+    isNullableString(contact.email) &&
+    typeof contact.phone === "string" &&
+    isNullableString(value.specialRequests) &&
+    typeof pricing.chargedEntranceGuestCount === "number" &&
+    isMoney(pricing.packageSubtotal) &&
+    isMoney(pricing.entranceSubtotal) &&
+    isMoney(pricing.extrasSubtotal) &&
+    isMoney(pricing.totalAmount) &&
+    (value.schedule === undefined || isSchedule(value.schedule))
+  );
+}
+
+function isFeeQuote(value: unknown): value is BookingChangeFeeQuote {
+  return (
+    isRecord(value) &&
+    value.version === 1 &&
+    isMoney(value.configuredFee) &&
+    isMoney(value.appliedFee) &&
+    isMoney(value.refundableBeforeFee) &&
+    isMoney(value.revisedCharges) &&
+    isMoney(value.revisedPayable) &&
+    isMoney(value.netRefund) &&
+    isMoney(value.balanceDue) &&
+    isMoney(value.availablePayments)
+  );
+}
+
+function isSettlement(value: unknown): value is BookingChangeSettlement {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isMoney(value.agreedAmount) &&
+    isMoney(value.retainedFee) &&
+    (value.configuredFee === undefined ||
+      value.configuredFee === null ||
+      isMoney(value.configuredFee)) &&
+    (value.appliedFee === undefined ||
+      value.appliedFee === null ||
+      isMoney(value.appliedFee)) &&
+    (value.waivedFee === undefined ||
+      value.waivedFee === null ||
+      isMoney(value.waivedFee)) &&
+    isMoney(value.refundedAmount) &&
+    isMoney(value.remainingAmount)
+  );
+}
+
+export function parseBookingChange(value: unknown): StaffBookingChange {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.reservationId !== "string" ||
+    !isKind(value.kind) ||
+    !isStatus(value.status) ||
+    !isSource(value.source) ||
+    typeof value.bookingVersion !== "number" ||
+    !Number.isInteger(value.bookingVersion) ||
+    !(value.proposal === null || isProposal(value.proposal)) ||
+    !(
+      value.feeQuote === null ||
+      value.feeQuote === undefined ||
+      isFeeQuote(value.feeQuote)
+    ) ||
+    !isNullableString(value.guestReason) ||
+    !isNullableString(value.guestMessage) ||
+    typeof value.createdAt !== "string" ||
+    !isNullableString(value.decidedAt) ||
+    !(value.settlement === null || isSettlement(value.settlement)) ||
+    !isNullableString(value.internalReason) ||
+    !isNullableString(value.actorUserId) ||
+    !isNullableString(value.waiverReason)
+  )
+    invalidResponse();
+  const settlement = value.settlement;
+  return {
+    ...value,
+    feeQuote: value.feeQuote ?? null,
+    settlement:
+      settlement === null
+        ? null
+        : {
+            ...settlement,
+            configuredFee: settlement.configuredFee ?? null,
+            appliedFee: settlement.appliedFee ?? null,
+            waivedFee: settlement.waivedFee ?? null,
+          },
+    waiverReason: value.waiverReason ?? null,
+  } as unknown as StaffBookingChange;
+}
+
+export function parseBookingChangeList(value: unknown): BookingChangeList {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.data) ||
+    typeof value.page !== "number" ||
+    typeof value.limit !== "number" ||
+    typeof value.total !== "number"
+  )
+    invalidResponse();
+  return {
+    data: value.data.map(parseBookingChange),
+    page: value.page,
+    limit: value.limit,
+    total: value.total,
+  };
+}
+
+export async function listBookingChangeRequests(
+  query: BookingChangeListQuery = {},
+): Promise<BookingChangeList> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.status) params.set("status", query.status);
+  const suffix = params.size ? `?${params.toString()}` : "";
+  return parseBookingChangeList(
+    await apiRequest<unknown>(`/booking-change-requests${suffix}`),
+  );
+}
+
+export async function getBookingChangeRequest(
+  id: string,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/booking-change-requests/${encodeURIComponent(id)}`,
+    ),
+  );
+}
+
+export async function approveBookingChangeRequest(
+  id: string,
+  input: ApproveBookingChangeInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/booking-change-requests/${encodeURIComponent(id)}/approve`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function rejectBookingChangeRequest(
+  id: string,
+  input: RejectBookingChangeInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/booking-change-requests/${encodeURIComponent(id)}/reject`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}

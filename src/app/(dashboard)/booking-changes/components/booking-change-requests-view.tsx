@@ -29,6 +29,7 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   approveBookingChangeRequest,
+  dismissRevisionHold,
   getBookingChangeRequest,
   listBookingChangeRequests,
   rejectBookingChangeRequest,
@@ -317,7 +318,9 @@ function BookingChangeRequestDialog({
 }) {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
-  const [mode, setMode] = useState<"approve" | "reject" | null>(null);
+  const [mode, setMode] = useState<
+    "approve" | "reject" | "dismiss-hold" | null
+  >(null);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
   const [confirmedQuote, setConfirmedQuote] = useState(false);
@@ -330,8 +333,12 @@ function BookingChangeRequestDialog({
     request.source === "GUEST" &&
     request.status === "PENDING" &&
     (request.kind === "AMENDMENT" || request.kind === "CANCELLATION");
+  const canDismissHold =
+    hasPermission(user, permissions.reservationsAmend) &&
+    request.kind === "REVISION_HOLD" &&
+    (request.status === "PENDING" || request.status === "AWAITING_CONTACT");
 
-  function openDecision(nextMode: "approve" | "reject") {
+  function openDecision(nextMode: "approve" | "reject" | "dismiss-hold") {
     setMode(nextMode);
     setError(null);
     setNotice(null);
@@ -368,7 +375,7 @@ function BookingChangeRequestDialog({
         onUpdated(updated);
         setMode(null);
         setNotice("Booking change approved.");
-      } else {
+      } else if (mode === "reject") {
         const updated = await rejectBookingChangeRequest(request.id, {
           internalReason: internal,
           guestMessage: guest,
@@ -376,6 +383,18 @@ function BookingChangeRequestDialog({
         onUpdated(updated);
         setMode(null);
         setNotice("Booking change rejected.");
+      } else {
+        const updated = await dismissRevisionHold(
+          request.reservationId,
+          request.id,
+          {
+            internalReason: internal,
+            guestMessage: guest,
+          },
+        );
+        onUpdated(updated);
+        setMode(null);
+        setNotice("Revision hold dismissed.");
       }
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {
@@ -525,13 +544,35 @@ function BookingChangeRequestDialog({
           </div>
         </section>
       )}
+      {canDismissHold && !mode && (
+        <section className="mt-6 border-t border-border-soft pt-5">
+          <h3 className="text-sm font-semibold">Resolve revision hold</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Dismissal preserves the booking and removes the check-in block.
+            Record the contact outcome for the internal record and guest.
+          </p>
+          <div className="mt-4">
+            <ActionButton
+              action="reject"
+              size="sm"
+              onClick={() => openDecision("dismiss-hold")}
+            >
+              Dismiss hold
+            </ActionButton>
+          </div>
+        </section>
+      )}
       {mode && (
         <form
           className="mt-6 space-y-3 border-t border-border-soft pt-5"
           onSubmit={submitDecision}
         >
           <h3 className="text-sm font-semibold">
-            {mode === "approve" ? "Approve request" : "Reject request"}
+            {mode === "approve"
+              ? "Approve request"
+              : mode === "reject"
+                ? "Reject request"
+                : "Dismiss revision hold"}
           </h3>
           <Field label="Internal reason" required>
             <textarea
@@ -593,7 +634,9 @@ function BookingChangeRequestDialog({
                 ? "Working…"
                 : mode === "approve"
                   ? "Confirm approval"
-                  : "Confirm rejection"}
+                  : mode === "reject"
+                    ? "Confirm rejection"
+                    : "Confirm dismissal"}
             </Button>
           </div>
         </form>

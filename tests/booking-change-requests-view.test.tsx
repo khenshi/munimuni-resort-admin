@@ -13,6 +13,7 @@ import { BookingChangeRequestsView } from "@/app/(dashboard)/booking-changes/com
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
   approve: vi.fn(),
+  dismiss: vi.fn(),
   list: vi.fn(),
   detail: vi.fn(),
   reject: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
 
 vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
   approveBookingChangeRequest: mocks.approve,
+  dismissRevisionHold: mocks.dismiss,
   getBookingChangeRequest: mocks.detail,
   listBookingChangeRequests: mocks.list,
   rejectBookingChangeRequest: mocks.reject,
@@ -63,6 +65,9 @@ beforeEach(() => {
   mocks.approve
     .mockReset()
     .mockResolvedValue({ ...request, status: "APPROVED" });
+  mocks.dismiss
+    .mockReset()
+    .mockResolvedValue({ ...request, status: "REJECTED" });
   mocks.list.mockReset().mockResolvedValue({
     data: [request],
     page: 1,
@@ -117,5 +122,46 @@ describe("BookingChangeRequestsView", () => {
       screen.getByText(/permission to review booking changes/i),
     ).toBeInTheDocument();
     expect(mocks.list).not.toHaveBeenCalled();
+  });
+
+  it("dismisses an awaiting-contact revision hold with separate reasons", async () => {
+    const holdRequest = {
+      ...request,
+      id: "hold-1",
+      kind: "REVISION_HOLD",
+      status: "AWAITING_CONTACT",
+      source: "STAFF",
+      feeQuote: null,
+    };
+    mocks.list.mockResolvedValue({
+      data: [holdRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    mocks.detail.mockResolvedValue(holdRequest);
+    mocks.permissions = ["reservations:review_requests", "reservations:amend"];
+    render(<BookingChangeRequestsView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Resolve revision hold",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss hold" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Confirmed the updated arrival details" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Your booking hold has been resolved." } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm dismissal" }));
+
+    await waitFor(() =>
+      expect(mocks.dismiss).toHaveBeenCalledWith("reservation-1", "hold-1", {
+        internalReason: "Confirmed the updated arrival details",
+        guestMessage: "Your booking hold has been resolved.",
+      }),
+    );
   });
 });

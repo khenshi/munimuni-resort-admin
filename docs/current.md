@@ -132,7 +132,7 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       status form. Dedicated cancellation uses the workflow below.
 - [x] Validate/display booking version and change status in reservation details;
       legacy responses normalize to version `0` and `NONE`.
-- [ ] Integrate request queue/details, approval/rejection, direct change previews,
+- [x] Integrate request queue/details, approval/rejection, direct change previews,
       amendment/cancellation, revision holds/dismissal and revision history.
       The typed request list/detail and approve/reject API boundary is now ready;
       its permission-gated queue and detail UI are now connected;
@@ -156,7 +156,7 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       are connected. New refund payouts are blocked after checkout while permitted
       void corrections remain available. Correction-adjustment mutation remains
       pending. Preserve void history and restored obligations after correction.
-- [ ] Refresh reservation/readiness after relevant occupant, payment, assignment
+- [x] Refresh reservation/readiness after relevant occupant, payment, assignment
       and change mutations, including when lifecycle status stays unchanged.
       The reservation dialog now reloads the authoritative reservation and
       readiness snapshot after occupant and booking mutations, including unchanged

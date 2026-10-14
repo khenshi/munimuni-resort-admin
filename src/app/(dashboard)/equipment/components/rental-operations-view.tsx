@@ -91,7 +91,7 @@ function message(error: unknown) {
 export function RentalOperationsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
-  const notificationId = searchParams.get("notification");
+  const notificationId = searchParams?.get("notification") ?? null;
   const canIssue = hasPermission(user, permissions.rentalsIssue);
   const [status, setStatus] = useState<"" | RentalStatus>("ISSUED");
   const [overdue, setOverdue] = useState<"" | "true" | "false">("");

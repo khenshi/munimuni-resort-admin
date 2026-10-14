@@ -91,7 +91,7 @@ function errorMessage(error: unknown): string {
 export function BookingChangeRequestsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
-  const notificationId = searchParams.get("notification");
+  const notificationId = searchParams?.get("notification") ?? null;
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
   const [status, setStatus] = useState<BookingChangeStatus | "">("PENDING");
   const [items, setItems] = useState<StaffBookingChange[]>([]);

@@ -135,7 +135,7 @@ function uniqueById<T extends { id: string }>(items: T[]): T[] {
 export function HousekeepingView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
-  const notificationTaskId = searchParams.get("taskId");
+  const notificationTaskId = searchParams?.get("taskId") ?? null;
   const [items, setItems] = useState<HousekeepingTask[]>([]);
   const [query, setQuery] = useState<HousekeepingTaskListQuery>({
     page: 1,

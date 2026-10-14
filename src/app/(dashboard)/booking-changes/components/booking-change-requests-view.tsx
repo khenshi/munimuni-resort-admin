@@ -81,6 +81,8 @@ function errorMessage(error: unknown): string {
     return "Booking change requests could not be loaded. Please try again.";
   if (error.status === 403)
     return "You do not have permission to review booking changes.";
+  if (error.status === 409)
+    return `${error.message} The current booking change was reloaded.`;
   if (error.status === 429)
     return "Too many requests. Please wait before trying again.";
   if (error.status === 503)

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingChangeRequestsView } from "@/app/(dashboard)/booking-changes/components/booking-change-requests-view";
+import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
@@ -199,5 +200,40 @@ describe("BookingChangeRequestsView", () => {
         guestMessage: "Your booking hold has been resolved.",
       }),
     );
+  });
+
+  it("reloads the request and preserves the server conflict after a stale approval", async () => {
+    mocks.approve.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 409,
+        message: "The settlement changed while this request was open.",
+      }),
+    );
+    const refreshed = { ...request, status: "PENDING", bookingVersion: 5 };
+    mocks.detail.mockResolvedValueOnce(refreshed);
+    render(<BookingChangeRequestsView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve request" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Reviewed the updated settlement" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "We are reviewing the updated booking change." } },
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: /I confirm/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("alert").textContent,
+      ).toContain("The settlement changed while this request was open."),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The current booking change was reloaded.",
+    );
+    expect(mocks.detail).toHaveBeenCalledWith("change-1");
+    expect(mocks.approve).toHaveBeenCalledOnce();
   });
 });

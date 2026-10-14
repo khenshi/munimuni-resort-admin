@@ -13,6 +13,7 @@ import type {
   ResortSettings,
   UpdateResortSettingsInput,
 } from "@/lib/settings/types";
+import { PaymentAccountsView } from "./payment-accounts-view";
 
 type Values = Record<
   | "dayTourDailyCapacity"
@@ -153,9 +154,9 @@ export function ResortSettingsView() {
     <div>
       <PageHeader title="Resort settings" />
       <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
-        Manage Manila operating hours, saved stay schedules, and day-tour
-        capacity. Changes apply to new booking submissions; existing
-        reservations keep their saved schedule.
+        Manage Manila operating hours, saved stay schedules, day-tour capacity,
+        and payment instructions. Changes apply to new booking submissions;
+        existing reservations keep their saved schedule and payment history.
       </p>
       {error && (
         <div
@@ -281,6 +282,7 @@ export function ResortSettingsView() {
           </form>
         ) : null}
       </Card>
+      <PaymentAccountsView />
     </div>
   );
 }

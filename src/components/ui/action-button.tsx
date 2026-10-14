@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Undo2,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { Button } from "./button";
 import { useActionAppearance } from "./action-appearance";
@@ -52,6 +53,7 @@ const actions = {
   },
   review: { icon: Eye, label: "Review", color: "text-primary" },
   delete: { icon: Trash2, label: "Delete", color: "text-destructive" },
+  upload: { icon: Upload, label: "Upload QR", color: "text-primary" },
 } as const;
 
 export function ActionButton({

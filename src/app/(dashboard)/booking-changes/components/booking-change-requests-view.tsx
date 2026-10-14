@@ -340,12 +340,15 @@ function BookingChangeRequestDialog({
 }) {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
+  const canWaiveFee = hasPermission(user, permissions.bookingFeesWaive);
   const [mode, setMode] = useState<
     "approve" | "reject" | "dismiss-hold" | null
   >(null);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
   const [confirmedQuote, setConfirmedQuote] = useState(false);
+  const [waiveFee, setWaiveFee] = useState(false);
+  const [waiverReason, setWaiverReason] = useState("");
   const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -359,12 +362,23 @@ function BookingChangeRequestDialog({
     hasPermission(user, permissions.reservationsAmend) &&
     request.kind === "REVISION_HOLD" &&
     (request.status === "PENDING" || request.status === "AWAITING_CONTACT");
+  const approvalWaiverActive = waiveFee && canWaiveFee;
+
+  useEffect(() => {
+    if (canWaiveFee) return;
+    setWaiveFee(false);
+    setWaiverReason("");
+    setConfirmedQuote(false);
+    setAttempt(null);
+  }, [canWaiveFee]);
 
   function openDecision(nextMode: "approve" | "reject" | "dismiss-hold") {
     setMode(nextMode);
     setError(null);
     setNotice(null);
     setConfirmedQuote(false);
+    setWaiveFee(false);
+    setWaiverReason("");
   }
 
   async function submitDecision(event: FormEvent) {
@@ -378,24 +392,50 @@ function BookingChangeRequestDialog({
     try {
       if (mode === "approve") {
         if (!request.feeQuote || !confirmedQuote) return;
+        if (waiveFee && !canWaiveFee) {
+          setError("Your fee-waiver permission is no longer available.");
+          setWaiveFee(false);
+          setWaiverReason("");
+          setConfirmedQuote(false);
+          setAttempt(null);
+          return;
+        }
+        const applyWaiver = waiveFee && canWaiveFee;
+        const trimmedWaiverReason = waiverReason.trim();
+        if (applyWaiver && !trimmedWaiverReason) {
+          setError("Enter a private reason before waiving the booking fee.");
+          return;
+        }
         const nextAttempt = getIdempotencyAttempt(
           attempt,
           JSON.stringify({
             requestId: request.id,
             internalReason: internal,
             guestMessage: guest,
-            agreedRefundAmount: request.feeQuote.netRefund,
+            agreedRefundAmount: applyWaiver
+              ? request.feeQuote.refundableBeforeFee
+              : request.feeQuote.netRefund,
+            waiveFee: applyWaiver,
+            waiverReason: trimmedWaiverReason,
           }),
         );
         setAttempt(nextAttempt);
         const updated = await approveBookingChangeRequest(request.id, {
           internalReason: internal,
           guestMessage: guest,
-          agreedRefundAmount: request.feeQuote.netRefund,
+          agreedRefundAmount: applyWaiver
+            ? request.feeQuote.refundableBeforeFee
+            : request.feeQuote.netRefund,
           idempotencyKey: nextAttempt.key,
+          ...(applyWaiver && {
+            waiveFee: true,
+            waiverReason: trimmedWaiverReason,
+          }),
         });
         onUpdated(updated);
         setMode(null);
+        setWaiveFee(false);
+        setWaiverReason("");
         setNotice("Booking change approved.");
       } else if (mode === "reject") {
         const updated = await rejectBookingChangeRequest(request.id, {
@@ -404,6 +444,8 @@ function BookingChangeRequestDialog({
         });
         onUpdated(updated);
         setMode(null);
+        setWaiveFee(false);
+        setWaiverReason("");
         setNotice("Booking change rejected.");
       } else {
         const updated = await dismissRevisionHold(
@@ -416,12 +458,16 @@ function BookingChangeRequestDialog({
         );
         onUpdated(updated);
         setMode(null);
+        setWaiveFee(false);
+        setWaiverReason("");
         setNotice("Revision hold dismissed.");
       }
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {
         setMode(null);
         setConfirmedQuote(false);
+        setWaiveFee(false);
+        setWaiverReason("");
         setAttempt(null);
         try {
           onUpdated(await getBookingChangeRequest(request.id));
@@ -618,6 +664,43 @@ function BookingChangeRequestDialog({
               className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
             />
           </Field>
+          {mode === "approve" &&
+            request.feeQuote &&
+            canWaiveFee &&
+            request.feeQuote.appliedFee !== "0.00" && (
+              <div className="space-y-3 rounded-lg border border-warning/30 bg-warning-soft px-3 py-3 text-sm">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={waiveFee}
+                    onChange={(event) => {
+                      setWaiveFee(event.target.checked);
+                      setConfirmedQuote(false);
+                      setAttempt(null);
+                    }}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Waive the server-applied fee and approve the refundable
+                    amount before the fee of{" "}
+                    <b>{money(request.feeQuote.refundableBeforeFee)}</b>.
+                  </span>
+                </label>
+                {waiveFee && (
+                  <Field label="Private waiver reason" required>
+                    <textarea
+                      value={waiverReason}
+                      onChange={(event) => setWaiverReason(event.target.value)}
+                      minLength={1}
+                      maxLength={1000}
+                      rows={2}
+                      required
+                      className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                    />
+                  </Field>
+                )}
+              </div>
+            )}
           {mode === "approve" && request.feeQuote && (
             <label className="flex items-start gap-2 rounded-lg border border-border-soft bg-background px-3 py-3 text-sm">
               <input
@@ -627,9 +710,15 @@ function BookingChangeRequestDialog({
                 className="mt-0.5"
               />
               <span>
-                I confirm the server-quoted net refund of{" "}
-                <b>{money(request.feeQuote.netRefund)}</b>. The amount is saved
-                exactly as quoted.
+                I confirm the server-quoted refund of{" "}
+                <b>
+                  {money(
+                    approvalWaiverActive
+                      ? request.feeQuote.refundableBeforeFee
+                      : request.feeQuote.netRefund,
+                  )}
+                </b>
+                . The amount is saved exactly as quoted.
               </span>
             </label>
           )}
@@ -649,6 +738,7 @@ function BookingChangeRequestDialog({
                 submitting ||
                 !internalReason.trim() ||
                 !guestMessage.trim() ||
+                (approvalWaiverActive && !waiverReason.trim()) ||
                 (mode === "approve" && !confirmedQuote)
               }
             >

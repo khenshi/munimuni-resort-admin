@@ -124,6 +124,42 @@ describe("BookingChangeRequestsView", () => {
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
+  it("allows only fee-waiver reviewers to approve the pre-fee refund with a private reason", async () => {
+    mocks.permissions = ["reservations:review_requests", "booking-fees:waive"];
+    render(<BookingChangeRequestsView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Approve request" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Approved with fee waiver" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Your request was approved." } },
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Waive the server-applied fee/ }),
+    );
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Private waiver reason" }),
+      { target: { value: "Service recovery approved by management" } },
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: /I confirm/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
+
+    await waitFor(() =>
+      expect(mocks.approve).toHaveBeenCalledWith("change-1", {
+        internalReason: "Approved with fee waiver",
+        guestMessage: "Your request was approved.",
+        agreedRefundAmount: "1000.00",
+        idempotencyKey: expect.any(String),
+        waiveFee: true,
+        waiverReason: "Service recovery approved by management",
+      }),
+    );
+  });
+
   it("dismisses an awaiting-contact revision hold with separate reasons", async () => {
     const holdRequest = {
       ...request,

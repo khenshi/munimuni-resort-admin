@@ -2,7 +2,7 @@
 
 Updated: 2026-10-14
 
-Status: Phase 1 implemented; the Phase 2 settings and account-management slice and the Phase 3 extras-selection slice are implemented; remaining Phase 3–7 work is planned. Live business mutation
+Status: Phase 1 implemented; the Phase 2 settings and account-management slice and the Phase 3 extras/quote slice are implemented; remaining Phase 3–7 work is planned. Live business mutation
 and local mobile/browser verification remain pending; deployed desktop failure
 reproduction is recorded below.
 
@@ -90,7 +90,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
 - [x] Add public extras discovery and selection to staff-assisted and existing
       public booking creation. Include identical `selectedExtras` in quote and final
       submission; serialize multipart extras as JSON and include them in retry identity.
-- [ ] Validate/display quote extras, extras subtotal and saved effective schedules.
+- [x] Validate/display quote extras, extras subtotal and saved effective schedules.
       Refresh the authoritative quote after selection or availability changes.
 - [ ] Complete public full/downpayment selection using server amounts. Submit
       `paymentOption` explicitly and display saved payment terms in review/receipts.
@@ -109,11 +109,12 @@ Acceptance: extras and payment terms survive quote/submission/review; a walk-in
 returns `WALK_IN`/`CONFIRMED`, and check-in remains a distinct server action.
 Verify day-tour/overnight, cash/non-cash, absent email, evidence expiry and retries.
 
-Extras-selection verification (2026-10-14): focused contract/UI tests cover public
+Extras and quote verification (2026-10-14): focused contract/UI tests cover public
 active-extra loading, per-quantity selection, selected-extra JSON in quote and
-multipart requests, staff/public shared selection state, and retry fingerprints.
-Quote extras/subtotals, payment-term presentation, and live booking mutations
-remain separate Phase 3 work; no live booking was submitted.
+multipart requests, shared selection state, retry fingerprints, quote extra
+subtotals and effective check-in/check-out schedules. Payment-term presentation
+and live booking mutations remain separate Phase 3 work; no live booking was
+submitted.
 
 ## Phase 4 — Staff booking changes, settlements and stay operations
 

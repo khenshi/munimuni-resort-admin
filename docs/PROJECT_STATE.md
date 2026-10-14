@@ -24,7 +24,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
   activation, QR upload/remove, partial-save feedback, and public checkout
   payment instructions
 - Shared public/staff booking-extra discovery and selection with per-quantity
-  controls, authoritative quote inputs, multipart serialization and retry identity
+  controls, authoritative quote inputs, quote breakdowns, effective schedules,
+  multipart serialization and retry identity
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
 - Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and generated unit names/codes in success feedback. The Physical Units route continues to load its inventory directly from the backend.
 - Added accommodation provisioning regressions for request construction, response parsing, validation/conflict/permission/request-ID feedback, duplicate-submit prevention, image-only retry, keyboard dismissal, responsive dialog constraints, and reduced-motion behavior.
@@ -38,8 +39,9 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 Frontend integration Phase 2 now adds staff payment-account management, booking
 policy settings and public checkout instructions on top of the Phase 1
 payment-account approval contract.
-The Phase 3 extras-selection slice now loads active extras for each package type
-and carries the same selections through staff/public quotes and submissions.
+The Phase 3 extras and quote slice now loads active extras for each package type,
+carries the same selections through staff/public quotes and submissions, and
+shows server-returned extra subtotals and effective schedules.
 Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
@@ -463,8 +465,9 @@ scenarios remain subject to the documented manual verification checklist.
   packages of that type load automatically into the searchable inline picker.
   Active extras for the chosen stay type can be selected, including bounded
   per-quantity extras. Package selection fetches the exact total with those
-  selections; Continue waits for it. Changed criteria cancel old reads and clear
-  the selected package.
+  selections and shows the returned extra subtotal and effective schedule;
+  Continue waits for the quote. Changed criteria cancel old reads and clear the
+  selected package.
 - Paid walk-ins arriving today create confirmed reservations with full payment;
   creation opens reservation details and invalidates both list/calendar caches.
 - Phone/advance submissions require email and payment proof, with full payment

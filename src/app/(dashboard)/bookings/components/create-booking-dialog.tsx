@@ -13,6 +13,7 @@ import {
 import { CalendarDays, Check, Phone, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { BookingQuoteDetails } from "@/components/booking/booking-quote-details";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import {
   Button,
@@ -841,6 +842,7 @@ export function CreateBookingDialog({
                   </p>
                 </div>
               </div>
+              <BookingQuoteDetails quote={quote} />
               <fieldset disabled={busy || !canCreate} className="space-y-5">
                 <legend className="mb-3 text-sm font-semibold">
                   Main guest

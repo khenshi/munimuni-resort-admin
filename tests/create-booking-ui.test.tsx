@@ -68,8 +68,34 @@ const extra = {
 };
 const quote = {
   package: packageItem,
-  stay: { startDate: "2026-10-09", endDate: "2026-10-09", guestCount: 1 },
-  pricing: { totalAmount: "1200.00" },
+  stay: {
+    startDate: "2026-10-09",
+    endDate: "2026-10-09",
+    guestCount: 1,
+    numberOfNights: 0,
+  },
+  pricing: {
+    packageSubtotal: "0.00",
+    entranceSubtotal: "1200.00",
+    extrasSubtotal: "200.00",
+    totalAmount: "1200.00",
+  },
+  extras: [
+    {
+      id: "extra-1",
+      name: "Pool towel",
+      pricingMode: "PER_QUANTITY",
+      unitPrice: "100.00",
+      quantity: 2,
+      subtotal: "200.00",
+      effect: "NONE",
+      earlyCheckInTime: null,
+    },
+  ],
+  schedule: {
+    checkInTime: "08:00",
+    checkOutTime: "17:00",
+  },
   availability: { available: true, unavailableReasons: [] },
   payment: { fullPaymentRequired: false, requiredAmount: "600.00" },
 };
@@ -273,6 +299,9 @@ describe("staff booking creation", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByLabelText(/^First name/);
+    expect(screen.getByText("Extras subtotal")).toBeInTheDocument();
+    expect(screen.getByText(/Pool towel · 2 ×/)).toBeInTheDocument();
+    expect(screen.getByText(/Check-in/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^First name/), {
       target: { value: "Ana" },
     });

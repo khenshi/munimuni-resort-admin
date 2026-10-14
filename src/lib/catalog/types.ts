@@ -123,6 +123,7 @@ export interface PublicReservationQuote {
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    extrasSubtotal: string;
     totalAmount: string;
   };
   extras: BookingExtraSnapshot[];

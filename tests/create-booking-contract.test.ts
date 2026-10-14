@@ -33,6 +33,7 @@ const quote = {
     chargedEntranceGuestCount: 1,
     packageSubtotal: "0.00",
     entranceSubtotal: "1200.00",
+    extrasSubtotal: "0.00",
     totalAmount: "1200.00",
   },
   extras: [],

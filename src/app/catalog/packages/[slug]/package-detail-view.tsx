@@ -18,6 +18,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { BookingQuoteDetails } from "@/components/booking/booking-quote-details";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import { Button, Card, Field, Input, MediaImageView } from "@/components/ui";
 import {
@@ -465,24 +466,7 @@ function QuoteResult({ quote }: { quote: PublicReservationQuote }) {
           </p>
         </div>
       </div>
-      <dl className="mt-4 grid gap-3 border-t border-primary/15 pt-4 text-sm sm:grid-cols-2">
-        <QuoteDetail
-          label="Package subtotal"
-          value={money(quote.pricing.packageSubtotal)}
-        />
-        <QuoteDetail
-          label="Entrance subtotal"
-          value={money(quote.pricing.entranceSubtotal)}
-        />
-        <QuoteDetail
-          label="Check-in"
-          value={`${quote.stay.startDate} at ${quote.schedule.checkInTime}`}
-        />
-        <QuoteDetail
-          label="Check-out"
-          value={`${quote.stay.endDate} at ${quote.schedule.checkOutTime}`}
-        />
-      </dl>
+      <BookingQuoteDetails quote={quote} />
       <p className="mt-4 flex gap-2 text-xs leading-5 text-foreground-muted">
         <Clock3 aria-hidden="true" size={15} className="mt-0.5 shrink-0" />
         Times use {quote.schedule.timezone}. This quote is non-binding and does

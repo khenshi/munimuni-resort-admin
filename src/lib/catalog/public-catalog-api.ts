@@ -249,6 +249,7 @@ function parseQuote(value: unknown): PublicReservationQuote {
     typeof value.pricing.chargedEntranceGuestCount !== "number" ||
     typeof value.pricing.packageSubtotal !== "string" ||
     typeof value.pricing.entranceSubtotal !== "string" ||
+    typeof value.pricing.extrasSubtotal !== "string" ||
     typeof value.pricing.totalAmount !== "string" ||
     !Array.isArray(value.extras) ||
     !value.extras.every(isBookingExtraSnapshot) ||

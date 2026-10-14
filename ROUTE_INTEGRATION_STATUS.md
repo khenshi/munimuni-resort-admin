@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 14, 2026 (frontend integration Phase 3 extras selection).
+Latest focused reconciliation: October 14, 2026 (frontend integration Phase 3 extras and quote details).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -422,7 +422,7 @@ and immutable movement history with idempotent mutations.
 | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
 | `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
-| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras                                                                               |
+| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                  |
 | `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras and proof; full payment or backend-offered downpayment; approval creates the reservation                 |
 
 Nullable emails are accepted for reservation contacts and guest profiles.

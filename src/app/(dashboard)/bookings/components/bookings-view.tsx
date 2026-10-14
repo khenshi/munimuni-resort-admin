@@ -37,6 +37,7 @@ import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivati
 import { ApiRequestError } from "@/lib/api";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type {
+  ReservationChangeStatus,
   ReservationStatus,
   ReservationType,
   StaffReservation,
@@ -76,6 +77,11 @@ const statusLabels: Record<ReservationStatus, string> = {
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
+};
+const changeStatusLabels: Record<ReservationChangeStatus, string> = {
+  NONE: "No active change",
+  PENDING_REVIEW: "Pending review",
+  AWAITING_CONTACT: "Awaiting guest contact",
 };
 const extraPricingLabels = {
   FLAT: "Flat",
@@ -985,6 +991,8 @@ function ReservationDialog({
             title="Booking"
             rows={[
               ["Status", statusLabels[reservation.status]],
+              ["Booking version", String(reservation.bookingVersion)],
+              ["Change status", changeStatusLabels[reservation.changeStatus]],
               ["Package", reservation.package.name],
               ["Arrival", date(reservation.stay.startDate)],
               [

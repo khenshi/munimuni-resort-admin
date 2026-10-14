@@ -4,6 +4,7 @@ import type {
   ExtendPaymentDeadlineInput,
   MutableReservationStatus,
   ReservationAssignmentInput,
+  ReservationChangeStatus,
   ReservationList,
   ReservationListQuery,
   ReservationPricingMode,
@@ -44,6 +45,12 @@ function isReservationStatus(value: unknown): value is ReservationStatus {
 
 function isReservationType(value: unknown): value is ReservationType {
   return value === "DAY_TOUR" || value === "OVERNIGHT";
+}
+
+function isReservationChangeStatus(
+  value: unknown,
+): value is ReservationChangeStatus {
+  return ["NONE", "PENDING_REVIEW", "AWAITING_CONTACT"].includes(String(value));
 }
 
 function isPricingMode(value: unknown): value is ReservationPricingMode {
@@ -107,6 +114,12 @@ export function parseReservation(value: unknown): StaffReservation {
     (value.bookingType === undefined ||
       value.bookingType === "ADVANCE_RESERVATION" ||
       value.bookingType === "WALK_IN") &&
+    (value.bookingVersion === undefined ||
+      (typeof value.bookingVersion === "number" &&
+        Number.isInteger(value.bookingVersion) &&
+        value.bookingVersion >= 0)) &&
+    (value.changeStatus === undefined ||
+      isReservationChangeStatus(value.changeStatus)) &&
     isReservationStatus(value.status) &&
     typeof packageValue.id === "string" &&
     typeof packageValue.name === "string" &&
@@ -160,7 +173,11 @@ export function parseReservation(value: unknown): StaffReservation {
     typeof value.updatedAt === "string";
 
   if (!valid) invalidResponse();
-  return value as unknown as StaffReservation;
+  return {
+    ...value,
+    bookingVersion: value.bookingVersion ?? 0,
+    changeStatus: value.changeStatus ?? "NONE",
+  } as unknown as StaffReservation;
 }
 
 export function parseWalkInPaymentEvidence(

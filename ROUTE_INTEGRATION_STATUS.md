@@ -258,7 +258,7 @@ response schema.
 | Method  | API route                            | Frontend usage                                                                     |
 | ------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                            |
-| `GET`   | `/reservations/:id`                  | Reservation, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
+| `GET`   | `/reservations/:id`                  | Reservation, booking version/change status, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
 | `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                    |
 | `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                  |

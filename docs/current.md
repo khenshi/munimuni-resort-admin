@@ -130,7 +130,8 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       `reservations:cancel` and `booking-fees:waive` permission constants and
       remove the unusable generic cancellation status option from the legacy
       status form. Dedicated cancellation uses the workflow below.
-- [ ] Validate/display booking version and change status in reservation details.
+- [x] Validate/display booking version and change status in reservation details;
+      legacy responses normalize to version `0` and `NONE`.
 - [ ] Integrate request queue/details, approval/rejection, direct change previews,
       amendment/cancellation, revision holds/dismissal and revision history.
 - [ ] Replace generic cancellation status submissions with the dedicated preview

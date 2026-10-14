@@ -8,6 +8,8 @@ export type ReservationStatus =
   | "REJECTED"
   | "CANCELLED"
   | "EXPIRED";
+export type ReservationChangeStatus =
+  "NONE" | "PENDING_REVIEW" | "AWAITING_CONTACT";
 
 export type MutableReservationStatus =
   "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED";
@@ -51,6 +53,8 @@ export interface StaffReservation {
   id: string;
   bookingReference: string;
   bookingType?: "ADVANCE_RESERVATION" | "WALK_IN";
+  bookingVersion: number;
+  changeStatus: ReservationChangeStatus;
   status: ReservationStatus;
   package: ReservationPackage;
   stay: {

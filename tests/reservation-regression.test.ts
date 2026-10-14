@@ -15,6 +15,8 @@ function reservation(paymentDeadline: string | null) {
   return {
     id: "r1",
     bookingReference: "MUNI-0123456789ABCDEF",
+    bookingVersion: 4,
+    changeStatus: "PENDING_REVIEW",
     status: "CONFIRMED",
     package: {
       id: "p1",
@@ -93,6 +95,25 @@ describe("reservation compatibility", () => {
     expect(() =>
       parseReservation({ ...value, bookingType: "UNKNOWN" }),
     ).toThrow();
+  });
+  it("validates and preserves booking version and change status", () => {
+    const parsed = parseReservation(reservation(null));
+    expect(parsed.bookingVersion).toBe(4);
+    expect(parsed.changeStatus).toBe("PENDING_REVIEW");
+    expect(() =>
+      parseReservation({ ...reservation(null), bookingVersion: -1 }),
+    ).toThrow();
+    expect(() =>
+      parseReservation({ ...reservation(null), changeStatus: "UNKNOWN" }),
+    ).toThrow();
+  });
+  it("normalizes responses from before booking-change metadata existed", () => {
+    const value = reservation(null);
+    delete (value as Record<string, unknown>).bookingVersion;
+    delete (value as Record<string, unknown>).changeStatus;
+    const parsed = parseReservation(value);
+    expect(parsed.bookingVersion).toBe(0);
+    expect(parsed.changeStatus).toBe("NONE");
   });
   it("sends authenticated multipart walk-ins without cash screenshots, empty email, or payment-option fields", async () => {
     const response = { ...reservation(null), bookingType: "WALK_IN" };

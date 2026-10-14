@@ -95,7 +95,11 @@ function errorMessage(error: unknown): string {
   return error.message;
 }
 
-export function BookingPaymentReviewView() {
+export function BookingPaymentReviewView({
+  notificationId,
+}: {
+  notificationId?: string | null;
+}) {
   const [items, setItems] = useState<StaffBookingPaymentRequest[]>([]);
   const [filters, setFilters] = useState({
     ...emptyPaymentFilters,
@@ -143,6 +147,25 @@ export function BookingPaymentReviewView() {
       sequence.current++;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!notificationId) return;
+    let active = true;
+    setLoadingId(notificationId);
+    void getStaffBookingPaymentRequest(notificationId)
+      .then((request) => {
+        if (active) setSelected(request);
+      })
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught));
+      })
+      .finally(() => {
+        if (active) setLoadingId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notificationId]);
   const refreshUnitAssignments = useCallback(() => {
     void load();
     if (selected) {

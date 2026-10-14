@@ -178,6 +178,7 @@ function needsAssignment(reservation: StaffReservation): boolean {
 export function BookingsView() {
   const searchParams = useSearchParams();
   const requestedQueue = searchParams.get("queue") as QueueFilter | null;
+  const notificationReservationId = searchParams.get("reservationId");
   const initialQueue =
     requestedQueue && requestedQueue in queueLabels ? requestedQueue : "";
   const initialSearch = searchParams.get("search")?.trim() ?? "";
@@ -358,6 +359,24 @@ export function BookingsView() {
       sequence.current++;
     };
   }, [load]);
+  useEffect(() => {
+    if (!notificationReservationId) return;
+    let active = true;
+    setLoadingDetails(notificationReservationId);
+    void getReservation(notificationReservationId)
+      .then((reservation) => {
+        if (active) setSelected(reservation);
+      })
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught));
+      })
+      .finally(() => {
+        if (active) setLoadingDetails(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notificationReservationId]);
   useEffect(() => {
     if (
       viewMode !== "list" ||

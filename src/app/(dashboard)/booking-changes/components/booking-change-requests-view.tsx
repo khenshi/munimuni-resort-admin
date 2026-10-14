@@ -21,6 +21,7 @@ import {
   DEFAULT_PAGE_SIZE,
   statusTone,
 } from "@/components/ui";
+import { useSearchParams } from "next/navigation";
 import {
   ApiRequestError,
   getIdempotencyAttempt,
@@ -89,6 +90,8 @@ function errorMessage(error: unknown): string {
 
 export function BookingChangeRequestsView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const notificationId = searchParams.get("notification");
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
   const [status, setStatus] = useState<BookingChangeStatus | "">("PENDING");
   const [items, setItems] = useState<StaffBookingChange[]>([]);
@@ -129,6 +132,25 @@ export function BookingChangeRequestsView() {
       sequence.current++;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!canReview || !notificationId) return;
+    let active = true;
+    setLoadingId(notificationId);
+    void getBookingChangeRequest(notificationId)
+      .then((request) => {
+        if (active) setSelected(request);
+      })
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught));
+      })
+      .finally(() => {
+        if (active) setLoadingId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canReview, notificationId]);
 
   async function openDetails(item: StaffBookingChange) {
     setLoadingId(item.id);

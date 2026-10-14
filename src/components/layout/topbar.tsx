@@ -6,6 +6,7 @@ import { LogOut, Menu, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Dialog, Field, Input, ThemeToggle } from "@/components/ui";
 import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
+import { NotificationsMenu } from "./notifications-menu";
 
 interface TopbarProps {
   todayLabel: string;
@@ -54,6 +55,7 @@ export function Topbar({ todayLabel, onMenuClick }: TopbarProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        <NotificationsMenu />
         <ThemeToggle />
         <button
           type="button"

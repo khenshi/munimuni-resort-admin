@@ -27,6 +27,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiRequestError } from "@/lib/api";
@@ -133,6 +134,8 @@ function uniqueById<T extends { id: string }>(items: T[]): T[] {
 
 export function HousekeepingView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const notificationTaskId = searchParams.get("taskId");
   const [items, setItems] = useState<HousekeepingTask[]>([]);
   const [query, setQuery] = useState<HousekeepingTaskListQuery>({
     page: 1,
@@ -181,6 +184,24 @@ export function HousekeepingView() {
   useEffect(() => {
     void loadTasks();
   }, [loadTasks]);
+  useEffect(() => {
+    if (!notificationTaskId) return;
+    let active = true;
+    setIsLoadingDetail(true);
+    void getHousekeepingTask(notificationTaskId)
+      .then((task) => {
+        if (active) setSelected(task);
+      })
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught));
+      })
+      .finally(() => {
+        if (active) setIsLoadingDetail(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [notificationTaskId]);
 
   useEffect(() => {
     let active = true;

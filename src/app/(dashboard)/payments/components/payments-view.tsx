@@ -120,6 +120,7 @@ export function PaymentsView() {
   const canReview = hasPermission(user, permissions.paymentsReview);
   const canShowLedger = canRead || canReadPayments;
   const requestedView = searchParams.get("view");
+  const notificationId = searchParams.get("notification");
   const [active, setActive] = useState<
     "ledger" | "proofs" | "booking-requests"
   >(
@@ -186,17 +187,21 @@ export function PaymentsView() {
       ) : active === "ledger" && canReadPayments ? (
         <ReservationPaymentLedgerView />
       ) : active === "booking-requests" && canReview ? (
-        <BookingPaymentReviewView />
+        <BookingPaymentReviewView notificationId={notificationId} />
       ) : !canRead && canReadPayments && !canReview ? (
         <ReservationPaymentLedgerView />
       ) : (
-        <PaymentProofReviewView />
+        <PaymentProofReviewView notificationId={notificationId} />
       )}
     </div>
   );
 }
 
-function PaymentProofReviewView() {
+function PaymentProofReviewView({
+  notificationId,
+}: {
+  notificationId?: string | null;
+}) {
   const { user } = useAuth();
   const canReview = hasPermission(user, permissions.paymentsReview);
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
@@ -245,6 +250,26 @@ function PaymentProofReviewView() {
       sequence.current++;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (!canReview || !notificationId) return;
+    let active = true;
+    setLoadingId(notificationId);
+    setOutcome(null);
+    void getPaymentSubmission(notificationId)
+      .then((submission) => {
+        if (active) setSelected(submission);
+      })
+      .catch((caught) => {
+        if (active) setError(errorMessage(caught));
+      })
+      .finally(() => {
+        if (active) setLoadingId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canReview, notificationId]);
 
   async function openDetails(item: StaffPaymentSubmission) {
     setLoadingId(item.id);

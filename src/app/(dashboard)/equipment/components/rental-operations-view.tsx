@@ -27,6 +27,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
 import { ApiRequestError } from "@/lib/api";
@@ -89,6 +90,8 @@ function message(error: unknown) {
 
 export function RentalOperationsView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const notificationId = searchParams.get("notification");
   const canIssue = hasPermission(user, permissions.rentalsIssue);
   const [status, setStatus] = useState<"" | RentalStatus>("ISSUED");
   const [overdue, setOverdue] = useState<"" | "true" | "false">("");
@@ -126,6 +129,20 @@ export function RentalOperationsView() {
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!notificationId) return;
+    let active = true;
+    void getRental(notificationId)
+      .then((rental) => {
+        if (active) setSelected(rental);
+      })
+      .catch((caught) => {
+        if (active) setError(message(caught));
+      });
+    return () => {
+      active = false;
+    };
+  }, [notificationId]);
   async function open(item: EquipmentRental) {
     try {
       setSelected(await getRental(item.id));

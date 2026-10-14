@@ -259,7 +259,7 @@ response schema.
 | ------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                            |
 | `GET`   | `/reservations/:id`                  | Reservation, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
-| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions                                                  |
+| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                    |
 | `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                  |
 | `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason                                    |

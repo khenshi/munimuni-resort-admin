@@ -34,12 +34,11 @@ const statusLabels: Record<MutableReservationStatus, string> = {
 
 function allowedStatuses(
   reservation: StaffReservation,
-): MutableReservationStatus[] {
+): Exclude<MutableReservationStatus, "CANCELLED">[] {
   if (reservation.status === "PENDING")
     return reservation.deposit.satisfied
-      ? ["CONFIRMED", "REJECTED", "CANCELLED"]
-      : ["REJECTED", "CANCELLED"];
-  if (reservation.status === "CONFIRMED") return ["CANCELLED"];
+      ? ["CONFIRMED", "REJECTED"]
+      : ["REJECTED"];
   return [];
 }
 

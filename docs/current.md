@@ -126,8 +126,10 @@ submitted.
 
 Depends on Phases 1–3 contract boundaries and fee settings.
 
-- [ ] Add `reservations:review_requests`, `reservations:amend`,
-      `reservations:cancel` and `booking-fees:waive` permission constants and UX gates.
+- [x] Add `reservations:review_requests`, `reservations:amend`,
+      `reservations:cancel` and `booking-fees:waive` permission constants and
+      remove the unusable generic cancellation status option from the legacy
+      status form. Dedicated cancellation uses the workflow below.
 - [ ] Validate/display booking version and change status in reservation details.
 - [ ] Integrate request queue/details, approval/rejection, direct change previews,
       amendment/cancellation, revision holds/dismissal and revision history.

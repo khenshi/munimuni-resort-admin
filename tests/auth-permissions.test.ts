@@ -48,6 +48,14 @@ describe("authentication and permissions", () => {
     expect(hasPermission(user, permissions.reservationsRead)).toBe(true);
     expect(hasPermission(user, permissions.rentalsReturn)).toBe(false);
   });
+  it("exposes booking-change and fee-waiver permission keys", () => {
+    expect(permissions.reservationsReviewRequests).toBe(
+      "reservations:review_requests",
+    );
+    expect(permissions.reservationsAmend).toBe("reservations:amend");
+    expect(permissions.reservationsCancel).toBe("reservations:cancel");
+    expect(permissions.bookingFeesWaive).toBe("booking-fees:waive");
+  });
   it("keeps Booking Extras read and mutation permissions independent", () => {
     const user = {
       id: "2",

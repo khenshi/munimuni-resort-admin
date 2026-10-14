@@ -11,6 +11,7 @@ export interface PaymentFilterValues {
   from: string;
   to: string;
   kind: string;
+  source: string;
 }
 export const emptyPaymentFilters: PaymentFilterValues = {
   search: "",
@@ -19,6 +20,7 @@ export const emptyPaymentFilters: PaymentFilterValues = {
   from: "",
   to: "",
   kind: "",
+  source: "",
 };
 export function paymentFilterQuery(
   value: PaymentFilterValues,
@@ -35,6 +37,7 @@ export function PaymentFilters({
   statuses,
   transactions = false,
   guestSearch = false,
+  showSearch = true,
   disabled,
   onApply,
 }: {
@@ -42,6 +45,7 @@ export function PaymentFilters({
   statuses: Record<string, string>;
   transactions?: boolean;
   guestSearch?: boolean;
+  showSearch?: boolean;
   disabled?: boolean;
   onApply: (values: PaymentFilterValues) => void;
 }) {
@@ -65,17 +69,21 @@ export function PaymentFilters({
           onApply(values);
         }}
       >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <Input
-            aria-label="Search"
-            placeholder={
-              guestSearch ? "Reference, guest or email" : "Reference or email"
-            }
-            maxLength={100}
-            value={values.search}
-            onChange={(e) => update("search", e.target.value)}
-            className="xl:col-span-2"
-          />
+        <div
+          className={`grid gap-3 md:grid-cols-2 ${showSearch ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}
+        >
+          {showSearch && (
+            <Input
+              aria-label="Search"
+              placeholder={
+                guestSearch ? "Reference, guest or email" : "Reference or email"
+              }
+              maxLength={100}
+              value={values.search}
+              onChange={(e) => update("search", e.target.value)}
+              className="xl:col-span-2"
+            />
+          )}
           <Select
             aria-label="Status"
             value={values.status}
@@ -112,7 +120,7 @@ export function PaymentFilters({
         <div
           className={
             transactions
-              ? "grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]"
+              ? "grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]"
               : "grid gap-3 md:grid-cols-[1fr_1fr_auto]"
           }
         >
@@ -125,6 +133,17 @@ export function PaymentFilters({
               <option value="">All transactions</option>
               <option value="PAYMENT">Payments</option>
               <option value="REFUND">Refunds</option>
+            </Select>
+          )}
+          {transactions && (
+            <Select
+              aria-label="Source"
+              value={values.source}
+              onChange={(e) => update("source", e.target.value)}
+            >
+              <option value="">All sources</option>
+              <option value="BOOKING">Bookings</option>
+              <option value="EQUIPMENT_RENTAL">Equipment rentals</option>
             </Select>
           )}
           <Input

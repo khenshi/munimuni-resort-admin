@@ -52,6 +52,7 @@ export const permissions = {
   paymentsRefund: "payments:refund",
   paymentsVoid: "payments:void",
   paymentsReview: "payments:review",
+  revenueRead: "revenue:read",
   settingsRead: "settings:read",
   settingsUpdate: "settings:update",
   staffRead: "staff:read",

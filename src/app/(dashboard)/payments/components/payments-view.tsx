@@ -32,6 +32,11 @@ import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
 import { ApiRequestError } from "@/lib/api";
+import {
+  PaymentAccountChoice,
+  ReceivingAccountHistory,
+  usePaymentAccountChoice,
+} from "./payment-account-choice";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   approvePaymentSubmission,
@@ -47,6 +52,7 @@ import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-table";
+import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 import {
   PaymentFilters,
@@ -108,13 +114,15 @@ function assignmentNeeded(reservation: StaffReservation): boolean {
 export function PaymentsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
-  const canRead = hasPermission(user, permissions.paymentsRead);
+  const canRead = hasPermission(user, permissions.revenueRead);
+  const canReadPayments = hasPermission(user, permissions.paymentsRead);
   const canReview = hasPermission(user, permissions.paymentsReview);
+  const canShowLedger = canRead || canReadPayments;
   const requestedView = searchParams.get("view");
   const [active, setActive] = useState<
     "ledger" | "proofs" | "booking-requests"
   >(
-    requestedView === "ledger" && canRead
+    requestedView === "ledger" && canShowLedger
       ? "ledger"
       : requestedView === "proofs" && canReview
         ? "proofs"
@@ -129,22 +137,22 @@ export function PaymentsView() {
     <div>
       <PageHeader
         title="Revenue & collections"
-        description="Review verified payments and customer payment proofs."
+        description="Review revenue transactions and customer payment proofs."
       />
-      {(canRead || canReview) && (
+      {(canShowLedger || canReview) && (
         <div
           role="group"
           aria-label="Payment views"
           className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
         >
-          {canRead && (
+          {canShowLedger && (
             <button
               type="button"
               aria-pressed={active === "ledger"}
               className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "ledger" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => setActive("ledger")}
             >
-              Payment ledger
+              {canRead ? "Payment ledger" : "Reservation history"}
             </button>
           )}
           {canReview && (
@@ -171,8 +179,12 @@ export function PaymentsView() {
       )}
       {active === "ledger" && canRead ? (
         <PaymentLedgerView />
+      ) : active === "ledger" && canReadPayments ? (
+        <ReservationPaymentLedgerView />
       ) : active === "booking-requests" && canReview ? (
         <BookingPaymentReviewView />
+      ) : !canRead && canReadPayments && !canReview ? (
+        <ReservationPaymentLedgerView />
       ) : (
         <PaymentProofReviewView />
       )}
@@ -332,14 +344,16 @@ function PaymentProofReviewView() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           <TruncatedText>
-                            {item.reservation.contactEmail}
+                            {item.reservation.contactEmail ?? "No email"}
                           </TruncatedText>
                         </p>
                       </TableCell>
                       <TableCell numeric>
                         <p className="font-medium">{money(item.amount)}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {methodLabels[item.method]}
+                          {item.method === null
+                            ? "Unclassified"
+                            : methodLabels[item.method]}
                         </p>
                       </TableCell>
                       <TableCell>
@@ -417,16 +431,38 @@ function ProofDialog({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function review(task: () => Promise<StaffPaymentSubmission>) {
+  const accountChoice = usePaymentAccountChoice(
+    submission.status === "PENDING",
+  );
+  const reviewing = useRef(false);
+  async function review(
+    task: () => Promise<StaffPaymentSubmission>,
+    approving = false,
+  ) {
+    if (reviewing.current || (approving && !accountChoice.ready)) return;
+    reviewing.current = true;
+    if (approving) accountChoice.setLocked(true);
     setBusy(true);
     setError(null);
     try {
       await onReviewed(await task());
     } catch (caught) {
       setError(errorMessage(caught));
-      if (caught instanceof ApiRequestError && caught.status === 409)
-        await onReload().catch(() => undefined);
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        await Promise.all([
+          onReload().catch(() => undefined),
+          accountChoice.refresh(),
+        ]);
+      } else if (
+        approving &&
+        caught instanceof ApiRequestError &&
+        caught.status >= 400 &&
+        caught.status < 500
+      ) {
+        accountChoice.setLocked(false);
+      }
     } finally {
+      reviewing.current = false;
       setBusy(false);
     }
   }
@@ -448,7 +484,9 @@ function ProofDialog({
   return (
     <Dialog
       title={`Payment proof · ${submission.reservation.bookingReference}`}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
     >
       {error && (
         <p
@@ -480,7 +518,26 @@ function ProofDialog({
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail label="Customer" value={submission.reservation.contactName} />
         <Detail label="Amount" value={money(submission.amount)} />
-        <Detail label="Method" value={methodLabels[submission.method]} />
+        <Detail
+          label="Method"
+          value={
+            submission.method === null
+              ? "Unclassified"
+              : methodLabels[submission.method]
+          }
+        />
+        <Detail
+          label="Email"
+          value={submission.reservation.contactEmail ?? "No email"}
+        />
+        <Detail
+          label="Payment deadline"
+          value={
+            submission.reservation.paymentDeadline === null
+              ? "No deadline"
+              : dateTime(submission.reservation.paymentDeadline)
+          }
+        />
         <Detail
           label="External reference"
           value={submission.externalReference ?? "None"}
@@ -498,6 +555,7 @@ function ProofDialog({
           </dd>
         </div>
       </dl>
+      <ReceivingAccountHistory snapshot={submission.receivingAccountSnapshot} />
       <section className="mt-5 border-t border-border-soft pt-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">Private proof</h3>
@@ -536,6 +594,9 @@ function ProofDialog({
         </section>
       )}
       {submission.status === "PENDING" && !rejecting && (
+        <PaymentAccountChoice choice={accountChoice} busy={busy} />
+      )}
+      {submission.status === "PENDING" && !rejecting && (
         <div className="mt-5 flex justify-end gap-2 border-t border-border-soft pt-5">
           <Button
             variant="danger"
@@ -545,9 +606,16 @@ function ProofDialog({
             Reject
           </Button>
           <Button
-            disabled={busy}
+            disabled={busy || !accountChoice.ready}
             onClick={() =>
-              void review(() => approvePaymentSubmission(submission.id))
+              void review(
+                () =>
+                  approvePaymentSubmission(
+                    submission.id,
+                    accountChoice.selected,
+                  ),
+                true,
+              )
             }
           >
             {busy ? "Reviewing…" : "Approve payment"}

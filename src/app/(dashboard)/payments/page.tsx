@@ -6,7 +6,11 @@ import { PaymentsView } from "./components/payments-view";
 export default function Page() {
   return (
     <PermissionGuard
-      anyOf={[permissions.paymentsRead, permissions.paymentsReview]}
+      anyOf={[
+        permissions.revenueRead,
+        permissions.paymentsReview,
+        permissions.paymentsRead,
+      ]}
     >
       <Suspense
         fallback={

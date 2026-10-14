@@ -21,16 +21,14 @@ import {
   TruncatedText,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
-import { listPaymentLedger } from "@/lib/payments/payment-ledger-api";
+import { listRevenueTransactions } from "@/lib/revenue/revenue-api";
 import type {
-  PaymentLedgerEntry,
-  PaymentLedgerList,
-} from "@/lib/payments/types";
-import {
-  PaymentFilters,
-  emptyPaymentFilters,
-  paymentFilterQuery,
-} from "./payment-filters";
+  RevenueTransaction,
+  RevenueSourceFilter,
+  RevenueTransactionsResponse,
+} from "@/lib/revenue/types";
+import type { PaymentMethod } from "@/lib/payments/types";
+import { PaymentFilters, emptyPaymentFilters } from "./payment-filters";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 const statuses = { ACTIVE: "Recorded", VOIDED: "Voided" };
@@ -41,10 +39,8 @@ const methods = {
   CARD: "Card",
   OTHER: "Other",
 };
-const purposes = {
-  RESERVATION_INITIAL: "Initial payment",
-  RESERVATION_BALANCE: "Balance payment",
-  RESERVATION_ADDITIONAL: "Additional charge",
+const sources = {
+  BOOKING: "Booking",
   EQUIPMENT_RENTAL: "Equipment rental",
 };
 const date = new Intl.DateTimeFormat("en-PH", {
@@ -52,21 +48,39 @@ const date = new Intl.DateTimeFormat("en-PH", {
   timeStyle: "short",
   timeZone: "Asia/Manila",
 });
+
 function money(value: string) {
-  const [whole, decimals] = value.split(".");
-  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+  const negative = value.startsWith("-");
+  const absolute = negative ? value.slice(1) : value;
+  const [whole, decimals] = absolute.split(".");
+  return `${negative ? "−" : ""}₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+
+function transactionDirection(kind: string) {
+  return kind === "PAYMENT" ? "IN" : kind === "REFUND" ? "OUT" : undefined;
+}
+
+function accountLabel(entry: RevenueTransaction) {
+  const snapshot = entry.receivingAccountSnapshot;
+  return snapshot ? `${snapshot.institution} · ${snapshot.accountName}` : "—";
 }
 
 export function PaymentLedgerView() {
   const { user } = useAuth();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
+  const canReadReservationHistory = hasPermission(
+    user,
+    permissions.paymentsRead,
+  );
   const [filters, setFilters] = useState(emptyPaymentFilters);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [result, setResult] = useState<PaymentLedgerList | null>(null);
+  const [result, setResult] = useState<RevenueTransactionsResponse | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<PaymentLedgerEntry | null>(null);
+  const [selected, setSelected] = useState<RevenueTransaction | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
   const sequence = useRef(0);
   const load = useCallback(async () => {
@@ -74,13 +88,18 @@ export function PaymentLedgerView() {
     setLoading(true);
     setError(null);
     try {
-      const response = await listPaymentLedger({
-        ...paymentFilterQuery(filters),
+      const response = await listRevenueTransactions({
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+        method: filters.method ? (filters.method as PaymentMethod) : undefined,
+        source: filters.source
+          ? (filters.source as RevenueSourceFilter)
+          : undefined,
         status:
           filters.status === "ALL"
             ? undefined
             : (filters.status as "ACTIVE" | "VOIDED"),
-        kind: filters.kind ? (filters.kind as "PAYMENT" | "REFUND") : undefined,
+        direction: transactionDirection(filters.kind),
         page,
         limit: pageSize,
       });
@@ -94,15 +113,18 @@ export function PaymentLedgerView() {
       if (request === sequence.current)
         setError(
           e instanceof ApiRequestError
-            ? e.status === 404
-              ? "Payment ledger is not available yet."
-              : e.message
+            ? e.status === 403
+              ? "You do not have permission to view revenue transactions."
+              : e.status === 503
+                ? "Revenue transactions are temporarily unavailable while the ledger is being completed."
+                : e.message
             : "Payments could not be loaded. Try again.",
         );
     } finally {
       if (request === sequence.current) setLoading(false);
     }
   }, [filters, page, pageSize]);
+
   useEffect(() => {
     const current = sequence;
     void load();
@@ -110,6 +132,7 @@ export function PaymentLedgerView() {
       current.current++;
     };
   }, [load]);
+
   if (reservation)
     return (
       <div className="space-y-4">
@@ -128,12 +151,13 @@ export function PaymentLedgerView() {
         />
       </div>
     );
+
   return (
     <div>
       <PaymentFilters
         statuses={statuses}
         transactions
-        guestSearch
+        showSearch={false}
         disabled={loading}
         onApply={(values) => {
           setPage(1);
@@ -152,7 +176,7 @@ export function PaymentLedgerView() {
         </div>
       )}
       <Card
-        title="Transactions"
+        title="Revenue transactions"
         action={
           canCreate ? (
             <Button size="sm" onClick={() => setReservation({})}>
@@ -162,7 +186,7 @@ export function PaymentLedgerView() {
         }
       >
         <Table
-          label="Payment ledger"
+          label="Revenue transactions"
           columns={[
             { width: 180 },
             { width: 210 },
@@ -176,7 +200,7 @@ export function PaymentLedgerView() {
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
-              <TableHead>Reservation</TableHead>
+              <TableHead>Reservation or rental</TableHead>
               <TableHead>Transaction</TableHead>
               <TableHead>Method</TableHead>
               <TableHead numeric>Amount</TableHead>
@@ -199,21 +223,23 @@ export function PaymentLedgerView() {
               </TableRow>
             ) : (
               result.data.map((entry) => (
-                <TableRow key={`${entry.kind}-${entry.id}`}>
+                <TableRow key={entry.id}>
                   <TableCell>
-                    {date.format(new Date(entry.occurredAt))}
+                    {date.format(new Date(entry.movementAt))}
                   </TableCell>
                   <TableCell>
                     <span className="font-semibold whitespace-nowrap">
-                      {entry.bookingReference ?? "Unlinked payment"}
+                      {entry.bookingReference ??
+                        entry.rentalReference ??
+                        "Unlinked transaction"}
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      <TruncatedText>{entry.contactName ?? "—"}</TruncatedText>
+                      {sources[entry.source]}
                     </span>
                   </TableCell>
                   <TableCell>
                     <span className="font-medium">
-                      {entry.kind === "REFUND" ? "Refund" : "Payment"}
+                      {entry.direction === "OUT" ? "Refund" : "Receipt"}
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       <TruncatedText>{entry.reference}</TruncatedText>
@@ -221,20 +247,23 @@ export function PaymentLedgerView() {
                   </TableCell>
                   <TableCell>{methods[entry.method]}</TableCell>
                   <TableCell numeric className="font-medium tabular-nums">
-                    {entry.kind === "REFUND" ? "−" : ""}
                     {money(entry.amount)}
                   </TableCell>
                   <TableCell>
                     <StatusBadge
                       tone={
-                        entry.voidedAt
+                        entry.status === "VOIDED" || !entry.includedInTotals
                           ? "neutral"
-                          : entry.kind === "REFUND"
+                          : entry.direction === "OUT"
                             ? "warning"
                             : "success"
                       }
                     >
-                      {entry.voidedAt ? "Voided" : "Recorded"}
+                      {entry.status === "VOIDED"
+                        ? "Voided"
+                        : entry.includedInTotals
+                          ? "Included"
+                          : "Excluded"}
                     </StatusBadge>
                   </TableCell>
                   <TableCell sticky>
@@ -271,7 +300,9 @@ export function PaymentLedgerView() {
       {selected && (
         <Dialog
           title={
-            selected.kind === "REFUND" ? "Refund details" : "Payment details"
+            selected.direction === "OUT"
+              ? "Refund transaction details"
+              : "Receipt transaction details"
           }
           description={selected.reference}
           onClose={() => setSelected(null)}
@@ -280,7 +311,7 @@ export function PaymentLedgerView() {
               <Button variant="secondary" onClick={() => setSelected(null)}>
                 Close
               </Button>
-              {selected.reservationId && (
+              {selected.reservationId && canReadReservationHistory && (
                 <Button
                   onClick={() => {
                     setReservation({ id: selected.reservationId! });
@@ -296,18 +327,15 @@ export function PaymentLedgerView() {
           <dl className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
             {Object.entries({
               Reservation: selected.bookingReference ?? "—",
-              Guest: selected.contactName ?? "—",
+              Rental: selected.rentalReference ?? "—",
+              Source: sources[selected.source],
               Amount: money(selected.amount),
               Method: methods[selected.method],
-              Purpose: purposes[selected.purpose],
-              Date: date.format(new Date(selected.occurredAt)),
-              "Recorded by": selected.recordedBy,
-              "External reference": selected.externalReference ?? "—",
-              Status: selected.voidedAt ? "Voided" : "Recorded",
-              ...(selected.voidedAt
-                ? { "Void reason": selected.voidReason ?? "—" }
-                : {}),
-              ...(selected.note ? { Note: selected.note } : {}),
+              Date: date.format(new Date(selected.movementAt)),
+              "Payment reference": selected.paymentReference,
+              "Receiving account": accountLabel(selected),
+              Status: selected.status === "VOIDED" ? "Voided" : "Active",
+              "Included in totals": selected.includedInTotals ? "Yes" : "No",
             }).map(([label, value]) => (
               <div key={label}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>

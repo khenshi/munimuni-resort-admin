@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   permissions: [
     "equipment:read",
     "rentals:read",
+    "revenue:read",
     "payments:read",
     "payments:review",
   ],
@@ -49,6 +50,7 @@ beforeEach(() => {
   mocks.permissions = [
     "equipment:read",
     "rentals:read",
+    "revenue:read",
     "payments:read",
     "payments:review",
   ];
@@ -172,6 +174,24 @@ describe("neutral page navigation", () => {
     expect(ledger).toHaveAttribute("aria-pressed", "true");
     expect(review).toHaveClass("text-muted-foreground");
     expect(review).not.toHaveClass("bg-surface");
+  });
+
+  it("keeps scoped payment history available to payment readers without revenue access", () => {
+    mocks.permissions = ["payments:read"];
+    render(<PaymentsView />);
+    expect(screen.getByPlaceholderText("Reservation UUID")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Payment ledger" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps scoped history selectable for payment reviewers without revenue access", () => {
+    mocks.permissions = ["payments:read", "payments:review"];
+    render(<PaymentsView />);
+    const history = screen.getByRole("button", { name: "Reservation history" });
+    expect(history).toBeInTheDocument();
+    fireEvent.click(history);
+    expect(screen.getByPlaceholderText("Reservation UUID")).toBeInTheDocument();
   });
 
   it("matches reservation view switches to the neutral container and white selection", () => {

@@ -163,6 +163,9 @@ export function parseReservation(value: unknown): StaffReservation {
 }
 
 const stayBlockers: StayReadinessBlocker[] = [
+  "BOOKING_REQUEST_PENDING",
+  "AWAITING_CONTACT",
+  "REFUND_PAYOUT_DUE",
   "WRONG_STATUS",
   "OUTSIDE_BOOKED_DATES",
   "BEFORE_CHECK_IN_TIME",

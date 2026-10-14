@@ -55,6 +55,7 @@ export function UnitDeactivationDialog({
   const [preview, setPreview] = useState<DeactivationPreview | null>(null);
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [approved, setApproved] = useState(false);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -98,6 +99,8 @@ export function UnitDeactivationDialog({
       loading ||
       blocked ||
       !approved ||
+      !reason.trim() ||
+      reason.trim().length > 1000 ||
       !preview ||
       rows.some((r) => !selected[r.assignmentId])
     )
@@ -109,6 +112,7 @@ export function UnitDeactivationDialog({
     try {
       await deactivateUnit(unitId, {
         previewToken: preview.previewToken,
+        reason: reason.trim(),
         replacements: rows.map((r) => ({
           assignmentId: r.assignmentId,
           replacementUnitId: selected[r.assignmentId],
@@ -273,6 +277,22 @@ export function UnitDeactivationDialog({
               </section>
             ))}
             {!blocked && (
+              <Field label="Deactivation reason" required>
+                <textarea
+                  aria-label="Deactivation reason"
+                  className="w-full rounded-lg border border-border bg-surface p-2"
+                  value={reason}
+                  maxLength={1000}
+                  required
+                  disabled={saving}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    setApproved(false);
+                  }}
+                />
+              </Field>
+            )}
+            {!blocked && (
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -309,6 +329,8 @@ export function UnitDeactivationDialog({
             saving ||
             blocked ||
             !approved ||
+            !reason.trim() ||
+            reason.trim().length > 1000 ||
             rows.some((r) => !selected[r.assignmentId])
           }
           onClick={() => void submit()}

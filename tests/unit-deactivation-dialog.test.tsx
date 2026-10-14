@@ -61,10 +61,30 @@ function setup() {
   return saved;
 }
 async function approve() {
+  fireEvent.change(
+    await screen.findByRole("textbox", { name: "Deactivation reason" }),
+    {
+      target: { value: "  Scheduled repairs  " },
+    },
+  );
   fireEvent.click(await screen.findByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Confirm deactivation" }));
 }
 describe("physical-unit deactivation review", () => {
+  it("rejects blank reasons and clears consent after changing the reason", async () => {
+    setup();
+    const reason = await screen.findByRole("textbox", {
+      name: "Deactivation reason",
+    });
+    fireEvent.change(reason, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(
+      screen.getByRole("button", { name: "Confirm deactivation" }),
+    ).toBeDisabled();
+    fireEvent.change(reason, { target: { value: "Scheduled repairs" } });
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
   it("requires explicit approval for an unused unit and sends an empty plan", async () => {
     const saved = setup();
     await screen.findByText("No affected reservations or pending bookings.");
@@ -75,6 +95,7 @@ describe("physical-unit deactivation review", () => {
     await waitFor(() => expect(saved).toHaveBeenCalledOnce());
     expect(mocks.confirm).toHaveBeenCalledWith("unit", {
       previewToken: preview.previewToken,
+      reason: "Scheduled repairs",
       replacements: [],
     });
   });
@@ -163,6 +184,7 @@ describe("physical-unit deactivation review", () => {
     await waitFor(() =>
       expect(mocks.confirm).toHaveBeenCalledWith("unit", {
         previewToken: preview.previewToken,
+        reason: "Scheduled repairs",
         replacements: [
           { assignmentId: "hold", replacementUnitId: "replacement" },
         ],

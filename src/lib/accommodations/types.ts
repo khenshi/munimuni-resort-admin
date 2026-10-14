@@ -97,6 +97,7 @@ export interface CreateAccommodationTypeInput {
 }
 
 export interface UpdateAccommodationTypeInput {
+  reason?: string;
   name?: string;
   description?: string | null;
   maxGuests?: number;
@@ -157,6 +158,7 @@ export interface CreateAccommodationUnitInput {
 }
 
 export interface UpdateAccommodationUnitInput {
+  reason?: string;
   accommodationTypeId?: string;
   code?: string;
   name?: string;

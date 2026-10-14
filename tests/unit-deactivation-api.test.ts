@@ -71,6 +71,7 @@ describe("deactivation API boundary", () => {
     await getDeactivationPreview("unit");
     await deactivateUnit("unit", {
       previewToken: preview.previewToken,
+      reason: "Scheduled repairs",
       replacements: [],
     });
     expect(fetch.mock.calls[0][0]).toBe(
@@ -80,6 +81,7 @@ describe("deactivation API boundary", () => {
       method: "POST",
       body: JSON.stringify({
         previewToken: preview.previewToken,
+        reason: "Scheduled repairs",
         replacements: [],
       }),
     });

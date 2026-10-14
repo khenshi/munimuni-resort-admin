@@ -77,5 +77,6 @@ export interface CreatePackageInput {
 }
 
 export interface UpdatePackageInput extends Partial<CreatePackageInput> {
+  reason?: string;
   status?: PackageStatus;
 }

@@ -280,7 +280,12 @@ describe("housekeeping foundation", () => {
     expect(unit.housekeepingTask?.source).toBe("CHECKOUT");
   });
 
-  it("accepts the backend UNIT_NOT_CLEAN readiness blocker", () => {
+  it.each([
+    "UNIT_NOT_CLEAN",
+    "BOOKING_REQUEST_PENDING",
+    "AWAITING_CONTACT",
+    "REFUND_PAYOUT_DUE",
+  ])("accepts the backend %s readiness blocker", (blocker) => {
     const readiness = parseStayReadiness({
       reservationId: "reservation-1",
       status: "CONFIRMED",
@@ -305,11 +310,12 @@ describe("housekeeping foundation", () => {
         balanceDue: "0.00",
         state: "PAID",
       },
-      checkIn: { eligible: false, blockers: ["UNIT_NOT_CLEAN"] },
-      checkOut: { eligible: false, blockers: ["WRONG_STATUS"] },
+      checkIn: { eligible: false, blockers: [blocker] },
+      checkOut: { eligible: false, blockers: [blocker] },
     });
 
-    expect(readiness.checkIn.blockers).toEqual(["UNIT_NOT_CLEAN"]);
+    expect(readiness.checkIn.blockers).toEqual([blocker]);
+    expect(readiness.checkOut.blockers).toEqual([blocker]);
   });
 
   it("validates materials and sends documented catalog requests", async () => {

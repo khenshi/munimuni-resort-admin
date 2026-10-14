@@ -1050,15 +1050,25 @@ function AccommodationTypeStatusDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const nextStatus: AccommodationTypeStatus =
     item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   async function submit() {
+    if (
+      isSubmitting ||
+      (nextStatus === "INACTIVE" &&
+        (!reason.trim() || reason.trim().length > 1000))
+    )
+      return;
     setError(null);
     setIsSubmitting(true);
     try {
-      await updateAccommodationType(item.id, { status: nextStatus });
+      await updateAccommodationType(item.id, {
+        status: nextStatus,
+        ...(nextStatus === "INACTIVE" && { reason: reason.trim() }),
+      });
       onSaved();
     } catch (caught: unknown) {
       setError(getErrorMessage(caught));
@@ -1073,27 +1083,51 @@ function AccommodationTypeStatusDialog({
           ? "Activate accommodation type"
           : "Deactivate accommodation type"
       }
-      onClose={onClose}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
     >
       <p className="text-sm leading-6 text-muted-foreground">
         {nextStatus === "ACTIVE"
           ? `${item.name} needs at least one active physical unit before activation.`
           : `Deactivate ${item.name}? Active package dependencies may prevent this change.`}
       </p>
+      {nextStatus === "INACTIVE" && (
+        <Field label="Deactivation reason" required>
+          <textarea
+            aria-label="Deactivation reason"
+            className="mt-3 w-full rounded-lg border border-border bg-surface p-2"
+            value={reason}
+            maxLength={1000}
+            required
+            disabled={isSubmitting}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
         </p>
       )}
       <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isSubmitting}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <ActionButton
           size="md"
           action={nextStatus === "ACTIVE" ? "activate" : "deactivate"}
           type="button"
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting ||
+            (nextStatus === "INACTIVE" &&
+              (!reason.trim() || reason.trim().length > 1000))
+          }
           onClick={() => void submit()}
         >
           {isSubmitting

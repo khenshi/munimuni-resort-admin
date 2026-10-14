@@ -18,6 +18,9 @@ import type {
 } from "@/lib/reservations/types";
 
 const blockerLabels: Record<StayReadinessBlocker, string> = {
+  BOOKING_REQUEST_PENDING: "Review the pending booking change before check-in.",
+  AWAITING_CONTACT: "Resolve the booking revision hold before check-in.",
+  REFUND_PAYOUT_DUE: "Record the agreed refund payout before checkout.",
   WRONG_STATUS: "The reservation is not in the required stay status.",
   OUTSIDE_BOOKED_DATES: "Today is outside the saved booking dates.",
   BEFORE_CHECK_IN_TIME: "The saved check-in time has not arrived.",

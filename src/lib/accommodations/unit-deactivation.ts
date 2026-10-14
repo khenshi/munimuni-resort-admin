@@ -32,6 +32,7 @@ export interface DeactivationPreview {
 }
 export interface DeactivationInput {
   previewToken: string;
+  reason: string;
   replacements: { assignmentId: string; replacementUnitId: string }[];
 }
 const record = (v: unknown): v is Record<string, unknown> =>

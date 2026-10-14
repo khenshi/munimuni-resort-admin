@@ -79,6 +79,12 @@ describe("Physical Units deactivation entry point", () => {
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Change status" }),
     );
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: "Deactivation reason" }),
+      {
+        target: { value: "Scheduled repairs" },
+      },
+    );
     fireEvent.click(await screen.findByRole("checkbox"));
     fireEvent.click(
       screen.getByRole("button", { name: "Confirm deactivation" }),

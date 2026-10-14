@@ -1260,14 +1260,24 @@ function PackageStatusDialog({
   onSaved: (status: PackageStatus) => void;
 }) {
   const [nextStatus, setNextStatus] = useState<PackageStatus>(item.status);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   async function submit() {
-    if (nextStatus === item.status) return;
+    if (
+      isSubmitting ||
+      nextStatus === item.status ||
+      (nextStatus === "INACTIVE" &&
+        (!reason.trim() || reason.trim().length > 1000))
+    )
+      return;
     setError(null);
     setIsSubmitting(true);
     try {
-      await updatePackage(item.id, { status: nextStatus });
+      await updatePackage(item.id, {
+        status: nextStatus,
+        ...(nextStatus === "INACTIVE" && { reason: reason.trim() }),
+      });
       onSaved(nextStatus);
     } catch (caught: unknown) {
       setError(getErrorMessage(caught));
@@ -1276,7 +1286,12 @@ function PackageStatusDialog({
     }
   }
   return (
-    <Dialog title="Change package status" onClose={onClose}>
+    <Dialog
+      title="Change package status"
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
       <p className="mb-4 text-sm leading-6 text-muted-foreground">
         Activation requires valid pricing, guest coverage, active accommodation
         types, sufficient active units, and adequate combined capacity.
@@ -1289,6 +1304,7 @@ function PackageStatusDialog({
       <Field label="Status" required>
         <select
           value={nextStatus}
+          disabled={isSubmitting}
           onChange={(event) =>
             setNextStatus(event.target.value as PackageStatus)
           }
@@ -1299,13 +1315,36 @@ function PackageStatusDialog({
           <option value="INACTIVE">Inactive</option>
         </select>
       </Field>
+      {nextStatus === "INACTIVE" && (
+        <Field label="Deactivation reason" required>
+          <textarea
+            aria-label="Deactivation reason"
+            className="mt-3 w-full rounded-lg border border-border bg-surface p-2"
+            value={reason}
+            maxLength={1000}
+            required
+            disabled={isSubmitting}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+      )}
       <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isSubmitting}
+          onClick={onClose}
+        >
           Cancel
         </Button>
         <Button
           type="button"
-          disabled={isSubmitting || nextStatus === item.status}
+          disabled={
+            isSubmitting ||
+            nextStatus === item.status ||
+            (nextStatus === "INACTIVE" &&
+              (!reason.trim() || reason.trim().length > 1000))
+          }
           onClick={() => void submit()}
         >
           {isSubmitting ? "Saving…" : "Change status"}

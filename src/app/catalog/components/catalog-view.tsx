@@ -96,6 +96,12 @@ export function CatalogView() {
           >
             Check payment-request status
           </Link>
+          <Link
+            href="/catalog/reservation"
+            className="mt-5 ml-2 inline-flex items-center rounded-[9px] border border-border bg-surface px-4 py-2 text-sm font-semibold hover:border-primary hover:text-primary"
+          >
+            Manage an existing reservation
+          </Link>
         </div>
       </section>
 

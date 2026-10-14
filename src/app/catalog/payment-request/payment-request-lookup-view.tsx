@@ -65,8 +65,7 @@ function dateTime(value: string): string {
 function lookupError(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The payment request could not be loaded. Please try again.";
-  if (error.status === 404)
-    return "No payment request matched that reference and email address.";
+  if (error.status === 404) return "No payment request matched that reference.";
   if (error.status === 429)
     return "Too many lookup attempts. Please wait before trying again.";
   if (error.status === 502)
@@ -78,7 +77,6 @@ function lookupError(error: unknown): string {
 
 export function PaymentRequestLookupView() {
   const [reference, setReference] = useState("");
-  const [email, setEmail] = useState("");
   const [request, setRequest] = useState<BookingPaymentRequest | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +86,6 @@ export function PaymentRequestLookupView() {
     const saved = getSavedBookingPaymentLookup();
     if (saved) {
       setReference(saved.reference);
-      setEmail(saved.email);
     }
   }, []);
 
@@ -101,7 +98,6 @@ export function PaymentRequestLookupView() {
       setRequest(
         await lookupBookingPaymentRequest({
           reference: reference.trim().toUpperCase(),
-          email: email.trim().toLowerCase(),
         }),
       );
     } catch (caught: unknown) {
@@ -143,16 +139,12 @@ export function PaymentRequestLookupView() {
           Check payment-request status
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-foreground-muted">
-          Enter the request reference and the same email address used during
-          checkout. This refreshes the current review state and private proof
-          link.
+          Enter the request reference. This refreshes the current review state
+          and private proof link.
         </p>
       </header>
       <Card className="mt-6">
-        <form
-          className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={submit}
-        >
+        <form className="grid gap-4 sm:grid-cols-[1fr_auto]" onSubmit={submit}>
           <Field label="Request reference" required>
             <Input
               value={reference}
@@ -161,17 +153,6 @@ export function PaymentRequestLookupView() {
               onChange={(event) => setReference(event.target.value)}
             />
             <FieldError message={errors.reference} />
-          </Field>
-          <Field label="Checkout email" required>
-            <Input
-              type="email"
-              value={email}
-              maxLength={320}
-              autoComplete="email"
-              required
-              onChange={(event) => setEmail(event.target.value)}
-            />
-            <FieldError message={errors.email} />
           </Field>
           <div className="flex items-end">
             <Button type="submit" disabled={loading}>
@@ -244,7 +225,7 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
         <Detail label="Submitted amount" value={money(request.amount)} />
         <Detail
           label="Payment method"
-          value={request.method.replaceAll("_", " ")}
+          value={request.method?.replaceAll("_", " ") ?? "Unclassified"}
         />
         <Detail label="Submitted" value={dateTime(request.submittedAt)} />
         <Detail

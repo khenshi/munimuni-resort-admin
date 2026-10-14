@@ -1,5 +1,9 @@
 import { filterReviewList } from "./filter-review-list";
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import {
+  hasValidReceivingAccountDetails,
+  normalizeReceivingAccountDetails,
+} from "@/lib/payment-accounts/payment-accounts-api";
 import type {
   PaymentMethod,
   PaymentSubmissionList,
@@ -49,7 +53,8 @@ function parseSubmission(value: unknown): StaffPaymentSubmission {
   const valid =
     typeof value.id === "string" &&
     typeof value.amount === "string" &&
-    isMethod(value.method) &&
+    (value.method === null || isMethod(value.method)) &&
+    hasValidReceivingAccountDetails(value) &&
     nullableString(value.externalReference) &&
     isStatus(value.status) &&
     typeof value.submittedAt === "string" &&
@@ -60,14 +65,17 @@ function parseSubmission(value: unknown): StaffPaymentSubmission {
     typeof value.reservation.id === "string" &&
     typeof value.reservation.bookingReference === "string" &&
     typeof value.reservation.contactName === "string" &&
-    typeof value.reservation.contactEmail === "string" &&
+    nullableString(value.reservation.contactEmail) &&
     typeof value.reservation.totalAmount === "string" &&
     typeof value.reservation.requiredDepositAmount === "string" &&
-    typeof value.reservation.paymentDeadline === "string" &&
+    nullableString(value.reservation.paymentDeadline) &&
     validReviewer &&
     nullableString(value.paymentId);
   if (!valid) invalidResponse();
-  return value as unknown as StaffPaymentSubmission;
+  return {
+    ...value,
+    ...normalizeReceivingAccountDetails(value),
+  } as unknown as StaffPaymentSubmission;
 }
 
 function parseList(value: unknown): PaymentSubmissionList {
@@ -123,11 +131,12 @@ export async function getPaymentSubmission(
 }
 export async function approvePaymentSubmission(
   id: string,
+  paymentAccountId: string,
 ): Promise<StaffPaymentSubmission> {
   return parseSubmission(
     await apiRequest<unknown>(
       `/payment-submissions/${encodeURIComponent(id)}/approve`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify({ paymentAccountId }) },
     ),
   );
 }

@@ -1,12 +1,14 @@
+import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
+
 export type PaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
 export type PaymentSubmissionStatus =
   "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
 
-export interface StaffPaymentSubmission {
+export interface StaffPaymentSubmission extends ReceivingAccountDetails {
   id: string;
   amount: string;
-  method: PaymentMethod;
+  method: PaymentMethod | null;
   externalReference: string | null;
   status: PaymentSubmissionStatus;
   submittedAt: string;
@@ -17,10 +19,10 @@ export interface StaffPaymentSubmission {
     id: string;
     bookingReference: string;
     contactName: string;
-    contactEmail: string;
+    contactEmail: string | null;
     totalAmount: string;
     requiredDepositAmount: string;
-    paymentDeadline: string;
+    paymentDeadline: string | null;
   };
   reviewedBy: {
     id: string;
@@ -67,7 +69,7 @@ export interface PaymentRefund {
   voidReason: string | null;
   voidedBy: PaymentStaffIdentity | null;
 }
-export interface LedgerPayment {
+export interface LedgerPayment extends ReceivingAccountDetails {
   id: string;
   reference: string;
   amount: string;

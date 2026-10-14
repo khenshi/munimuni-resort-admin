@@ -264,6 +264,7 @@ describe("staff booking creation", () => {
     const created = vi.fn();
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={created} />);
     await nextStep(false);
+    expect(screen.queryByLabelText(/^Method/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^Email/), {
       target: { value: "ana@example.com" },
     });
@@ -292,6 +293,10 @@ describe("staff booking creation", () => {
       }),
     );
     expect(created).not.toHaveBeenCalled();
+    const submitted = mocks.advance.mock.calls[0][0];
+    expect(submitted.externalReference).toBe("TRANSFER-1");
+    for (const key of ["method", "paymentMethod", "paymentAccountId"])
+      expect(submitted).not.toHaveProperty(key);
     expect(mocks.walkIn).not.toHaveBeenCalled();
   });
   it("blocks unavailable capacity before payment", async () => {

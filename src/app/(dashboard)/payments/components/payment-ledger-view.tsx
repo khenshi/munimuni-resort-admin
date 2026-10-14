@@ -1,4 +1,5 @@
 "use client";
+import { ReceivingAccountHistory } from "./payment-account-choice";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -387,7 +388,14 @@ function ReservationTransactionsTable({
                     <TruncatedText>{entry.record.reference}</TruncatedText>
                   </span>
                 </TableCell>
-                <TableCell>{methodLabels[entry.record.method]}</TableCell>
+                <TableCell>
+                  {methodLabels[entry.record.method]}
+                  {entry.kind === "Payment" && (
+                    <ReceivingAccountHistory
+                      snapshot={entry.payment.receivingAccountSnapshot}
+                    />
+                  )}
+                </TableCell>
                 <TableCell numeric>
                   {entry.kind === "Refund" ? "−" : ""}
                   {money(entry.record.amount)}

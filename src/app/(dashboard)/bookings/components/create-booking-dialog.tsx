@@ -334,7 +334,10 @@ export function CreateBookingDialog({
       setFileError("Add the guest’s payment proof.");
       return;
     }
-    if (method !== "CASH" && !guest.externalReference.trim()) {
+    if (
+      (mode === "advance" || method !== "CASH") &&
+      !guest.externalReference.trim()
+    ) {
       setErrors({ externalReference: "Enter the payment reference." });
       return;
     }
@@ -355,13 +358,13 @@ export function CreateBookingDialog({
         specialRequests: guest.specialRequests.trim() || undefined,
         quotedTotalAmount: quote.pricing.totalAmount,
         amount: paymentAmount,
-        method,
-        externalReference: guest.externalReference.trim() || undefined,
+        externalReference: guest.externalReference.trim(),
       };
       const fingerprint = JSON.stringify({
         actorId: user?.id,
         mode,
         ...input,
+        ...(mode === "walk-in" && { method }),
         ...(mode === "advance" && { paymentOption }),
         file: await bookingFileFingerprint(file),
       });
@@ -383,6 +386,8 @@ export function CreateBookingDialog({
       if (mode === "walk-in") {
         const booking = await createWalkInBooking({
           ...input,
+          method,
+          externalReference: input.externalReference || undefined,
           idempotencyKey: next.key,
           ...(file && { file }),
         });
@@ -893,34 +898,38 @@ export function CreateBookingDialog({
                     <Field label="Amount">
                       <Input readOnly value={amountLabel(paymentAmount)} />
                     </Field>
-                    <Field label="Method" required error={errors.method}>
-                      <Select
-                        value={method}
-                        onChange={(event) => {
-                          setMethod(event.target.value as BookingPaymentMethod);
-                          if (
-                            mode === "walk-in" &&
-                            event.target.value === "CASH"
-                          ) {
-                            setFile(null);
-                            setFileError(null);
-                          }
-                        }}
-                      >
-                        {paymentMethods.map((entry) => (
-                          <option key={entry.value} value={entry.value}>
-                            {entry.label}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
+                    {mode === "walk-in" && (
+                      <Field label="Method" required error={errors.method}>
+                        <Select
+                          value={method}
+                          onChange={(event) => {
+                            setMethod(
+                              event.target.value as BookingPaymentMethod,
+                            );
+                            if (
+                              mode === "walk-in" &&
+                              event.target.value === "CASH"
+                            ) {
+                              setFile(null);
+                              setFileError(null);
+                            }
+                          }}
+                        >
+                          {paymentMethods.map((entry) => (
+                            <option key={entry.value} value={entry.value}>
+                              {entry.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
                     <Field
                       label="Payment reference"
-                      required={method !== "CASH"}
+                      required={mode === "advance" || method !== "CASH"}
                       error={errors.externalReference}
                     >
                       <Input
-                        required={method !== "CASH"}
+                        required={mode === "advance" || method !== "CASH"}
                         maxLength={150}
                         value={guest.externalReference}
                         onChange={(event) =>

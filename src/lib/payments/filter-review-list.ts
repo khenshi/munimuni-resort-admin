@@ -15,7 +15,7 @@ type ReviewQuery = PaymentListFilters & {
 /** Existing review endpoints expose status and pagination only. Filter complete
  * results locally instead of searching just the visible page. */
 export async function filterReviewList<
-  T extends { id: string; method: string; submittedAt: string },
+  T extends { id: string; method: string | null; submittedAt: string },
 >(
   query: ReviewQuery,
   statuses: string[],

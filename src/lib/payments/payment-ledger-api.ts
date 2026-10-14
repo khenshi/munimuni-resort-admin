@@ -1,4 +1,8 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import {
+  hasValidReceivingAccountDetails,
+  normalizeReceivingAccountDetails,
+} from "@/lib/payment-accounts/payment-accounts-api";
 import type { PaymentSummary } from "@/lib/reservations/types";
 import type {
   LedgerPayment,
@@ -70,6 +74,7 @@ function refund(value: unknown): value is PaymentRefund {
 function payment(value: unknown): value is LedgerPayment {
   return (
     record(value) &&
+    hasValidReceivingAccountDetails(value) &&
     typeof value.id === "string" &&
     typeof value.reference === "string" &&
     typeof value.amount === "string" &&
@@ -98,7 +103,13 @@ function parseLedger(value: unknown): PaymentLedger {
     typeof value.reservation.totalAmount !== "string"
   )
     invalid();
-  return value as unknown as PaymentLedger;
+  return {
+    ...value,
+    payments: value.payments.map((entry) => ({
+      ...entry,
+      ...normalizeReceivingAccountDetails(entry),
+    })),
+  } as unknown as PaymentLedger;
 }
 
 export async function getPaymentHistory(

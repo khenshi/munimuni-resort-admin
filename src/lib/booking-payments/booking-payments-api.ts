@@ -2,6 +2,10 @@ import { filterReviewList } from "@/lib/payments/filter-review-list";
 import type { PaymentListFilters } from "@/lib/payments/types";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
+import {
+  hasValidReceivingAccountDetails,
+  normalizeReceivingAccountDetails,
+} from "@/lib/payment-accounts/payment-accounts-api";
 import type {
   BookingPaymentConflict,
   BookingPaymentMethod,
@@ -68,7 +72,10 @@ export function parseBookingPaymentRequest(
     typeof value.quotedTotalAmount !== "string" ||
     typeof value.totalAmount !== "string" ||
     typeof value.amount !== "string" ||
-    !methods.includes(value.method as BookingPaymentMethod) ||
+    !(
+      value.method === null ||
+      methods.includes(value.method as BookingPaymentMethod)
+    ) ||
     typeof value.booking.package.id !== "string" ||
     typeof value.booking.package.name !== "string" ||
     !(
@@ -85,7 +92,7 @@ export function parseBookingPaymentRequest(
     typeof value.booking.stay.numberOfNights !== "number" ||
     typeof value.booking.contact.firstName !== "string" ||
     typeof value.booking.contact.lastName !== "string" ||
-    typeof value.booking.contact.email !== "string" ||
+    !nullableString(value.booking.contact.email) ||
     typeof value.booking.contact.phone !== "string" ||
     !nullableString(value.booking.specialRequests) ||
     !Array.isArray(value.booking.extras) ||
@@ -118,6 +125,7 @@ function parseStaffBookingPaymentRequest(
   if (
     !record(value) ||
     typeof value.id !== "string" ||
+    !hasValidReceivingAccountDetails(value) ||
     !nullableString(value.externalReference) ||
     !nullableString(value.reservationId) ||
     !nullableString(value.paymentId) ||
@@ -139,12 +147,23 @@ function parseStaffBookingPaymentRequest(
     )
   )
     invalidResponse();
-  return { ...base, ...value } as unknown as StaffBookingPaymentRequest;
+  return {
+    ...base,
+    ...value,
+    ...normalizeReceivingAccountDetails(value),
+  } as unknown as StaffBookingPaymentRequest;
 }
 
 export async function submitBookingPaymentRequest(
   input: SubmitBookingPaymentRequestInput,
 ): Promise<BookingPaymentRequest> {
+  const externalReference = input.externalReference?.trim();
+  if (!externalReference || externalReference.length > 150) {
+    throw new ApiRequestError({
+      status: 400,
+      message: "Enter a payment reference of 1–150 characters.",
+    });
+  }
   const form = new FormData();
   form.set("packageId", input.packageId);
   form.set("startDate", input.startDate);
@@ -158,9 +177,7 @@ export async function submitBookingPaymentRequest(
   form.set("quotedTotalAmount", input.quotedTotalAmount);
   if (input.paymentOption) form.set("paymentOption", input.paymentOption);
   form.set("amount", input.amount);
-  form.set("method", input.method);
-  if (input.externalReference)
-    form.set("externalReference", input.externalReference);
+  form.set("externalReference", externalReference);
   form.set("idempotencyKey", input.idempotencyKey);
   form.set("file", input.file);
 
@@ -176,14 +193,13 @@ export async function submitBookingPaymentRequest(
 
 export async function lookupBookingPaymentRequest(input: {
   reference: string;
-  email: string;
 }): Promise<BookingPaymentRequest> {
   return parseBookingPaymentRequest(
     await apiRequest<unknown>("/public/booking-payment-requests/lookup", {
       method: "POST",
       authenticated: false,
       retryOnUnauthorized: false,
-      body: JSON.stringify(input),
+      body: JSON.stringify({ reference: input.reference.trim().toUpperCase() }),
     }),
   );
 }
@@ -244,11 +260,12 @@ export async function getStaffBookingPaymentRequest(
 
 export async function approveStaffBookingPaymentRequest(
   id: string,
+  paymentAccountId: string,
 ): Promise<StaffBookingPaymentRequest> {
   return parseStaffBookingPaymentRequest(
     await apiRequest<unknown>(
       `/booking-payment-requests/${encodeURIComponent(id)}/approve`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify({ paymentAccountId }) },
     ),
   );
 }

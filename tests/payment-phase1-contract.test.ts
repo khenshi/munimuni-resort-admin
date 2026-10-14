@@ -1,0 +1,327 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  approveStaffBookingPaymentRequest,
+  getStaffBookingPaymentRequest,
+  lookupBookingPaymentRequest,
+  parseBookingPaymentRequest,
+  submitBookingPaymentRequest,
+} from "@/lib/booking-payments/booking-payments-api";
+import {
+  getSavedBookingPaymentLookup,
+  saveBookingPaymentLookup,
+} from "@/lib/booking-payments/saved-lookup";
+import {
+  approvePaymentSubmission,
+  getPaymentSubmission,
+} from "@/lib/payments/payment-submissions-api";
+import { getPaymentHistory } from "@/lib/payments/payment-ledger-api";
+import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import {
+  accountFixture,
+  balanceSubmissionFixture,
+  bookingRequestFixture,
+} from "./payment-phase1-fixtures";
+
+const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
+vi.mock("@/lib/api", async (original) => ({
+  ...(await original<typeof import("@/lib/api")>()),
+  ...mocks,
+}));
+beforeEach(() => vi.resetAllMocks());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Phase 1 payment contracts", () => {
+  it("accepts nullable booking method and contact email without changing historical classification", () => {
+    expect(
+      parseBookingPaymentRequest({
+        ...bookingRequestFixture,
+        method: null,
+        booking: {
+          ...bookingRequestFixture.booking,
+          contact: { ...bookingRequestFixture.booking.contact, email: null },
+        },
+      }).method,
+    ).toBeNull();
+    expect(
+      parseBookingPaymentRequest({ ...bookingRequestFixture, method: "CASH" })
+        .method,
+    ).toBe("CASH");
+    expect(() =>
+      parseBookingPaymentRequest({
+        ...bookingRequestFixture,
+        method: "UNKNOWN",
+      }),
+    ).toThrow();
+  });
+
+  it("accepts null balance-proof method, email and deadline and legacy null receiving accounts", async () => {
+    mocks.apiRequest.mockResolvedValue({
+      ...balanceSubmissionFixture,
+      method: null,
+      receivingAccountId: null,
+      receivingAccountSnapshot: null,
+      reservation: {
+        ...balanceSubmissionFixture.reservation,
+        contactEmail: null,
+        paymentDeadline: null,
+      },
+    });
+    const result = await getPaymentSubmission("balance");
+    expect(result.method).toBeNull();
+    expect(result.reservation.contactEmail).toBeNull();
+    expect(result.reservation.paymentDeadline).toBeNull();
+    mocks.apiRequest.mockResolvedValue({
+      ...bookingRequestFixture,
+      method: "CASH",
+      receivingAccountId: null,
+      receivingAccountSnapshot: null,
+    });
+    expect((await getStaffBookingPaymentRequest("booking")).method).toBe(
+      "CASH",
+    );
+    mocks.apiRequest.mockResolvedValue({
+      ...bookingRequestFixture,
+      receivingAccountId: undefined,
+      receivingAccountSnapshot: undefined,
+    });
+    const normalizedBooking = await getStaffBookingPaymentRequest(
+      "legacy-booking-omitted",
+    );
+    expect(normalizedBooking.receivingAccountId).toBeNull();
+    expect(normalizedBooking.receivingAccountSnapshot).toBeNull();
+    mocks.apiRequest.mockResolvedValue({
+      ...balanceSubmissionFixture,
+      receivingAccountId: undefined,
+      receivingAccountSnapshot: undefined,
+    });
+    const normalized = await getPaymentSubmission("legacy-omitted");
+    expect(normalized.receivingAccountId).toBeNull();
+    expect(normalized.receivingAccountSnapshot).toBeNull();
+  });
+
+  it.each([
+    { receivingAccountId: 123 },
+    { receivingAccountId: "invalid" },
+    { receivingAccountSnapshot: { ...accountFixture, accountNumber: 123 } },
+    { receivingAccountSnapshot: { ...accountFixture, method: "CASH" } },
+    { receivingAccountSnapshot: { ...accountFixture, institution: "" } },
+    { receivingAccountSnapshot: {} },
+  ])(
+    "rejects malformed receiving details in both queues: %j",
+    async (change) => {
+      mocks.apiRequest.mockResolvedValue({
+        ...bookingRequestFixture,
+        ...change,
+      });
+      await expect(
+        getStaffBookingPaymentRequest("booking"),
+      ).rejects.toMatchObject({ status: 502 });
+      mocks.apiRequest.mockResolvedValue({
+        ...balanceSubmissionFixture,
+        ...change,
+      });
+      await expect(getPaymentSubmission("balance")).rejects.toMatchObject({
+        status: 502,
+      });
+    },
+  );
+
+  it("sends the selected account in both approval JSON bodies", async () => {
+    mocks.apiRequest
+      .mockResolvedValueOnce(bookingRequestFixture)
+      .mockResolvedValueOnce(balanceSubmissionFixture);
+    await approveStaffBookingPaymentRequest("booking/id", accountFixture.id);
+    await approvePaymentSubmission("balance/id", accountFixture.id);
+    expect(mocks.apiRequest.mock.calls).toEqual([
+      [
+        "/booking-payment-requests/booking%2Fid/approve",
+        {
+          method: "POST",
+          body: JSON.stringify({ paymentAccountId: accountFixture.id }),
+        },
+      ],
+      [
+        "/payment-submissions/balance%2Fid/approve",
+        {
+          method: "POST",
+          body: JSON.stringify({ paymentAccountId: accountFixture.id }),
+        },
+      ],
+    ]);
+  });
+
+  const input = {
+    packageId: "package",
+    startDate: "2026-10-14",
+    guestCount: 1,
+    firstName: "A",
+    lastName: "B",
+    email: "guest@example.com",
+    phone: "123456789",
+    quotedTotalAmount: "1200.00",
+    amount: "1200.00",
+    externalReference: "  TRANSFER-1  ",
+    idempotencyKey: "retry-key",
+    file: new File(["proof"], "proof.png", { type: "image/png" }),
+  };
+
+  it("allows only contract fields in public intake even if legacy callers supply classification", async () => {
+    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
+    const legacyInput = {
+      ...input,
+      method: "CASH",
+      paymentMethod: "CASH",
+      paymentAccountId: accountFixture.id,
+    };
+    await submitBookingPaymentRequest(legacyInput);
+    const form = mocks.apiRequest.mock.calls[0][1].body as FormData;
+    for (const name of ["method", "paymentMethod", "paymentAccountId"])
+      expect(form.has(name)).toBe(false);
+    expect(form.get("externalReference")).toBe("TRANSFER-1");
+    expect(form.get("email")).toBe(input.email);
+    expect(form.get("idempotencyKey")).toBe(input.idempotencyKey);
+    expect(form.get("file")).toBe(input.file);
+  });
+
+  it.each(["", "  ", "x".repeat(151)])(
+    "blocks invalid public payment references before network intake",
+    async (externalReference) => {
+      await expect(
+        submitBookingPaymentRequest({ ...input, externalReference }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(mocks.apiRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends reference-only lookup and saves no contact email, including legacy saved context", async () => {
+    let saved = JSON.stringify({
+      reference: "PAYREQ-OLD",
+      email: "old@example.com",
+    });
+    vi.stubGlobal("sessionStorage", {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => {
+        saved = value;
+      },
+    });
+    expect(getSavedBookingPaymentLookup()).toEqual({ reference: "PAYREQ-OLD" });
+    const lookup = { reference: " payreq-new ", email: "old@example.com" };
+    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
+    await lookupBookingPaymentRequest(lookup);
+    expect(JSON.parse(mocks.apiRequest.mock.calls[0][1].body)).toEqual({
+      reference: "PAYREQ-NEW",
+    });
+    saveBookingPaymentLookup(lookup);
+    expect(JSON.parse(saved)).toEqual({ reference: " payreq-new " });
+  });
+
+  it("reads active choices without caching or staff authentication and preserves leading zeroes", async () => {
+    const account = { ...accountFixture, accountNumber: "0012345" };
+    mocks.apiRequest.mockResolvedValue({ data: [account] });
+    expect(await listActivePaymentAccounts()).toEqual([account]);
+    expect(mocks.apiRequest).toHaveBeenCalledWith("/public/payment-accounts", {
+      authenticated: false,
+      retryOnUnauthorized: false,
+      cache: "no-store",
+    });
+    mocks.apiRequest.mockResolvedValue({ data: [] });
+    expect(await listActivePaymentAccounts()).toEqual([]);
+    mocks.apiRequest.mockResolvedValue({
+      data: [{ ...account, accountNumber: 12345 }],
+    });
+    await expect(listActivePaymentAccounts()).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+
+  it("validates immutable receiving snapshots in payment history while retaining voided legacy rows", async () => {
+    const payment = {
+      id: "payment",
+      reference: "PAY-1",
+      amount: "1200.00",
+      method: "E_WALLET",
+      externalReference: null,
+      note: null,
+      receivedAt: "2026-10-14T00:00:00Z",
+      recordedBy: {
+        id: "staff",
+        firstName: "A",
+        lastName: "B",
+        email: "staff@example.com",
+      },
+      refunds: [],
+      createdAt: "2026-10-14T00:00:00Z",
+      voidedAt: null,
+      voidReason: null,
+      voidedBy: null,
+      receivingAccountId: accountFixture.id,
+      receivingAccountSnapshot: {
+        ...bookingRequestFixture.receivingAccountSnapshot,
+        accountNumber: "0012345",
+      },
+    };
+    const ledger = {
+      reservation: {
+        id: "reservation",
+        bookingReference: "MUNI-1",
+        totalAmount: "1200.00",
+      },
+      paymentSummary: {
+        paidAmount: "1200.00",
+        refundedAmount: "0.00",
+        netPaidAmount: "1200.00",
+        balanceDue: "0.00",
+        state: "PAID",
+      },
+      payments: [
+        payment,
+        {
+          ...payment,
+          id: "old",
+          method: "CASH",
+          voidedAt: "2026-10-14T01:00:00Z",
+          receivingAccountId: null,
+          receivingAccountSnapshot: null,
+        },
+      ],
+    };
+    mocks.apiRequest.mockResolvedValue(ledger);
+    const result = await getPaymentHistory("reservation");
+    expect(result.payments[0].receivingAccountSnapshot?.accountNumber).toBe(
+      "0012345",
+    );
+    expect(result.payments[1].method).toBe("CASH");
+    expect(result.payments[1].voidedAt).not.toBeNull();
+    expect(mocks.apiRequest).toHaveBeenCalledTimes(1);
+    mocks.apiRequest.mockResolvedValue({
+      ...ledger,
+      payments: [
+        { ...payment, receivingAccountId: undefined },
+        {
+          ...payment,
+          id: "legacy-snapshot",
+          receivingAccountId: null,
+          receivingAccountSnapshot: undefined,
+        },
+      ],
+    });
+    const normalizedLedger = await getPaymentHistory("legacy");
+    expect(normalizedLedger.payments[0].receivingAccountId).toBeNull();
+    expect(normalizedLedger.payments[1].receivingAccountSnapshot).toBeNull();
+    mocks.apiRequest.mockResolvedValue({
+      ...ledger,
+      payments: [
+        {
+          ...payment,
+          receivingAccountSnapshot: {
+            ...payment.receivingAccountSnapshot,
+            accountNumber: 12345,
+          },
+        },
+      ],
+    });
+    await expect(getPaymentHistory("reservation")).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+});

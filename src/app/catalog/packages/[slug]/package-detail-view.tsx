@@ -25,10 +25,7 @@ import {
 } from "@/lib/api";
 import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { saveBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
-import type {
-  BookingPaymentMethod,
-  BookingPaymentRequest,
-} from "@/lib/booking-payments/types";
+import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
 import {
   formatPackagePricing,
   getPublicPackageAvailability,
@@ -486,7 +483,6 @@ function checkoutError(error: unknown): string {
 }
 
 function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
-  const [method, setMethod] = useState<BookingPaymentMethod>("E_WALLET");
   const [amount, setAmount] = useState(quote.payment.requiredAmount);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -524,6 +520,13 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
       return;
     }
     const data = new FormData(event.currentTarget);
+    const externalReference = String(
+      data.get("externalReference") ?? "",
+    ).trim();
+    if (!externalReference) {
+      setErrors({ externalReference: "Enter the payment reference." });
+      return;
+    }
     const inputWithoutKey = {
       packageId: quote.package.id,
       startDate: quote.stay.startDate,
@@ -539,9 +542,7 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
         String(data.get("specialRequests") ?? "").trim() || undefined,
       quotedTotalAmount: quote.pricing.totalAmount,
       amount,
-      method,
-      externalReference:
-        String(data.get("externalReference") ?? "").trim() || undefined,
+      externalReference,
       file,
     };
     const fingerprint = JSON.stringify({
@@ -566,7 +567,6 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
       setReceipt(result);
       saveBookingPaymentLookup({
         reference: result.reference,
-        email: result.booking.contact.email,
       });
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {
@@ -636,23 +636,6 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
           type="tel"
           autoComplete="tel"
         />
-        <Field label="Payment method" required>
-          <select
-            name="method"
-            value={method}
-            onChange={(event) =>
-              setMethod(event.target.value as BookingPaymentMethod)
-            }
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          >
-            <option value="E_WALLET">E-wallet</option>
-            <option value="BANK_TRANSFER">Bank transfer</option>
-            <option value="CARD">Card</option>
-            <option value="CASH">Cash</option>
-            <option value="OTHER">Other</option>
-          </select>
-          <FieldError message={errors.method} />
-        </Field>
         <Field label="Amount shown on proof" required>
           <Input
             name="amount"
@@ -671,7 +654,6 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
           name="externalReference"
           label="Payment reference"
           error={errors.externalReference}
-          required={false}
           maxLength={150}
         />
         <div className="sm:col-span-2">
@@ -790,8 +772,7 @@ function PaymentRequestReceipt({
         )}
       </dl>
       <p className="mt-4 text-xs text-muted-foreground">
-        Save the request reference and use the same email address to check its
-        status.
+        Save the request reference to check its status.
       </p>
       <Link
         href="/catalog/payment-request"

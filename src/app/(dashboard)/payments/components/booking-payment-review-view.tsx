@@ -29,6 +29,11 @@ import {
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
+  PaymentAccountChoice,
+  ReceivingAccountHistory,
+  usePaymentAccountChoice,
+} from "./payment-account-choice";
+import {
   approveStaffBookingPaymentRequest,
   getStaffBookingPaymentRequest,
   listStaffBookingPaymentRequests,
@@ -239,7 +244,7 @@ export function BookingPaymentReviewView() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           <TruncatedText>
-                            {item.booking.contact.email}
+                            {item.booking.contact.email ?? "No email"}
                           </TruncatedText>
                         </p>
                       </TableCell>
@@ -322,7 +327,17 @@ function ReviewDialog({
     onChanged(current);
   }
 
-  async function review(task: () => Promise<StaffBookingPaymentRequest>) {
+  const accountChoice = usePaymentAccountChoice(
+    request.status === "PENDING_REVIEW" && !request.conflict,
+  );
+  const reviewing = useRef(false);
+  async function review(
+    task: () => Promise<StaffBookingPaymentRequest>,
+    approving = false,
+  ) {
+    if (reviewing.current || (approving && !accountChoice.ready)) return;
+    reviewing.current = true;
+    if (approving) accountChoice.setLocked(true);
     setBusy(true);
     setError(null);
     try {
@@ -330,9 +345,21 @@ function ReviewDialog({
       setRejecting(false);
     } catch (caught) {
       setError(errorMessage(caught));
-      if (caught instanceof ApiRequestError && caught.status === 409)
-        await reload().catch(() => undefined);
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        await Promise.all([
+          reload().catch(() => undefined),
+          accountChoice.refresh(),
+        ]);
+      } else if (
+        approving &&
+        caught instanceof ApiRequestError &&
+        caught.status >= 400 &&
+        caught.status < 500
+      ) {
+        accountChoice.setLocked(false);
+      }
     } finally {
+      reviewing.current = false;
       setBusy(false);
     }
   }
@@ -352,7 +379,9 @@ function ReviewDialog({
   return (
     <Dialog
       title={`Booking payment · ${request.reference}`}
-      onClose={onClose}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       size="lg"
     >
       {error && (
@@ -377,7 +406,10 @@ function ReviewDialog({
           label="Customer"
           value={`${request.booking.contact.firstName} ${request.booking.contact.lastName}`}
         />
-        <Detail label="Email" value={request.booking.contact.email} />
+        <Detail
+          label="Email"
+          value={request.booking.contact.email ?? "No email"}
+        />
         <Detail label="Package" value={request.booking.package.name} />
         <Detail
           label="Stay"
@@ -389,7 +421,10 @@ function ReviewDialog({
         />
         <Detail label="Saved total" value={money(request.totalAmount)} />
         <Detail label="Claimed payment" value={money(request.amount)} />
-        <Detail label="Method" value={request.method.replaceAll("_", " ")} />
+        <Detail
+          label="Method"
+          value={request.method?.replaceAll("_", " ") ?? "Unclassified"}
+        />
         <Detail
           label="External reference"
           value={request.externalReference ?? "None"}
@@ -409,6 +444,7 @@ function ReviewDialog({
           <Detail label="Reviewed" value={dateTime(request.reviewedAt)} />
         )}
       </dl>
+      <ReceivingAccountHistory snapshot={request.receivingAccountSnapshot} />
       <section className="mt-5 border-t border-border-soft pt-5">
         <h3 className="text-sm font-semibold">Saved booking extras</h3>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -564,6 +600,9 @@ function ReviewDialog({
           <p className="mt-2 text-sm">{request.rejectionReason}</p>
         </section>
       )}
+      {canApprove && !rejecting && (
+        <PaymentAccountChoice choice={accountChoice} busy={busy} />
+      )}
       {canReject && !rejecting && (
         <div className="mt-5 flex justify-end gap-2 border-t border-border-soft pt-5">
           <Button
@@ -575,9 +614,16 @@ function ReviewDialog({
           </Button>
           {canApprove && (
             <Button
-              disabled={busy}
+              disabled={busy || !accountChoice.ready}
               onClick={() =>
-                void review(() => approveStaffBookingPaymentRequest(request.id))
+                void review(
+                  () =>
+                    approveStaffBookingPaymentRequest(
+                      request.id,
+                      accountChoice.selected,
+                    ),
+                  true,
+                )
               }
             >
               {busy ? "Reviewing…" : "Approve full payment"}

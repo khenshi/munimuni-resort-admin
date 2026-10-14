@@ -1,5 +1,6 @@
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
+import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
 
 export type BookingPaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
@@ -23,8 +24,7 @@ export interface SubmitBookingPaymentRequestInput {
   specialRequests?: string;
   quotedTotalAmount: string;
   amount: string;
-  method: BookingPaymentMethod;
-  externalReference?: string;
+  externalReference: string;
   idempotencyKey: string;
   file: File;
 }
@@ -37,7 +37,7 @@ export interface BookingPaymentRequest {
   quotedTotalAmount: string;
   totalAmount: string;
   amount: string;
-  method: BookingPaymentMethod;
+  method: BookingPaymentMethod | null;
   booking: {
     package: {
       id: string;
@@ -54,7 +54,7 @@ export interface BookingPaymentRequest {
     contact: {
       firstName: string;
       lastName: string;
-      email: string;
+      email: string | null;
       phone: string;
     };
     specialRequests: string | null;
@@ -83,10 +83,10 @@ export interface BookingPaymentRequest {
 
 export interface SavedBookingPaymentLookup {
   reference: string;
-  email: string;
 }
 
-export interface StaffBookingPaymentRequest extends BookingPaymentRequest {
+export interface StaffBookingPaymentRequest
+  extends BookingPaymentRequest, ReceivingAccountDetails {
   id: string;
   externalReference: string | null;
   reservationId: string | null;

@@ -225,9 +225,11 @@ be implemented independently.
 - [ ] Refresh on opening/returning and after read actions. Opening alone does
       not mark all read. Route schedule alerts to My Schedule, operational alerts to
       existing resource details and booking changes to review. Recheck access there.
-- [ ] Add login recovery: email, six-digit string OTP, resend countdown,
+- [x] Add login recovery: email, six-digit string OTP, resend countdown,
       memory-only reset token, confirmed 12–128 character password and return to login
-      after reset. Preserve generic responses and clear authentication state.
+      after reset. Preserve generic responses and clear authentication state. The
+      `/forgot-password` flow now validates reset expiries, protects delayed
+      responses, and keeps recovery credentials out of URLs and storage.
 - [ ] Validate proxy Origin forwarding for recovery and disabled/throttled states.
 
 Acceptance: notification polling/account cleanup and safe navigation are covered;

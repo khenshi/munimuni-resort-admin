@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listRevenueTransactions } from "@/lib/revenue/revenue-api";
+import {
+  getRevenueSales,
+  getRevenueSummary,
+  getRevenueTrends,
+  listRevenueTransactions,
+} from "@/lib/revenue/revenue-api";
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock("@/lib/api", async (original) => ({
@@ -41,6 +46,59 @@ const response = {
   status: "ALL",
   data: [transaction],
   pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+};
+const totals = {
+  moneyReceived: "5000.00",
+  refundsPaid: "1000.00",
+  netRevenue: "4000.00",
+  paymentCount: 1,
+  refundCount: 1,
+};
+const summary = {
+  currency: "PHP",
+  timezone: "Asia/Manila",
+  generatedAt: "2026-10-05T00:00:00.000Z",
+  filters: {
+    from: "2026-10-01",
+    to: "2026-10-05",
+    source: "BOOKING",
+    method: "CASH",
+  },
+  totals,
+  bySource: [{ source: "BOOKING", ...totals }],
+  byMethod: [{ method: "CASH", ...totals }],
+  cumulative: {
+    asOf: "2026-10-05T00:00:00.000Z",
+    scope: "ALL_SOURCES_ALL_METHODS",
+    netCollectedToDate: "12000.00",
+    outstandingAgreedRefunds: "500.00",
+  },
+};
+const trends = {
+  currency: "PHP",
+  timezone: "Asia/Manila",
+  generatedAt: "2026-10-05T00:00:00.000Z",
+  filters: {
+    from: "2026-10-01",
+    to: "2026-10-05",
+    source: "ALL",
+    method: null,
+  },
+  groupBy: "DAY",
+  data: [{ bucket: "2026-10-01", ...totals }],
+};
+const sales = {
+  currency: "PHP",
+  timezone: "Asia/Manila",
+  generatedAt: "2026-10-05T00:00:00.000Z",
+  filters: { from: "2026-10-01", to: "2026-10-05" },
+  bookingSales: "5000.00",
+  rentalSales: "1000.00",
+  completedSales: "6000.00",
+  completedStayCount: 1,
+  retainedCancellationFees: "500.00",
+  cancellationCount: 1,
+  legacyCompletedStaysWithoutSnapshot: 0,
 };
 
 beforeEach(() => vi.resetAllMocks());
@@ -87,5 +145,75 @@ describe("Revenue transaction contracts", () => {
     await expect(listRevenueTransactions()).rejects.toMatchObject({
       status: 502,
     });
+  });
+
+  it("loads summary, trends and completed sales with contract filters", async () => {
+    mocks.apiRequest
+      .mockResolvedValueOnce(summary)
+      .mockResolvedValueOnce({ ...trends, groupBy: "MONTH" })
+      .mockResolvedValueOnce(sales);
+
+    const summaryResult = await getRevenueSummary({
+      from: "2026-10-01",
+      to: "2026-10-05",
+      source: "BOOKING",
+      method: "CASH",
+    });
+    const trendsResult = await getRevenueTrends({
+      from: "2026-10-01",
+      to: "2026-10-05",
+      groupBy: "MONTH",
+    });
+    const salesResult = await getRevenueSales({
+      from: "2026-10-01",
+      to: "2026-10-05",
+    });
+
+    expect(summaryResult.totals.netRevenue).toBe("4000.00");
+    expect(trendsResult.groupBy).toBe("MONTH");
+    expect(salesResult.completedSales).toBe("6000.00");
+    expect(
+      mocks.apiRequest.mock.calls.map(([path]) => {
+        const url = new URL(path, "https://test.local");
+        return [url.pathname, Object.fromEntries(url.searchParams)];
+      }),
+    ).toEqual([
+      [
+        "/revenue/summary",
+        {
+          from: "2026-10-01",
+          to: "2026-10-05",
+          source: "BOOKING",
+          method: "CASH",
+        },
+      ],
+      [
+        "/revenue/trends",
+        { from: "2026-10-01", to: "2026-10-05", groupBy: "MONTH" },
+      ],
+      ["/revenue/sales", { from: "2026-10-01", to: "2026-10-05" }],
+    ]);
+  });
+
+  it.each([
+    { totals: { ...totals, netRevenue: "4000" } },
+    { cumulative: { ...summary.cumulative, scope: "UNKNOWN" } },
+  ])("rejects malformed summary responses: %j", async (change) => {
+    mocks.apiRequest.mockResolvedValue({ ...summary, ...change });
+    await expect(getRevenueSummary()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("rejects malformed trends and sales responses", async () => {
+    mocks.apiRequest.mockResolvedValueOnce({
+      ...trends,
+      data: [{ ...trends.data[0], paymentCount: -1 }],
+    });
+    await expect(getRevenueTrends()).rejects.toMatchObject({ status: 502 });
+
+    mocks.apiRequest.mockResolvedValueOnce({
+      ...sales,
+      completedSales: "6000",
+    });
+    await expect(getRevenueSales()).rejects.toMatchObject({ status: 502 });
   });
 });

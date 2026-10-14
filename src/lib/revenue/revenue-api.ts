@@ -4,13 +4,20 @@ import type { PaymentMethod } from "@/lib/payments/types";
 import type {
   RevenueDirection,
   RevenueDirectionFilter,
+  RevenueRangeQuery,
+  RevenueSalesQuery,
+  RevenueSalesResponse,
   RevenueSource,
   RevenueSourceFilter,
+  RevenueSummaryResponse,
   RevenueTransaction,
   RevenueTransactionStatus,
   RevenueTransactionStatusFilter,
+  RevenueTrendsQuery,
+  RevenueTrendsResponse,
   RevenueTransactionsQuery,
   RevenueTransactionsResponse,
+  RevenueTotals,
 } from "./types";
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -53,6 +60,35 @@ function statusFilter(value: unknown): value is RevenueTransactionStatusFilter {
 
 function validDate(value: unknown): value is string {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function money(value: unknown): value is string {
+  return typeof value === "string" && /^-?\d+\.\d{2}$/.test(value);
+}
+
+function totals(value: unknown): value is RevenueTotals {
+  return (
+    record(value) &&
+    money(value.moneyReceived) &&
+    money(value.refundsPaid) &&
+    money(value.netRevenue) &&
+    typeof value.paymentCount === "number" &&
+    Number.isInteger(value.paymentCount) &&
+    value.paymentCount >= 0 &&
+    typeof value.refundCount === "number" &&
+    Number.isInteger(value.refundCount) &&
+    value.refundCount >= 0
+  );
+}
+
+function rangeFilters(value: unknown): boolean {
+  return (
+    record(value) &&
+    typeof value.from === "string" &&
+    typeof value.to === "string" &&
+    sourceFilter(value.source) &&
+    (value.method === null || paymentMethod(value.method))
+  );
 }
 
 function validPagination(
@@ -129,6 +165,89 @@ function parseResponse(value: unknown): RevenueTransactionsResponse {
   return value as unknown as RevenueTransactionsResponse;
 }
 
+function parseSummary(value: unknown): RevenueSummaryResponse {
+  if (
+    !record(value) ||
+    value.currency !== "PHP" ||
+    value.timezone !== "Asia/Manila" ||
+    !validDate(value.generatedAt) ||
+    !rangeFilters(value.filters) ||
+    !totals(value.totals) ||
+    !Array.isArray(value.bySource) ||
+    !value.bySource.every(
+      (item) => record(item) && source(item.source) && totals(item),
+    ) ||
+    !Array.isArray(value.byMethod) ||
+    !value.byMethod.every(
+      (item) => record(item) && paymentMethod(item.method) && totals(item),
+    ) ||
+    !record(value.cumulative) ||
+    !validDate(value.cumulative.asOf) ||
+    value.cumulative.scope !== "ALL_SOURCES_ALL_METHODS" ||
+    !money(value.cumulative.netCollectedToDate) ||
+    !money(value.cumulative.outstandingAgreedRefunds)
+  )
+    invalid();
+
+  return value as unknown as RevenueSummaryResponse;
+}
+
+function parseTrends(value: unknown): RevenueTrendsResponse {
+  if (
+    !record(value) ||
+    value.currency !== "PHP" ||
+    value.timezone !== "Asia/Manila" ||
+    !validDate(value.generatedAt) ||
+    !rangeFilters(value.filters) ||
+    !(value.groupBy === "DAY" || value.groupBy === "MONTH") ||
+    !Array.isArray(value.data) ||
+    !value.data.every(
+      (item) => record(item) && typeof item.bucket === "string" && totals(item),
+    )
+  )
+    invalid();
+
+  return value as unknown as RevenueTrendsResponse;
+}
+
+function parseSales(value: unknown): RevenueSalesResponse {
+  if (
+    !record(value) ||
+    value.currency !== "PHP" ||
+    value.timezone !== "Asia/Manila" ||
+    !validDate(value.generatedAt) ||
+    !record(value.filters) ||
+    typeof value.filters.from !== "string" ||
+    typeof value.filters.to !== "string" ||
+    !money(value.bookingSales) ||
+    !money(value.rentalSales) ||
+    !money(value.completedSales) ||
+    typeof value.completedStayCount !== "number" ||
+    !Number.isInteger(value.completedStayCount) ||
+    value.completedStayCount < 0 ||
+    !money(value.retainedCancellationFees) ||
+    typeof value.cancellationCount !== "number" ||
+    !Number.isInteger(value.cancellationCount) ||
+    value.cancellationCount < 0 ||
+    typeof value.legacyCompletedStaysWithoutSnapshot !== "number" ||
+    !Number.isInteger(value.legacyCompletedStaysWithoutSnapshot) ||
+    value.legacyCompletedStaysWithoutSnapshot < 0
+  )
+    invalid();
+
+  return value as unknown as RevenueSalesResponse;
+}
+
+function rangeParams(query: RevenueRangeQuery | RevenueSalesQuery) {
+  const params = new URLSearchParams();
+  if (query.from) params.set("from", query.from);
+  if (query.to) params.set("to", query.to);
+  if ("source" in query && query.source && query.source !== "ALL")
+    params.set("source", query.source);
+  if ("method" in query && query.method) params.set("method", query.method);
+  return params;
+}
+
 export async function listRevenueTransactions(
   query: RevenueTransactionsQuery = {},
 ): Promise<RevenueTransactionsResponse> {
@@ -151,6 +270,40 @@ export async function listRevenueTransactions(
   return parseResponse(
     await apiRequest<unknown>(
       `/revenue/transactions${params.size ? `?${params}` : ""}`,
+    ),
+  );
+}
+
+export async function getRevenueSummary(
+  query: RevenueRangeQuery = {},
+): Promise<RevenueSummaryResponse> {
+  const params = rangeParams(query);
+  return parseSummary(
+    await apiRequest<unknown>(
+      `/revenue/summary${params.size ? `?${params}` : ""}`,
+    ),
+  );
+}
+
+export async function getRevenueTrends(
+  query: RevenueTrendsQuery = {},
+): Promise<RevenueTrendsResponse> {
+  const params = rangeParams(query);
+  if (query.groupBy) params.set("groupBy", query.groupBy);
+  return parseTrends(
+    await apiRequest<unknown>(
+      `/revenue/trends${params.size ? `?${params}` : ""}`,
+    ),
+  );
+}
+
+export async function getRevenueSales(
+  query: RevenueSalesQuery = {},
+): Promise<RevenueSalesResponse> {
+  const params = rangeParams(query);
+  return parseSales(
+    await apiRequest<unknown>(
+      `/revenue/sales${params.size ? `?${params}` : ""}`,
     ),
   );
 }

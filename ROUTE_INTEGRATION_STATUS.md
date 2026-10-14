@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 14, 2026 (frontend integration Phase 1).
+Latest focused reconciliation: October 14, 2026 (frontend integration Phase 2 account management).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -28,7 +28,7 @@ server forwards them to the server-only `BACKEND_API_URL`.
 - Stay readiness accepts `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT` and
   `REFUND_PAYOUT_DUE` alongside the existing blockers.
 
-Payment-account management, revenue summary/trends/sales, booking-change/
+Fee settings, revenue summary/trends/sales, booking-change/
 settlement workflows, notifications, recovery and remaining public workflows
 are planned in `docs/current.md`; the paginated revenue transaction report is
 connected below.
@@ -67,6 +67,7 @@ connected below.
 | `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                             |
 | `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                            |
 | `GET`  | `/public/packages/:slug`                  | Public package details by slug                                           |
+| `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images              |
 | `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                        |
 | `POST` | `/public/reservations/quote`              | Authoritative full-payment quote and saved Manila schedule               |
 | `POST` | `/public/booking-payment-requests`        | Multipart checkout and private proof without guest method classification |
@@ -354,6 +355,11 @@ reason fields remain out of the report surface.
 | ------- | ----------- | --------------------------------------------------------------------- |
 | `GET`   | `/settings` | Load Manila stay clocks, rental hours, and day-tour capacity          |
 | `PATCH` | `/settings` | Submit changed current-contract fields without retired deposit fields |
+| `GET`   | `/settings/payment-accounts` | List active and inactive receiving accounts for settings            |
+| `POST`  | `/settings/payment-accounts` | Create a receiving account                                           |
+| `PATCH` | `/settings/payment-accounts/:id` | Edit details, order, or active status                              |
+| `POST`  | `/settings/payment-accounts/:id/qr` | Upload or replace the optional public QR image                    |
+| `DELETE`| `/settings/payment-accounts/:id/qr` | Remove the optional public QR image                                |
 
 ### Payment-first booking review
 

@@ -20,6 +20,9 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
 - Permission-aware operations dashboard with today’s reservations, payment-review alerts, deposit deadlines, unit-assignment alerts, and recent reservation activity
 - Resort settings and public catalog reads
+- Staff payment-account management with permission-gated create/edit, ordering,
+  activation, QR upload/remove, partial-save feedback, and public checkout
+  payment instructions
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
 - Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and generated unit names/codes in success feedback. The Physical Units route continues to load its inventory directly from the backend.
 - Added accommodation provisioning regressions for request construction, response parsing, validation/conflict/permission/request-ID feedback, duplicate-submit prevention, image-only retry, keyboard dismissal, responsive dialog constraints, and reduced-motion behavior.
@@ -30,13 +33,14 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
-Frontend integration Phase 1 reconciles the deployed payment-account approval
-contract, unclassified nullable payment methods, receiving-account snapshots,
+Frontend integration Phase 2 now adds staff payment-account management and public
+checkout instructions on top of the Phase 1 payment-account approval contract.
+Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
-booking-change/refund stay-readiness blockers. Public proof intake no longer
-classifies the payment method; authenticated walk-ins retain their required
-method. Account management, fee settings, booking changes, revenue, notifications
-and recovery remain later phases in `docs/current.md`. Verification results and
+booking-change/refund stay-readiness blockers remain integrated. Public proof
+intake no longer classifies the payment method; authenticated walk-ins retain
+their required method. Fee settings, booking changes, revenue, notifications and
+recovery remain later work in `docs/current.md`. Verification results and
 remaining gates are tracked there; live business mutations remain unverified.
 
 User-facing API failures now use short messages without implementation terminology.

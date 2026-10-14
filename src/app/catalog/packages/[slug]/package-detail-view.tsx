@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
   useCallback,
   useEffect,
@@ -26,6 +27,8 @@ import {
 import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { saveBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
 import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
+import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import type { PublicPaymentAccount } from "@/lib/payment-accounts/types";
 import {
   formatPackagePricing,
   getPublicPackageAvailability,
@@ -491,6 +494,26 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    PublicPaymentAccount[] | null
+  >(null);
+  const [paymentAccountsError, setPaymentAccountsError] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setPaymentAccounts(null);
+    setPaymentAccountsError(false);
+    void listActivePaymentAccounts()
+      .then((accounts) => {
+        if (current) setPaymentAccounts(accounts);
+      })
+      .catch(() => {
+        if (current) setPaymentAccountsError(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [quote.package.id]);
 
   function selectProof(selected: File | null) {
     setFileError(null);
@@ -598,6 +621,10 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
         Pay the full quoted amount first, then submit one private proof image.
         Successful submission creates a review request, not a confirmed booking.
       </p>
+      <PaymentInstructions
+        accounts={paymentAccounts}
+        unavailable={paymentAccountsError}
+      />
       {error && (
         <p
           role="alert"
@@ -688,6 +715,90 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
           </Button>
         </div>
       </form>
+    </section>
+  );
+}
+
+function PaymentInstructions({
+  accounts,
+  unavailable,
+}: {
+  accounts: PublicPaymentAccount[] | null;
+  unavailable: boolean;
+}) {
+  return (
+    <section className="mt-5 rounded-xl border border-border bg-background p-4">
+      <h4 className="font-semibold">Payment instructions</h4>
+      <p className="mt-1 text-sm leading-6 text-foreground-muted">
+        Use one of the active accounts below before uploading your payment
+        proof. Your payment reference is required for staff reconciliation.
+      </p>
+      {unavailable ? (
+        <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          Payment instructions are temporarily unavailable. If you have already
+          paid, you can still submit your proof below.
+        </p>
+      ) : accounts === null ? (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          Loading payment instructions…
+        </p>
+      ) : accounts.length === 0 ? (
+        <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          No active payment accounts are currently published. If you have
+          already paid, you can still submit your proof below.
+        </p>
+      ) : (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {accounts.map((account) => (
+            <article
+              key={account.id}
+              className="rounded-lg border border-border-soft bg-surface p-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h5 className="font-semibold">{account.institution}</h5>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {account.method === "BANK_TRANSFER"
+                      ? "Bank transfer"
+                      : "E-wallet"}
+                  </p>
+                </div>
+                {account.qr && (
+                  <Image
+                    src={account.qr.url}
+                    alt={`${account.institution} QR payment code`}
+                    width={account.qr.width}
+                    height={account.qr.height}
+                    unoptimized
+                    className="h-auto max-w-28 rounded-md border border-border-soft object-contain"
+                  />
+                )}
+              </div>
+              <dl className="mt-3 space-y-2 text-sm">
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Account name
+                  </dt>
+                  <dd className="mt-0.5">{account.accountName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Account number
+                  </dt>
+                  <dd className="mt-0.5 font-medium tabular-nums">
+                    {account.accountNumber}
+                  </dd>
+                </div>
+              </dl>
+              {account.instructions && (
+                <p className="mt-3 border-t border-border-soft pt-3 text-sm leading-5 text-foreground-muted">
+                  {account.instructions}
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

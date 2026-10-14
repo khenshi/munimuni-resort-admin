@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingChangeRequestsView } from "@/app/(dashboard)/booking-changes/components/booking-change-requests-view";
 
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
+  approve: vi.fn(),
   list: vi.fn(),
   detail: vi.fn(),
+  reject: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -15,8 +23,10 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 
 vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
+  approveBookingChangeRequest: mocks.approve,
   getBookingChangeRequest: mocks.detail,
   listBookingChangeRequests: mocks.list,
+  rejectBookingChangeRequest: mocks.reject,
 }));
 
 const request = {
@@ -50,6 +60,9 @@ const request = {
 
 beforeEach(() => {
   mocks.permissions = ["reservations:review_requests"];
+  mocks.approve
+    .mockReset()
+    .mockResolvedValue({ ...request, status: "APPROVED" });
   mocks.list.mockReset().mockResolvedValue({
     data: [request],
     page: 1,
@@ -57,12 +70,15 @@ beforeEach(() => {
     total: 1,
   });
   mocks.detail.mockReset().mockResolvedValue(request);
+  mocks.reject
+    .mockReset()
+    .mockResolvedValue({ ...request, status: "REJECTED" });
 });
 
 afterEach(cleanup);
 
 describe("BookingChangeRequestsView", () => {
-  it("loads the pending queue and opens a read-only server quote detail", async () => {
+  it("loads the pending queue and approves against the saved server quote", async () => {
     render(<BookingChangeRequestsView />);
 
     expect(await screen.findByText("reservation-1")).toBeInTheDocument();
@@ -73,7 +89,24 @@ describe("BookingChangeRequestsView", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Net refund");
-    expect(screen.getByRole("status")).toHaveTextContent("read-only");
+    fireEvent.click(screen.getByRole("button", { name: "Approve request" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Approved after review" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Your request was approved." } },
+    );
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
+    await waitFor(() =>
+      expect(mocks.approve).toHaveBeenCalledWith("change-1", {
+        internalReason: "Approved after review",
+        guestMessage: "Your request was approved.",
+        agreedRefundAmount: "800.00",
+        idempotencyKey: expect.any(String),
+      }),
+    );
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
   });
 

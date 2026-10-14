@@ -135,9 +135,10 @@ Depends on Phases 1–3 contract boundaries and fee settings.
 - [ ] Integrate request queue/details, approval/rejection, direct change previews,
       amendment/cancellation, revision holds/dismissal and revision history.
       The typed request list/detail and approve/reject API boundary is now ready;
-      its permission-gated queue and read-only detail UI are now connected;
-      decision controls remain pending until fee previews are integrated, while
-      amendment-permission staff can now inspect immutable reservation revisions.
+      its permission-gated queue and detail UI are now connected;
+      quoted guest-request approve/reject controls are now connected without
+      waiver UI, while amendment-permission staff can inspect immutable
+      reservation revisions.
 - [x] Replace generic cancellation status submissions with the dedicated preview
       and cancellation workflow. Staff cancellation now requires a fresh server
       quote, separate private and guest-visible reasons, an agreed refund, and

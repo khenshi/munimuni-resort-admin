@@ -7,6 +7,7 @@ import {
   Card,
   Dialog,
   EmptyState,
+  Field,
   PageHeader,
   StatusBadge,
   Table,
@@ -20,11 +21,17 @@ import {
   DEFAULT_PAGE_SIZE,
   statusTone,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
+import {
+  ApiRequestError,
+  getIdempotencyAttempt,
+  type IdempotencyAttempt,
+} from "@/lib/api";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  approveBookingChangeRequest,
   getBookingChangeRequest,
   listBookingChangeRequests,
+  rejectBookingChangeRequest,
 } from "@/lib/booking-changes/booking-changes-api";
 import type {
   BookingChangeKind,
@@ -32,7 +39,13 @@ import type {
   StaffBookingChange,
 } from "@/lib/booking-changes/types";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 
 const statusLabels: Record<BookingChangeStatus, string> = {
   PENDING: "Pending review",
@@ -283,6 +296,10 @@ export function BookingChangeRequestsView() {
         <BookingChangeRequestDialog
           request={selected}
           onClose={() => setSelected(null)}
+          onUpdated={(updated) => {
+            setSelected(updated);
+            void load();
+          }}
         />
       )}
     </div>
@@ -292,10 +309,91 @@ export function BookingChangeRequestsView() {
 function BookingChangeRequestDialog({
   request,
   onClose,
+  onUpdated,
 }: {
   request: StaffBookingChange;
   onClose: () => void;
+  onUpdated: (request: StaffBookingChange) => void;
 }) {
+  const { user } = useAuth();
+  const canReview = hasPermission(user, permissions.reservationsReviewRequests);
+  const [mode, setMode] = useState<"approve" | "reject" | null>(null);
+  const [internalReason, setInternalReason] = useState("");
+  const [guestMessage, setGuestMessage] = useState("");
+  const [confirmedQuote, setConfirmedQuote] = useState(false);
+  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const canDecide =
+    canReview &&
+    request.source === "GUEST" &&
+    request.status === "PENDING" &&
+    (request.kind === "AMENDMENT" || request.kind === "CANCELLATION");
+
+  function openDecision(nextMode: "approve" | "reject") {
+    setMode(nextMode);
+    setError(null);
+    setNotice(null);
+    setConfirmedQuote(false);
+  }
+
+  async function submitDecision(event: FormEvent) {
+    event.preventDefault();
+    if (!mode) return;
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    const internal = internalReason.trim();
+    const guest = guestMessage.trim();
+    try {
+      if (mode === "approve") {
+        if (!request.feeQuote || !confirmedQuote) return;
+        const nextAttempt = getIdempotencyAttempt(
+          attempt,
+          JSON.stringify({
+            requestId: request.id,
+            internalReason: internal,
+            guestMessage: guest,
+            agreedRefundAmount: request.feeQuote.netRefund,
+          }),
+        );
+        setAttempt(nextAttempt);
+        const updated = await approveBookingChangeRequest(request.id, {
+          internalReason: internal,
+          guestMessage: guest,
+          agreedRefundAmount: request.feeQuote.netRefund,
+          idempotencyKey: nextAttempt.key,
+        });
+        onUpdated(updated);
+        setMode(null);
+        setNotice("Booking change approved.");
+      } else {
+        const updated = await rejectBookingChangeRequest(request.id, {
+          internalReason: internal,
+          guestMessage: guest,
+        });
+        onUpdated(updated);
+        setMode(null);
+        setNotice("Booking change rejected.");
+      }
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        setMode(null);
+        setConfirmedQuote(false);
+        setAttempt(null);
+        try {
+          onUpdated(await getBookingChangeRequest(request.id));
+        } catch {
+          setError(errorMessage(caught));
+        }
+      }
+      setError(errorMessage(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <Dialog
       title={`${kindLabels[request.kind]} request`}
@@ -378,13 +476,128 @@ function BookingChangeRequestDialog({
           ]}
         />
       )}
-      <p
-        role="status"
-        className="mt-6 rounded-lg bg-background px-3 py-2 text-sm text-muted-foreground"
-      >
-        This review is read-only until fee preview and decision controls are
-        connected.
-      </p>
+      {error && (
+        <p
+          role="alert"
+          className="mt-6 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="mt-6 rounded-lg bg-primary-soft px-3 py-2 text-sm"
+        >
+          {notice}
+        </p>
+      )}
+      {canDecide && !mode && (
+        <section className="mt-6 border-t border-border-soft pt-5">
+          <h3 className="text-sm font-semibold">Review decision</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Approval records the saved server quote as a settlement obligation;
+            it does not record a refund payout.
+          </p>
+          {!request.feeQuote && (
+            <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+              Approval is unavailable because this request has no server fee
+              quote. Reject it or wait for a new quoted request.
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {request.feeQuote && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openDecision("approve")}
+              >
+                Approve request
+              </Button>
+            )}
+            <ActionButton
+              action="reject"
+              size="sm"
+              onClick={() => openDecision("reject")}
+            >
+              Reject request
+            </ActionButton>
+          </div>
+        </section>
+      )}
+      {mode && (
+        <form
+          className="mt-6 space-y-3 border-t border-border-soft pt-5"
+          onSubmit={submitDecision}
+        >
+          <h3 className="text-sm font-semibold">
+            {mode === "approve" ? "Approve request" : "Reject request"}
+          </h3>
+          <Field label="Internal reason" required>
+            <textarea
+              value={internalReason}
+              onChange={(event) => setInternalReason(event.target.value)}
+              minLength={1}
+              maxLength={1000}
+              rows={3}
+              required
+              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+          </Field>
+          <Field label="Guest-facing message" required>
+            <textarea
+              value={guestMessage}
+              onChange={(event) => setGuestMessage(event.target.value)}
+              minLength={1}
+              maxLength={1000}
+              rows={3}
+              required
+              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            />
+          </Field>
+          {mode === "approve" && request.feeQuote && (
+            <label className="flex items-start gap-2 rounded-lg border border-border-soft bg-background px-3 py-3 text-sm">
+              <input
+                type="checkbox"
+                checked={confirmedQuote}
+                onChange={(event) => setConfirmedQuote(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                I confirm the server-quoted net refund of{" "}
+                <b>{money(request.feeQuote.netRefund)}</b>. The amount is saved
+                exactly as quoted.
+              </span>
+            </label>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => setMode(null)}
+            >
+              Back
+            </Button>
+            <Button
+              type="submit"
+              variant={mode === "approve" ? "primary" : "danger"}
+              disabled={
+                submitting ||
+                !internalReason.trim() ||
+                !guestMessage.trim() ||
+                (mode === "approve" && !confirmedQuote)
+              }
+            >
+              {submitting
+                ? "Working…"
+                : mode === "approve"
+                  ? "Confirm approval"
+                  : "Confirm rejection"}
+            </Button>
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }

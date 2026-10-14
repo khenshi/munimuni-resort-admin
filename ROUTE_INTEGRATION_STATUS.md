@@ -402,8 +402,8 @@ preview, settlement, and revision workflows are integrated.
 | ------ | -------------------------------------- | ----------------------------------------- |
 | `GET`  | `/booking-change-requests`             | Permission-gated booking-change queue     |
 | `GET`  | `/booking-change-requests/:id`         | Permission-gated read-only request detail |
-| `POST` | `/booking-change-requests/:id/approve` | Typed API boundary; no approval UI yet    |
-| `POST` | `/booking-change-requests/:id/reject`  | Typed API boundary; no rejection UI yet   |
+| `POST` | `/booking-change-requests/:id/approve` | Quoted guest-request approval UI           |
+| `POST` | `/booking-change-requests/:id/reject`  | Guest-request rejection UI                |
 | `POST` | `/reservations/:id/change-preview`     | Reservation detail cancellation quote    |
 | `POST` | `/reservations/:id/amend`              | Typed API boundary; no amendment UI yet   |
 | `POST` | `/reservations/:id/cancel`             | Reservation detail cancellation workflow  |

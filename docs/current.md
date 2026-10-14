@@ -219,10 +219,10 @@ Require deep financial review.
 Notifications depend on resource destinations from earlier phases; recovery can
 be implemented independently.
 
-- [ ] Add own-inbox list, unread count, individual/read-all actions and a bell.
+- [x] Add own-inbox list, unread count, individual/read-all actions and a bell.
       Poll approximately every 30 seconds while visible/authenticated; stop on hide
       or logout and clear account-specific data when the account changes.
-- [ ] Refresh on opening/returning and after read actions. Opening alone does
+- [x] Refresh on opening/returning and after read actions. Opening alone does
       not mark all read. Route schedule alerts to My Schedule, operational alerts to
       existing resource details and booking changes to review. Recheck access there.
 - [x] Add login recovery: email, six-digit string OTP, resend countdown,

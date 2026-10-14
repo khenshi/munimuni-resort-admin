@@ -424,7 +424,10 @@ refund remains active. Live mutation verification remains manual.
 
 ## Next planned tasks
 
-1. Complete role-specific HRIS regression verification with linked employee, manager, and HR accounts; the local Superadmin read-only smoke pass is recorded in `docs/current.md`.
+1. Complete the remaining HRIS role gate with a dedicated HR-role fixture (the
+   local fixture set currently provides Housekeeping, Manager and Admin only);
+   Housekeeping self-service, Manager read-only access and Admin controls are
+   recorded in `docs/current.md`.
 2. Complete Milestone 17 mutation and role-specific regression verification; local read-only catalog, reservation snapshot, and payment-request snapshot proof is recorded in `docs/current.md`.
 3. Add controlled database fixtures before automating destructive end-to-end workflows.
 4. Keep unsupported workflows unavailable until the backend publishes a contract.

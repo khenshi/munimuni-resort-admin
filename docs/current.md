@@ -281,9 +281,21 @@ the ₱1,000.00 extras subtotal and saved Manila schedule. Payment request
 `PAYREQ-0000000000000002` displayed its saved Early Check-in snapshot, ₱500.00
 extras subtotal, ₱13,000.00 total and saved Manila schedule.
 
-Role-specific employee/manager/HR sessions, live approval or submission,
-account mutations, and destructive database-backed workflows remain unverified.
-No live business mutation was submitted.
+Additional local role checks used the documented development fixtures. Demo
+Housekeeping was linked to Test 2 Employee and My Schedule showed the active
+profile with an empty published-duty week, zero attendance totals and no
+housekeeping-side HRIS navigation. Demo Manager could open Staff profiles,
+Rosters, Attendance, Leave and Configuration: the directory exposed Details
+only, configuration catalogs had no add/edit controls, Attendance was empty,
+and Request leave was disabled. The Manager roster loaded the empty
+October 12–18 grid; no duty, draft or publish action was submitted. Demo Admin
+exposed Add/Edit staff controls, catalog Add/Edit controls, Add duty and
+Request leave, confirming the separate administrative mutation surface without
+submitting any mutation. No separate HR-role account is provided by the
+documented local fixture set, so HR-role verification remains open.
+
+Live approval or submission, account mutations, and destructive database-backed
+workflows remain unverified. No live business mutation was submitted.
 
 ## Verification and handoff for each phase
 

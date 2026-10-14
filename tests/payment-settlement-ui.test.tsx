@@ -300,6 +300,9 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
         /financial change was saved, but payment history could not be refreshed/i,
       ),
     ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Payment service is temporarily unavailable.",
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
     mocks.history.mockResolvedValueOnce({

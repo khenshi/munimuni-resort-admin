@@ -236,4 +236,26 @@ describe("BookingChangeRequestsView", () => {
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
     expect(mocks.approve).toHaveBeenCalledOnce();
   });
+
+  it("shows a safe unavailable message when booking changes are disabled", async () => {
+    mocks.list.mockRejectedValueOnce(
+      new ApiRequestError({ status: 503, message: "Feature disabled" }),
+    );
+    render(<BookingChangeRequestsView />);
+
+    expect(
+      await screen.findByText("Booking changes are temporarily unavailable."),
+    ).toBeVisible();
+  });
+
+  it("shows a throttling message when the booking-change queue is rate limited", async () => {
+    mocks.list.mockRejectedValueOnce(
+      new ApiRequestError({ status: 429, message: "Too many requests" }),
+    );
+    render(<BookingChangeRequestsView />);
+
+    expect(
+      await screen.findByText("Too many requests. Please wait before trying again."),
+    ).toBeVisible();
+  });
 });

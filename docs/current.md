@@ -153,10 +153,14 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       payment. Payment history now displays normalized settlement obligations,
       financial adjustments and linked-refund/evidence metadata; settlement-linked
       payout recording, optional private evidence upload and signed evidence reads
-      are connected. Correction-adjustment mutation remains pending. Preserve
-      void history and restored obligations after correction.
+      are connected. New refund payouts are blocked after checkout while permitted
+      void corrections remain available. Correction-adjustment mutation remains
+      pending. Preserve void history and restored obligations after correction.
 - [ ] Refresh reservation/readiness after relevant occupant, payment, assignment
       and change mutations, including when lifecycle status stays unchanged.
+      The reservation dialog now reloads the authoritative reservation and
+      readiness snapshot after occupant and booking mutations, including unchanged
+      lifecycle status; the payment ledger reloads after payment mutations.
       Pending requests/holds block check-in; unpaid agreed refunds block checkout.
 - [ ] Handle feature-disabled, permission, stale-version, inventory and settlement
       conflicts without synthesizing outcomes. Prevent new post-checkout refunds

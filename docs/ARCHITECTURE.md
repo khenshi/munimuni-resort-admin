@@ -186,8 +186,18 @@ to support overnight work; corrections retain the attendance version.
 Payment views share a route-local filter form. Existing review endpoints only
 accept status and paging, so `filterReviewList` reads every required page before
 filtering and paginating locally; unfiltered single-status reads retain remote
-pagination. The all-reservations ledger remains unavailable until its read
-contract is supplied. Missing routes show an error, never mock transactions.
+pagination. The global ledger uses the `revenue:read`-protected
+`/revenue/transactions` report and keeps its signed movement, void, source and
+`includedInTotals` fields intact. Missing reports show an error, never mock
+transactions.
+
+`src/lib/payment-accounts` validates uncached public receiving-account choices
+and saved account snapshots used by payment boundaries. The route-local
+`payment-account-choice.tsx` shares explicit account selection between both proof
+review dialogs. An uncertain approval retains its selected account for an
+identical retry; a confirmed conflict refreshes choices and requires selection
+again. Public proof intake leaves method classification to staff approval;
+authenticated walk-ins continue recording their verified method directly.
 
 `createReservationViewCache` is owned by each mounted Bookings view. It keys
 results by API query and read scope, joins in-flight reads, expires entries after

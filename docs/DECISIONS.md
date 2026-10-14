@@ -49,8 +49,9 @@ these explicit persistence actions; backend validation remains authoritative.
 Payment review filters stay within the existing backend contract. Advanced
 filters read complete status queues before client filtering, rather than
 filtering only the current page or sending unsupported query parameters. The
-all-reservations ledger reports unavailable when its route is missing; this UI
-work does not change the backend.
+global ledger uses the backend's `revenue:read` transaction report rather than
+the absent `/payments` collection route; its signed amounts, void inclusion
+and source/direction fields are rendered from the report response.
 
 Booking view switches reuse loaded records and prefetch the visible month's
 complete result. Filters and list pagination survive presentation changes.

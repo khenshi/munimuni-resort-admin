@@ -1,6 +1,7 @@
 # Route Integration Status
 
-Last reconciled: September 27, 2026
+Latest focused reconciliation: October 14, 2026 (frontend integration Phase 1).
+The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -9,6 +10,28 @@ and actions remain permission-driven, and the backend remains authoritative.
 
 All browser API requests use the same-origin `/api/backend` proxy. The Next.js
 server forwards them to the server-only `BACKEND_API_URL`.
+
+## October 14 contract compatibility update
+
+- Public booking-payment-request intake omits guest payment classification and
+  requires an external reference; staff-assisted advance intake uses this contract.
+  Authenticated walk-in creation continues to send its required payment method.
+- `GET /public/payment-accounts` supplies uncached active receiving-account
+  choices for both staff review dialogs. Both approval POSTs send
+  `{paymentAccountId}` and refresh stale choices after conflicts.
+- Review and reservation payment history support nullable classification and
+  saved receiving-account snapshots. Balance-proof reservation email/deadline
+  fields accept null.
+- Existing payment-request lookup sends only `reference`.
+- Package/accommodation-type inactive PATCH and physical-unit deactivation
+  confirmation include a required trimmed reason.
+- Stay readiness accepts `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT` and
+  `REFUND_PAYOUT_DUE` alongside the existing blockers.
+
+Payment-account management, revenue summary/trends/sales, booking-change/
+settlement workflows, notifications, recovery and remaining public workflows
+are planned in `docs/current.md`; the paginated revenue transaction report is
+connected below.
 
 ## Connected backend routes
 
@@ -39,15 +62,15 @@ server forwards them to the server-only `BACKEND_API_URL`.
 
 ### Public catalog
 
-| Method | API route                                 | Frontend usage                                                        |
-| ------ | ----------------------------------------- | --------------------------------------------------------------------- |
-| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                          |
-| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                         |
-| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                        |
-| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                     |
-| `POST` | `/public/reservations/quote`              | Authoritative full-payment quote and saved Manila schedule            |
-| `POST` | `/public/booking-payment-requests`        | Multipart checkout and one private full-payment proof submission      |
-| `POST` | `/public/booking-payment-requests/lookup` | Reference-and-email request status and refreshed private proof access |
+| Method | API route                                 | Frontend usage                                                           |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                             |
+| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                            |
+| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                           |
+| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                        |
+| `POST` | `/public/reservations/quote`              | Authoritative full-payment quote and saved Manila schedule               |
+| `POST` | `/public/booking-payment-requests`        | Multipart checkout and private proof without guest method classification |
+| `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status and refreshed private proof access         |
 
 ### Accommodation administration
 
@@ -136,31 +159,31 @@ reached through Team under People. It uses a settings-style section menu;
 `/hris/configuration` remains a compatibility entry into that tab. The existing
 backend calls and mutation permissions are unchanged.
 
-| Method  | API route                                | Frontend usage                                                        |
-| ------- | ---------------------------------------- | --------------------------------------------------------------------- |
-| `GET`   | `/hris/departments`                      | Load department configuration                                         |
-| `POST`  | `/hris/departments`                      | Create a department with explicit housekeeping eligibility            |
-| `PATCH` | `/hris/departments/:id`                  | Edit department lifecycle and housekeeping eligibility                |
-| `GET`   | `/hris/departments/:id/managers`         | Load manager scope assignments                                        |
-| `PATCH` | `/hris/departments/:id/managers`         | Assign or remove an active manager account                            |
-| `GET`   | `/hris/job-titles`, `/hris/leave-types`  | Load HRIS catalog configuration                                       |
-| `POST`  | `/hris/job-titles`, `/hris/leave-types`  | Create catalog records                                                |
-| `PATCH` | `/hris/job-titles/:id`, `/hris/leave-types/:id` | Edit names and active lifecycle                                  |
-| `GET`   | `/hris/shift-templates`                  | Load Manila shift templates                                           |
-| `POST`  | `/hris/shift-templates`                  | Create a shift template                                               |
-| `PATCH` | `/hris/shift-templates/:id`              | Edit a shift template                                                 |
-| `GET`   | `/hris/user-options`                     | Load active manager-account options for department scope assignments  |
+| Method  | API route                                       | Frontend usage                                                       |
+| ------- | ----------------------------------------------- | -------------------------------------------------------------------- |
+| `GET`   | `/hris/departments`                             | Load department configuration                                        |
+| `POST`  | `/hris/departments`                             | Create a department with explicit housekeeping eligibility           |
+| `PATCH` | `/hris/departments/:id`                         | Edit department lifecycle and housekeeping eligibility               |
+| `GET`   | `/hris/departments/:id/managers`                | Load manager scope assignments                                       |
+| `PATCH` | `/hris/departments/:id/managers`                | Assign or remove an active manager account                           |
+| `GET`   | `/hris/job-titles`, `/hris/leave-types`         | Load HRIS catalog configuration                                      |
+| `POST`  | `/hris/job-titles`, `/hris/leave-types`         | Create catalog records                                               |
+| `PATCH` | `/hris/job-titles/:id`, `/hris/leave-types/:id` | Edit names and active lifecycle                                      |
+| `GET`   | `/hris/shift-templates`                         | Load Manila shift templates                                          |
+| `POST`  | `/hris/shift-templates`                         | Create a shift template                                              |
+| `PATCH` | `/hris/shift-templates/:id`                     | Edit a shift template                                                |
+| `GET`   | `/hris/user-options`                            | Load active manager-account options for department scope assignments |
 
 ### HRIS staff profiles
 
-| Method  | API route                    | Frontend usage                                                                 |
-| ------- | ---------------------------- | ------------------------------------------------------------------------------ |
-| `GET`   | `/staff`                     | Search, filter, paginate, and display the privacy-safe staff directory        |
-| `POST`  | `/staff`                     | Create a personnel profile without creating credentials                        |
-| `GET`   | `/staff/:id`                 | Reload an authoritative profile following an optimistic-concurrency conflict  |
-| `PATCH` | `/staff/:id`                 | Edit a profile with its current `version` and an audit `reason`                |
-| `PATCH` | `/staff/:id/user`            | Link or unlink an existing login account with version and reason               |
-| `POST`  | `/staff/:id/employment`      | End employment or rehire with version, reason, and end date when applicable    |
+| Method  | API route               | Frontend usage                                                               |
+| ------- | ----------------------- | ---------------------------------------------------------------------------- |
+| `GET`   | `/staff`                | Search, filter, paginate, and display the privacy-safe staff directory       |
+| `POST`  | `/staff`                | Create a personnel profile without creating credentials                      |
+| `GET`   | `/staff/:id`            | Reload an authoritative profile following an optimistic-concurrency conflict |
+| `PATCH` | `/staff/:id`            | Edit a profile with its current `version` and an audit `reason`              |
+| `PATCH` | `/staff/:id/user`       | Link or unlink an existing login account with version and reason             |
+| `POST`  | `/staff/:id/employment` | End employment or rehire with version, reason, and end date when applicable  |
 
 `GET /staff/:id/history` remains deliberately uncalled. The current integration
 guide describes its purpose but neither it nor live OpenAPI defines a response
@@ -168,44 +191,44 @@ shape, so the frontend does not guess at immutable revision records.
 
 ### HRIS roster planning
 
-| Method | API route                         | Frontend usage                                                        |
-| ------ | --------------------------------- | --------------------------------------------------------------------- |
-| `GET`  | `/hris/rosters`                   | Load an accessible department's Monday-to-Sunday roster draft         |
-| `POST` | `/hris/rosters`                   | Save the complete versioned draft with shifts and day offs            |
-| `POST` | `/hris/rosters/:id/publish`       | Publish a saved roster revision using its current version             |
+| Method | API route                   | Frontend usage                                                |
+| ------ | --------------------------- | ------------------------------------------------------------- |
+| `GET`  | `/hris/rosters`             | Load an accessible department's Monday-to-Sunday roster draft |
+| `POST` | `/hris/rosters`             | Save the complete versioned draft with shifts and day offs    |
+| `POST` | `/hris/rosters/:id/publish` | Publish a saved roster revision using its current version     |
 
 `GET /hris/rosters/:id/history` is not yet requested because its revision
 response schema is not published in the current integration guide or OpenAPI.
 
 ### HRIS attendance
 
-| Method | API route                              | Frontend usage                                      |
-| ------ | -------------------------------------- | --------------------------------------------------- |
-| `GET`  | `/hris/duties`                         | List published duties and their attendance state    |
-| `POST` | `/hris/duties/:id/attendance`          | Record first attendance                             |
-| `POST` | `/hris/attendance/:id/corrections`     | Submit a versioned correction proposal              |
-| `GET`  | `/hris/corrections`                    | List correction requests for the selected range     |
-| `POST` | `/hris/corrections/:id/review`         | Approve or reject a pending correction with reason  |
+| Method | API route                          | Frontend usage                                     |
+| ------ | ---------------------------------- | -------------------------------------------------- |
+| `GET`  | `/hris/duties`                     | List published duties and their attendance state   |
+| `POST` | `/hris/duties/:id/attendance`      | Record first attendance                            |
+| `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal             |
+| `GET`  | `/hris/corrections`                | List correction requests for the selected range    |
+| `POST` | `/hris/corrections/:id/review`     | Approve or reject a pending correction with reason |
 
 ### HRIS leave
 
-| Method | API route                    | Frontend usage                                                    |
-| ------ | ---------------------------- | ----------------------------------------------------------------- |
-| `GET`  | `/hris/leaves`               | Filter leave requests by Manila date range and department         |
-| `POST` | `/hris/leaves`               | Submit a staff leave request with a selected leave type            |
-| `POST` | `/hris/leaves/:id/review`    | Approve/reject with a reason and optional duty release             |
-| `POST` | `/hris/leaves/:id/cancel`    | Cancel or withdraw a pending/approved request with a reason        |
+| Method | API route                 | Frontend usage                                              |
+| ------ | ------------------------- | ----------------------------------------------------------- |
+| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range and department   |
+| `POST` | `/hris/leaves`            | Submit a staff leave request with a selected leave type     |
+| `POST` | `/hris/leaves/:id/review` | Approve/reject with a reason and optional duty release      |
+| `POST` | `/hris/leaves/:id/cancel` | Cancel or withdraw a pending/approved request with a reason |
 
 `GET /hris/leaves/:id/history` remains unavailable pending a published
 response schema.
 
 ### HRIS employee self-service
 
-| Method | API route                | Frontend usage                                      |
-| ------ | ------------------------ | --------------------------------------------------- |
-| `GET`  | `/hris/me/profile`       | Load the authenticated employee's staff profile     |
-| `GET`  | `/hris/me/summary`       | Display own date-range attendance totals            |
-| `GET`  | `/hris/me/duties`        | Display own published duties and attendance states  |
+| Method | API route          | Frontend usage                                     |
+| ------ | ------------------ | -------------------------------------------------- |
+| `GET`  | `/hris/me/profile` | Load the authenticated employee's staff profile    |
+| `GET`  | `/hris/me/summary` | Display own date-range attendance totals           |
+| `GET`  | `/hris/me/duties`  | Display own published duties and attendance states |
 
 ### Equipment administration
 
@@ -314,6 +337,17 @@ frontend assumptions.
 Private proof URLs remain temporary. Public lookup and staff detail refresh the
 signed URL and its expiry rather than persisting a permanent proof URL.
 
+### Revenue transactions
+
+| Method | API route               | Frontend usage                                  |
+| ------ | ----------------------- | ----------------------------------------------- |
+| `GET`  | `/revenue/transactions` | `revenue:read` global signed transaction ledger |
+
+The global ledger does not call the absent `/payments` collection route. It
+renders receipt/refund direction, booking or rental source, signed decimal
+amounts, void state and `includedInTotals`; private contact, proof and internal
+reason fields remain out of the report surface.
+
 ### Resort settings
 
 | Method  | API route   | Frontend usage                                                        |
@@ -371,19 +405,19 @@ and immutable movement history with idempotent mutations.
 
 ### Retired reservation creation
 
-| Method | API route              | Current frontend status                                 |
-| ------ | ---------------------- | ------------------------------------------------------- |
-| `POST` | `/public/reservations` | Retired with `410`; no frontend call or fallback        |
+| Method | API route              | Current frontend status                          |
+| ------ | ---------------------- | ------------------------------------------------ |
+| `POST` | `/public/reservations` | Retired with `410`; no frontend call or fallback |
 | `POST` | `/reservations`        | Retired with `410`; no frontend call or fallback |
 
 ### Staff-assisted booking creation
 
-| Method | API route | Current frontend status |
-| ------ | --------- | ----------------------- |
-| `POST` | `/reservations/walk-ins` | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
-| `GET` | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria |
-| `POST` | `/public/reservations/quote` | Authoritative pricing/availability check for the selected staff package |
-| `POST` | `/public/booking-payment-requests` | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation |
+| Method | API route                             | Current frontend status                                                                                                                                              |
+| ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
+| `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
+| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected staff package                                                                                              |
+| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation                                    |
 
 Nullable emails are accepted for reservation contacts and guest profiles.
 Walk-ins are labeled in booking rows and details. No direct unpaid advance
@@ -401,36 +435,44 @@ booking is exposed, and creating a walk-in does not register or check in guests.
 Swagger routes (`GET /docs` and `GET /docs-json`) are development references,
 not application workflows.
 
+### Remaining revenue reports
+
+| Method | API route          | Current frontend status                   |
+| ------ | ------------------ | ----------------------------------------- |
+| `GET`  | `/revenue/summary` | Summary cards are not implemented         |
+| `GET`  | `/revenue/trends`  | Cash-movement trends are not implemented  |
+| `GET`  | `/revenue/sales`   | Completed-sales report is not implemented |
+
 ## Frontend application routes
 
 ### Connected to backend data
 
-| Frontend route              | Integration status                                               |
-| --------------------------- | ---------------------------------------------------------------- |
+| Frontend route              | Integration status                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------- |
 | `/dashboard`                | Permission-aware reservation/payment overview and read-only assigned housekeeping tasks |
-| `/login`                    | Staff authentication                                             |
-| `/change-password`          | Required password change                                         |
-| `/staff-access`             | Staff and role administration                                    |
-| `/audit-logs`               | Permission-guarded audit history                                 |
-| `/settings`                 | Permission-guarded resort operational settings                   |
-| `/accommodations`           | Accommodation-type administration and galleries                  |
-| `/accommodations/types`     | Accommodation-type administration and galleries                  |
-| `/accommodations/amenities` | Amenity administration                                           |
-| `/amenities`                | Redirect alias for accommodation amenity administration          |
-| `/accommodations/units`     | Physical-unit administration                                     |
-| `/packages`                 | Package administration and galleries                             |
-| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details    |
-| `/equipment`                | Equipment-category administration                                |
-| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration     |
-| `/equipment/assets`         | Individually tracked asset administration                        |
-| `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions              |
-| `/bookings`                 | Read and manage reservations, occupants, and unit assignments    |
-| `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues        |
-| `/guests`                   | Guest directory, profiles, history, and corrections              |
-| `/payments`                 | Payment ledger and payment-proof review                          |
-| `/catalog`                  | Public accommodation and package browsing                        |
-| `/catalog/packages/:slug`   | Package details, availability, quote, and payment-proof checkout |
-| `/catalog/payment-request`  | Public payment-request lookup and state display                  |
+| `/login`                    | Staff authentication                                                                    |
+| `/change-password`          | Required password change                                                                |
+| `/staff-access`             | Staff and role administration                                                           |
+| `/audit-logs`               | Permission-guarded audit history                                                        |
+| `/settings`                 | Permission-guarded resort operational settings                                          |
+| `/accommodations`           | Accommodation-type administration and galleries                                         |
+| `/accommodations/types`     | Accommodation-type administration and galleries                                         |
+| `/accommodations/amenities` | Amenity administration                                                                  |
+| `/amenities`                | Redirect alias for accommodation amenity administration                                 |
+| `/accommodations/units`     | Physical-unit administration                                                            |
+| `/packages`                 | Package administration and galleries                                                    |
+| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details                           |
+| `/equipment`                | Equipment-category administration                                                       |
+| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration                            |
+| `/equipment/assets`         | Individually tracked asset administration                                               |
+| `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                     |
+| `/bookings`                 | Read and manage reservations, occupants, and unit assignments                           |
+| `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues                               |
+| `/guests`                   | Guest directory, profiles, history, and corrections                                     |
+| `/payments`                 | Payment ledger and payment-proof review                                                 |
+| `/catalog`                  | Public accommodation and package browsing                                               |
+| `/catalog/packages/:slug`   | Package details, availability, quote, and payment-proof checkout                        |
+| `/catalog/payment-request`  | Public payment-request lookup and state display                                         |
 
 `/dashboard` composes contract-backed reservation and payment queues. Its
 payment-proof total comes from backend pagination metadata; deadline and
@@ -439,14 +481,14 @@ page and are labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route  | Backend capability not covered by the current guide                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`   | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                                |
-| `/inventory`    | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                     |
-| `/housekeeping` | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
-| `/hris`         | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending |
-| `/hris/configuration` | Compatibility entry into the Configuration tab at `/hris` |
-| `/my-hris`      | Linked employee self-service profile, summary, and published duties are connected |
+| Frontend route        | Backend capability not covered by the current guide                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/front-desk`         | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                                           |
+| `/inventory`          | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                                   |
+| `/housekeeping`       | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
+| `/hris`               | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                                                 |
+| `/hris/configuration` | Compatibility entry into the Configuration tab at `/hris`                                                                                                                   |
+| `/my-hris`            | Linked employee self-service profile, summary, and published duties are connected                                                                                           |
 
 ## Regression reconciliation
 
@@ -500,8 +542,9 @@ When comparing this file with live Swagger:
 - Do not infer frontend support merely because a similarly named page or
   disabled control exists.
 
-Payment UI note (2026-10-09): the all-reservations ledger read route is absent
-from the current backend and remains unavailable with an explicit error.
-Reservation history and financial mutations retain their existing endpoints.
-The two review queues apply advanced filters to complete status/pagination
-reads; unsupported filter parameters are not sent to those endpoints.
+Payment UI note (2026-10-14): the all-reservations ledger uses the live
+`/revenue/transactions` report and `revenue:read`; the absent `/payments`
+collection route is not called. Reservation history and financial mutations
+retain their existing endpoints. The two review queues apply advanced filters
+to complete status/pagination reads; unsupported filter parameters are not sent
+to those endpoints.

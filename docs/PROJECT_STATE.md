@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-09
+Last updated: 2026-10-14
 
 ## Current status
 
@@ -29,6 +29,15 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
 
 ## Current milestone
+
+Frontend integration Phase 1 reconciles the deployed payment-account approval
+contract, unclassified nullable payment methods, receiving-account snapshots,
+reference-only payment-request lookup, catalog deactivation reasons and the
+booking-change/refund stay-readiness blockers. Public proof intake no longer
+classifies the payment method; authenticated walk-ins retain their required
+method. Account management, fee settings, booking changes, revenue, notifications
+and recovery remain later phases in `docs/current.md`. Verification results and
+remaining gates are tracked there; live business mutations remain unverified.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -412,9 +421,11 @@ scenarios remain subject to the documented manual verification checklist.
 
 - All three payment views share the compact Bookings-style filter layout,
   primary Search button and date/clear row.
-- The all-reservations ledger attempts the list route and shows a concise
-  unavailable error when it is absent. The current backend has no such route;
-  global-ledger integration remains pending. No backend changes are retained.
+- The all-reservations ledger uses the live `revenue:read`-protected
+  `/revenue/transactions` report. It renders signed receipts/refunds, source,
+  void state, and server-owned `includedInTotals`; unsupported legacy guest and
+  staff detail fields are not fabricated. Reservation history still uses its
+  scoped payments route.
 - Review filters use existing status/pagination endpoints. Search, method and
   Manila date ranges filter complete queues locally, with accurate 10-row
   pagination. All-status reads use each supported status rather than an

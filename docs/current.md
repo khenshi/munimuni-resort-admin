@@ -1,0 +1,244 @@
+# Frontend integration plan
+
+Updated: 2026-10-14
+
+Status: Phase 1 implemented; Phases 2–7 remain planned. Live business mutation
+and local mobile/browser verification remain pending; deployed desktop failure
+reproduction is recorded below.
+
+## Evidence and scope
+
+Based on `docs/frontend-integration-guide.md`, the current frontend implementation,
+and the deployed OpenAPI retrieved on 2026-10-14 from
+`https://munimuni-resort-backend.onrender.com/api/v1/docs-json`.
+The deployed document contains 184 paths and 211 schemas. Published routes do
+not prove that optional feature flags, migrations, email delivery or media are
+operational; those require separate verification.
+
+Integrate the admin workflows and reconcile the existing `/catalog` customer
+surfaces in this repository. The separate customer application, backend changes,
+production migrations and provider configuration are outside this plan's code
+scope. Preserve existing UI conventions, permissions, same-origin proxy,
+in-memory credentials and server-owned financial calculations.
+
+## Phase 1 — Restore compatibility with deployed contracts
+
+- [x] Update booking-request and balance-proof types/parsers to accept nullable
+      methods and contact emails, and nullable balance-proof reservation deadlines.
+      Render unclassified methods explicitly and retain historical method values.
+- [x] Add receiving-account ID/snapshot validation and historical display to
+      review and payment history responses. Use saved snapshots rather than current
+      account details for past payments.
+- [x] Load active receiving accounts without caching. Require explicit selection
+      in both staff approval dialogs and send `{paymentAccountId}`. Refresh choices
+      after inactive-account conflicts and preserve the selected account for an
+      uncertain identical retry.
+- [x] Remove `method`, `paymentMethod` and `paymentAccountId` from public proof
+      intake, including the staff-assisted advance path. Require a nonblank reference.
+      Keep the walk-in payment method: its authenticated contract still requires it.
+- [x] Collect a trimmed 1–1,000 character reason for package, accommodation-type
+      and physical-unit deactivation. Include it in unit preview confirmation while
+      retaining replacement review and renewed consent after conflicts.
+- [x] Add `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT` and `REFUND_PAYOUT_DUE`
+      to stay-readiness types, validation and labels. Preserve backend eligibility.
+- [x] Change existing payment-request lookup to reference-only input and revise
+      saved lookup context, field requirements and error copy.
+
+Acceptance: current submission, review, deactivation and readiness screens can
+consume valid deployed responses and send contract-valid payloads. Focused tests
+cover nullable fields, both approval bodies, forbidden public intake fields,
+reason validation, reference-only lookup and each new readiness blocker.
+
+Phase 1 verification (2026-10-14): all 280 tests across 52 files pass;
+format check, typecheck, lint and diff whitespace checks pass. Production build
+verification uses `npm run build -- --webpack`: the default Turbopack build
+failed on a process/port restriction in this environment. Existing locked test
+dependencies were restored without manifest or lockfile changes. The deep agent
+implemented/reviewed payment changes and reviewed deactivation/readiness changes
+with no blocking findings. No live payment or inventory mutation was submitted,
+and no mobile verification is claimed. Authenticated desktop verification of the
+deployed frontend reproduced the payment-queue error; local post-patch browser
+verification remains pending because the local tab was not authenticated.
+
+## Phase 2 — Settings and receiving-account management
+
+Depends on Phase 1's receiving-account boundary.
+
+- [ ] Add Settings account list/create/edit, ordering, deactivate/reactivate and
+      optional QR upload/replace/remove with `settings:read`/`settings:update` gates.
+      Preserve string account numbers and do not expose account deletion.
+- [ ] Handle saved-account/upload partial success, image validation, unavailable
+      instructions and refreshed account state after upload conflicts.
+- [ ] Add `bookingChangeFee`, `bookingCancellationFee` and
+      `reservationDownpaymentPercentage` to settings types, validation and editing.
+      Submit changed fields only; fees remain decimal strings.
+- [ ] Display active public payment instructions and uncropped optional QR images
+      in existing checkout. An empty account list must retain proof intake for guests
+      who already paid.
+
+Acceptance: account management and instruction reads use the documented routes;
+permissions, inactive choices, leading zeroes and QR failure/retry are verified.
+
+## Phase 3 — Booking creation, extras and walk-in follow-through
+
+Depends on Phase 1; public account instructions depend on Phase 2.
+
+- [ ] Add public extras discovery and selection to staff-assisted and existing
+      public booking creation. Include identical `selectedExtras` in quote and final
+      submission; serialize multipart extras as JSON and include them in retry identity.
+- [ ] Validate/display quote extras, extras subtotal and saved effective schedules.
+      Refresh the authoritative quote after selection or availability changes.
+- [ ] Complete public full/downpayment selection using server amounts. Submit
+      `paymentOption` explicitly and display saved payment terms in review/receipts.
+      Remove misleading full-payment-only copy when downpayment is offered.
+- [ ] Keep walk-ins fully paid, arriving today in Manila, and gated by both
+      `reservations:create` and `payments:create`. Preserve optional email, required
+      non-cash reference, optional original non-cash screenshot and stable file-digest
+      retries, including across midnight.
+- [ ] Add optional walk-in payment-evidence viewing through the signed evidence
+      endpoint with both read permissions and expiry refresh.
+- [ ] Add the backend-supported booking-type filter to reservation query/UI.
+- [ ] After walk-in creation, guide staff through existing occupant registration,
+      assignments, readiness and explicit check-in; creation must not imply arrival.
+
+Acceptance: extras and payment terms survive quote/submission/review; a walk-in
+returns `WALK_IN`/`CONFIRMED`, and check-in remains a distinct server action.
+Verify day-tour/overnight, cash/non-cash, absent email, evidence expiry and retries.
+
+## Phase 4 — Staff booking changes, settlements and stay operations
+
+Depends on Phases 1–3 contract boundaries and fee settings.
+
+- [ ] Add `reservations:review_requests`, `reservations:amend`,
+      `reservations:cancel` and `booking-fees:waive` permission constants and UX gates.
+- [ ] Validate/display booking version and change status in reservation details.
+- [ ] Integrate request queue/details, approval/rejection, direct change previews,
+      amendment/cancellation, revision holds/dismissal and revision history.
+- [ ] Replace generic cancellation status submissions with the dedicated preview
+      and cancellation workflow. Separate private reasons from guest-visible messages.
+- [ ] Display server fee quotes, expiry, proposed details, balance and refund.
+      Approval uses the quoted net refund; full waiver needs permission and reason.
+      A stale quote requires refreshed review and explicit confirmation.
+- [ ] Extend payment history/refunds with settlements, remaining obligations,
+      financial adjustments, `settlementId`, evidence upload and signed evidence reads.
+      Link payouts to their originating settlement; recording means completed external
+      payment. Preserve void history and restored obligations after correction.
+- [ ] Refresh reservation/readiness after relevant occupant, payment, assignment
+      and change mutations, including when lifecycle status stays unchanged.
+      Pending requests/holds block check-in; unpaid agreed refunds block checkout.
+- [ ] Handle feature-disabled, permission, stale-version, inventory and settlement
+      conflicts without synthesizing outcomes. Prevent new post-checkout refunds
+      while retaining permitted correction voids and identical retry behavior.
+
+Acceptance: server previews and saved settlements drive every amount/state.
+Meaningful regressions and an additional deep review are required for financial
+and authorization changes. Credentialed mutation checks use an approved test
+environment and remain distinct from production proof.
+
+## Phase 5 — Guest booking management and public follow-up
+
+Depends on Phase 4 boundaries; applies to this repository's customer surfaces.
+
+- [ ] Integrate reference-only reservation, guest-list and proof-history lookups;
+      retain email fields where occupant replacement and proof upload require them.
+- [ ] Add remaining-balance proof submission using the refreshed full balance,
+      required reference/private file and stable retry identity.
+- [ ] Add booking-management OTP request/verification, memory-only management
+      token, fee policy, preview, explicit fee acknowledgement, request history and
+      pending-request withdrawal.
+- [ ] Handle expiry/revocation, resend limits, generic confirmations, stale quotes
+      and feature-disabled states. Do not persist tokens or private evidence URLs.
+
+Acceptance: public reads use their distinct reference-only contracts; management
+credentials and staff authentication remain separate; guest history exposes only
+guest-safe information. Coordinate duplicate functionality with the separate
+customer application before release.
+
+## Phase 6 — Revenue and completed sales
+
+Depends on validated payment/account/settlement shapes; can proceed independently
+of guest UI after those boundaries stabilize.
+
+- [x] Add a `revenue:read` route/navigation surface accessible to Finance without
+      requiring payment-proof or mutation permissions. The Payments route's global
+      ledger now reads `GET /revenue/transactions`.
+- [ ] Integrate summary, trends, paginated transactions and completed sales with
+      documented paired Manila date filters and endpoint-specific query fields.
+      Paginated transactions are connected; summary, trends and completed sales
+      remain pending.
+- [ ] Distinguish receipts, paid refunds, net cash, cumulative collection,
+      outstanding refund promises, checkout-recognized sales and cancellation fees.
+      Display voids but honor `includedInTotals`; surface legacy snapshot exclusions.
+- [x] Keep the missing `/payments` global ledger contract distinct from
+      `/revenue/transactions`; the reporting view adapts signed movements,
+      direction, source, void status and `includedInTotals` explicitly. A report
+      `503` remains an unavailable state and never becomes zero totals.
+
+Acceptance: totals are server-provided decimal strings; Finance permissions,
+negative net cash, voids, filters, pagination and unavailable backfill are tested.
+Require deep financial review.
+
+## Phase 7 — Notifications and password recovery
+
+Notifications depend on resource destinations from earlier phases; recovery can
+be implemented independently.
+
+- [ ] Add own-inbox list, unread count, individual/read-all actions and a bell.
+      Poll approximately every 30 seconds while visible/authenticated; stop on hide
+      or logout and clear account-specific data when the account changes.
+- [ ] Refresh on opening/returning and after read actions. Opening alone does
+      not mark all read. Route schedule alerts to My Schedule, operational alerts to
+      existing resource details and booking changes to review. Recheck access there.
+- [ ] Add login recovery: email, six-digit string OTP, resend countdown,
+      memory-only reset token, confirmed 12–128 character password and return to login
+      after reset. Preserve generic responses and clear authentication state.
+- [ ] Validate proxy Origin forwarding for recovery and disabled/throttled states.
+
+Acceptance: notification polling/account cleanup and safe navigation are covered;
+recovery never stores credentials and handles expiry/reuse/throttling. Verify
+feature availability and live email separately; require deep auth review.
+
+## Verification and handoff for each phase
+
+- [ ] Inspect current worktree and relevant contracts before editing. Preserve
+      pre-existing changes and obtain direction before adding dependencies.
+- [ ] Add focused contract and workflow regressions proportional to the change;
+      verify desktop/mobile, loading, empty, validation, forbidden, conflict and retry
+      states for changed UI. Avoid live business mutations without test authorization.
+- [ ] Run focused tests, `npm run format:check`, `npm run typecheck`,
+      `npm run lint` and `npm run build`; inspect the final diff.
+- [ ] Record baseline failures separately. The audit found lint passing and
+      typecheck blocked by missing Testing Library modules/matcher types. Restoring
+      existing locked dependencies with `npm ci --ignore-scripts` resolved that gap;
+      no manifest or lockfile changes were needed.
+- [ ] Update `docs/PROJECT_STATE.md` and `ROUTE_INTEGRATION_STATUS.md` with actual
+      completed coverage, and architecture/decisions only when stable design changes.
+      Repair the guide's missing local rollout/cache links and stale deployment claims
+      from verified evidence.
+- [ ] Keep implementation, mocked checks, test-environment browser proof and
+      deployed behavior explicitly distinguished. No commits/pushes are implied.
+
+Phase 1 payment follow-up (2026-10-14): staff payment parsers now normalize
+omitted legacy receiving-account fields to `null` while still rejecting malformed
+IDs and snapshots. Live browser verification reproduced the generic error in
+both booking-payment and legacy-proof queues, and the dashboard's payment-proof
+load. The public live payment-account route currently returns HTTP 500 while
+the public catalog route returns HTTP 200; protected payment-route status and
+backend migration/log evidence still require backend-owner verification.
+
+## Walk-in and check-in contract clarification
+
+The authenticated walk-in endpoint still requires `method` and full payment;
+the removal of guest payment classification affects public advance/balance proof
+intake. Walk-in creation returns a confirmed booking without registering guests
+or checking them in. Add extras, booking-type filtering and private evidence
+viewing while retaining today's Manila date and original retry identity.
+
+Check-in/check-out endpoints and their empty JSON action bodies remain supported.
+The deployed readiness enum adds `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT`
+and `REFUND_PAYOUT_DUE`, which Phase 1 now validates and labels. Pending changes and
+revision holds prevent check-in; agreed unpaid refunds prevent checkout. Full
+verified settlement, complete occupants, saved arrival times, valid free clean
+units and rental checkout requirements remain backend-owned. Walk-ins do not
+bypass early-arrival rules; selected early-check-in extras alter the saved
+schedule only through an authoritative quote.

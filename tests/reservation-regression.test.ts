@@ -131,6 +131,38 @@ describe("reservation compatibility", () => {
     expect(form.has("paymentOption")).toBe(false);
     expect(new Headers(request.headers).has("content-type")).toBe(false);
   });
+  it("sends optional non-cash evidence and its required reference", async () => {
+    const response = { ...reservation(null), bookingType: "WALK_IN" };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(response), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["proof"], "transfer.png", { type: "image/png" });
+    await createWalkInBooking({
+      packageId: "p1",
+      startDate: "2026-09-19",
+      guestCount: 2,
+      firstName: "Ana",
+      lastName: "Guest",
+      phone: "+639171234567",
+      email: "guest@example.com",
+      quotedTotalAmount: "1000.00",
+      amount: "1000.00",
+      method: "BANK_TRANSFER",
+      externalReference: " TRANSFER-1 ",
+      idempotencyKey: "test-key",
+      file,
+    });
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const form = request.body as FormData;
+    expect(form.get("method")).toBe("BANK_TRANSFER");
+    expect(form.get("externalReference")).toBe(" TRANSFER-1 ");
+    expect(form.get("email")).toBe("guest@example.com");
+    expect(form.get("file")).toBe(file);
+  });
   it("keeps historical deadline snapshots readable and unchanged", () => {
     const deadline = "2026-09-10T00:00:00.000Z";
     expect(

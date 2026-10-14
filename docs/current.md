@@ -95,7 +95,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
 - [x] Complete public full/downpayment selection using server amounts. Submit
       `paymentOption` explicitly and display saved payment terms in review/receipts.
       Remove misleading full-payment-only copy when downpayment is offered.
-- [ ] Keep walk-ins fully paid, arriving today in Manila, and gated by both
+- [x] Keep walk-ins fully paid, arriving today in Manila, and gated by both
       `reservations:create` and `payments:create`. Preserve optional email, required
       non-cash reference, optional original non-cash screenshot and stable file-digest
       retries, including across midnight.
@@ -114,8 +114,10 @@ tests cover public active-extra loading, per-quantity selection, selected-extra
 JSON in quote and multipart requests, shared selection state, retry fingerprints,
 quote extra subtotals and effective check-in/check-out schedules. Public checkout
 uses the quote's exact full/downpayment amounts, sends `paymentOption` explicitly,
-and displays saved terms in the receipt, customer lookup and staff review. No live
-booking mutation was submitted.
+and displays saved terms in the receipt, customer lookup and staff review. Focused
+walk-in tests cover both permissions, Manila-today/full-payment constraints,
+optional email, non-cash references and evidence, plus stable retries across
+Manila midnight. No live booking mutation was submitted.
 
 ## Phase 4 — Staff booking changes, settlements and stay operations
 

@@ -338,6 +338,34 @@ describe("staff booking creation", () => {
     );
     expect(mocks.advance).not.toHaveBeenCalled();
   });
+  it("requires a non-cash reference and preserves optional walk-in evidence", async () => {
+    const created = vi.fn();
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={created} />);
+    await nextStep(true);
+    fireEvent.change(screen.getByLabelText(/^Method/), {
+      target: { value: "BANK_TRANSFER" },
+    });
+    const reference = screen.getByLabelText(/^Payment reference/);
+    expect(reference).toBeRequired();
+    fireEvent.change(reference, { target: { value: "TRANSFER-1" } });
+    const file = new File(["proof"], "walk-in.png", { type: "image/png" });
+    const evidence = screen.getByLabelText(/^Payment screenshot \(optional\)/);
+    expect(evidence).not.toBeRequired();
+    fireEvent.change(evidence, { target: { files: [file] } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create paid booking" }),
+    );
+    await waitFor(() => expect(created).toHaveBeenCalledOnce());
+    expect(mocks.walkIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: "1200.00",
+        method: "BANK_TRANSFER",
+        externalReference: "TRANSFER-1",
+        email: "",
+        file,
+      }),
+    );
+  });
   it("submits an advance downpayment for approval without claiming a reservation exists", async () => {
     const created = vi.fn();
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={created} />);

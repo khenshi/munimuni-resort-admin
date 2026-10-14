@@ -409,7 +409,7 @@ preview, settlement, and revision workflows are integrated.
 | `POST` | `/reservations/:id/cancel`             | Reservation detail cancellation workflow  |
 | `POST` | `/reservations/:id/revision-hold`     | Typed API boundary; no hold UI yet       |
 | `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Typed API boundary; no dismissal UI yet |
-| `GET`  | `/reservations/:id/revisions`          | Typed API boundary; no revision-history UI yet |
+| `GET`  | `/reservations/:id/revisions`          | Reservation detail immutable revision history |
 
 ### Housekeeping tasks and materials
 

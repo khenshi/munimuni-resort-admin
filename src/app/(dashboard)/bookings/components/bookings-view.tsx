@@ -48,6 +48,7 @@ import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { CreateBookingButton } from "./create-booking-dialog";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
+import { ReservationRevisionHistory } from "./reservation-revision-history";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -1019,6 +1020,7 @@ function ReservationDialog({
               ["Special requests", reservation.specialRequests ?? "None"],
             ]}
           />
+          <ReservationRevisionHistory reservationId={reservation.id} />
           <section className="mt-6 border-t border-border-soft pt-5">
             <h3 className="text-sm font-semibold">Saved booking extras</h3>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">

@@ -5,7 +5,13 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { ActionButton, Button, Field, Input } from "@/components/ui";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
 import { ApiRequestError } from "@/lib/api";
+import { getIdempotencyAttempt, type IdempotencyAttempt } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  cancelReservation,
+  previewBookingChange,
+} from "@/lib/booking-changes/booking-changes-api";
+import type { BookingChangePreview } from "@/lib/booking-changes/types";
 import {
   extendPaymentDeadline,
   getReservation,
@@ -18,7 +24,7 @@ import type {
   StaffReservation,
 } from "@/lib/reservations/types";
 
-type Action = "status" | "notes" | "assignments" | "deadline";
+type Action = "status" | "notes" | "assignments" | "deadline" | "cancel";
 interface UnitOption {
   id: string;
   code: string;
@@ -56,6 +62,11 @@ function mutationError(error: unknown): string {
   return error.message;
 }
 
+function money(value: string): string {
+  const [whole, decimals = "00"] = value.split(".");
+  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+
 export function ReservationActions({
   reservation,
   onUpdated,
@@ -65,6 +76,7 @@ export function ReservationActions({
 }) {
   const { user } = useAuth();
   const canUpdate = hasPermission(user, permissions.reservationsUpdate);
+  const canCancel = hasPermission(user, permissions.reservationsCancel);
   const canAssign = hasPermission(user, permissions.reservationsAssign);
   const canExtend = hasPermission(user, permissions.paymentsReview);
   const [action, setAction] = useState<Action | null>(null);
@@ -72,6 +84,7 @@ export function ReservationActions({
   const [notes, setNotes] = useState(reservation.internalNotes ?? "");
   const [deadline, setDeadline] = useState("");
   const [reason, setReason] = useState("");
+  const [guestMessageValue, setGuestMessageValue] = useState("");
   const [units, setUnits] = useState<Record<string, UnitOption[]>>({});
   const [selectedUnits, setSelectedUnits] = useState<Record<string, string[]>>(
     {},
@@ -80,10 +93,17 @@ export function ReservationActions({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cancelPreview, setCancelPreview] =
+    useState<BookingChangePreview | null>(null);
+  const [agreedRefundAmount, setAgreedRefundAmount] = useState("");
+  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
   const transitions = allowedStatuses(reservation);
 
   useEffect(() => {
     setNotes(reservation.internalNotes ?? "");
+    setCancelPreview(null);
+    setAgreedRefundAmount("");
+    setAttempt(null);
     setSelectedUnits(
       Object.fromEntries(
         reservation.package.accommodationRequirements.map((requirement) => [
@@ -160,6 +180,68 @@ export function ReservationActions({
     }
   }
 
+  async function previewCancellation() {
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const preview = await previewBookingChange(reservation.id, {
+        kind: "CANCELLATION",
+      });
+      setCancelPreview(preview);
+      setAgreedRefundAmount(preview.feeQuote.netRefund);
+    } catch (caught) {
+      setError(mutationError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function applyCancellation() {
+    if (!cancelPreview) return;
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    const internalReason = reason.trim();
+    const guestMessage = guestMessageValue.trim();
+    const nextAttempt = getIdempotencyAttempt(
+      attempt,
+      JSON.stringify({
+        reservationId: reservation.id,
+        previewToken: cancelPreview.previewToken,
+        internalReason,
+        guestMessage,
+        agreedRefundAmount,
+      }),
+    );
+    setAttempt(nextAttempt);
+    try {
+      await cancelReservation(reservation.id, {
+        previewToken: cancelPreview.previewToken,
+        internalReason,
+        guestMessage,
+        agreedRefundAmount,
+        idempotencyKey: nextAttempt.key,
+      });
+      onUpdated(await getReservation(reservation.id));
+      setAction(null);
+      setCancelPreview(null);
+      setNotice("Cancellation submitted successfully.");
+    } catch (caught) {
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        setCancelPreview(null);
+        try {
+          onUpdated(await getReservation(reservation.id));
+        } catch {
+          setError(mutationError(caught));
+        }
+      }
+      setError(mutationError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function toggleUnit(typeId: string, unitId: string, limit: number) {
     setSelectedUnits((current) => {
       const selected = current[typeId] ?? [];
@@ -191,10 +273,13 @@ export function ReservationActions({
     !reservation.deposit.satisfied &&
     Boolean(reservation.deposit.paymentDeadline);
   const canChangeStatus = canUpdate && transitions.length > 0;
+  const canStartCancellation =
+    canCancel && ["PENDING", "CONFIRMED"].includes(reservation.status);
   const showActionSection =
     canAssignUnits ||
     canShowDeadline ||
     canChangeStatus ||
+    canStartCancellation ||
     Boolean(notice || error) ||
     action === "status" ||
     action === "deadline" ||
@@ -308,6 +393,22 @@ export function ReservationActions({
                 Change status
               </ActionButton>
             )}
+            {canStartCancellation && (
+              <ActionButton
+                action="cancel"
+                size="sm"
+                onClick={() => {
+                  setAction("cancel");
+                  setCancelPreview(null);
+                  setAgreedRefundAmount("");
+                  setReason("");
+                  setGuestMessageValue("");
+                  setError(null);
+                }}
+              >
+                Cancel booking
+              </ActionButton>
+            )}
           </div>
 
           {action === "status" && (
@@ -396,6 +497,105 @@ export function ReservationActions({
                 disabled={submitting || !deadline || !reason.trim()}
                 onCancel={() => setAction(null)}
                 label="Extend deadline"
+              />
+            </form>
+          )}
+
+          {action === "cancel" && (
+            <form
+              className="mt-4 space-y-3 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (cancelPreview) void applyCancellation();
+                else void previewCancellation();
+              }}
+            >
+              <Field label="Internal reason" required>
+                <textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  minLength={1}
+                  maxLength={1000}
+                  rows={3}
+                  required
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              <Field label="Guest-facing message" required>
+                <textarea
+                  value={guestMessageValue}
+                  onChange={(event) => setGuestMessageValue(event.target.value)}
+                  minLength={1}
+                  maxLength={1000}
+                  rows={3}
+                  required
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              {cancelPreview && (
+                <>
+                  <div className="rounded-lg border border-border-soft bg-surface px-3 py-3 text-sm">
+                    <p className="font-semibold">Server cancellation quote</p>
+                    <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Applied fee
+                        </dt>
+                        <dd className="font-medium">
+                          {money(cancelPreview.feeQuote.appliedFee)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Maximum refund
+                        </dt>
+                        <dd className="font-medium">
+                          {money(cancelPreview.maximumRefund)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Balance due
+                        </dt>
+                        <dd className="font-medium">
+                          {money(cancelPreview.balanceDue)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      This quote expires at {cancelPreview.expiresAt}. Review it
+                      again if the cancellation conflicts with the current
+                      booking version.
+                    </p>
+                  </div>
+                  <Field label="Agreed refund amount" required>
+                    <Input
+                      value={agreedRefundAmount}
+                      onChange={(event) => {
+                        setAgreedRefundAmount(event.target.value);
+                        setAttempt(null);
+                      }}
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      required
+                    />
+                  </Field>
+                </>
+              )}
+              <ActionButtons
+                disabled={
+                  submitting ||
+                  !reason.trim() ||
+                  !guestMessageValue.trim() ||
+                  (Boolean(cancelPreview) && !agreedRefundAmount.trim())
+                }
+                onCancel={() => {
+                  setAction(null);
+                  setCancelPreview(null);
+                }}
+                label={
+                  cancelPreview ? "Submit cancellation" : "Preview cancellation"
+                }
               />
             </form>
           )}

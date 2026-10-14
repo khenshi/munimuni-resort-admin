@@ -137,8 +137,10 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       The typed request list/detail and approve/reject API boundary is now ready;
       its permission-gated queue and read-only detail UI are now connected;
       decision controls remain pending until fee previews are integrated.
-- [ ] Replace generic cancellation status submissions with the dedicated preview
-      and cancellation workflow. Separate private reasons from guest-visible messages.
+- [x] Replace generic cancellation status submissions with the dedicated preview
+      and cancellation workflow. Staff cancellation now requires a fresh server
+      quote, separate private and guest-visible reasons, an agreed refund, and
+      an idempotent submission.
 - [ ] Display server fee quotes, expiry, proposed details, balance and refund.
       Approval uses the quoted net refund; full waiver needs permission and reason.
       A stale quote requires refreshed review and explicit confirmation.

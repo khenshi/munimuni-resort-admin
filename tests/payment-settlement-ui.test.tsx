@@ -20,7 +20,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({
-    user: { permissions: ["payments:read", "payments:refund"] },
+    user: {
+      permissions: [
+        "payments:read",
+        "payments:refund",
+        "reservations:read",
+      ],
+    },
   }),
 }));
 
@@ -165,5 +171,17 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
       await screen.findByRole("link", { name: "Open refund evidence" }),
     ).toHaveAttribute("href", "https://example.com/private-refund-proof");
     expect(mocks.evidence).toHaveBeenCalledWith("refund-1");
+  });
+
+  it("does not offer new refunds after checkout", async () => {
+    mocks.getReservation.mockResolvedValue({ status: "CHECKED_OUT" });
+    render(<ReservationPaymentLedgerView reservationId="reservation-1" />);
+
+    expect(
+      await screen.findByText(/Refund payouts are closed after checkout/i),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Refund" }),
+    ).not.toBeInTheDocument();
   });
 });

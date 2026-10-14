@@ -97,6 +97,8 @@ function message(error: unknown) {
     return "You do not have permission to perform this action.";
   if (error.status === 404)
     return "The reservation or financial record no longer exists.";
+  if (error.status === 409 && /after checkout/i.test(error.detail))
+    return "Refund payouts cannot be recorded after checkout. Existing records remain available for permitted void corrections.";
   if (error.status === 409)
     return "Payment history changed. Review the current balance and try again.";
   return error.message;
@@ -263,6 +265,15 @@ export function ReservationPaymentLedgerView({
         </Card>
       ) : (
         <>
+          {reservation?.status === "CHECKED_OUT" && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning"
+            >
+              Refund payouts are closed after checkout. Existing payment and
+              refund records remain available for permitted corrections.
+            </p>
+          )}
           {followUp(reservation) && (
             <p
               role="status"
@@ -332,7 +343,7 @@ export function ReservationPaymentLedgerView({
           <Card title="Transaction history">
             <ReservationTransactionsTable
               payments={ledger.payments}
-              canRefund={canRefund}
+              canRefund={canRefund && reservation?.status !== "CHECKED_OUT"}
               canVoid={canVoid}
               canReadEvidence={hasPermission(user, permissions.paymentsRead)}
               onAction={setAction}

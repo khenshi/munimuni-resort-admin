@@ -169,6 +169,7 @@ export async function submitBookingPaymentRequest(
   form.set("startDate", input.startDate);
   if (input.endDate) form.set("endDate", input.endDate);
   form.set("guestCount", String(input.guestCount));
+  form.set("selectedExtras", JSON.stringify(input.selectedExtras ?? []));
   form.set("firstName", input.firstName);
   form.set("lastName", input.lastName);
   form.set("email", input.email);

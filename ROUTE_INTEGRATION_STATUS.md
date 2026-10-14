@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 14, 2026 (frontend integration Phase 2 settings and account management).
+Latest focused reconciliation: October 14, 2026 (frontend integration Phase 3 extras selection).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -390,7 +390,7 @@ contract that is not used by this admin catalog workflow:
 
 | Method | API route                | Current frontend status                      |
 | ------ | ------------------------ | -------------------------------------------- |
-| `GET`  | `/public/booking-extras` | Cross-app contract documented; not used here |
+| `GET`  | `/public/booking-extras` | Active extras loaded by package type for public and staff booking selection |
 
 ### Housekeeping tasks and materials
 
@@ -420,10 +420,10 @@ and immutable movement history with idempotent mutations.
 
 | Method | API route                             | Current frontend status                                                                                                                                              |
 | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, optional non-cash screenshot, safe identical retries |
+| `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
 | `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
-| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected staff package                                                                                              |
-| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details and proof; full payment or backend-offered downpayment; approval creates the reservation                                    |
+| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras                                                                               |
+| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras and proof; full payment or backend-offered downpayment; approval creates the reservation                 |
 
 Nullable emails are accepted for reservation contacts and guest profiles.
 Walk-ins are labeled in booking rows and details. No direct unpaid advance

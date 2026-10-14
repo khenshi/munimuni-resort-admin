@@ -31,6 +31,24 @@ export interface BookingExtraSnapshot {
   earlyCheckInTime: string | null;
 }
 
+export interface PublicBookingExtra {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  applicablePackageTypes: BookingExtraPackageType[];
+  pricingMode: BookingExtraPricingMode;
+  price: string;
+  maxQuantity: number | null;
+  effect: BookingExtraEffect;
+  earlyCheckInTime: string | null;
+}
+
+export interface BookingExtraSelection {
+  extraId: string;
+  quantity?: number;
+}
+
 export interface BookingExtraList {
   data: BookingExtra[];
   pagination: {

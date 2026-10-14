@@ -1,4 +1,8 @@
 import type { MediaImage } from "@/lib/media/types";
+import type {
+  BookingExtraSelection,
+  BookingExtraSnapshot,
+} from "@/lib/booking-extras";
 
 export type PackageType = "DAY_TOUR" | "OVERNIGHT";
 export type PackagePricingMode = "PER_PERSON" | "FIXED";
@@ -94,6 +98,7 @@ export interface PublicReservationQuoteInput {
   startDate: string;
   endDate?: string;
   guestCount: number;
+  selectedExtras?: BookingExtraSelection[];
 }
 
 export interface PublicReservationQuote {
@@ -120,6 +125,7 @@ export interface PublicReservationQuote {
     entranceSubtotal: string;
     totalAmount: string;
   };
+  extras: BookingExtraSnapshot[];
   schedule: {
     checkInTime: string;
     checkOutTime: string;

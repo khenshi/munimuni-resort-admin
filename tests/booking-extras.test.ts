@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createBookingExtra,
+  listPublicBookingExtras,
   parseBookingExtra,
   parseBookingExtraList,
   updateBookingExtra,
@@ -27,6 +28,39 @@ const extra = {
 };
 
 describe("booking extras contract", () => {
+  it("loads active public extras for the selected package type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [
+            {
+              id: extra.id,
+              name: extra.name,
+              slug: extra.slug,
+              description: extra.description,
+              applicablePackageTypes: extra.applicablePackageTypes,
+              pricingMode: extra.pricingMode,
+              price: extra.price,
+              maxQuantity: extra.maxQuantity,
+              effect: extra.effect,
+              earlyCheckInTime: extra.earlyCheckInTime,
+            },
+          ],
+        }),
+        { headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listPublicBookingExtras("OVERNIGHT")).resolves.toMatchObject([
+      { id: extra.id, price: "500.00" },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/public/booking-extras?packageType=OVERNIGHT",
+      expect.objectContaining({ credentials: "include" }),
+    );
+  });
+
   it("parses a Swagger-compatible catalog entry", () => {
     expect(parseBookingExtra(extra)).toEqual(extra);
   });

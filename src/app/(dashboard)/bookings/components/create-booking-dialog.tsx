@@ -12,6 +12,8 @@ import {
 } from "react";
 import { CalendarDays, Check, Phone, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import {
   Button,
   Dialog,
@@ -32,6 +34,7 @@ import type {
   BookingPaymentMethod,
   BookingPaymentRequest,
 } from "@/lib/booking-payments/types";
+import type { BookingExtraSelection } from "@/lib/booking-extras";
 import {
   formatPackagePrice,
   listPublicPackages,
@@ -119,6 +122,9 @@ export function CreateBookingDialog({
   const [catalogRetry, setCatalogRetry] = useState(0);
   const [packageId, setPackageId] = useState("");
   const [packageType, setPackageType] = useState<PackageType | "">("");
+  const [selectedExtras, setSelectedExtras] = useState<BookingExtraSelection[]>(
+    [],
+  );
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [guestCount, setGuestCount] = useState("1");
@@ -145,6 +151,7 @@ export function CreateBookingDialog({
   const attempt = useRef<IdempotencyAttempt | null>(null);
   const [receipt, setReceipt] = useState<BookingPaymentRequest | null>(null);
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
+  const extraOptions = usePublicBookingExtras(packageType);
   const [selectedQuote, setSelectedQuote] = useState<{
     key: string;
     quote?: PublicReservationQuote;
@@ -180,7 +187,12 @@ export function CreateBookingDialog({
   const item = availability.items.find((entry) => entry.id === packageId);
   const selectionKey =
     item && availabilityInput && !availability.pending && !availability.error
-      ? JSON.stringify({ packageId, ...availabilityInput, availabilityRetry })
+      ? JSON.stringify({
+          packageId,
+          ...availabilityInput,
+          selectedExtras,
+          availabilityRetry,
+        })
       : "";
   const readyQuote =
     selectionKey && selectedQuote?.key === selectionKey
@@ -191,8 +203,15 @@ export function CreateBookingDialog({
       ? selectedQuote.error
       : undefined;
   const pricingPending = !!selectionKey && selectedQuote?.key !== selectionKey;
-  const selectionRequest = useRef(availabilityInput);
-  selectionRequest.current = availabilityInput;
+  const selectionRequest = useRef<
+    | (NonNullable<typeof availabilityInput> & {
+        selectedExtras: BookingExtraSelection[];
+      })
+    | null
+  >(null);
+  selectionRequest.current = availabilityInput
+    ? { ...availabilityInput, selectedExtras }
+    : null;
   useEffect(() => {
     if (!selectionKey || !selectionRequest.current) return;
     const controller = new AbortController();
@@ -351,6 +370,7 @@ export function CreateBookingDialog({
           endDate: quote.stay.endDate,
         }),
         guestCount: quote.stay.guestCount,
+        selectedExtras,
         firstName: guest.firstName.trim(),
         lastName: guest.lastName.trim(),
         email: guest.email.trim().toLowerCase(),
@@ -571,6 +591,7 @@ export function CreateBookingDialog({
                         setQuote(null);
                         setError(null);
                         setErrors({});
+                        setSelectedExtras([]);
                         setStartDate(manilaBookingToday());
                         setMethod(
                           value === "walk-in" ? "CASH" : "BANK_TRANSFER",
@@ -613,6 +634,7 @@ export function CreateBookingDialog({
                       onClick={() => {
                         resetSelection();
                         setPackageType(type);
+                        setSelectedExtras([]);
                       }}
                       className="justify-center"
                     >
@@ -666,6 +688,17 @@ export function CreateBookingDialog({
                     />
                   </Field>
                 </div>
+                {packageType && (
+                  <BookingExtrasPicker
+                    extras={extraOptions.extras}
+                    selected={selectedExtras}
+                    loading={extraOptions.loading}
+                    error={extraOptions.error}
+                    disabled={busy || !canCreate || loading}
+                    onRetry={extraOptions.retry}
+                    onChange={setSelectedExtras}
+                  />
+                )}
                 <section
                   aria-label="Available packages"
                   className="space-y-3"

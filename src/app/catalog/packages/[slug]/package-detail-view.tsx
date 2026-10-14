@@ -17,6 +17,8 @@ import {
   Clock3,
   UsersRound,
 } from "lucide-react";
+import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import { Button, Card, Field, Input, MediaImageView } from "@/components/ui";
 import {
   getValidationErrorMessage,
@@ -27,6 +29,7 @@ import {
 import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { saveBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
 import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
+import type { BookingExtraSelection } from "@/lib/booking-extras";
 import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
 import type { PublicPaymentAccount } from "@/lib/payment-accounts/types";
 import {
@@ -261,6 +264,10 @@ function QuoteCard({ item }: { item: PublicPackage }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [selectedExtras, setSelectedExtras] = useState<BookingExtraSelection[]>(
+    [],
+  );
+  const extraOptions = usePublicBookingExtras(item.type);
 
   function changed() {
     setAvailability(null);
@@ -301,7 +308,11 @@ function QuoteCard({ item }: { item: PublicPackage }) {
       setAvailability(result);
       if (result.available) {
         setQuote(
-          await quotePublicReservation({ packageId: item.id, ...input }),
+          await quotePublicReservation({
+            packageId: item.id,
+            ...input,
+            selectedExtras,
+          }),
         );
       }
     } catch (caught: unknown) {
@@ -381,6 +392,21 @@ function QuoteCard({ item }: { item: PublicPackage }) {
           </Button>
         </div>
       </form>
+      <div className="mt-5">
+        <BookingExtrasPicker
+          extras={extraOptions.extras}
+          selected={selectedExtras}
+          loading={extraOptions.loading}
+          error={extraOptions.error}
+          disabled={loading}
+          onRetry={extraOptions.retry}
+          onChange={(next) => {
+            setSelectedExtras(next);
+            setAvailability(null);
+            setQuote(null);
+          }}
+        />
+      </div>
       {error && (
         <p
           role="alert"
@@ -409,7 +435,7 @@ function QuoteCard({ item }: { item: PublicPackage }) {
       {quote && (
         <>
           <QuoteResult quote={quote} />
-          <CheckoutForm quote={quote} />
+          <CheckoutForm quote={quote} selectedExtras={selectedExtras} />
         </>
       )}
     </Card>
@@ -485,7 +511,13 @@ function checkoutError(error: unknown): string {
   return error.message;
 }
 
-function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
+function CheckoutForm({
+  quote,
+  selectedExtras,
+}: {
+  quote: PublicReservationQuote;
+  selectedExtras: BookingExtraSelection[];
+}) {
   const [amount, setAmount] = useState(quote.payment.requiredAmount);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -557,6 +589,7 @@ function CheckoutForm({ quote }: { quote: PublicReservationQuote }) {
         endDate: quote.stay.endDate,
       }),
       guestCount: quote.stay.guestCount,
+      selectedExtras,
       firstName: String(data.get("firstName") ?? "").trim(),
       lastName: String(data.get("lastName") ?? "").trim(),
       email: String(data.get("email") ?? "").trim(),

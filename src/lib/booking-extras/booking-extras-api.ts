@@ -9,6 +9,7 @@ import type {
   BookingExtraSnapshot,
   BookingExtraStatus,
   CreateBookingExtraInput,
+  PublicBookingExtra,
   UpdateBookingExtraInput,
 } from "./types";
 
@@ -31,6 +32,33 @@ function invalidResponse(): never {
     status: 502,
     message: "The server returned an unexpected booking extras response.",
   });
+}
+
+function parsePublicBookingExtra(value: unknown): PublicBookingExtra {
+  if (!isRecord(value)) invalidResponse();
+
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.slug === "string" &&
+    (typeof value.description === "string" || value.description === null) &&
+    Array.isArray(value.applicablePackageTypes) &&
+    value.applicablePackageTypes.length >= 1 &&
+    value.applicablePackageTypes.every((item) =>
+      packageTypes.includes(item as BookingExtraPackageType),
+    ) &&
+    pricingModes.includes(value.pricingMode as BookingExtraPricingMode) &&
+    typeof value.price === "string" &&
+    (value.maxQuantity === null ||
+      (typeof value.maxQuantity === "number" &&
+        Number.isInteger(value.maxQuantity) &&
+        value.maxQuantity > 0)) &&
+    effects.includes(value.effect as BookingExtraEffect) &&
+    (typeof value.earlyCheckInTime === "string" ||
+      value.earlyCheckInTime === null);
+
+  if (!valid) invalidResponse();
+  return value as unknown as PublicBookingExtra;
 }
 
 export function parseBookingExtra(value: unknown): BookingExtra {
@@ -112,6 +140,17 @@ export async function listBookingExtras(
   return parseBookingExtraList(
     await apiRequest<unknown>(`/booking-extras${suffix}`),
   );
+}
+
+export async function listPublicBookingExtras(
+  packageType: BookingExtraPackageType,
+): Promise<PublicBookingExtra[]> {
+  const response = await apiRequest<unknown>(
+    `/public/booking-extras?packageType=${packageType}`,
+    { authenticated: false, retryOnUnauthorized: false },
+  );
+  if (!isRecord(response) || !Array.isArray(response.data)) invalidResponse();
+  return response.data.map(parsePublicBookingExtra);
 }
 
 export async function getBookingExtra(id: string): Promise<BookingExtra> {

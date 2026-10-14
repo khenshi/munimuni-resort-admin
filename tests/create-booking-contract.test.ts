@@ -35,6 +35,7 @@ const quote = {
     entranceSubtotal: "1200.00",
     totalAmount: "1200.00",
   },
+  extras: [],
   schedule: {
     checkInTime: "08:00",
     checkOutTime: "17:00",
@@ -131,6 +132,21 @@ describe("staff creation contract", () => {
     expect((await quotePublicReservation(input)).payment).toEqual(
       quote.payment,
     );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      selectedExtras: [],
+    });
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(quote), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await quotePublicReservation({
+      ...input,
+      selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+      selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+    });
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({

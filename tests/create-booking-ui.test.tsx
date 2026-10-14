@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   permissions: ["reservations:create", "payments:create"],
   today: "2026-10-09",
   list: vi.fn(),
+  listExtras: vi.fn(),
   quote: vi.fn(),
   availability: vi.fn(),
   walkIn: vi.fn(),
@@ -31,6 +32,10 @@ vi.mock("@/lib/catalog/public-catalog-api", async (original) => ({
   listPublicPackages: mocks.list,
   quotePublicReservation: mocks.quote,
   getPublicPackageAvailability: mocks.availability,
+}));
+vi.mock("@/lib/booking-extras", async (original) => ({
+  ...(await original<typeof import("@/lib/booking-extras")>()),
+  listPublicBookingExtras: mocks.listExtras,
 }));
 vi.mock("@/lib/reservations/create-booking", async (original) => ({
   ...(await original<typeof import("@/lib/reservations/create-booking")>()),
@@ -49,6 +54,18 @@ const packageItem = {
   name: "Day tour",
   type: "DAY_TOUR",
 };
+const extra = {
+  id: "extra-1",
+  name: "Pool towel",
+  slug: "pool-towel",
+  description: "One towel per item.",
+  applicablePackageTypes: ["DAY_TOUR"],
+  pricingMode: "PER_QUANTITY",
+  price: "100.00",
+  maxQuantity: 3,
+  effect: "NONE",
+  earlyCheckInTime: null,
+};
 const quote = {
   package: packageItem,
   stay: { startDate: "2026-10-09", endDate: "2026-10-09", guestCount: 1 },
@@ -64,6 +81,7 @@ beforeEach(() => {
     data: [packageItem],
     pagination: { totalPages: 1 },
   });
+  mocks.listExtras.mockResolvedValue([extra]);
   mocks.quote.mockResolvedValue(quote);
   mocks.availability.mockResolvedValue({ available: true });
   mocks.walkIn.mockResolvedValue({
@@ -239,7 +257,31 @@ describe("staff booking creation", () => {
   it("creates a full-payment cash walk-in without email or proof and opens the returned booking", async () => {
     const created = vi.fn();
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={created} />);
-    await nextStep();
+    await chooseStay(true);
+    await screen.findByRole("checkbox", { name: "Add Pool towel" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Add Pool towel" }));
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: /Pool towel quantity/ }),
+      {
+        target: { value: "2" },
+      },
+    );
+    await screen.findByRole("option", { name: /Day tour/ });
+    fireEvent.click(screen.getByRole("option", { name: /Day tour/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByLabelText(/^First name/);
+    fireEvent.change(screen.getByLabelText(/^First name/), {
+      target: { value: "Ana" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Last name/), {
+      target: { value: "Guest" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Phone/), {
+      target: { value: "+639171234567" },
+    });
     expect(screen.getByLabelText(/^Email \(optional\)/)).not.toBeRequired();
     expect(screen.queryByLabelText(/Payment proof/)).not.toBeInTheDocument();
     fireEvent.click(
@@ -256,7 +298,14 @@ describe("staff booking creation", () => {
         method: "CASH",
         email: "",
         startDate: "2026-10-09",
+        selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
       }),
+    );
+    expect(mocks.quote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+      }),
+      expect.any(AbortSignal),
     );
     expect(mocks.advance).not.toHaveBeenCalled();
   });

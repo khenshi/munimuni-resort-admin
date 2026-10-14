@@ -23,6 +23,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Staff payment-account management with permission-gated create/edit, ordering,
   activation, QR upload/remove, partial-save feedback, and public checkout
   payment instructions
+- Shared public/staff booking-extra discovery and selection with per-quantity
+  controls, authoritative quote inputs, multipart serialization and retry identity
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
 - Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and generated unit names/codes in success feedback. The Physical Units route continues to load its inventory directly from the backend.
 - Added accommodation provisioning regressions for request construction, response parsing, validation/conflict/permission/request-ID feedback, duplicate-submit prevention, image-only retry, keyboard dismissal, responsive dialog constraints, and reduced-motion behavior.
@@ -36,6 +38,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 Frontend integration Phase 2 now adds staff payment-account management, booking
 policy settings and public checkout instructions on top of the Phase 1
 payment-account approval contract.
+The Phase 3 extras-selection slice now loads active extras for each package type
+and carries the same selections through staff/public quotes and submissions.
 Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
@@ -457,13 +461,17 @@ scenarios remain subject to the documented manual verification checklist.
   and walk-in paths, authoritative quotes, dates, guest contact, and payment.
   Staff choose Day tour or Overnight, then dates and guest count. Available
   packages of that type load automatically into the searchable inline picker.
-  Package selection fetches the exact total; Continue waits for it. Changed
-  criteria cancel old reads and clear the selected package.
+  Active extras for the chosen stay type can be selected, including bounded
+  per-quantity extras. Package selection fetches the exact total with those
+  selections; Continue waits for it. Changed criteria cancel old reads and clear
+  the selected package.
 - Paid walk-ins arriving today create confirmed reservations with full payment;
   creation opens reservation details and invalidates both list/calendar caches.
 - Phone/advance submissions require email and payment proof, with full payment
   or backend-offered downpayment. Approval in Payments creates the reservation;
   reconciliation is reported without claiming a booking exists.
+- Public package checkout and staff-assisted booking submit the same selected-extra
+  JSON shape used by their authoritative quote, and retry fingerprints include it.
 - Identical retries retain a UUID and file-content fingerprint. Conflicts require
   another quote. Contact email can be absent for walk-ins and guest profiles.
 - Backend files remain unchanged. Direct unpaid advance creation is unsupported.

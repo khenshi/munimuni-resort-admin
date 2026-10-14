@@ -1,5 +1,8 @@
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
-import type { BookingExtraSnapshot } from "@/lib/booking-extras";
+import type {
+  BookingExtraSelection,
+  BookingExtraSnapshot,
+} from "@/lib/booking-extras";
 import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
 
 export type BookingPaymentMethod =
@@ -17,6 +20,7 @@ export interface SubmitBookingPaymentRequestInput {
   startDate: string;
   endDate?: string;
   guestCount: number;
+  selectedExtras?: BookingExtraSelection[];
   firstName: string;
   lastName: string;
   email: string;

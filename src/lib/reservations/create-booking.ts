@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import type { BookingExtraSelection } from "@/lib/booking-extras";
 import type { BookingPaymentMethod } from "@/lib/booking-payments/types";
 import { parseReservation } from "./reservations-api";
 
@@ -24,6 +25,7 @@ export interface WalkInBookingInput {
   startDate: string;
   endDate?: string;
   guestCount: number;
+  selectedExtras?: BookingExtraSelection[];
   firstName: string;
   lastName: string;
   phone: string;
@@ -39,7 +41,9 @@ export interface WalkInBookingInput {
 
 export async function createWalkInBooking(input: WalkInBookingInput) {
   const form = new FormData();
+  form.set("selectedExtras", JSON.stringify(input.selectedExtras ?? []));
   for (const [key, value] of Object.entries(input)) {
+    if (key === "selectedExtras") continue;
     if (value === undefined || value === "") continue;
     form.set(key, value instanceof File ? value : String(value));
   }

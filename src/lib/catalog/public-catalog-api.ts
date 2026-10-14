@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import { isMediaImage } from "@/lib/media/types";
 import type {
   PackagePricingMode,
@@ -249,6 +250,8 @@ function parseQuote(value: unknown): PublicReservationQuote {
     typeof value.pricing.packageSubtotal !== "string" ||
     typeof value.pricing.entranceSubtotal !== "string" ||
     typeof value.pricing.totalAmount !== "string" ||
+    !Array.isArray(value.extras) ||
+    !value.extras.every(isBookingExtraSnapshot) ||
     typeof value.schedule.checkInTime !== "string" ||
     typeof value.schedule.checkOutTime !== "string" ||
     value.schedule.timezone !== "Asia/Manila" ||
@@ -357,7 +360,10 @@ export async function quotePublicReservation(
       authenticated: false,
       retryOnUnauthorized: false,
       signal,
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        ...input,
+        selectedExtras: input.selectedExtras ?? [],
+      }),
     }),
   );
 }

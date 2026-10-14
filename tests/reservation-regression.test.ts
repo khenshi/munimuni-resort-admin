@@ -92,19 +92,18 @@ describe("reservation compatibility", () => {
   });
   it("sends authenticated multipart walk-ins without cash screenshots, empty email, or payment-option fields", async () => {
     const response = { ...reservation(null), bookingType: "WALK_IN" };
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify(response), {
-          status: 201,
-          headers: { "content-type": "application/json" },
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(response), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const result = await createWalkInBooking({
       packageId: "p1",
       startDate: "2026-10-09",
       guestCount: 2,
+      selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
       firstName: "Ana",
       lastName: "Guest",
       email: "",
@@ -122,6 +121,9 @@ describe("reservation compatibility", () => {
     const request = fetchMock.mock.calls[0][1] as RequestInit;
     const form = request.body as FormData;
     expect(form.get("amount")).toBe("1000.00");
+    expect(form.get("selectedExtras")).toBe(
+      JSON.stringify([{ extraId: "extra-1", quantity: 2 }]),
+    );
     expect(form.get("idempotencyKey")).toBe("test-key");
     expect(form.has("email")).toBe(false);
     expect(form.has("endDate")).toBe(false);

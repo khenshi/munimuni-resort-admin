@@ -198,11 +198,11 @@ of guest UI after those boundaries stabilize.
 - [x] Add a `revenue:read` route/navigation surface accessible to Finance without
       requiring payment-proof or mutation permissions. The Payments route's global
       ledger now reads `GET /revenue/transactions`.
-- [ ] Integrate summary, trends, paginated transactions and completed sales with
+- [x] Integrate summary, trends, paginated transactions and completed sales with
       documented paired Manila date filters and endpoint-specific query fields.
-      Paginated transactions are connected; summary, trends and completed sales
-      remain pending.
-- [ ] Distinguish receipts, paid refunds, net cash, cumulative collection,
+      Paginated transactions, summary, zero-filled daily/monthly trends and
+      completed sales are connected.
+- [x] Distinguish receipts, paid refunds, net cash, cumulative collection,
       outstanding refund promises, checkout-recognized sales and cancellation fees.
       Display voids but honor `includedInTotals`; surface legacy snapshot exclusions.
 - [x] Keep the missing `/payments` global ledger contract distinct from

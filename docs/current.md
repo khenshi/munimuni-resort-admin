@@ -135,7 +135,8 @@ Depends on Phases 1–3 contract boundaries and fee settings.
 - [ ] Integrate request queue/details, approval/rejection, direct change previews,
       amendment/cancellation, revision holds/dismissal and revision history.
       The typed request list/detail and approve/reject API boundary is now ready;
-      its queue and review UI remain pending.
+      its permission-gated queue and read-only detail UI are now connected;
+      decision controls remain pending until fee previews are integrated.
 - [ ] Replace generic cancellation status submissions with the dedicated preview
       and cancellation workflow. Separate private reasons from guest-visible messages.
 - [ ] Display server fee quotes, expiry, proposed details, balance and refund.

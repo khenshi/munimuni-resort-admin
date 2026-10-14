@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
+  FileClock,
   ClipboardCheck,
   CreditCard,
   HandCoins,
@@ -23,6 +24,7 @@ export interface NavigationItem {
   key:
     | "dashboard"
     | "bookings"
+    | "booking-changes"
     | "front-desk"
     | "guests"
     | "payments"
@@ -77,6 +79,13 @@ export const navigation: NavigationGroup[] = [
         href: "/bookings",
         icon: CalendarDays,
         permission: permissions.reservationsRead,
+      },
+      {
+        key: "booking-changes",
+        label: "Booking changes",
+        href: "/booking-changes",
+        icon: FileClock,
+        permission: permissions.reservationsReviewRequests,
       },
       {
         key: "front-desk",

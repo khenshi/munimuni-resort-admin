@@ -62,16 +62,16 @@ connected below.
 
 ### Public catalog
 
-| Method | API route                                 | Frontend usage                                                           |
-| ------ | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                             |
-| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                            |
-| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                           |
-| `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images              |
-| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                        |
-| `POST` | `/public/reservations/quote`              | Authoritative quote, payment terms, and saved Manila schedule             |
-| `POST` | `/public/booking-payment-requests`        | Multipart checkout, explicit payment option, and private proof            |
-| `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status and refreshed private proof access         |
+| Method | API route                                 | Frontend usage                                                   |
+| ------ | ----------------------------------------- | ---------------------------------------------------------------- |
+| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                     |
+| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                    |
+| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                   |
+| `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images      |
+| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                |
+| `POST` | `/public/reservations/quote`              | Authoritative quote, payment terms, and saved Manila schedule    |
+| `POST` | `/public/booking-payment-requests`        | Multipart checkout, explicit payment option, and private proof   |
+| `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status and refreshed private proof access |
 
 ### Accommodation administration
 
@@ -255,14 +255,14 @@ response schema.
 
 ### Reservations and unit assignment
 
-| Method  | API route                            | Frontend usage                                                                     |
-| ------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                            |
+| Method  | API route                            | Frontend usage                                                                                                    |
+| ------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                                                           |
 | `GET`   | `/reservations/:id`                  | Reservation, booking version/change status, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
-| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI |
-| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                    |
-| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                  |
-| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason                                    |
+| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI                     |
+| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                                                   |
+| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                                                 |
+| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason                                                                   |
 
 Automatic expiration and historical deposit-triggered confirmation/unit
 assignment are displayed from refreshed backend reservation responses; the
@@ -351,15 +351,15 @@ reason fields remain out of the report surface.
 
 ### Resort settings
 
-| Method  | API route   | Frontend usage                                                        |
-| ------- | ----------- | --------------------------------------------------------------------- |
-| `GET`   | `/settings` | Load Manila stay clocks, rental hours, booking policy, and day-tour capacity |
-| `PATCH` | `/settings` | Submit changed current-contract fields without retired deposit fields      |
-| `GET`   | `/settings/payment-accounts` | List active and inactive receiving accounts for settings            |
-| `POST`  | `/settings/payment-accounts` | Create a receiving account                                           |
-| `PATCH` | `/settings/payment-accounts/:id` | Edit details, order, or active status                              |
-| `POST`  | `/settings/payment-accounts/:id/qr` | Upload or replace the optional public QR image                    |
-| `DELETE`| `/settings/payment-accounts/:id/qr` | Remove the optional public QR image                                |
+| Method   | API route                           | Frontend usage                                                               |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| `GET`    | `/settings`                         | Load Manila stay clocks, rental hours, booking policy, and day-tour capacity |
+| `PATCH`  | `/settings`                         | Submit changed current-contract fields without retired deposit fields        |
+| `GET`    | `/settings/payment-accounts`        | List active and inactive receiving accounts for settings                     |
+| `POST`   | `/settings/payment-accounts`        | Create a receiving account                                                   |
+| `PATCH`  | `/settings/payment-accounts/:id`    | Edit details, order, or active status                                        |
+| `POST`   | `/settings/payment-accounts/:id/qr` | Upload or replace the optional public QR image                               |
+| `DELETE` | `/settings/payment-accounts/:id/qr` | Remove the optional public QR image                                          |
 
 ### Payment-first booking review
 
@@ -388,8 +388,8 @@ keys, permission-gated navigation, catalog list/details, and create, edit, and
 lifecycle workflows. The related public discovery route remains a cross-app
 contract that is not used by this admin catalog workflow:
 
-| Method | API route                | Current frontend status                      |
-| ------ | ------------------------ | -------------------------------------------- |
+| Method | API route                | Current frontend status                                                     |
+| ------ | ------------------------ | --------------------------------------------------------------------------- |
 | `GET`  | `/public/booking-extras` | Active extras loaded by package type for public and staff booking selection |
 
 ### Booking-change request API boundary
@@ -398,12 +398,12 @@ The validated domain client now covers the staff request list/detail and
 approve/reject contracts. The queue and review UI remain unconnected until the
 preview, settlement, and revision workflows are integrated.
 
-| Method | API route                                  | Current frontend status                         |
-| ------ | ------------------------------------------ | ----------------------------------------------- |
-| `GET`  | `/booking-change-requests`                 | Typed API boundary; no queue UI yet             |
-| `GET`  | `/booking-change-requests/:id`              | Typed API boundary; no detail UI yet            |
-| `POST` | `/booking-change-requests/:id/approve`      | Typed API boundary; no approval UI yet          |
-| `POST` | `/booking-change-requests/:id/reject`       | Typed API boundary; no rejection UI yet         |
+| Method | API route                              | Current frontend status                   |
+| ------ | -------------------------------------- | ----------------------------------------- |
+| `GET`  | `/booking-change-requests`             | Permission-gated booking-change queue     |
+| `GET`  | `/booking-change-requests/:id`         | Permission-gated read-only request detail |
+| `POST` | `/booking-change-requests/:id/approve` | Typed API boundary; no approval UI yet    |
+| `POST` | `/booking-change-requests/:id/reject`  | Typed API boundary; no rejection UI yet   |
 
 ### Housekeeping tasks and materials
 
@@ -431,13 +431,13 @@ and immutable movement history with idempotent mutations.
 
 ### Staff-assisted booking creation
 
-| Method | API route                             | Current frontend status                                                                                                                                              |
-| ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
-| `GET`  | `/reservations/walk-ins/:id/payment-evidence` | Reservation details; optional signed evidence with both reservation-read and payment-read permissions, refreshable expiry |
-| `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
-| `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                  |
-| `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras, explicit full/downpayment option and proof; approval creates the reservation |
+| Method | API route                                     | Current frontend status                                                                                                                                                               |
+| ------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/reservations/walk-ins`                      | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
+| `GET`  | `/reservations/walk-ins/:id/payment-evidence` | Reservation details; optional signed evidence with both reservation-read and payment-read permissions, refreshable expiry                                                             |
+| `GET`  | `/public/packages/:slug/availability`         | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                                   |
+| `POST` | `/public/reservations/quote`                  | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                                   |
+| `POST` | `/public/booking-payment-requests`            | Phone/advance mode submits guest details, selected extras, explicit full/downpayment option and proof; approval creates the reservation                                               |
 
 Nullable emails are accepted for reservation contacts and guest profiles.
 Walk-ins are labeled in booking rows and details. No direct unpaid advance

@@ -29,3 +29,18 @@ export interface UpdateOwnProfileInput {
   firstName?: string;
   lastName?: string;
 }
+
+export interface VerifyPasswordResetOtpInput {
+  email: string;
+  otp: string;
+}
+
+export interface PasswordResetTokenResponse {
+  resetToken: string;
+  expiresAt: string;
+}
+
+export interface ResetPasswordInput {
+  resetToken: string;
+  newPassword: string;
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -15,6 +16,7 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const passwordChanged = searchParams.get("passwordChanged") === "true";
+  const passwordReset = searchParams.get("passwordReset") === "true";
   const automaticLoginFailed =
     searchParams.get("automaticLoginFailed") === "true";
 
@@ -82,6 +84,14 @@ export function LoginForm() {
             : "Password changed. Sign in with your new password."}
         </p>
       )}
+      {passwordReset && (
+        <p
+          role="status"
+          className="rounded-lg border border-primary-foreground/30 bg-primary-foreground/15 px-3 py-2 text-sm text-primary-foreground"
+        >
+          Password reset. Sign in with your new password.
+        </p>
+      )}
       <div className="[&_label]:text-primary-foreground">
         <Field label="Email address" required>
           <Input
@@ -122,6 +132,15 @@ export function LoginForm() {
             </button>
           </span>
         </Field>
+      </div>
+
+      <div className="flex justify-end">
+        <Link
+          href="/forgot-password"
+          className="text-xs font-semibold text-primary-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary-foreground/30"
+        >
+          Forgot password?
+        </Link>
       </div>
 
       <div className="space-y-2">

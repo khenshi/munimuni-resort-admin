@@ -9,10 +9,14 @@ import type {
   ChangePasswordInput,
   CurrentUser,
   LoginCredentials,
+  PasswordResetTokenResponse,
+  ResetPasswordInput,
   UpdateOwnProfileInput,
+  VerifyPasswordResetOtpInput,
 } from "./types";
 
 let refreshPromise: Promise<AuthResponse | null> | null = null;
+let authGeneration = 0;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -67,6 +71,38 @@ function parseCurrentUser(value: unknown): CurrentUser {
   return value as unknown as CurrentUser;
 }
 
+function parsePasswordResetMessage(value: unknown): string {
+  if (!isRecord(value) || typeof value.message !== "string") {
+    throw new ApiRequestError({
+      status: 502,
+      message: "The server returned an unexpected password recovery response.",
+    });
+  }
+  return value.message;
+}
+
+function parsePasswordResetToken(value: unknown): PasswordResetTokenResponse {
+  const resetToken = isRecord(value) && value.resetToken;
+  const expiresAt = isRecord(value) && value.expiresAt;
+  if (
+    !isRecord(value) ||
+    typeof resetToken !== "string" ||
+    !resetToken.trim() ||
+    typeof expiresAt !== "string" ||
+    !expiresAt.trim() ||
+    !Number.isFinite(Date.parse(expiresAt))
+  ) {
+    throw new ApiRequestError({
+      status: 502,
+      message: "The server returned an unexpected password recovery response.",
+    });
+  }
+  return {
+    resetToken,
+    expiresAt,
+  };
+}
+
 function applyAuthResponse(value: unknown): AuthResponse {
   const response = parseAuthResponse(value);
   setAccessToken(response.accessToken);
@@ -88,14 +124,18 @@ export async function login(
 
 export function refreshSession(): Promise<AuthResponse | null> {
   if (!refreshPromise) {
+    const generation = authGeneration;
     refreshPromise = apiRequest<unknown>("/auth/refresh", {
       method: "POST",
       authenticated: false,
       retryOnUnauthorized: false,
     })
-      .then(applyAuthResponse)
+      .then((value) => {
+        if (generation !== authGeneration) return null;
+        return applyAuthResponse(value);
+      })
       .catch((error: unknown) => {
-        clearAccessToken();
+        invalidateAuthSession();
         if (error instanceof ApiRequestError && error.status === 401) {
           return null;
         }
@@ -117,7 +157,7 @@ export async function logout(): Promise<void> {
       retryOnUnauthorized: false,
     });
   } finally {
-    clearAccessToken();
+    invalidateAuthSession();
   }
 }
 
@@ -129,7 +169,7 @@ export async function changePassword(
     body: JSON.stringify(input),
   });
 
-  clearAccessToken();
+  invalidateAuthSession();
 }
 
 export async function updateOwnProfile(
@@ -141,4 +181,43 @@ export async function updateOwnProfile(
       body: JSON.stringify(input),
     }),
   );
+}
+
+export async function requestPasswordReset(email: string): Promise<string> {
+  return parsePasswordResetMessage(
+    await apiRequest<unknown>("/auth/forgot-password", {
+      method: "POST",
+      authenticated: false,
+      retryOnUnauthorized: false,
+      body: JSON.stringify({ email }),
+    }),
+  );
+}
+
+export async function verifyPasswordResetOtp(
+  input: VerifyPasswordResetOtpInput,
+): Promise<PasswordResetTokenResponse> {
+  return parsePasswordResetToken(
+    await apiRequest<unknown>("/auth/verify-password-reset-otp", {
+      method: "POST",
+      authenticated: false,
+      retryOnUnauthorized: false,
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<void> {
+  await apiRequest<unknown>("/auth/reset-password", {
+    method: "POST",
+    authenticated: false,
+    retryOnUnauthorized: false,
+    body: JSON.stringify(input),
+  });
+  invalidateAuthSession();
+}
+
+export function invalidateAuthSession(): void {
+  authGeneration += 1;
+  clearAccessToken();
 }

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiRequest, setUnauthorizedHandler } from "@/lib/api/client";
 import { clearAccessToken, setAccessToken } from "@/lib/api/auth-token";
+import { getAccessToken } from "@/lib/api/auth-token";
+import { invalidateAuthSession, refreshSession } from "@/lib/auth/auth-api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 
 afterEach(() => {
@@ -34,6 +36,42 @@ describe("authentication and permissions", () => {
     await expect(apiRequest("/protected")).resolves.toEqual({ ok: true });
     expect(refresh).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it("does not restore a refresh response after the session is invalidated", async () => {
+    let resolveRefresh!: (response: Response) => void;
+    const pendingRefresh = new Promise<Response>((resolve) => {
+      resolveRefresh = resolve;
+    });
+    const fetchMock = vi.fn().mockReturnValue(pendingRefresh);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const refresh = refreshSession();
+    invalidateAuthSession();
+    resolveRefresh(
+      new Response(
+        JSON.stringify({
+          accessToken: "stale",
+          tokenType: "Bearer",
+          expiresIn: 900,
+          user: {
+            id: "1",
+            email: "staff@example.com",
+            firstName: "Staff",
+            lastName: "Member",
+            role: "ADMIN",
+            permissions: [],
+            mustChangePassword: false,
+          },
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+
+    await expect(refresh).resolves.toBeNull();
+    expect(getAccessToken()).toBeNull();
   });
   it("uses backend permissions as UX gates", () => {
     const user = {

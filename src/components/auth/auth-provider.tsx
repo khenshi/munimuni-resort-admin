@@ -6,12 +6,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { clearAccessToken, setUnauthorizedHandler } from "@/lib/api";
+import { setUnauthorizedHandler } from "@/lib/api";
 import {
   changePassword as changePasswordRequest,
+  invalidateAuthSession,
   login as loginRequest,
   logout as logoutRequest,
   refreshSession,
@@ -29,6 +31,7 @@ type AuthStatus = "bootstrapping" | "authenticated" | "signed-out";
 interface AuthContextValue {
   status: AuthStatus;
   user: CurrentUser | null;
+  clearSession: () => void;
   login: (credentials: LoginCredentials) => Promise<CurrentUser>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;
   updateOwnProfile: (input: UpdateOwnProfileInput) => Promise<CurrentUser>;
@@ -40,16 +43,20 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("bootstrapping");
   const [user, setUser] = useState<CurrentUser | null>(null);
+  const sessionGeneration = useRef(0);
 
   const clearSession = useCallback(() => {
-    clearAccessToken();
+    sessionGeneration.current += 1;
+    invalidateAuthSession();
     setUser(null);
     setStatus("signed-out");
   }, []);
 
   const restoreSession = useCallback(async (): Promise<boolean> => {
+    const generation = sessionGeneration.current;
     try {
       const response = await refreshSession();
+      if (generation !== sessionGeneration.current) return false;
       if (!response) {
         clearSession();
         return false;
@@ -103,8 +110,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, changePassword, updateOwnProfile, logout }),
-    [status, user, login, changePassword, updateOwnProfile, logout],
+    () => ({
+      status,
+      user,
+      clearSession,
+      login,
+      changePassword,
+      updateOwnProfile,
+      logout,
+    }),
+    [
+      status,
+      user,
+      clearSession,
+      login,
+      changePassword,
+      updateOwnProfile,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

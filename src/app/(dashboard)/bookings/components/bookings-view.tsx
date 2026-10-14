@@ -46,6 +46,7 @@ import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { CreateBookingButton } from "./create-booking-dialog";
+import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
 
 type StatusFilter = "" | ReservationStatus;
 type TypeFilter = "" | ReservationType;
@@ -1140,6 +1141,9 @@ function ReservationDialog({
               ],
             ]}
           />
+          {reservation.bookingType === "WALK_IN" && (
+            <WalkInPaymentEvidence reservationId={reservation.id} />
+          )}
           {reservation.package.accommodationRequirements.length > 0 && (
             <section className="mt-6 border-t border-border-soft pt-5">
               <h3 className="text-sm font-semibold">Physical units</h3>

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWalkInBooking } from "@/lib/reservations/create-booking";
+import {
+  getWalkInPaymentEvidence,
+  parseWalkInPaymentEvidence,
+} from "@/lib/reservations/reservations-api";
 
 afterEach(() => vi.unstubAllGlobals());
 import {
@@ -162,6 +166,39 @@ describe("reservation compatibility", () => {
     expect(form.get("externalReference")).toBe(" TRANSFER-1 ");
     expect(form.get("email")).toBe("guest@example.com");
     expect(form.get("file")).toBe(file);
+  });
+  it("loads optional walk-in evidence through the signed endpoint and validates refresh responses", async () => {
+    const first = {
+      evidence: {
+        url: "https://signed/one",
+        expiresAt: "2026-09-19T00:05:00.000Z",
+      },
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(first), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ evidence: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getWalkInPaymentEvidence("walk/in")).toEqual(first);
+    expect(await getWalkInPaymentEvidence("walk/in")).toEqual({
+      evidence: null,
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "/api/backend/reservations/walk-ins/walk%2Fin/payment-evidence",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    expect(() => parseWalkInPaymentEvidence({ evidence: {} })).toThrow();
   });
   it("keeps historical deadline snapshots readable and unchanged", () => {
     const deadline = "2026-09-10T00:00:00.000Z";

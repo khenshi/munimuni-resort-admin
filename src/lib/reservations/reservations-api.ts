@@ -12,6 +12,7 @@ import type {
   StaffReservation,
   StayReadiness,
   StayReadinessBlocker,
+  WalkInPaymentEvidenceResponse,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -162,6 +163,25 @@ export function parseReservation(value: unknown): StaffReservation {
   return value as unknown as StaffReservation;
 }
 
+export function parseWalkInPaymentEvidence(
+  value: unknown,
+): WalkInPaymentEvidenceResponse {
+  if (!isRecord(value)) invalidResponse();
+  const evidence = value.evidence;
+  if (!(
+    evidence === null ||
+    (isRecord(evidence) &&
+      typeof evidence.url === "string" &&
+      typeof evidence.expiresAt === "string")
+  ))
+    throw new ApiRequestError({
+      status: 502,
+      message:
+        "The server returned an unexpected walk-in payment evidence response.",
+    });
+  return value as unknown as WalkInPaymentEvidenceResponse;
+}
+
 const stayBlockers: StayReadinessBlocker[] = [
   "BOOKING_REQUEST_PENDING",
   "AWAITING_CONTACT",
@@ -261,6 +281,16 @@ export async function listReservations(
 export async function getReservation(id: string): Promise<StaffReservation> {
   return parseReservation(
     await apiRequest<unknown>(`/reservations/${encodeURIComponent(id)}`),
+  );
+}
+
+export async function getWalkInPaymentEvidence(
+  id: string,
+): Promise<WalkInPaymentEvidenceResponse> {
+  return parseWalkInPaymentEvidence(
+    await apiRequest<unknown>(
+      `/reservations/walk-ins/${encodeURIComponent(id)}/payment-evidence`,
+    ),
   );
 }
 

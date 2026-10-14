@@ -99,7 +99,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
       `reservations:create` and `payments:create`. Preserve optional email, required
       non-cash reference, optional original non-cash screenshot and stable file-digest
       retries, including across midnight.
-- [ ] Add optional walk-in payment-evidence viewing through the signed evidence
+- [x] Add optional walk-in payment-evidence viewing through the signed evidence
       endpoint with both read permissions and expiry refresh.
 - [ ] Add the backend-supported booking-type filter to reservation query/UI.
 - [ ] After walk-in creation, guide staff through existing occupant registration,
@@ -117,7 +117,8 @@ uses the quote's exact full/downpayment amounts, sends `paymentOption` explicitl
 and displays saved terms in the receipt, customer lookup and staff review. Focused
 walk-in tests cover both permissions, Manila-today/full-payment constraints,
 optional email, non-cash references and evidence, plus stable retries across
-Manila midnight. No live booking mutation was submitted.
+Manila midnight. Signed walk-in evidence tests cover both read permissions,
+missing evidence and temporary URL refresh. No live booking mutation was submitted.
 
 ## Phase 4 — Staff booking changes, settlements and stay operations
 

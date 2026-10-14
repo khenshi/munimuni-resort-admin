@@ -476,6 +476,9 @@ scenarios remain subject to the documented manual verification checklist.
   selected package.
 - Paid walk-ins arriving today create confirmed reservations with full payment;
   creation opens reservation details and invalidates both list/calendar caches.
+- Walk-in reservation details can request optional non-cash payment evidence
+  through the permission-gated signed endpoint; refresh replaces the temporary
+  URL and expiry, and missing screenshots are shown as an explicit empty state.
 - Phone/advance submissions require email and payment proof, with full payment
   or backend-offered downpayment. Approval in Payments creates the reservation;
   reconciliation is reported without claiming a booking exists.

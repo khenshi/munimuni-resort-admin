@@ -104,6 +104,10 @@ export interface StaffReservation {
   updatedAt: string;
 }
 
+export interface WalkInPaymentEvidenceResponse {
+  evidence: { url: string; expiresAt: string } | null;
+}
+
 export interface ReservationListQuery {
   search?: string;
   status?: ReservationStatus;

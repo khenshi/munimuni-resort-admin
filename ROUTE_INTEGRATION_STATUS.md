@@ -421,6 +421,7 @@ and immutable movement history with idempotent mutations.
 | Method | API route                             | Current frontend status                                                                                                                                              |
 | ------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST` | `/reservations/walk-ins`              | Bookings modal; both reservation-create and payment-create permissions, today in Manila, full verified payment, selected extras, optional non-cash screenshot, safe identical retries |
+| `GET`  | `/reservations/walk-ins/:id/payment-evidence` | Reservation details; optional signed evidence with both reservation-read and payment-read permissions, refreshable expiry |
 | `GET`  | `/public/packages/:slug/availability` | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                  |
 | `POST` | `/public/reservations/quote`          | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                  |
 | `POST` | `/public/booking-payment-requests`    | Phone/advance mode submits guest details, selected extras, explicit full/downpayment option and proof; approval creates the reservation |

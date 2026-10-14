@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-14
+Last updated: 2026-10-15
 
 ## Current status
 
@@ -403,6 +403,13 @@ validation and mutations, payment-request snapshot preservation, reservation
 snapshot preservation, historical reservation compatibility, and existing
 authentication/idempotency behavior. Credentialed and mutation-heavy browser
 scenarios remain subject to the documented manual verification checklist.
+
+Payment settlement corrections are connected through the existing payment and
+refund void routes. Linked refund correction remains available after checkout,
+requires the existing permission and private reason, and reloads the authoritative
+ledger so restored settlement obligations are visible. Focused contract and UI
+regressions cover the correction boundary and payment-void restriction while a
+refund remains active. Live mutation verification remains manual.
 
 ## Known issues and blockers
 

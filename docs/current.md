@@ -148,15 +148,19 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       Approval uses the quoted net refund; full waiver uses the pre-fee refundable
       amount and requires `booking-fees:waive` plus a private reason. A stale quote
       requires refreshed review and explicit confirmation.
-- [ ] Extend payment history/refunds with settlements, remaining obligations,
+- [x] Extend payment history/refunds with settlements, remaining obligations,
       financial adjustments, `settlementId`, evidence upload and signed evidence reads.
       Link payouts to their originating settlement; recording means completed external
       payment. Payment history now displays normalized settlement obligations,
       financial adjustments and linked-refund/evidence metadata; settlement-linked
       payout recording, optional private evidence upload and signed evidence reads
       are connected. New refund payouts are blocked after checkout while permitted
-      void corrections remain available. Correction-adjustment mutation remains
-      pending. Preserve void history and restored obligations after correction.
+      void corrections remain available. Payment and linked-refund correction voids
+      preserve history, require the existing permission and reason flow, and refresh
+      the authoritative ledger so restored obligations are shown after correction.
+      Focused API and UI regressions cover encoded correction requests, post-checkout
+      refund correction, payment-void restrictions while a refund is active, and
+      restored settlement balances.
 - [x] Refresh reservation/readiness after relevant occupant, payment, assignment
       and change mutations, including when lifecycle status stays unchanged.
       The reservation dialog now reloads the authoritative reservation and

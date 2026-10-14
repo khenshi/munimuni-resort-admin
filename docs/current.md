@@ -175,15 +175,17 @@ environment and remain distinct from production proof.
 
 Depends on Phase 4 boundaries; applies to this repository's customer surfaces.
 
-- [ ] Integrate reference-only reservation, guest-list and proof-history lookups;
+- [x] Integrate reference-only reservation, guest-list and proof-history lookups;
       retain email fields where occupant replacement and proof upload require them.
-- [ ] Add remaining-balance proof submission using the refreshed full balance,
+      The reservation follow-up route also supports complete guest-list replacement
+      from the server-returned occupant data.
+- [x] Add remaining-balance proof submission using the refreshed full balance,
       required reference/private file and stable retry identity.
-- [ ] Add booking-management OTP request/verification, memory-only management
+- [x] Add booking-management OTP request/verification, memory-only management
       token, fee policy, preview, explicit fee acknowledgement, request history and
       pending-request withdrawal.
-- [ ] Handle expiry/revocation, resend limits, generic confirmations, stale quotes
-      and feature-disabled states. Do not persist tokens or private evidence URLs.
+- [x] Handle expiry/revocation, resend limits, generic confirmations, stale quotes
+      and feature-disabled states. Tokens and private evidence URLs are not persisted.
 
 Acceptance: public reads use their distinct reference-only contracts; management
 credentials and staff authentication remain separate; guest history exposes only

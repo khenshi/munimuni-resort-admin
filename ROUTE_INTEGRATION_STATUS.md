@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 14, 2026 (frontend integration Phase 3 extras and quote details).
+Latest focused reconciliation: October 15, 2026 (public reservation follow-up and booking management).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -423,11 +423,23 @@ and immutable movement history with idempotent mutations.
 
 | Method | API route                                         | Current frontend status                      |
 | ------ | ------------------------------------------------- | -------------------------------------------- |
-| `POST` | `/public/reservations/lookup`                     | Public lookup is not implemented             |
-| `POST` | `/public/reservations/occupants/lookup`           | Public guest-list lookup is not implemented  |
-| `PUT`  | `/public/reservations/occupants`                  | Public guest registration is not implemented |
-| `POST` | `/public/reservations/payment-submissions`        | Proof upload is not implemented              |
-| `POST` | `/public/reservations/payment-submissions/lookup` | Proof tracking is not implemented            |
+| `POST` | `/public/reservations/lookup`                     | Reference-only reservation overview and refreshed balance in `/catalog/reservation` |
+| `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation` |
+| `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement in `/catalog/reservation` |
+| `POST` | `/public/reservations/payment-submissions`        | Remaining-balance proof upload with stable retry identity in `/catalog/reservation` |
+| `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation` |
+
+### Public booking management workflow
+
+| Method | API route                                             | Current frontend status |
+| ------ | ----------------------------------------------------- | ----------------------- |
+| `POST` | `/public/booking-management/otp`                      | OTP request in `/catalog/booking-management` |
+| `POST` | `/public/booking-management/otp/verify`               | OTP verification and memory-only management token in `/catalog/booking-management` |
+| `GET`  | `/public/booking-management/fee-policy`              | Server fee policy displayed before preview in `/catalog/booking-management` |
+| `POST` | `/public/booking-management/preview`                  | Server-calculated amendment/cancellation preview in `/catalog/booking-management` |
+| `POST` | `/public/booking-management/requests`                 | Explicit fee acknowledgement and stable retry submission in `/catalog/booking-management` |
+| `GET`  | `/public/booking-management/requests`                 | Guest-safe request history in `/catalog/booking-management` |
+| `POST` | `/public/booking-management/requests/:id/withdraw`    | Pending guest-request withdrawal in `/catalog/booking-management` |
 
 ### Retired reservation creation
 

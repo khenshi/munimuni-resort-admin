@@ -99,6 +99,10 @@ function message(error: unknown) {
     return "The reservation or financial record no longer exists.";
   if (error.status === 409 && /after checkout/i.test(error.detail))
     return "Refund payouts cannot be recorded after checkout. Existing records remain available for permitted void corrections.";
+  if (error.status === 429)
+    return "Too many payment requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "Payment service is temporarily unavailable.";
   if (error.status === 409)
     return "Payment history changed. Review the current balance and try again.";
   return error.message;
@@ -217,6 +221,19 @@ export function ReservationPaymentLedgerView({
     if (ledger) await loadLedger(ledger.reservation.id);
     await onUpdated?.();
   }
+  async function reloadLedger() {
+    const id = ledger?.reservation.id ?? reservationId;
+    if (!id) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await loadLedger(id);
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div>
@@ -244,12 +261,21 @@ export function ReservationPaymentLedgerView({
         </Card>
       )}
       {error && (
-        <p
+        <div
           role="alert"
-          className="mb-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive"
         >
-          {error}
-        </p>
+          <span>{error}</span>
+          {(ledger || reservationId) && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void reloadLedger()}
+            >
+              Reload
+            </Button>
+          )}
+        </div>
       )}
       {loading ? (
         <Card>
@@ -345,6 +371,9 @@ export function ReservationPaymentLedgerView({
               payments={ledger.payments}
               canRefund={canRefund && reservation?.status !== "CHECKED_OUT"}
               canVoid={canVoid}
+              hasOutstandingSettlement={ledger.refundSettlements.some(
+                (settlement) => settlement.remainingAmount !== "0.00",
+              )}
               canReadEvidence={hasPermission(user, permissions.paymentsRead)}
               onAction={setAction}
             />
@@ -359,8 +388,15 @@ export function ReservationPaymentLedgerView({
           onClose={() => setAction(null)}
           onReload={refreshAfterMutation}
           onSaved={async () => {
-            setAction(null);
-            await refreshAfterMutation();
+            try {
+              await refreshAfterMutation();
+              setAction(null);
+            } catch (caught) {
+              setAction(null);
+              setError(
+                `The financial change was saved, but payment history could not be refreshed. ${message(caught)}`,
+              );
+            }
           }}
         />
       )}
@@ -372,12 +408,14 @@ function ReservationTransactionsTable({
   payments,
   canRefund,
   canVoid,
+  hasOutstandingSettlement,
   canReadEvidence,
   onAction,
 }: {
   payments: LedgerPayment[];
   canRefund: boolean;
   canVoid: boolean;
+  hasOutstandingSettlement: boolean;
   canReadEvidence: boolean;
   onAction: (action: Action) => void;
 }) {
@@ -489,9 +527,10 @@ function ReservationTransactionsTable({
                       {canVoid &&
                         !entry.record.voidedAt &&
                         (entry.kind === "Refund" ||
-                          entry.payment.refunds.every(
-                            (refund) => refund.voidedAt,
-                          )) && (
+                          (!hasOutstandingSettlement &&
+                            entry.payment.refunds.every(
+                              (refund) => refund.voidedAt,
+                            ))) && (
                           <ActionButton
                             action="cancel"
                             onClick={() =>

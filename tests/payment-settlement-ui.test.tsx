@@ -10,12 +10,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReservationPaymentLedgerView } from "@/app/(dashboard)/payments/components/payment-ledger-view";
+import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   evidence: vi.fn(),
   getReservation: vi.fn(),
   history: vi.fn(),
   recordRefund: vi.fn(),
+  voidPayment: vi.fn(),
   voidRefund: vi.fn(),
 }));
 
@@ -41,7 +43,7 @@ vi.mock("@/lib/payments/payment-ledger-api", () => ({
   getRefundEvidence: mocks.evidence,
   recordPayment: vi.fn(),
   recordRefund: mocks.recordRefund,
-  voidPayment: vi.fn(),
+  voidPayment: mocks.voidPayment,
   voidRefund: mocks.voidRefund,
 }));
 
@@ -129,6 +131,7 @@ beforeEach(() => {
   mocks.getReservation.mockReset().mockResolvedValue({ status: "CONFIRMED" });
   mocks.history.mockReset().mockResolvedValue(ledger);
   mocks.recordRefund.mockReset().mockResolvedValue(undefined);
+  mocks.voidPayment.mockReset().mockResolvedValue(undefined);
   mocks.voidRefund.mockReset().mockResolvedValue(undefined);
 });
 
@@ -255,7 +258,69 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
     expect(remaining).not.toBeNull();
     expect(within(remaining as HTMLElement).getByText("₱500.00")).toBeVisible();
     expect(
+      screen.queryByRole("button", { name: "Void payment" }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.getByText(/Refund payouts are closed after checkout/),
     ).toBeVisible();
+  });
+
+  it("surfaces a refresh recovery action when a correction saves but reload fails", async () => {
+    mocks.getReservation.mockResolvedValue({ status: "CHECKED_OUT" });
+    mocks.history
+      .mockReset()
+      .mockResolvedValueOnce(ledger)
+      .mockRejectedValueOnce(
+        new ApiRequestError({
+          status: 503,
+          message: "Payment history unavailable",
+        }),
+      );
+    render(<ReservationPaymentLedgerView reservationId="reservation-1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Void refund" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Incorrect payout record" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Void refund" }),
+    );
+
+    expect(
+      await screen.findByText(
+        /financial change was saved, but payment history could not be refreshed/i,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeVisible();
+  });
+
+  it("allows a payment correction after checkout when no settlement blocker remains", async () => {
+    const clearLedger = {
+      ...ledger,
+      refundSettlements: [],
+      financialAdjustmentsTotal: "0.00",
+      payments: [{ ...ledger.payments[0], refunds: [] }],
+    };
+    mocks.getReservation.mockResolvedValue({ status: "CHECKED_OUT" });
+    mocks.history.mockReset().mockResolvedValue(clearLedger);
+    render(<ReservationPaymentLedgerView reservationId="reservation-1" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Void payment" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Incorrect payment record" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Void payment" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.voidPayment).toHaveBeenCalledWith(
+        "payment-1",
+        "Incorrect payment record",
+      ),
+    );
   });
 });

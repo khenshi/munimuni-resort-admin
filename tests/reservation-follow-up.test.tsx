@@ -13,12 +13,14 @@ import { ReservationFollowUpView } from "@/app/catalog/reservation/reservation-f
 const mocks = vi.hoisted(() => ({
   lookupReservation: vi.fn(),
   lookupOccupants: vi.fn(),
+  replaceOccupants: vi.fn(),
   lookupProofs: vi.fn(),
   submitProof: vi.fn(),
 }));
 vi.mock("@/lib/public-reservations/public-reservations-api", () => ({
   lookupPublicReservation: mocks.lookupReservation,
   lookupPublicOccupants: mocks.lookupOccupants,
+  replacePublicOccupants: mocks.replaceOccupants,
 }));
 vi.mock("@/lib/public-payments/public-payment-submissions-api", () => ({
   lookupRemainingBalancePaymentProofs: mocks.lookupProofs,
@@ -77,6 +79,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.lookupReservation.mockResolvedValue(reservation);
   mocks.lookupOccupants.mockResolvedValue(occupants);
+  mocks.replaceOccupants.mockResolvedValue(occupants);
   mocks.lookupProofs.mockResolvedValue({ submissions: [proof] });
   mocks.submitProof.mockResolvedValue(proof);
   vi.stubGlobal("crypto", {
@@ -104,6 +107,73 @@ describe("ReservationFollowUpView", () => {
     );
     expect(mocks.lookupOccupants).toHaveBeenCalledWith("MUNI-A1B2C3D4E5F60708");
     expect(mocks.lookupProofs).toHaveBeenCalledWith("MUNI-A1B2C3D4E5F60708");
+  });
+
+  it("replaces the guest list with contact email and returned server data", async () => {
+    const updatedOccupants = {
+      ...occupants,
+      registeredCount: 2,
+      complete: true,
+      occupants: [
+        occupants.occupants[0],
+        {
+          id: "44444444-4444-4444-8444-444444444444",
+          firstName: "Second",
+          lastName: "Guest",
+          category: "MINOR",
+          dateOfBirth: "2018-04-12",
+          email: null,
+          phone: null,
+        },
+      ],
+    };
+    mocks.replaceOccupants.mockResolvedValue(updatedOccupants);
+    render(<ReservationFollowUpView />);
+    fireEvent.change(screen.getByLabelText(/Booking reference/), {
+      target: { value: reservation.bookingReference },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Look up reservation" }),
+    );
+    await screen.findByText("Update guest list");
+    fireEvent.click(screen.getByRole("button", { name: "Add guest" }));
+    const firstNames = screen.getAllByLabelText(/First name/);
+    fireEvent.change(firstNames[1], { target: { value: "Second" } });
+    const lastNames = screen.getAllByLabelText(/Last name/);
+    fireEvent.change(lastNames[1], { target: { value: "Guest" } });
+    fireEvent.change(screen.getAllByLabelText(/Guest category/)[1], {
+      target: { value: "MINOR" },
+    });
+    fireEvent.change(screen.getAllByLabelText(/Date of birth/)[1], {
+      target: { value: "2018-04-12" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save guest list" }));
+
+    await screen.findByText(
+      "The guest list was updated from the booking service.",
+    );
+    expect(mocks.replaceOccupants).toHaveBeenCalledWith({
+      bookingReference: reservation.bookingReference,
+      email: reservation.contact.email,
+      occupants: [
+        {
+          firstName: "Guest",
+          lastName: "Person",
+          category: "ADULT",
+          dateOfBirth: null,
+          email: null,
+          phone: null,
+        },
+        {
+          firstName: "Second",
+          lastName: "Guest",
+          category: "MINOR",
+          dateOfBirth: "2018-04-12",
+          email: null,
+          phone: null,
+        },
+      ],
+    });
   });
 
   it("submits the refreshed balance and preserves the retry payload after failure", async () => {

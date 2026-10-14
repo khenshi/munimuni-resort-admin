@@ -18,12 +18,17 @@ import type { PublicPaymentSubmission } from "@/lib/public-payments/types";
 import {
   lookupPublicOccupants,
   lookupPublicReservation,
+  replacePublicOccupants,
 } from "@/lib/public-reservations/public-reservations-api";
 import type {
   PublicReservation,
   PublicReservationOccupants,
 } from "@/lib/public-reservations/types";
-import { Button, Card, Field, Input } from "@/components/ui";
+import type {
+  OccupantCategory,
+  ReservationOccupantInput,
+} from "@/lib/guests/types";
+import { Button, Card, Field, Input, Select } from "@/components/ui";
 
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
@@ -70,6 +75,24 @@ function proofError(error: unknown): string {
   return error.message;
 }
 
+function occupantUpdateError(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "The guest list could not be updated. Keep the same details and try again.";
+  if (error.status === 400)
+    return "Check the guest details and reservation contact email, then try again.";
+  if (error.status === 404)
+    return "The reservation was not found. Refresh the reference and try again.";
+  if (error.status === 409)
+    return "The guest list changed elsewhere. Refresh the reservation before trying again.";
+  if (error.status === 429)
+    return "Too many guest-list attempts. Please wait before trying again.";
+  if (error.status === 503)
+    return "The booking service is temporarily unavailable. Try again shortly.";
+  if (error.status === 502)
+    return "The booking service returned an invalid response. Try again shortly.";
+  return error.message;
+}
+
 type ProofRetrySnapshot = {
   bookingReference: string;
   amount: string;
@@ -83,6 +106,52 @@ type ProofMutationResult = {
   version: number;
 };
 
+type OccupantDraft = {
+  firstName: string;
+  lastName: string;
+  category: OccupantCategory;
+  dateOfBirth: string;
+  email: string;
+  phone: string;
+};
+
+function occupantDraftFromRegistration(
+  registration: PublicReservationOccupants,
+): OccupantDraft[] {
+  return registration.occupants.map((occupant) => ({
+    firstName: occupant.firstName,
+    lastName: occupant.lastName,
+    category: occupant.category,
+    dateOfBirth: occupant.dateOfBirth ?? "",
+    email: occupant.email ?? "",
+    phone: occupant.phone ?? "",
+  }));
+}
+
+function emptyOccupantDraft(): OccupantDraft {
+  return {
+    firstName: "",
+    lastName: "",
+    category: "ADULT",
+    dateOfBirth: "",
+    email: "",
+    phone: "",
+  };
+}
+
+function occupantInputFromDraft(
+  draft: OccupantDraft,
+): ReservationOccupantInput {
+  return {
+    firstName: draft.firstName.trim(),
+    lastName: draft.lastName.trim(),
+    category: draft.category,
+    dateOfBirth: draft.dateOfBirth || null,
+    email: draft.email.trim() || null,
+    phone: draft.phone.trim() || null,
+  };
+}
+
 export function ReservationFollowUpView() {
   const [reference, setReference] = useState("");
   const [reservation, setReservation] = useState<PublicReservation | null>(
@@ -91,10 +160,16 @@ export function ReservationFollowUpView() {
   const [occupants, setOccupants] = useState<PublicReservationOccupants | null>(
     null,
   );
+  const [occupantDraft, setOccupantDraft] = useState<OccupantDraft[]>([]);
   const [submissions, setSubmissions] = useState<PublicPaymentSubmission[]>([]);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [occupantError, setOccupantError] = useState<string | null>(null);
+  const [occupantMutationError, setOccupantMutationError] = useState<
+    string | null
+  >(null);
+  const [occupantNotice, setOccupantNotice] = useState<string | null>(null);
+  const [occupantMutationLoading, setOccupantMutationLoading] = useState(false);
   const [proofHistoryError, setProofHistoryError] = useState<string | null>(
     null,
   );
@@ -111,6 +186,7 @@ export function ReservationFollowUpView() {
   const requestSequence = useRef(0);
   const activeReference = useRef<string | null>(null);
   const proofMutationVersion = useRef(0);
+  const occupantMutationVersion = useRef(0);
   const proofMutationResults = useRef(new Map<string, ProofMutationResult>());
 
   function clearProofDraft() {
@@ -123,8 +199,10 @@ export function ReservationFollowUpView() {
 
   async function lookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (occupantMutationLoading) return;
     const sequence = requestSequence.current + 1;
     requestSequence.current = sequence;
+    occupantMutationVersion.current += 1;
     const normalizedReference = reference.trim().toUpperCase();
     const sameReference =
       reservation?.bookingReference === normalizedReference ||
@@ -134,10 +212,14 @@ export function ReservationFollowUpView() {
     setLookupLoading(true);
     setLookupError(null);
     setOccupantError(null);
+    setOccupantMutationError(null);
+    setOccupantNotice(null);
+    setOccupantMutationLoading(false);
     setProofHistoryError(null);
     if (!sameReference) {
       setReservation(null);
       setOccupants(null);
+      setOccupantDraft([]);
       setSubmissions([]);
       proofMutationResults.current.clear();
     } else {
@@ -166,6 +248,8 @@ export function ReservationFollowUpView() {
             "The guest list could not be loaded.",
           ),
         );
+      if (occupantResult.status === "fulfilled")
+        setOccupantDraft(occupantDraftFromRegistration(occupantResult.value));
       if (proofResult.status === "fulfilled") {
         if (proofMutationVersion.current === historyVersion) {
           for (const [id, result] of proofMutationResults.current) {
@@ -206,6 +290,86 @@ export function ReservationFollowUpView() {
       );
     } finally {
       if (requestSequence.current === sequence) setLookupLoading(false);
+    }
+  }
+
+  function updateOccupantDraft<K extends keyof OccupantDraft>(
+    index: number,
+    key: K,
+    value: OccupantDraft[K],
+  ) {
+    setOccupantDraft((current) =>
+      current.map((occupant, occupantIndex) =>
+        occupantIndex === index ? { ...occupant, [key]: value } : occupant,
+      ),
+    );
+    setOccupantMutationError(null);
+    setOccupantNotice(null);
+  }
+
+  function addOccupantDraft() {
+    if (!occupants || occupantDraft.length >= occupants.expectedCount) return;
+    setOccupantDraft((current) => [...current, emptyOccupantDraft()]);
+    setOccupantMutationError(null);
+    setOccupantNotice(null);
+  }
+
+  function removeOccupantDraft(index: number) {
+    setOccupantDraft((current) =>
+      current.filter((_, occupantIndex) => occupantIndex !== index),
+    );
+    setOccupantMutationError(null);
+    setOccupantNotice(null);
+  }
+
+  async function submitOccupants(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reservation || !occupants) return;
+    if (!reservation.contact.email) {
+      setOccupantMutationError(
+        "This reservation has no contact email on file. Contact the resort to update the guest list.",
+      );
+      return;
+    }
+    if (!occupantDraft.length) {
+      setOccupantMutationError(
+        "Add at least one guest before saving the list.",
+      );
+      return;
+    }
+    const mutationReference = reservation.bookingReference;
+    const mutationVersion = occupantMutationVersion.current + 1;
+    occupantMutationVersion.current = mutationVersion;
+    setOccupantMutationLoading(true);
+    setOccupantMutationError(null);
+    setOccupantNotice(null);
+    try {
+      const nextOccupants = await replacePublicOccupants({
+        bookingReference: mutationReference,
+        email: reservation.contact.email,
+        occupants: occupantDraft.map(occupantInputFromDraft),
+      });
+      if (
+        activeReference.current !== mutationReference ||
+        occupantMutationVersion.current !== mutationVersion
+      )
+        return;
+      setOccupants(nextOccupants);
+      setOccupantDraft(occupantDraftFromRegistration(nextOccupants));
+      setOccupantNotice("The guest list was updated from the booking service.");
+    } catch (error: unknown) {
+      if (
+        activeReference.current !== mutationReference ||
+        occupantMutationVersion.current !== mutationVersion
+      )
+        return;
+      setOccupantMutationError(occupantUpdateError(error));
+    } finally {
+      if (
+        activeReference.current === mutationReference &&
+        occupantMutationVersion.current === mutationVersion
+      )
+        setOccupantMutationLoading(false);
     }
   }
 
@@ -334,6 +498,7 @@ export function ReservationFollowUpView() {
               value={reference}
               placeholder="MUNI-…"
               required
+              disabled={lookupLoading || occupantMutationLoading}
               onChange={(event) => setReference(event.target.value)}
             />
             <p className="mt-1 text-xs text-muted-foreground">
@@ -342,7 +507,11 @@ export function ReservationFollowUpView() {
             </p>
           </Field>
           <div className="flex items-end">
-            <Button type="submit" loading={lookupLoading}>
+            <Button
+              type="submit"
+              loading={lookupLoading}
+              disabled={occupantMutationLoading}
+            >
               <RefreshCw aria-hidden="true" size={15} />
               {reservation ? "Refresh reservation" : "Look up reservation"}
             </Button>
@@ -364,6 +533,20 @@ export function ReservationFollowUpView() {
               error={occupantError}
               loading={lookupLoading}
             />
+            {occupants && (
+              <OccupantEditorCard
+                reservation={reservation}
+                occupants={occupants}
+                draft={occupantDraft}
+                loading={occupantMutationLoading}
+                error={occupantMutationError}
+                notice={occupantNotice}
+                onDraftChange={updateOccupantDraft}
+                onAdd={addOccupantDraft}
+                onRemove={removeOccupantDraft}
+                onSubmit={submitOccupants}
+              />
+            )}
           </div>
           <div className="space-y-5">
             <PaymentProofCard
@@ -486,6 +669,160 @@ function GuestListCard({
         <p className="text-sm text-muted-foreground">
           No guests registered yet.
         </p>
+      )}
+    </Card>
+  );
+}
+
+function OccupantEditorCard({
+  reservation,
+  occupants,
+  draft,
+  loading,
+  error,
+  notice,
+  onDraftChange,
+  onAdd,
+  onRemove,
+  onSubmit,
+}: {
+  reservation: PublicReservation;
+  occupants: PublicReservationOccupants;
+  draft: OccupantDraft[];
+  loading: boolean;
+  error: string | null;
+  notice: string | null;
+  onDraftChange: <K extends keyof OccupantDraft>(
+    index: number,
+    key: K,
+    value: OccupantDraft[K],
+  ) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  const hasEmail = Boolean(reservation.contact.email);
+  const canAdd = draft.length < occupants.expectedCount;
+  return (
+    <Card title="Update guest list">
+      <p className="text-sm leading-6 text-foreground-muted">
+        Replace the registered guest details for this reservation. The booking
+        contact email is used to authorize the update and is not changed here.
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {draft.length} of {occupants.expectedCount} expected guests currently
+        listed.
+      </p>
+      {!hasEmail ? (
+        <Notice className="mt-4" tone="neutral">
+          Guest-list updates are unavailable because this reservation has no
+          contact email on file. Contact the resort for assistance.
+        </Notice>
+      ) : (
+        <form className="mt-4 space-y-4" onSubmit={onSubmit}>
+          {draft.map((occupant, index) => (
+            <fieldset
+              key={index}
+              className="space-y-3 rounded-lg border border-border-soft p-3.5"
+            >
+              <legend className="flex items-center justify-between gap-3 text-sm font-semibold">
+                <span>Guest {index + 1}</span>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  disabled={loading}
+                  onClick={() => onRemove(index)}
+                >
+                  Remove
+                </Button>
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="First name" required>
+                  <Input
+                    value={occupant.firstName}
+                    required
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(index, "firstName", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Last name" required>
+                  <Input
+                    value={occupant.lastName}
+                    required
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(index, "lastName", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Guest category" required>
+                  <Select
+                    value={occupant.category}
+                    required
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(
+                        index,
+                        "category",
+                        event.target.value as OccupantCategory,
+                      )
+                    }
+                  >
+                    <option value="ADULT">Adult</option>
+                    <option value="MINOR">Minor</option>
+                  </Select>
+                </Field>
+                <Field label="Date of birth">
+                  <Input
+                    type="date"
+                    value={occupant.dateOfBirth}
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(index, "dateOfBirth", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Guest email">
+                  <Input
+                    type="email"
+                    value={occupant.email}
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(index, "email", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="Guest phone">
+                  <Input
+                    value={occupant.phone}
+                    disabled={loading}
+                    onChange={(event) =>
+                      onDraftChange(index, "phone", event.target.value)
+                    }
+                  />
+                </Field>
+              </div>
+            </fieldset>
+          ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!canAdd || loading}
+              onClick={onAdd}
+            >
+              Add guest
+            </Button>
+            <Button type="submit" loading={loading} disabled={!draft.length}>
+              Save guest list
+            </Button>
+          </div>
+          {error && <Notice tone="danger">{error}</Notice>}
+          {notice && <Notice tone="success">{notice}</Notice>}
+        </form>
       )}
     </Card>
   );

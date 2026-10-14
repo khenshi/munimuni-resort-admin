@@ -428,7 +428,10 @@ refund remains active. Live mutation verification remains manual.
    local fixture set currently provides Housekeeping, Manager and Admin only);
    Housekeeping self-service, Manager read-only access and Admin controls are
    recorded in `docs/current.md`.
-2. Complete Milestone 17 mutation and role-specific regression verification; local read-only catalog, reservation snapshot, and payment-request snapshot proof is recorded in `docs/current.md`.
+2. Complete Milestone 17 mutation and remaining role-specific regression
+   verification; local catalog controls and payment-review gating are recorded
+   in `docs/current.md`, while no approval, rejection, catalog mutation or
+   receiving-account selection has been submitted.
 3. Add controlled database fixtures before automating destructive end-to-end workflows.
 4. Keep unsupported workflows unavailable until the backend publishes a contract.
 

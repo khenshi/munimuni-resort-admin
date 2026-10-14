@@ -294,6 +294,13 @@ Request leave, confirming the separate administrative mutation surface without
 submitting any mutation. No separate HR-role account is provided by the
 documented local fixture set, so HR-role verification remains open.
 
+Milestone 17 role-specific checks also ran as Demo Manager. Booking Extras
+loaded all five fixtures with Add, Edit and lifecycle controls. New booking
+review opened `PAYREQ-0000000000000002` with its saved extra and schedule;
+Reject was available while Approve stayed disabled until a receiving account
+was selected. The review was closed without selecting an account or submitting
+approval/rejection.
+
 Live approval or submission, account mutations, and destructive database-backed
 workflows remain unverified. No live business mutation was submitted.
 

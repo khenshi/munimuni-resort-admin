@@ -2,7 +2,7 @@
 
 Updated: 2026-10-14
 
-Status: Phase 1 implemented; the Phase 2 account-management slice is implemented; Phase 2 fee settings and Phases 3–7 remain planned. Live business mutation
+Status: Phase 1 implemented; the Phase 2 settings and account-management slice is implemented; Phases 3–7 remain planned. Live business mutation
 and local mobile/browser verification remain pending; deployed desktop failure
 reproduction is recorded below.
 
@@ -69,18 +69,19 @@ Depends on Phase 1's receiving-account boundary.
       Preserve string account numbers and do not expose account deletion.
 - [x] Handle saved-account/upload partial success, image validation, unavailable
       instructions and refreshed account state after upload conflicts.
-- [ ] Add `bookingChangeFee`, `bookingCancellationFee` and
+- [x] Add `bookingChangeFee`, `bookingCancellationFee` and
       `reservationDownpaymentPercentage` to settings types, validation and editing.
       Submit changed fields only; fees remain decimal strings.
 - [x] Display active public payment instructions and uncropped optional QR images
       in existing checkout. An empty account list must retain proof intake for guests
       who already paid.
 
-Account management verification (2026-10-14): focused contract/UI tests cover the
-documented settings routes, staff response validation, public empty-list handling,
-permission-gated mutations and leading-zero account numbers. QR upload validation,
-partial-save messaging and conflict refresh are implemented; no live account or
-QR mutation was submitted. Fee settings remain the next Phase 2 slice.
+Phase 2 settings verification (2026-10-14): focused contract/UI tests cover the
+documented settings routes, staff response validation, policy-field validation,
+changed-only PATCH bodies, public empty-list handling, permission-gated mutations
+and leading-zero account numbers. QR upload validation, partial-save messaging and
+conflict refresh are implemented; no live account, QR or settings mutation was
+submitted.
 
 ## Phase 3 — Booking creation, extras and walk-in follow-through
 

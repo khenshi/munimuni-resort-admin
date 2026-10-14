@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ResortSettingsView } from "@/app/(dashboard)/settings/components/resort-settings-view";
+
+const mocks = vi.hoisted(() => ({
+  user: { id: "staff-1", permissions: ["settings:update"] },
+  get: vi.fn(),
+  update: vi.fn(),
+}));
+
+vi.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ user: mocks.user }),
+}));
+vi.mock("@/lib/settings/settings-api", () => ({
+  getResortSettings: mocks.get,
+  updateResortSettings: mocks.update,
+}));
+vi.mock("@/app/(dashboard)/settings/components/payment-accounts-view", () => ({
+  PaymentAccountsView: () => null,
+}));
+
+const settings = {
+  bookingChangeFee: "125.00",
+  bookingCancellationFee: "250.00",
+  reservationDownpaymentPercentage: 50,
+  rentalOpeningTime: "06:00",
+  rentalCutoffTime: "17:00",
+  overnightCheckInTime: "14:00",
+  overnightCheckOutTime: "12:00",
+  dayTourCheckInTime: "08:00",
+  dayTourCheckOutTime: "17:00",
+  dayTourDailyCapacity: 100,
+  updatedAt: "2026-10-14T00:00:00.000Z",
+};
+
+afterEach(cleanup);
+
+describe("resort settings editing", () => {
+  it("sends only changed booking policy fields with exact fee strings", async () => {
+    mocks.get.mockResolvedValue(settings);
+    mocks.update.mockResolvedValue({ ...settings, bookingChangeFee: "150.00" });
+
+    render(<ResortSettingsView />);
+    expect(await screen.findByDisplayValue("125.00")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByDisplayValue("125.00"), {
+      target: { value: "150.00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith({ bookingChangeFee: "150.00" }),
+    );
+  });
+
+  it("shows local validation for invalid policy values without saving", async () => {
+    mocks.get.mockResolvedValue(settings);
+
+    render(<ResortSettingsView />);
+    await screen.findByDisplayValue("125.00");
+    fireEvent.change(screen.getByDisplayValue("250.00"), {
+      target: { value: "12.5" },
+    });
+    fireEvent.change(screen.getByDisplayValue("50"), {
+      target: { value: "100" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(
+      await screen.findByText(
+        "Enter a non-negative amount with exactly 2 decimal places.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter a whole percentage from 1 to 99."),
+    ).toBeInTheDocument();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+});

@@ -1,11 +1,21 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { ResortSettings, UpdateResortSettingsInput } from "./types";
 
+const moneyPattern = /^(?:0|[1-9]\d{0,9})\.\d{2}$/;
+
 function parseSettings(value: unknown): ResortSettings {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return invalidResponse();
   const settings = value as Record<string, unknown>;
   const valid =
+    typeof settings.bookingChangeFee === "string" &&
+    moneyPattern.test(settings.bookingChangeFee) &&
+    typeof settings.bookingCancellationFee === "string" &&
+    moneyPattern.test(settings.bookingCancellationFee) &&
+    typeof settings.reservationDownpaymentPercentage === "number" &&
+    Number.isInteger(settings.reservationDownpaymentPercentage) &&
+    settings.reservationDownpaymentPercentage >= 1 &&
+    settings.reservationDownpaymentPercentage <= 99 &&
     typeof settings.rentalOpeningTime === "string" &&
     typeof settings.rentalCutoffTime === "string" &&
     typeof settings.overnightCheckInTime === "string" &&

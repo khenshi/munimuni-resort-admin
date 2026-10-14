@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 14, 2026 (frontend integration Phase 2 account management).
+Latest focused reconciliation: October 14, 2026 (frontend integration Phase 2 settings and account management).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -28,7 +28,7 @@ server forwards them to the server-only `BACKEND_API_URL`.
 - Stay readiness accepts `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT` and
   `REFUND_PAYOUT_DUE` alongside the existing blockers.
 
-Fee settings, revenue summary/trends/sales, booking-change/
+Revenue summary/trends/sales, booking-change/
 settlement workflows, notifications, recovery and remaining public workflows
 are planned in `docs/current.md`; the paginated revenue transaction report is
 connected below.
@@ -353,8 +353,8 @@ reason fields remain out of the report surface.
 
 | Method  | API route   | Frontend usage                                                        |
 | ------- | ----------- | --------------------------------------------------------------------- |
-| `GET`   | `/settings` | Load Manila stay clocks, rental hours, and day-tour capacity          |
-| `PATCH` | `/settings` | Submit changed current-contract fields without retired deposit fields |
+| `GET`   | `/settings` | Load Manila stay clocks, rental hours, booking policy, and day-tour capacity |
+| `PATCH` | `/settings` | Submit changed current-contract fields without retired deposit fields      |
 | `GET`   | `/settings/payment-accounts` | List active and inactive receiving accounts for settings            |
 | `POST`  | `/settings/payment-accounts` | Create a receiving account                                           |
 | `PATCH` | `/settings/payment-accounts/:id` | Edit details, order, or active status                              |

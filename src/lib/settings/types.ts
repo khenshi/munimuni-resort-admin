@@ -1,4 +1,7 @@
 export interface ResortSettings {
+  bookingChangeFee: string;
+  bookingCancellationFee: string;
+  reservationDownpaymentPercentage: number;
   rentalOpeningTime: string;
   rentalCutoffTime: string;
   overnightCheckInTime: string;
@@ -10,6 +13,9 @@ export interface ResortSettings {
 }
 
 export interface UpdateResortSettingsInput {
+  bookingChangeFee?: string;
+  bookingCancellationFee?: string;
+  reservationDownpaymentPercentage?: number;
   rentalOpeningTime?: string;
   rentalCutoffTime?: string;
   overnightCheckInTime?: string;

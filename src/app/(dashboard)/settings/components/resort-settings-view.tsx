@@ -16,6 +16,9 @@ import type {
 import { PaymentAccountsView } from "./payment-accounts-view";
 
 type Values = Record<
+  | "bookingChangeFee"
+  | "bookingCancellationFee"
+  | "reservationDownpaymentPercentage"
   | "dayTourDailyCapacity"
   | "rentalOpeningTime"
   | "rentalCutoffTime"
@@ -28,6 +31,11 @@ type Values = Record<
 
 function values(settings: ResortSettings): Values {
   return {
+    bookingChangeFee: settings.bookingChangeFee,
+    bookingCancellationFee: settings.bookingCancellationFee,
+    reservationDownpaymentPercentage: String(
+      settings.reservationDownpaymentPercentage,
+    ),
     dayTourDailyCapacity: String(settings.dayTourDailyCapacity),
     rentalOpeningTime: settings.rentalOpeningTime,
     rentalCutoffTime: settings.rentalCutoffTime,
@@ -104,7 +112,26 @@ export function ResortSettingsView() {
     if (!settings || !formValues) return;
     const input: UpdateResortSettingsInput = {};
     const capacity = Number(formValues.dayTourDailyCapacity);
+    const downpaymentPercentage = Number(
+      formValues.reservationDownpaymentPercentage,
+    );
     const nextErrors: Record<string, string> = {};
+    if (!moneyPattern.test(formValues.bookingChangeFee)) {
+      nextErrors.bookingChangeFee =
+        "Enter a non-negative amount with exactly 2 decimal places.";
+    }
+    if (!moneyPattern.test(formValues.bookingCancellationFee)) {
+      nextErrors.bookingCancellationFee =
+        "Enter a non-negative amount with exactly 2 decimal places.";
+    }
+    if (
+      !Number.isInteger(downpaymentPercentage) ||
+      downpaymentPercentage < 1 ||
+      downpaymentPercentage > 99
+    ) {
+      nextErrors.reservationDownpaymentPercentage =
+        "Enter a whole percentage from 1 to 99.";
+    }
     if (formValues.rentalOpeningTime >= formValues.rentalCutoffTime) {
       nextErrors.rentalCutoffTime =
         "Rental cutoff must be later than the opening time.";
@@ -117,6 +144,12 @@ export function ResortSettingsView() {
     }
     if (capacity !== settings.dayTourDailyCapacity)
       input.dayTourDailyCapacity = capacity;
+    if (formValues.bookingChangeFee !== settings.bookingChangeFee)
+      input.bookingChangeFee = formValues.bookingChangeFee;
+    if (formValues.bookingCancellationFee !== settings.bookingCancellationFee)
+      input.bookingCancellationFee = formValues.bookingCancellationFee;
+    if (downpaymentPercentage !== settings.reservationDownpaymentPercentage)
+      input.reservationDownpaymentPercentage = downpaymentPercentage;
     const timeKeys = [
       "rentalOpeningTime",
       "rentalCutoffTime",
@@ -188,7 +221,7 @@ export function ResortSettingsView() {
             Loading resort settings…
           </p>
         ) : settings && formValues ? (
-          <form className="space-y-6" onSubmit={submit}>
+          <form className="space-y-6" noValidate onSubmit={submit}>
             <fieldset>
               <legend className="text-sm font-semibold">Rental hours</legend>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -264,6 +297,44 @@ export function ResortSettingsView() {
                 />
               </div>
             </fieldset>
+            <fieldset className="border-t border-border-soft pt-5">
+              <legend className="text-sm font-semibold">Booking policy</legend>
+              <p className="mt-1 text-xs text-muted-foreground">
+                These values apply to future booking requests and staff review
+                of booking changes or cancellations.
+              </p>
+              <div className="mt-3 grid gap-4 md:grid-cols-3">
+                <MoneyField
+                  label="Booking change fee"
+                  help="Fixed PHP fee for approved guest booking changes."
+                  value={formValues.bookingChangeFee}
+                  error={errors.bookingChangeFee}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("bookingChangeFee", value)}
+                />
+                <MoneyField
+                  label="Booking cancellation fee"
+                  help="Fixed PHP fee for approved guest cancellations."
+                  value={formValues.bookingCancellationFee}
+                  error={errors.bookingCancellationFee}
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("bookingCancellationFee", value)}
+                />
+                <SettingField
+                  label="Reservation downpayment"
+                  help="Default percentage required for future reservations."
+                  value={formValues.reservationDownpaymentPercentage}
+                  error={errors.reservationDownpaymentPercentage}
+                  min={1}
+                  max={99}
+                  suffix="%"
+                  disabled={!canUpdate || saving}
+                  onChange={(value) =>
+                    set("reservationDownpaymentPercentage", value)
+                  }
+                />
+              </div>
+            </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
               <p className="text-xs text-muted-foreground">
                 Last updated{" "}
@@ -284,6 +355,39 @@ export function ResortSettingsView() {
       </Card>
       <PaymentAccountsView />
     </div>
+  );
+}
+
+const moneyPattern = /^(?:0|[1-9]\d{0,9})\.\d{2}$/;
+
+function MoneyField({
+  label,
+  help,
+  value,
+  error,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  value: string;
+  error?: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field label={label} required>
+      <Input
+        inputMode="decimal"
+        pattern={moneyPattern.source}
+        value={value}
+        required
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <p className="mt-1 text-xs text-muted-foreground">{help}</p>
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+    </Field>
   );
 }
 

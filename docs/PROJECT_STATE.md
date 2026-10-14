@@ -33,15 +33,16 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Current milestone
 
-Frontend integration Phase 2 now adds staff payment-account management and public
-checkout instructions on top of the Phase 1 payment-account approval contract.
+Frontend integration Phase 2 now adds staff payment-account management, booking
+policy settings and public checkout instructions on top of the Phase 1
+payment-account approval contract.
 Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
 intake no longer classifies the payment method; authenticated walk-ins retain
-their required method. Fee settings, booking changes, revenue, notifications and
-recovery remain later work in `docs/current.md`. Verification results and
-remaining gates are tracked there; live business mutations remain unverified.
+their required method. Booking changes, revenue, notifications and recovery
+remain later work in `docs/current.md`. Verification results and remaining gates
+are tracked there; live business mutations remain unverified.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -305,8 +306,8 @@ unpaid reservation creation endpoint. API fallbacks explicitly recognize
 `410 Gone`, and payload-bound idempotency state is available for mutations.
 
 Phase 2 is also complete. Resort settings now use the current day-tour
-capacity, Manila stay clocks, and rental operating-hour contract without
-sending retired deposit fields. Equipment type administration supports
+capacity, Manila stay clocks, rental operating-hour, booking-fee and reservation
+downpayment contracts without sending retired deposit fields. Equipment type administration supports
 `PER_INTERVAL` pricing and its 1-to-1440-minute interval.
 
 Phase 3 is complete. Public package details now perform an advisory availability

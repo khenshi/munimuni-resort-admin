@@ -62,12 +62,22 @@ export interface PaymentRefund {
   method: PaymentMethod;
   externalReference: string | null;
   reason: string;
+  settlementId: string | null;
+  hasEvidence: boolean;
   refundedAt: string;
   recordedBy: PaymentStaffIdentity;
   createdAt: string;
   voidedAt: string | null;
   voidReason: string | null;
   voidedBy: PaymentStaffIdentity | null;
+}
+export interface RefundSettlement {
+  id: string;
+  changeId: string;
+  agreedAmount: string;
+  retainedFee: string;
+  refundedAmount: string;
+  remainingAmount: string;
 }
 export interface LedgerPayment extends ReceivingAccountDetails {
   id: string;
@@ -87,6 +97,8 @@ export interface LedgerPayment extends ReceivingAccountDetails {
 export interface PaymentLedger {
   reservation: { id: string; bookingReference: string; totalAmount: string };
   paymentSummary: import("@/lib/reservations/types").PaymentSummary;
+  refundSettlements: RefundSettlement[];
+  financialAdjustmentsTotal: string;
   payments: LedgerPayment[];
 }
 export interface RecordPaymentInput {
@@ -98,12 +110,14 @@ export interface RecordPaymentInput {
   idempotencyKey: string;
 }
 export interface RecordRefundInput {
+  settlementId?: string;
   amount: string;
   method: PaymentMethod;
   externalReference?: string | null;
   reason: string;
   refundedAt: string;
   idempotencyKey: string;
+  file?: File;
 }
 
 export interface PaymentListFilters {

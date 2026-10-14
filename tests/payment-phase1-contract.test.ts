@@ -349,4 +349,83 @@ describe("Phase 1 payment contracts", () => {
       status: 502,
     });
   });
+
+  it("normalizes settlement obligations and linked refund metadata", async () => {
+    const payment = {
+      id: "payment",
+      reference: "PAY-1",
+      amount: "1200.00",
+      method: "E_WALLET",
+      externalReference: null,
+      note: null,
+      receivedAt: "2026-10-14T00:00:00Z",
+      recordedBy: {
+        id: "staff",
+        firstName: "A",
+        lastName: "B",
+        email: "staff@example.com",
+      },
+      refunds: [
+        {
+          id: "refund",
+          reference: "REF-1",
+          amount: "300.00",
+          method: "CASH",
+          externalReference: null,
+          reason: "Settlement payout",
+          refundedAt: "2026-10-14T01:00:00Z",
+          recordedBy: {
+            id: "staff",
+            firstName: "A",
+            lastName: "B",
+            email: "staff@example.com",
+          },
+          createdAt: "2026-10-14T01:00:00Z",
+          voidedAt: null,
+          voidReason: null,
+          voidedBy: null,
+          settlementId: "settlement",
+          hasEvidence: true,
+        },
+      ],
+      createdAt: "2026-10-14T00:00:00Z",
+      voidedAt: null,
+      voidReason: null,
+      voidedBy: null,
+      receivingAccountId: accountFixture.id,
+      receivingAccountSnapshot: bookingRequestFixture.receivingAccountSnapshot,
+    };
+    mocks.apiRequest.mockResolvedValue({
+      reservation: {
+        id: "reservation",
+        bookingReference: "MUNI-1",
+        totalAmount: "1200.00",
+      },
+      paymentSummary: {
+        paidAmount: "1200.00",
+        refundedAmount: "300.00",
+        netPaidAmount: "900.00",
+        balanceDue: "0.00",
+        state: "PAID",
+      },
+      refundSettlements: [
+        {
+          id: "settlement",
+          changeId: "change",
+          agreedAmount: "500.00",
+          retainedFee: "100.00",
+          refundedAmount: "300.00",
+          remainingAmount: "200.00",
+        },
+      ],
+      financialAdjustmentsTotal: "-50.00",
+      payments: [payment],
+    });
+
+    const result = await getPaymentHistory("reservation");
+    expect(result.refundSettlements[0].remainingAmount).toBe("200.00");
+    expect(result.financialAdjustmentsTotal).toBe("-50.00");
+    expect(result.payments[0].refunds[0].settlementId).toBe("settlement");
+    expect(result.payments[0].refunds[0].hasEvidence).toBe(true);
+  });
 });

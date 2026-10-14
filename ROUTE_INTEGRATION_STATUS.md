@@ -321,11 +321,12 @@ the payment-first booking-request workflow above.
 
 | Method | API route                          | Frontend usage                              |
 | ------ | ---------------------------------- | ------------------------------------------- |
-| `GET`  | `/reservations/:id/payments`       | Balance and verified transaction history    |
+| `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history |
 | `POST` | `/reservations/:id/payments`       | Record an externally collected payment      |
 | `POST` | `/payments/:id/refunds`            | Record a refund with idempotency            |
 | `POST` | `/payments/:id/void`               | Void an incorrect payment                   |
 | `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                    |
+| `GET`  | `/payment-refunds/:id/evidence`    | Typed signed-evidence boundary; no viewer UI |
 | `GET`  | `/payment-submissions`             | Paginated payment-proof review queue        |
 | `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access  |
 | `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment |

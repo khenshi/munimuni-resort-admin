@@ -41,6 +41,7 @@ import type {
   PaymentLedger,
   PaymentMethod,
   PaymentRefund,
+  RefundSettlement,
 } from "@/lib/payments/types";
 import {
   getReservation,
@@ -299,6 +300,29 @@ export function ReservationPaymentLedgerView({
               />
             </dl>
           </Card>
+          {(ledger.refundSettlements.length > 0 ||
+            ledger.financialAdjustmentsTotal !== "0.00") && (
+            <Card className="mb-4" title="Refund obligations and adjustments">
+              {ledger.refundSettlements.length > 0 && (
+                <div className="space-y-3">
+                  {ledger.refundSettlements.map((settlement) => (
+                    <RefundSettlementSummary
+                      key={settlement.id}
+                      settlement={settlement}
+                    />
+                  ))}
+                </div>
+              )}
+              {ledger.financialAdjustmentsTotal !== "0.00" && (
+                <p
+                  className={`${ledger.refundSettlements.length ? "mt-4 border-t border-border-soft pt-4" : ""} text-sm`}
+                >
+                  Financial adjustments:{" "}
+                  {money(ledger.financialAdjustmentsTotal)}
+                </p>
+              )}
+            </Card>
+          )}
           <Card title="Transaction history">
             <ReservationTransactionsTable
               payments={ledger.payments}
@@ -379,84 +403,100 @@ function ReservationTransactionsTable({
         </TableHeader>
         <TableBody>
           {rows.length ? (
-            rows.map((entry) => (
-              <TableRow key={entry.record.id}>
-                <TableCell>{dateTime(entry.date)}</TableCell>
-                <TableCell>
-                  <span>{entry.kind}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    <TruncatedText>{entry.record.reference}</TruncatedText>
-                  </span>
-                </TableCell>
-                <TableCell>
-                  {methodLabels[entry.record.method]}
-                  {entry.kind === "Payment" && (
-                    <ReceivingAccountHistory
-                      snapshot={entry.payment.receivingAccountSnapshot}
-                    />
-                  )}
-                </TableCell>
-                <TableCell numeric>
-                  {entry.kind === "Refund" ? "−" : ""}
-                  {money(entry.record.amount)}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge
-                    tone={entry.record.voidedAt ? "neutral" : "success"}
-                  >
-                    {entry.record.voidedAt ? "Voided" : "Recorded"}
-                  </StatusBadge>
-                  {entry.record.voidReason && (
+            rows.map((entry) => {
+              const refund =
+                entry.kind === "Refund"
+                  ? (entry.record as PaymentRefund)
+                  : null;
+              return (
+                <TableRow key={entry.record.id}>
+                  <TableCell>{dateTime(entry.date)}</TableCell>
+                  <TableCell>
+                    <span>{entry.kind}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      <TruncatedText>{entry.record.voidReason}</TruncatedText>
+                      <TruncatedText>{entry.record.reference}</TruncatedText>
                     </span>
-                  )}
-                </TableCell>
-                <TableCell sticky>
-                  <ActionPill>
-                    {entry.kind === "Payment" &&
-                      canRefund &&
-                      !entry.record.voidedAt && (
-                        <ActionButton
-                          action="refund"
-                          onClick={() =>
-                            onAction({ type: "refund", payment: entry.payment })
-                          }
-                        >
-                          Refund
-                        </ActionButton>
-                      )}
-                    {canVoid &&
-                      !entry.record.voidedAt &&
-                      (entry.kind === "Refund" ||
-                        entry.payment.refunds.every(
-                          (refund) => refund.voidedAt,
-                        )) && (
-                        <ActionButton
-                          action="cancel"
-                          onClick={() =>
-                            onAction(
-                              entry.kind === "Payment"
-                                ? {
-                                    type: "void-payment",
-                                    payment: entry.payment,
-                                  }
-                                : {
-                                    type: "void-refund",
-                                    refund: entry.record as PaymentRefund,
-                                  },
-                            )
-                          }
-                        >
-                          {entry.kind === "Payment"
-                            ? "Void payment"
-                            : "Void refund"}
-                        </ActionButton>
-                      )}
-                  </ActionPill>
-                </TableCell>
-              </TableRow>
-            ))
+                    {refund && (refund.settlementId || refund.hasEvidence) && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {refund.settlementId && "Settlement linked"}
+                        {refund.settlementId && refund.hasEvidence ? " · " : ""}
+                        {refund.hasEvidence && "Evidence available"}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {methodLabels[entry.record.method]}
+                    {entry.kind === "Payment" && (
+                      <ReceivingAccountHistory
+                        snapshot={entry.payment.receivingAccountSnapshot}
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell numeric>
+                    {entry.kind === "Refund" ? "−" : ""}
+                    {money(entry.record.amount)}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge
+                      tone={entry.record.voidedAt ? "neutral" : "success"}
+                    >
+                      {entry.record.voidedAt ? "Voided" : "Recorded"}
+                    </StatusBadge>
+                    {entry.record.voidReason && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        <TruncatedText>{entry.record.voidReason}</TruncatedText>
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell sticky>
+                    <ActionPill>
+                      {entry.kind === "Payment" &&
+                        canRefund &&
+                        !entry.record.voidedAt && (
+                          <ActionButton
+                            action="refund"
+                            onClick={() =>
+                              onAction({
+                                type: "refund",
+                                payment: entry.payment,
+                              })
+                            }
+                          >
+                            Refund
+                          </ActionButton>
+                        )}
+                      {canVoid &&
+                        !entry.record.voidedAt &&
+                        (entry.kind === "Refund" ||
+                          entry.payment.refunds.every(
+                            (refund) => refund.voidedAt,
+                          )) && (
+                          <ActionButton
+                            action="cancel"
+                            onClick={() =>
+                              onAction(
+                                entry.kind === "Payment"
+                                  ? {
+                                      type: "void-payment",
+                                      payment: entry.payment,
+                                    }
+                                  : {
+                                      type: "void-refund",
+                                      refund: entry.record as PaymentRefund,
+                                    },
+                              )
+                            }
+                          >
+                            {entry.kind === "Payment"
+                              ? "Void payment"
+                              : "Void refund"}
+                          </ActionButton>
+                        )}
+                    </ActionPill>
+                  </TableCell>
+                </TableRow>
+              );
+            })
           ) : (
             <TableRow>
               <TableCell colSpan={6} className="py-8 text-muted-foreground">
@@ -479,6 +519,36 @@ function ReservationTransactionsTable({
         }}
       />
     </>
+  );
+}
+
+function RefundSettlementSummary({
+  settlement,
+}: {
+  settlement: RefundSettlement;
+}) {
+  return (
+    <div className="rounded-lg border border-border-soft bg-background px-3 py-3 text-sm">
+      <p className="font-semibold">Settlement obligation</p>
+      <dl className="mt-2 grid gap-2 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted-foreground">Agreed</dt>
+          <dd className="font-medium">{money(settlement.agreedAmount)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Refunded</dt>
+          <dd className="font-medium">{money(settlement.refundedAmount)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Remaining</dt>
+          <dd className="font-medium">{money(settlement.remainingAmount)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Retained fee</dt>
+          <dd className="font-medium">{money(settlement.retainedFee)}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 

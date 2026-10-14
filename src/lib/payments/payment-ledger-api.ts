@@ -14,6 +14,7 @@ import type {
   PaymentStaffIdentity,
   RecordPaymentInput,
   RecordRefundInput,
+  RefundSettlement,
 } from "./types";
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -31,6 +32,23 @@ function invalid(): never {
 function method(value: unknown): value is PaymentMethod {
   return ["CASH", "BANK_TRANSFER", "E_WALLET", "CARD", "OTHER"].includes(
     String(value),
+  );
+}
+function money(value: unknown): value is string {
+  return typeof value === "string" && /^(?:0|[1-9]\d{0,9})\.\d{2}$/.test(value);
+}
+function signedMoney(value: unknown): value is string {
+  return typeof value === "string" && /^-?\d{1,10}\.\d{2}$/.test(value);
+}
+function settlement(value: unknown): value is RefundSettlement {
+  return (
+    record(value) &&
+    typeof value.id === "string" &&
+    typeof value.changeId === "string" &&
+    money(value.agreedAmount) &&
+    money(value.retainedFee) &&
+    money(value.refundedAmount) &&
+    money(value.remainingAmount)
   );
 }
 function staff(value: unknown): value is PaymentStaffIdentity {
@@ -63,6 +81,11 @@ function refund(value: unknown): value is PaymentRefund {
     method(value.method) &&
     nullable(value.externalReference) &&
     typeof value.reason === "string" &&
+    (value.settlementId === undefined ||
+      value.settlementId === null ||
+      typeof value.settlementId === "string") &&
+    (value.hasEvidence === undefined ||
+      typeof value.hasEvidence === "boolean") &&
     typeof value.refundedAt === "string" &&
     staff(value.recordedBy) &&
     typeof value.createdAt === "string" &&
@@ -100,13 +123,29 @@ function parseLedger(value: unknown): PaymentLedger {
     !value.payments.every(payment) ||
     typeof value.reservation.id !== "string" ||
     typeof value.reservation.bookingReference !== "string" ||
-    typeof value.reservation.totalAmount !== "string"
+    !money(value.reservation.totalAmount) ||
+    (value.refundSettlements !== undefined &&
+      (!Array.isArray(value.refundSettlements) ||
+        !value.refundSettlements.every(settlement))) ||
+    (value.financialAdjustmentsTotal !== undefined &&
+      !signedMoney(value.financialAdjustmentsTotal))
   )
     invalid();
   return {
     ...value,
+    refundSettlements:
+      value.refundSettlements === undefined ? [] : value.refundSettlements,
+    financialAdjustmentsTotal:
+      value.financialAdjustmentsTotal === undefined
+        ? "0.00"
+        : value.financialAdjustmentsTotal,
     payments: value.payments.map((entry) => ({
       ...entry,
+      refunds: entry.refunds.map((item) => ({
+        ...item,
+        settlementId: item.settlementId ?? null,
+        hasEvidence: item.hasEvidence ?? false,
+      })),
       ...normalizeReceivingAccountDetails(entry),
     })),
   } as unknown as PaymentLedger;
@@ -134,10 +173,44 @@ export async function recordRefund(
   paymentId: string,
   input: RecordRefundInput,
 ): Promise<void> {
+  if (!input.file) {
+    const jsonInput = { ...input };
+    delete jsonInput.file;
+    await apiRequest<unknown>(
+      `/payments/${encodeURIComponent(paymentId)}/refunds`,
+      { method: "POST", body: JSON.stringify(jsonInput) },
+    );
+    return;
+  }
+  const body = new FormData();
+  body.append("amount", input.amount);
+  body.append("method", input.method);
+  if (input.settlementId) body.append("settlementId", input.settlementId);
+  if (input.externalReference)
+    body.append("externalReference", input.externalReference);
+  body.append("reason", input.reason);
+  body.append("refundedAt", input.refundedAt);
+  body.append("idempotencyKey", input.idempotencyKey);
+  if (input.file) body.append("file", input.file);
   await apiRequest<unknown>(
     `/payments/${encodeURIComponent(paymentId)}/refunds`,
-    { method: "POST", body: JSON.stringify(input) },
+    { method: "POST", body },
   );
+}
+
+export async function getRefundEvidence(
+  refundId: string,
+): Promise<{ url: string; expiresAt: string }> {
+  const value = await apiRequest<unknown>(
+    `/payment-refunds/${encodeURIComponent(refundId)}/evidence`,
+  );
+  if (
+    !record(value) ||
+    typeof value.url !== "string" ||
+    typeof value.expiresAt !== "string"
+  )
+    invalid();
+  return { url: value.url, expiresAt: value.expiresAt };
 }
 export async function voidPayment(
   paymentId: string,

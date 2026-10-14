@@ -313,6 +313,11 @@ describe("staff booking creation", () => {
     });
     expect(screen.getByLabelText(/^Email \(optional\)/)).not.toBeRequired();
     expect(screen.queryByLabelText(/Payment proof/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Register guests and check them in after creating the booking\./,
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Create paid booking" }),
     );

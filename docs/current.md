@@ -102,7 +102,7 @@ Depends on Phase 1; public account instructions depend on Phase 2.
 - [x] Add optional walk-in payment-evidence viewing through the signed evidence
       endpoint with both read permissions and expiry refresh.
 - [x] Add the backend-supported booking-type filter to reservation query/UI.
-- [ ] After walk-in creation, guide staff through existing occupant registration,
+- [x] After walk-in creation, guide staff through existing occupant registration,
       assignments, readiness and explicit check-in; creation must not imply arrival.
 
 Acceptance: extras and payment terms survive quote/submission/review; a walk-in
@@ -118,7 +118,9 @@ and displays saved terms in the receipt, customer lookup and staff review. Focus
 walk-in tests cover both permissions, Manila-today/full-payment constraints,
 optional email, non-cash references and evidence, plus stable retries across
 Manila midnight. Signed walk-in evidence tests cover both read permissions,
-missing evidence and temporary URL refresh. No live booking mutation was submitted.
+missing evidence and temporary URL refresh. Walk-in creation tests retain the
+explicit post-create occupant/check-in guidance. No live booking mutation was
+submitted.
 
 ## Phase 4 — Staff booking changes, settlements and stay operations
 

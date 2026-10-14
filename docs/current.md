@@ -252,6 +252,39 @@ Acceptance: notification polling/account cleanup and safe navigation are covered
 recovery never stores credentials and handles expiry/reuse/throttling. Verify
 feature availability and live email separately; require deep auth review.
 
+## Credentialed browser verification (2026-10-15)
+
+Read-only verification was completed in the authenticated local Safari session
+as Demo Superadmin. HRIS Staff profiles loaded five fixture rows: two linked
+active profiles, two unlinked active profiles, and one ended profile. A linked
+profile detail showed its status and safe empty-history state. Rosters loaded
+the October 12–18 Housekeeping week with four staff rows and no duties; List
+view reported no duties. Attendance loaded its empty result state, Leave loaded
+its empty request state, and Configuration showed the active/inactive
+department, job-title, leave-type and shift-template catalogs. My Schedule
+correctly reported that the Superadmin account is not linked to an active staff
+profile.
+
+Staff access exposed the six local fixture accounts, including Housekeeping,
+Manager, Admin and Superadmin roles. Its first load briefly showed a generic
+error alongside the table; Retry reloaded the six records without the error.
+No account was created, linked, suspended, or otherwise changed. The second
+open Muni-Muni tab was a production Superadmin session, not a separate test
+role.
+
+Milestone 17 read-only proof also completed locally. Booking Extras loaded five
+saved records, including flat, per-quantity and early-check-in configurations.
+The Early Check-in and Corkage detail dialogs preserved their saved pricing,
+applicability, quantity and future-quote notes. Reservation
+`MUNI-1000000000000002` displayed saved Early Check-in and Corkage snapshots,
+the ₱1,000.00 extras subtotal and saved Manila schedule. Payment request
+`PAYREQ-0000000000000002` displayed its saved Early Check-in snapshot, ₱500.00
+extras subtotal, ₱13,000.00 total and saved Manila schedule.
+
+Role-specific employee/manager/HR sessions, live approval or submission,
+account mutations, and destructive database-backed workflows remain unverified.
+No live business mutation was submitted.
+
 ## Verification and handoff for each phase
 
 - [ ] Inspect current worktree and relevant contracts before editing. Preserve

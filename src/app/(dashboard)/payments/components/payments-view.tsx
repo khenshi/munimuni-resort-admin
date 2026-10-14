@@ -53,6 +53,7 @@ import type { StaffReservation } from "@/lib/reservations/types";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-table";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
+import { RevenueOverview } from "./revenue-overview";
 
 import {
   PaymentFilters,
@@ -178,7 +179,10 @@ export function PaymentsView() {
         </div>
       )}
       {active === "ledger" && canRead ? (
-        <PaymentLedgerView />
+        <>
+          <RevenueOverview />
+          <PaymentLedgerView />
+        </>
       ) : active === "ledger" && canReadPayments ? (
         <ReservationPaymentLedgerView />
       ) : active === "booking-requests" && canReview ? (

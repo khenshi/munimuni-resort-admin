@@ -1,0 +1,525 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import {
+  Button,
+  Card,
+  Input,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui";
+import { ApiRequestError } from "@/lib/api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  getRevenueSales,
+  getRevenueSummary,
+  getRevenueTrends,
+} from "@/lib/revenue/revenue-api";
+import type {
+  RevenueSalesResponse,
+  RevenueSourceFilter,
+  RevenueSummaryResponse,
+  RevenueTrendsResponse,
+} from "@/lib/revenue/types";
+import type { PaymentMethod } from "@/lib/payments/types";
+
+type RevenueFilters = {
+  from: string;
+  to: string;
+  source: RevenueSourceFilter;
+  method: "" | PaymentMethod;
+};
+
+type RevenueSnapshot = {
+  summary: RevenueSummaryResponse;
+  trends: RevenueTrendsResponse;
+  sales: RevenueSalesResponse;
+};
+
+const sourceLabels: Record<RevenueSourceFilter, string> = {
+  ALL: "All sources",
+  BOOKING: "Bookings",
+  EQUIPMENT_RENTAL: "Equipment rentals",
+};
+
+const methodLabels: Record<PaymentMethod, string> = {
+  CASH: "Cash",
+  BANK_TRANSFER: "Bank transfer",
+  E_WALLET: "E-wallet",
+  CARD: "Card",
+  OTHER: "Other",
+};
+
+function money(value: string): string {
+  const negative = value.startsWith("-");
+  const absolute = negative ? value.slice(1) : value;
+  const [whole, decimals = "00"] = absolute.split(".");
+  return `${negative ? "−" : ""}₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
+}
+
+function date(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeZone: "Asia/Manila",
+  }).format(new Date(`${value}T00:00:00+08:00`));
+}
+
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError))
+    return "Revenue reporting could not be loaded. Please try again.";
+  if (error.status === 403)
+    return "You do not have permission to view revenue reporting.";
+  if (error.status === 429)
+    return "Too many requests. Please wait before trying again.";
+  if (error.status === 503)
+    return "Revenue reporting is temporarily unavailable while the ledger is being completed.";
+  return error.message;
+}
+
+function queryFor(filters: RevenueFilters) {
+  return {
+    ...(filters.from && { from: filters.from }),
+    ...(filters.to && { to: filters.to }),
+    ...(filters.source !== "ALL" && { source: filters.source }),
+    ...(filters.method && { method: filters.method }),
+  };
+}
+
+export function RevenueOverview() {
+  const { user } = useAuth();
+  const canRead = hasPermission(user, permissions.revenueRead);
+  const [filters, setFilters] = useState<RevenueFilters>({
+    from: "",
+    to: "",
+    source: "ALL",
+    method: "",
+  });
+  const [draft, setDraft] = useState(filters);
+  const [groupBy, setGroupBy] = useState<"DAY" | "MONTH">("DAY");
+  const [snapshot, setSnapshot] = useState<RevenueSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!canRead) return;
+    const request = ++requestSequence.current;
+    setLoading(true);
+    setError(null);
+    setSnapshot(null);
+    try {
+      const query = queryFor(filters);
+      const [summary, trends, sales] = await Promise.all([
+        getRevenueSummary(query),
+        getRevenueTrends({ ...query, groupBy }),
+        getRevenueSales({
+          ...(filters.from && { from: filters.from }),
+          ...(filters.to && { to: filters.to }),
+        }),
+      ]);
+      if (request !== requestSequence.current) return;
+      setSnapshot({ summary, trends, sales });
+    } catch (caught) {
+      if (request === requestSequence.current) {
+        setSnapshot(null);
+        setError(errorMessage(caught));
+      }
+    } finally {
+      if (request === requestSequence.current) setLoading(false);
+    }
+  }, [canRead, filters, groupBy]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!canRead) return null;
+
+  function apply(event: FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    if (Boolean(draft.from) !== Boolean(draft.to)) {
+      setFormError("Choose both a start and end date, or leave both blank.");
+      return;
+    }
+    if (draft.from && draft.to && draft.from > draft.to) {
+      setFormError("End date must be on or after start date.");
+      return;
+    }
+    if (
+      draft.from &&
+      draft.to &&
+      (Date.parse(`${draft.to}T00:00:00Z`) -
+        Date.parse(`${draft.from}T00:00:00Z`)) /
+        86400000 >=
+        366
+    ) {
+      setFormError("Use a date range shorter than 366 days.");
+      return;
+    }
+    setFilters(draft);
+  }
+
+  function clear() {
+    const next = {
+      from: "",
+      to: "",
+      source: "ALL" as const,
+      method: "" as const,
+    };
+    setDraft(next);
+    setFilters(next);
+    setFormError(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card title="Revenue overview" className="mb-4">
+        <form onSubmit={apply} className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+            <Input
+              aria-label="From"
+              type="date"
+              value={draft.from}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  from: event.target.value,
+                }))
+              }
+            />
+            <Input
+              aria-label="To"
+              type="date"
+              min={draft.from || undefined}
+              value={draft.to}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, to: event.target.value }))
+              }
+            />
+            <Select
+              aria-label="Source"
+              value={draft.source}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  source: event.target.value as RevenueSourceFilter,
+                }))
+              }
+            >
+              {Object.entries(sourceLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Method"
+              value={draft.method}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  method: event.target.value as RevenueFilters["method"],
+                }))
+              }
+            >
+              <option value="">All methods</option>
+              {Object.entries(methodLabels).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={loading}>
+                {loading ? "Loading…" : "Apply"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={clear}>
+                Clear
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Trend grouping</span>
+              <Select
+                aria-label="Trend grouping"
+                value={groupBy}
+                onChange={(event) =>
+                  setGroupBy(event.target.value as "DAY" | "MONTH")
+                }
+              >
+                <option value="DAY">Daily</option>
+                <option value="MONTH">Monthly</option>
+              </Select>
+            </label>
+            {snapshot && (
+              <span className="text-xs text-muted-foreground">
+                {date(snapshot.summary.filters.from)} –{" "}
+                {date(snapshot.summary.filters.to)} · Generated{" "}
+                {dateTime(snapshot.summary.generatedAt)}
+              </span>
+            )}
+          </div>
+          {formError && (
+            <p role="alert" className="text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+        </form>
+      </Card>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm text-destructive"
+        >
+          <span>{error}</span>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {loading && !snapshot && (
+        <Card>
+          <p role="status" className="py-8 text-sm text-muted-foreground">
+            Loading revenue overview…
+          </p>
+        </Card>
+      )}
+      {snapshot && <RevenueSnapshotView snapshot={snapshot} />}
+    </div>
+  );
+}
+
+function RevenueSnapshotView({ snapshot }: { snapshot: RevenueSnapshot }) {
+  const { summary, trends, sales } = snapshot;
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric
+          label="Payments received"
+          value={money(summary.totals.moneyReceived)}
+        />
+        <Metric
+          label="Refunds paid"
+          value={money(summary.totals.refundsPaid)}
+        />
+        <Metric label="Net cash" value={money(summary.totals.netRevenue)} />
+        <Metric
+          label="Transactions"
+          value={`${summary.totals.paymentCount} receipts · ${summary.totals.refundCount} refunds`}
+        />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Cumulative collection">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Metric
+              label="Net collected to date"
+              value={money(summary.cumulative.netCollectedToDate)}
+            />
+            <Metric
+              label="Outstanding agreed refunds"
+              value={money(summary.cumulative.outstandingAgreedRefunds)}
+            />
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">
+            As of {dateTime(summary.cumulative.asOf)}. Scope: all sources and
+            methods.
+          </p>
+        </Card>
+        <Card title="Completed sales">
+          <p className="mb-4 text-xs text-muted-foreground">
+            Checkout-recognized sales for the selected dates; source and
+            payment-method filters do not apply.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Metric
+              label="Completed sales"
+              value={money(sales.completedSales)}
+            />
+            <Metric
+              label="Completed stays"
+              value={String(sales.completedStayCount)}
+            />
+            <Metric label="Booking sales" value={money(sales.bookingSales)} />
+            <Metric label="Rental sales" value={money(sales.rentalSales)} />
+            <Metric
+              label="Retained cancellation fees"
+              value={money(sales.retainedCancellationFees)}
+            />
+            <Metric
+              label="Approved cancellations"
+              value={String(sales.cancellationCount)}
+            />
+          </div>
+          {sales.legacyCompletedStaysWithoutSnapshot > 0 && (
+            <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+              {sales.legacyCompletedStaysWithoutSnapshot} completed stay
+              {sales.legacyCompletedStaysWithoutSnapshot === 1
+                ? " is"
+                : "s are"}{" "}
+              missing an immutable sales snapshot and{" "}
+              {sales.legacyCompletedStaysWithoutSnapshot === 1 ? "is" : "are"}{" "}
+              excluded from totals.
+            </p>
+          )}
+        </Card>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BreakdownCard
+          title="By source"
+          headers={["Source", "Received", "Refunds", "Net cash"]}
+          rows={summary.bySource.map((item) => [
+            sourceLabels[item.source],
+            money(item.moneyReceived),
+            money(item.refundsPaid),
+            money(item.netRevenue),
+          ])}
+        />
+        <BreakdownCard
+          title="By payment method"
+          headers={["Method", "Received", "Refunds", "Net cash"]}
+          rows={summary.byMethod.map((item) => [
+            methodLabels[item.method],
+            money(item.moneyReceived),
+            money(item.refundsPaid),
+            money(item.netRevenue),
+          ])}
+        />
+      </div>
+      <Card
+        title={`${trends.groupBy === "DAY" ? "Daily" : "Monthly"} cash trends`}
+      >
+        {trends.data.length ? (
+          <div className="max-h-[28rem] overflow-auto">
+            <Table
+              label="Revenue trends"
+              columns={[
+                { width: 150 },
+                { width: 150 },
+                { width: 150 },
+                { width: 150 },
+                { width: 160, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Period</TableHead>
+                  <TableHead numeric>Received</TableHead>
+                  <TableHead numeric>Refunds</TableHead>
+                  <TableHead numeric>Net</TableHead>
+                  <TableHead numeric sticky>
+                    Transactions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {trends.data.map((item) => (
+                  <TableRow key={item.bucket}>
+                    <TableCell>{item.bucket}</TableCell>
+                    <TableCell numeric>{money(item.moneyReceived)}</TableCell>
+                    <TableCell numeric>{money(item.refundsPaid)}</TableCell>
+                    <TableCell numeric>{money(item.netRevenue)}</TableCell>
+                    <TableCell numeric sticky>
+                      {item.paymentCount} receipts · {item.refundCount} refunds
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <p className="py-6 text-sm text-muted-foreground">
+            No trend data for the selected range.
+          </p>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function BreakdownCard({
+  title,
+  headers,
+  rows,
+}: {
+  title: string;
+  headers: [string, string, string, string];
+  rows: Array<[string, string, string, string]>;
+}) {
+  return (
+    <Card title={title}>
+      <Table
+        label={title}
+        columns={[
+          { width: 180 },
+          { width: 130 },
+          { width: 130 },
+          { width: 130, fixed: true },
+        ]}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>{headers[0]}</TableHead>
+            <TableHead numeric>{headers[1]}</TableHead>
+            <TableHead numeric>{headers[2]}</TableHead>
+            <TableHead numeric sticky>
+              {headers[3]}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.length ? (
+            rows.map((row) => (
+              <TableRow key={row[0]}>
+                <TableCell>{row[0]}</TableCell>
+                <TableCell numeric>{row[1]}</TableCell>
+                <TableCell numeric>{row[2]}</TableCell>
+                <TableCell numeric sticky>
+                  {row[3]}
+                </TableCell>
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={4} className="py-6 text-muted-foreground">
+                No data for the selected range.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="mt-1 text-lg font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}

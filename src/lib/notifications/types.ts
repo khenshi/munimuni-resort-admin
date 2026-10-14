@@ -1,0 +1,87 @@
+export const notificationTypes = [
+  "BOOKING_CHANGE_SUBMITTED",
+  "BOOKING_CHANGE_WITHDRAWN",
+  "BOOKING_CHANGE_REJECTED",
+  "BOOKING_CHANGE_SUPERSEDED",
+  "BOOKING_AMENDED",
+  "BOOKING_REVISION_HOLD",
+  "BOOKING_REVISION_RESOLVED",
+  "BOOKING_CONFIRMED",
+  "BOOKING_STATUS_CHANGED",
+  "BOOKING_ACCOMMODATION_CHANGED",
+  "BOOKING_OCCUPANTS_CHANGED",
+  "CHECK_IN_RECORDED",
+  "CHECK_OUT_RECORDED",
+  "BOOKING_EXPIRED",
+  "PAYMENT_DEADLINE_CHANGED",
+  "BOOKING_ASSIGNMENT_REQUIRED",
+  "BOOKING_CHARGE_ADDED",
+  "PAYMENT_RECORDED",
+  "PAYMENT_VOIDED",
+  "REFUND_RECORDED",
+  "REFUND_VOIDED",
+  "PAYMENT_PROOF_SUBMITTED",
+  "PAYMENT_PROOF_APPROVED",
+  "PAYMENT_PROOF_REJECTED",
+  "BOOKING_REQUEST_SUBMITTED",
+  "BOOKING_REQUEST_APPROVED",
+  "BOOKING_REQUEST_REJECTED",
+  "BOOKING_REQUEST_ACCOMMODATION_CHANGED",
+  "RENTAL_PAYMENT_RECEIVED",
+  "RENTAL_PAYMENT_RECORDED",
+  "RENTAL_PAYMENT_VOIDED",
+  "RENTAL_EXTENDED",
+  "RENTAL_CHARGE_ADDED",
+  "BOOKING_CANCELLED",
+  "TASK_ASSIGNED",
+  "TASK_UNASSIGNED",
+  "SCHEDULE_PUBLISHED",
+  "DUTY_RELEASED",
+] as const;
+
+export type NotificationType = (typeof notificationTypes)[number];
+
+export const notificationResourceTypes = [
+  "BOOKING_CHANGE",
+  "RESERVATION",
+  "PAYMENT_SUBMISSION",
+  "BOOKING_PAYMENT_REQUEST",
+  "HOUSEKEEPING_TASK",
+  "DUTY_ROSTER",
+  "STAFF_LEAVE",
+  "EQUIPMENT_RENTAL",
+] as const;
+
+export type NotificationResourceType =
+  (typeof notificationResourceTypes)[number];
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  resourceType: NotificationResourceType;
+  resourceId: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationList {
+  data: NotificationItem[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface NotificationListQuery {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+}
+
+export interface NotificationUnreadCount {
+  unreadCount: number;
+}

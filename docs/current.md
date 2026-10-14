@@ -144,9 +144,10 @@ Depends on Phases 1–3 contract boundaries and fee settings.
       and cancellation workflow. Staff cancellation now requires a fresh server
       quote, separate private and guest-visible reasons, an agreed refund, and
       an idempotent submission.
-- [ ] Display server fee quotes, expiry, proposed details, balance and refund.
-      Approval uses the quoted net refund; full waiver needs permission and reason.
-      A stale quote requires refreshed review and explicit confirmation.
+- [x] Display server fee quotes, expiry, proposed details, balance and refund.
+      Approval uses the quoted net refund; full waiver uses the pre-fee refundable
+      amount and requires `booking-fees:waive` plus a private reason. A stale quote
+      requires refreshed review and explicit confirmation.
 - [ ] Extend payment history/refunds with settlements, remaining obligations,
       financial adjustments, `settlementId`, evidence upload and signed evidence reads.
       Link payouts to their originating settlement; recording means completed external

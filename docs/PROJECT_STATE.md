@@ -51,8 +51,9 @@ booking-change/refund stay-readiness blockers remain integrated. Public proof
 intake no longer classifies the payment method; authenticated walk-ins retain
 their required method. Booking changes, revenue, notifications and recovery
 implementation slices are connected in `docs/current.md`. Verification results
-and remaining gates are tracked there; financial/catalog mutations remain
-unverified while the local HRIS roster add/save/publish flow has browser proof.
+and remaining gates are tracked there; local Booking Extras activation and
+payment approval now have browser proof, while create/deactivation/rejection,
+conflict and destructive paths remain open.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -426,10 +427,10 @@ refund remains active. Live mutation verification remains manual.
 
 ## Next planned tasks
 
-1. Complete Milestone 17 mutation and remaining role-specific regression
-   verification; local catalog controls and payment-review gating are recorded
-   in `docs/current.md`, while no approval, rejection, catalog mutation or
-   receiving-account selection has been submitted.
+1. Complete the remaining Milestone 17 mutation and role-specific regression
+   coverage: create, deactivation, rejection, conflict/retry and destructive
+   database-backed paths. Local activation and approval evidence is recorded in
+   `docs/current.md`.
 2. Add controlled database fixtures before automating destructive end-to-end workflows.
 3. Keep unsupported workflows unavailable until the backend publishes a contract.
 

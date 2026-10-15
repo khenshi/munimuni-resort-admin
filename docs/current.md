@@ -303,11 +303,19 @@ Reject was available while Approve stayed disabled until a receiving account
 was selected. The review was closed without selecting an account or submitting
 approval/rejection.
 
+Milestone 17 mutation verification then completed locally as Demo Superadmin.
+The existing `Retired Picnic Setup` catalog record was edited from Inactive to
+Active and the refreshed table showed the successful state. The pending
+`PAYREQ-0000000000000002` request was approved for ₱13,000.00 using the Demo
+Bank receiving account. The review returned Approved with a saved BANK
+TRANSFER account snapshot and created confirmed booking
+`MUNI-F8A4E548B7E4EDE7`; the held units were released.
+
 HRIS roster mutation verification completed locally as Demo Superadmin. A duty
 for Test 3 Employee on October 12, 2026 from 08:00 to 17:00 was added, saved as
 a private draft, published, and verified in the Roster List view. Milestone 17
-approval/rejection, catalog/account mutations, and destructive database-backed
-workflows remain unverified. No financial or catalog mutation was submitted.
+create, deactivation, rejection, conflict/retry and destructive database-backed
+paths remain unverified.
 
 ## Verification and handoff for each phase
 

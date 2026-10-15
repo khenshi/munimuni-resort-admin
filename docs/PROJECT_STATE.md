@@ -424,17 +424,12 @@ refund remains active. Live mutation verification remains manual.
 
 ## Next planned tasks
 
-1. Complete the remaining HRIS role gate with a dedicated HR demo-account
-   fixture or approved existing HR credential. The backend foundation defines
-   the HR role, but the local fixture seed currently provides Housekeeping,
-   Manager and Admin only; the available role checks are recorded in
-   `docs/current.md`.
-2. Complete Milestone 17 mutation and remaining role-specific regression
+1. Complete Milestone 17 mutation and remaining role-specific regression
    verification; local catalog controls and payment-review gating are recorded
    in `docs/current.md`, while no approval, rejection, catalog mutation or
    receiving-account selection has been submitted.
-3. Add controlled database fixtures before automating destructive end-to-end workflows.
-4. Keep unsupported workflows unavailable until the backend publishes a contract.
+2. Add controlled database fixtures before automating destructive end-to-end workflows.
+3. Keep unsupported workflows unavailable until the backend publishes a contract.
 
 ### Attendance UI polish (2026-10-09)
 

@@ -54,8 +54,8 @@ implementation slices are connected in `docs/current.md`. Verification results
 and remaining gates are tracked there; local Booking Extras activation,
 deactivation, payment approval, create and rejection now have isolated browser
 proof. Conflict/retry is covered by focused tests, and the destructive database
-path is covered by the controlled development reset. Mobile runtime verification
-remains separate from the completed desktop proof.
+path is covered by the controlled development reset. A 390x820 responsive
+viewport pass is also recorded; no physical-device proof is claimed.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -424,16 +424,13 @@ refund remains active. Live mutation verification remains manual.
 - Housekeeping task queue and lifecycle, material catalog, and material
   movements are connected.
 - Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
-- Credentialed mobile runtime and final UI deletion remain manual verification
-  gates; no production destructive mutation has been submitted.
+- Credentialed physical-device runtime and final UI deletion remain manual
+  verification gates; no production destructive mutation has been submitted.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 
 ## Next planned tasks
 
-1. Run a separate mobile-device or resized-viewport browser pass if that release
-   gate is required; the current local desktop and responsive-test gates are
-   complete.
-2. Keep unsupported workflows unavailable until the backend publishes a contract.
+1. Keep unsupported workflows unavailable until the backend publishes a contract.
 
 ### Attendance UI polish (2026-10-09)
 

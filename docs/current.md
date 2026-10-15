@@ -7,9 +7,9 @@ booking changes, settlements, revenue, notifications and recovery. Local HRIS
 roster mutation verification is complete. Local Milestone 17 activation,
 deactivation, payment approval, create and rejection proof is recorded below;
 conflict/retry is covered by focused tests and the destructive database path by
-the controlled development reset. Desktop isolated-browser proof is complete;
-mobile runtime verification remains separate. Deployed desktop failure
-reproduction is recorded below.
+the controlled development reset. Desktop isolated-browser proof and a
+390x820 responsive viewport pass are complete; no physical-device proof is
+claimed. Deployed desktop failure reproduction is recorded below.
 
 ## Evidence and scope
 
@@ -345,9 +345,11 @@ As Demo Superadmin:
   `Delete permanently` action; that final UI deletion was not submitted, so the
   fixture remained available for inspection.
 
-The desktop browser proof is complete for the available local gates. Responsive
-component tests cover dialog constraints and reduced-motion behavior, but no
-separate mobile-device or resized-viewport runtime proof is claimed.
+The desktop browser proof is complete for the available local gates. Safari
+Responsive Design Mode at 390x820 also rendered the Physical Units and Booking
+Extras routes with collapsed navigation, stacked filters and compact action
+columns. Responsive component tests cover dialog constraints and reduced-motion
+behavior; no physical-device proof is claimed.
 After the fixture repair, the full admin suite passed 391/391 tests across 78
 files; format, typecheck, lint and the Webpack production build also passed.
 

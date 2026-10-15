@@ -5,6 +5,7 @@ export type StaffRole =
   | "FRONT_DESK"
   | "HOUSEKEEPING"
   | "HR"
+  | "FINANCE"
   | "STAFF";
 export type StaffStatus = "ACTIVE" | "SUSPENDED";
 

@@ -63,6 +63,7 @@ const roleLabels: Record<StaffRole, string> = {
   FRONT_DESK: "Front desk",
   HOUSEKEEPING: "Housekeeping",
   HR: "Human Resources",
+  FINANCE: "Finance",
   STAFF: "Staff",
 };
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { listStaff } from "@/lib/staff/staff-api";
+import { listRoles, listStaff } from "@/lib/staff/staff-api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,5 +34,35 @@ describe("staff lookup compatibility", () => {
     const result = await listStaff({ page: 1, limit: 100, status: "ACTIVE" });
 
     expect(result.data[0]?.role).toBe("HR");
+  });
+
+  it("accepts the Finance role from the backend role catalog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify([
+            {
+              key: "FINANCE",
+              name: "Finance",
+              description: "Revenue reporting only",
+              permissions: ["revenue:read"],
+            },
+          ]),
+          { headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+
+    const result = await listRoles();
+
+    expect(result).toEqual([
+      {
+        key: "FINANCE",
+        name: "Finance",
+        description: "Revenue reporting only",
+        permissions: ["revenue:read"],
+      },
+    ]);
   });
 });

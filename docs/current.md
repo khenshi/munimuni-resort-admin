@@ -4,9 +4,10 @@ Updated: 2026-10-15
 
 Status: Phases 1–7 implementation slices are connected, including staff
 booking changes, settlements, revenue, notifications and recovery. Local HRIS
-roster mutation verification is now complete; Milestone 17 financial/catalog
-mutations and local mobile/browser verification remain pending. Deployed
-desktop failure reproduction is recorded below.
+roster mutation verification is now complete; local Milestone 17 activation,
+deactivation and payment approval proof is recorded below. Create, rejection,
+conflict/retry, destructive database paths and local mobile/browser verification
+remain pending. Deployed desktop failure reproduction is recorded below.
 
 ## Evidence and scope
 
@@ -305,7 +306,9 @@ approval/rejection.
 
 Milestone 17 mutation verification then completed locally as Demo Superadmin.
 The existing `Retired Picnic Setup` catalog record was edited from Inactive to
-Active and the refreshed table showed the successful state. The pending
+Active and the refreshed table showed the successful state, then restored to
+Inactive through the same edit flow; the refreshed table showed Inactive with
+an Activate action. The pending
 `PAYREQ-0000000000000002` request was approved for ₱13,000.00 using the Demo
 Bank receiving account. The review returned Approved with a saved BANK
 TRANSFER account snapshot and created confirmed booking
@@ -314,8 +317,8 @@ TRANSFER account snapshot and created confirmed booking
 HRIS roster mutation verification completed locally as Demo Superadmin. A duty
 for Test 3 Employee on October 12, 2026 from 08:00 to 17:00 was added, saved as
 a private draft, published, and verified in the Roster List view. Milestone 17
-create, deactivation, rejection, conflict/retry and destructive database-backed
-paths remain unverified.
+create, rejection, conflict/retry and destructive database-backed paths remain
+unverified.
 
 ## Verification and handoff for each phase
 

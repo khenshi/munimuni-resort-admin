@@ -348,6 +348,8 @@ As Demo Superadmin:
 The desktop browser proof is complete for the available local gates. Responsive
 component tests cover dialog constraints and reduced-motion behavior, but no
 separate mobile-device or resized-viewport runtime proof is claimed.
+After the fixture repair, the full admin suite passed 391/391 tests across 78
+files; format, typecheck, lint and the Webpack production build also passed.
 
 ## Verification and handoff for each phase
 

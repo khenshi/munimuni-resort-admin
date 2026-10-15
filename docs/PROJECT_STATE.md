@@ -433,9 +433,7 @@ refund remains active. Live mutation verification remains manual.
 1. Run a separate mobile-device or resized-viewport browser pass if that release
    gate is required; the current local desktop and responsive-test gates are
    complete.
-2. Repair the expiring booking-management UI test fixture separately; the full
-   suite currently has two baseline failures in that unrelated customer flow.
-3. Keep unsupported workflows unavailable until the backend publishes a contract.
+2. Keep unsupported workflows unavailable until the backend publishes a contract.
 
 ### Attendance UI polish (2026-10-09)
 

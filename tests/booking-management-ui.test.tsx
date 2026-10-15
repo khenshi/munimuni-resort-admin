@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   withdraw: vi.fn(),
 }));
 
+const futureExpiry = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
 vi.mock("@/lib/booking-management/booking-management-api", () => ({
   requestBookingManagementOtp: mocks.requestOtp,
   verifyBookingManagementOtp: mocks.verifyOtp,
@@ -44,7 +46,7 @@ vi.mock("@/lib/public-reservations/public-reservations-api", () => ({
 
 const token: BookingManagementToken = {
   managementToken: "a".repeat(64),
-  expiresAt: "2026-10-15T03:00:00.000Z",
+  expiresAt: futureExpiry(),
 };
 const policy: BookingFeePolicy = {
   currency: "PHP",
@@ -140,7 +142,7 @@ const history: GuestBookingChangeList = {
 };
 const preview: BookingManagementPreview = {
   previewToken: "b".repeat(64),
-  expiresAt: "2026-10-15T02:30:00.000Z",
+  expiresAt: futureExpiry(),
   bookingVersion: 4,
   kind: "AMENDMENT",
   proposal: null,

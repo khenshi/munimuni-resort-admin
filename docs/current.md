@@ -292,7 +292,10 @@ October 12–18 grid; no duty, draft or publish action was submitted. Demo Admin
 exposed Add/Edit staff controls, catalog Add/Edit controls, Add duty and
 Request leave, confirming the separate administrative mutation surface without
 submitting any mutation. No separate HR-role account is provided by the
-documented local fixture set, so HR-role verification remains open.
+documented local fixture set, although the backend foundation defines an HR
+role with the expected staff and HRIS permissions. Its development demo-account
+seed does not create an HR login, so HR-role verification remains open and no
+frontend-side substitute was invented.
 
 Milestone 17 role-specific checks also ran as Demo Manager. Booking Extras
 loaded all five fixtures with Add, Edit and lifecycle controls. New booking

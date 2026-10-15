@@ -424,10 +424,11 @@ refund remains active. Live mutation verification remains manual.
 
 ## Next planned tasks
 
-1. Complete the remaining HRIS role gate with a dedicated HR-role fixture (the
-   local fixture set currently provides Housekeeping, Manager and Admin only);
-   Housekeeping self-service, Manager read-only access and Admin controls are
-   recorded in `docs/current.md`.
+1. Complete the remaining HRIS role gate with a dedicated HR demo-account
+   fixture or approved existing HR credential. The backend foundation defines
+   the HR role, but the local fixture seed currently provides Housekeeping,
+   Manager and Admin only; the available role checks are recorded in
+   `docs/current.md`.
 2. Complete Milestone 17 mutation and remaining role-specific regression
    verification; local catalog controls and payment-review gating are recorded
    in `docs/current.md`, while no approval, rejection, catalog mutation or

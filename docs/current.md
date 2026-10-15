@@ -3,9 +3,10 @@
 Updated: 2026-10-15
 
 Status: Phases 1–7 implementation slices are connected, including staff
-booking changes, settlements, revenue, notifications and recovery. Live
-business mutation and local mobile/browser verification remain pending;
-deployed desktop failure reproduction is recorded below.
+booking changes, settlements, revenue, notifications and recovery. Local HRIS
+roster mutation verification is now complete; Milestone 17 financial/catalog
+mutations and local mobile/browser verification remain pending. Deployed
+desktop failure reproduction is recorded below.
 
 ## Evidence and scope
 
@@ -302,8 +303,11 @@ Reject was available while Approve stayed disabled until a receiving account
 was selected. The review was closed without selecting an account or submitting
 approval/rejection.
 
-Live approval or submission, account mutations, and destructive database-backed
-workflows remain unverified. No live business mutation was submitted.
+HRIS roster mutation verification completed locally as Demo Superadmin. A duty
+for Test 3 Employee on October 12, 2026 from 08:00 to 17:00 was added, saved as
+a private draft, published, and verified in the Roster List view. Milestone 17
+approval/rejection, catalog/account mutations, and destructive database-backed
+workflows remain unverified. No financial or catalog mutation was submitted.
 
 ## Verification and handoff for each phase
 

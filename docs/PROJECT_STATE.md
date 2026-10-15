@@ -51,7 +51,8 @@ booking-change/refund stay-readiness blockers remain integrated. Public proof
 intake no longer classifies the payment method; authenticated walk-ins retain
 their required method. Booking changes, revenue, notifications and recovery
 implementation slices are connected in `docs/current.md`. Verification results
-and remaining gates are tracked there; live business mutations remain unverified.
+and remaining gates are tracked there; financial/catalog mutations remain
+unverified while the local HRIS roster add/save/publish flow has browser proof.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -71,7 +72,8 @@ failure retains the saved draft, and conflicts reload authoritative data.
 Navigation/refresh guards protect unsaved edits; controls lock during writes.
 Focused mocked regressions cover these paths. Desktop/mobile modal and grid
 checks use the shared preview. A live drag move and discard were verified locally;
-no live save or publish was submitted.
+the local Superadmin session also added Test 3’s October 12 duty, saved the
+draft, published it, and verified the resulting List view entry.
 
 My Schedule now defaults to the current Monday–Sunday week in Manila time,
 showing all seven dates even when no published duties exist. Week arrows and

@@ -52,8 +52,10 @@ intake no longer classifies the payment method; authenticated walk-ins retain
 their required method. Booking changes, revenue, notifications and recovery
 implementation slices are connected in `docs/current.md`. Verification results
 and remaining gates are tracked there; local Booking Extras activation,
-deactivation and payment approval now have browser proof, while
-create/rejection, conflict and destructive paths remain open.
+deactivation, payment approval, create and rejection now have isolated browser
+proof. Conflict/retry is covered by focused tests, and the destructive database
+path is covered by the controlled development reset. Mobile runtime verification
+remains separate from the completed desktop proof.
 
 User-facing API failures now use short messages without implementation terminology.
 Raw diagnostic detail, response bodies and request IDs remain available internally.
@@ -422,16 +424,17 @@ refund remains active. Live mutation verification remains manual.
 - Housekeeping task queue and lifecycle, material catalog, and material
   movements are connected.
 - Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
-- Credentialed browser and database-backed destructive workflows remain manual.
+- Credentialed mobile runtime and final UI deletion remain manual verification
+  gates; no production destructive mutation has been submitted.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 
 ## Next planned tasks
 
-1. Complete the remaining Milestone 17 mutation and role-specific regression
-   coverage: create, rejection, conflict/retry and destructive database-backed
-   paths. Local activation, deactivation and approval evidence is recorded in
-   `docs/current.md`.
-2. Add controlled database fixtures before automating destructive end-to-end workflows.
+1. Run a separate mobile-device or resized-viewport browser pass if that release
+   gate is required; the current local desktop and responsive-test gates are
+   complete.
+2. Repair the expiring booking-management UI test fixture separately; the full
+   suite currently has two baseline failures in that unrelated customer flow.
 3. Keep unsupported workflows unavailable until the backend publishes a contract.
 
 ### Attendance UI polish (2026-10-09)

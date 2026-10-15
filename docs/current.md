@@ -4,10 +4,12 @@ Updated: 2026-10-15
 
 Status: Phases 1–7 implementation slices are connected, including staff
 booking changes, settlements, revenue, notifications and recovery. Local HRIS
-roster mutation verification is now complete; local Milestone 17 activation,
-deactivation and payment approval proof is recorded below. Create, rejection,
-conflict/retry, destructive database paths and local mobile/browser verification
-remain pending. Deployed desktop failure reproduction is recorded below.
+roster mutation verification is complete. Local Milestone 17 activation,
+deactivation, payment approval, create and rejection proof is recorded below;
+conflict/retry is covered by focused tests and the destructive database path by
+the controlled development reset. Desktop isolated-browser proof is complete;
+mobile runtime verification remains separate. Deployed desktop failure
+reproduction is recorded below.
 
 ## Evidence and scope
 
@@ -316,9 +318,36 @@ TRANSFER account snapshot and created confirmed booking
 
 HRIS roster mutation verification completed locally as Demo Superadmin. A duty
 for Test 3 Employee on October 12, 2026 from 08:00 to 17:00 was added, saved as
-a private draft, published, and verified in the Roster List view. Milestone 17
-create, rejection, conflict/retry and destructive database-backed paths remain
-unverified.
+a private draft, published, and verified in the Roster List view.
+
+Milestone 17 isolated local completion evidence (2026-10-15) then ran through
+the disposable local stack: the admin at `http://localhost:3004` used the
+backend at `http://localhost:3003`, whose configured database target was the
+development Neon database. This was not production or the Render-backed tab.
+As Demo Superadmin:
+
+- Booking extra create succeeded for `Milestone 17 Local Create Probe` with
+  slug `milestone-17-local-create-probe`, Day tour, Flat ₱100.00 and Inactive
+  status. The success notice appeared and the table refreshed from five to six
+  results.
+- New booking review opened `PAYREQ-0000000000000002`; after submitting the
+  reason `Submitted proof does not match the requested payment.`, the detail
+  view returned `Rejected`, persisted the reason, and changed `Inventory held`
+  from `Yes` to `No`. No receiving account was recorded.
+- The focused Milestone 17 suite passed 44/44 tests. It includes explicit
+  payment conflict refresh and uncertain-identical-retry coverage plus unit
+  deactivation conflict refresh and renewed approval. No concurrent live
+  conflict was claimed.
+- The guarded destructive database path was exercised with the development-only
+  `db:reset:testing` flow after previewing and matching its exact host/database
+  target. It completed the reset and reseed successfully. The Physical Units
+  browser view also rendered an inactive `COTTAGE-04` fixture with the guarded
+  `Delete permanently` action; that final UI deletion was not submitted, so the
+  fixture remained available for inspection.
+
+The desktop browser proof is complete for the available local gates. Responsive
+component tests cover dialog constraints and reduced-motion behavior, but no
+separate mobile-device or resized-viewport runtime proof is claimed.
 
 ## Verification and handoff for each phase
 

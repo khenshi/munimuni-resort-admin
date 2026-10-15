@@ -425,7 +425,10 @@ refund remains active. Live mutation verification remains manual.
   movements are connected.
 - Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
 - Credentialed physical-device runtime and final UI deletion remain manual
-  verification gates; no production destructive mutation has been submitted.
+  verification gates. The isolated development API proof permanently deleted
+  the known inactive, unreferenced `COTTAGE-04` fixture, verified its `204`
+  response, subsequent `404` lookup, absence from inventory, and deletion audit
+  event. No production destructive mutation has been submitted.
 - `eslint-config-next` remains on major version 15 while Next.js is on major version 16; current checks pass, but dependency alignment should be reviewed separately.
 
 ## Next planned tasks

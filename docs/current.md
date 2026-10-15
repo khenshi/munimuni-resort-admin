@@ -343,10 +343,12 @@ As Demo Superadmin:
   conflict was claimed.
 - The guarded destructive database path was exercised with the development-only
   `db:reset:testing` flow after previewing and matching its exact host/database
-  target. It completed the reset and reseed successfully. The Physical Units
-  browser view also rendered an inactive `COTTAGE-04` fixture with the guarded
-  `Delete permanently` action; that final UI deletion was not submitted, so the
-  fixture remained available for inspection.
+  target. It completed the reset and reseed successfully. The isolated backend
+  API proof then deleted the known inactive, unreferenced `COTTAGE-04` fixture:
+  `DELETE` returned `204`, filtered inventory no longer returned the unit, direct
+  lookup returned `404`, and the `ACCOMMODATION_UNIT_DELETED` audit event was
+  present. The Physical Units browser view rendered the same guarded
+  `Delete permanently` action, but the final UI deletion was not submitted.
 
 The desktop browser proof is complete for the available local gates. Safari
 Responsive Design Mode at 390x820 also rendered the Physical Units and Booking

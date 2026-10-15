@@ -324,6 +324,9 @@ Milestone 17 isolated local completion evidence (2026-10-15) then ran through
 the disposable local stack: the admin at `http://localhost:3004` used the
 backend at `http://localhost:3003`, whose configured database target was the
 development Neon database. This was not production or the Render-backed tab.
+Before that isolation was established, an earlier create attempt on the old app
+was submitted while its `.env` still pointed at Render. It was left Inactive,
+is excluded from all evidence below, and no further Render mutation was made.
 As Demo Superadmin:
 
 - Booking extra create succeeded for `Milestone 17 Local Create Probe` with

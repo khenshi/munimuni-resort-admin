@@ -193,6 +193,7 @@ export function BookingPaymentReviewView({
       <PaymentFilters
         initialStatus="PENDING_REVIEW"
         statuses={statusLabels}
+        showMethod={false}
         disabled={loading}
         onApply={(values) => {
           setPage(1);

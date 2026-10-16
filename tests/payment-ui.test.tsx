@@ -435,33 +435,36 @@ describe("Payments UI", () => {
     await waitFor(() =>
       expect(mocks.listStaffBookingPaymentRequests).toHaveBeenCalled(),
     );
+    expect(
+      screen.queryByRole("combobox", { name: "Method" }),
+    ).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), {
       target: { value: "guest@example.test" },
     });
     fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
       target: { value: "ALL" },
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Method" }), {
-      target: { value: "E_WALLET" },
-    });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    await waitFor(() =>
-      expect(mocks.listStaffBookingPaymentRequests).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          search: "guest@example.test",
-          status: "ALL",
-          method: "E_WALLET",
-          page: 1,
-          limit: 10,
-        }),
-      ),
-    );
+    await waitFor(() => {
+      const calls = mocks.listStaffBookingPaymentRequests.mock.calls;
+      const query = calls[calls.length - 1]?.[0];
+      expect(query).toMatchObject({
+        search: "guest@example.test",
+        status: "ALL",
+        page: 1,
+        limit: 10,
+      });
+      expect(query).not.toHaveProperty("method");
+    });
     fireEvent.click(
       screen.getByRole("button", { name: "Remaining balance review" }),
     );
     await waitFor(() =>
       expect(mocks.listPaymentSubmissions).toHaveBeenCalled(),
     );
+    fireEvent.change(screen.getByRole("combobox", { name: "Method" }), {
+      target: { value: "E_WALLET" },
+    });
     fireEvent.change(screen.getByRole("textbox", { name: "Search" }), {
       target: { value: "MUNI-001" },
     });
@@ -471,6 +474,7 @@ describe("Payments UI", () => {
         expect.objectContaining({
           search: "MUNI-001",
           status: "PENDING",
+          method: "E_WALLET",
           page: 1,
           limit: 10,
         }),

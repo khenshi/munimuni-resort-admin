@@ -25,12 +25,13 @@ export const emptyPaymentFilters: PaymentFilterValues = {
 export function paymentFilterQuery(
   value: PaymentFilterValues,
 ): PaymentListFilters {
-  return {
+  const query: PaymentListFilters = {
     search: value.search.trim() || undefined,
-    method: value.method ? (value.method as PaymentMethod) : undefined,
     from: value.from || undefined,
     to: value.to || undefined,
   };
+  if (value.method) query.method = value.method as PaymentMethod;
+  return query;
 }
 export function PaymentFilters({
   initialStatus = "ALL",
@@ -38,6 +39,7 @@ export function PaymentFilters({
   transactions = false,
   guestSearch = false,
   showSearch = true,
+  showMethod = true,
   disabled,
   onApply,
 }: {
@@ -46,12 +48,20 @@ export function PaymentFilters({
   transactions?: boolean;
   guestSearch?: boolean;
   showSearch?: boolean;
+  showMethod?: boolean;
   disabled?: boolean;
   onApply: (values: PaymentFilterValues) => void;
 }) {
   const initial = { ...emptyPaymentFilters, status: initialStatus };
   const [values, setValues] = useState(initial);
   const [error, setError] = useState<string | undefined>();
+  const topGridColumns = showSearch
+    ? showMethod
+      ? "xl:grid-cols-5"
+      : "xl:grid-cols-4"
+    : showMethod
+      ? "xl:grid-cols-4"
+      : "xl:grid-cols-3";
   const update = (key: keyof PaymentFilterValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
     setError(undefined);
@@ -69,9 +79,7 @@ export function PaymentFilters({
           onApply(values);
         }}
       >
-        <div
-          className={`grid gap-3 md:grid-cols-2 ${showSearch ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}
-        >
+        <div className={`grid gap-3 md:grid-cols-2 ${topGridColumns}`}>
           {showSearch && (
             <Input
               aria-label="Search"
@@ -96,18 +104,20 @@ export function PaymentFilters({
               </option>
             ))}
           </Select>
-          <Select
-            aria-label="Method"
-            value={values.method}
-            onChange={(e) => update("method", e.target.value)}
-          >
-            <option value="">All methods</option>
-            <option value="CASH">Cash</option>
-            <option value="BANK_TRANSFER">Bank transfer</option>
-            <option value="E_WALLET">E-wallet</option>
-            <option value="CARD">Card</option>
-            <option value="OTHER">Other</option>
-          </Select>
+          {showMethod && (
+            <Select
+              aria-label="Method"
+              value={values.method}
+              onChange={(e) => update("method", e.target.value)}
+            >
+              <option value="">All methods</option>
+              <option value="CASH">Cash</option>
+              <option value="BANK_TRANSFER">Bank transfer</option>
+              <option value="E_WALLET">E-wallet</option>
+              <option value="CARD">Card</option>
+              <option value="OTHER">Other</option>
+            </Select>
+          )}
           <Button
             type="submit"
             variant="primary"

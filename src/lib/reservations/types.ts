@@ -1,17 +1,10 @@
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 
 export type ReservationStatus =
-  | "PENDING"
-  | "CONFIRMED"
-  | "CHECKED_IN"
-  | "CHECKED_OUT"
-  | "REJECTED"
-  | "CANCELLED";
+  "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED";
 export type ReservationChangeStatus =
   "NONE" | "PENDING_REVIEW" | "AWAITING_CONTACT";
 
-export type MutableReservationStatus =
-  "PENDING" | "CONFIRMED" | "REJECTED" | "CANCELLED";
 export type ReservationType = "DAY_TOUR" | "OVERNIGHT";
 export type ReservationPricingMode = "PER_PERSON" | "FIXED";
 export type PaymentState = "UNPAID" | "PARTIALLY_PAID" | "PAID" | "REFUNDED";

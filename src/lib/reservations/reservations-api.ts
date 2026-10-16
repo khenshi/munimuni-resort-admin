@@ -1,7 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import type {
-  MutableReservationStatus,
   ReservationAssignmentInput,
   ReservationChangeStatus,
   ReservationList,
@@ -31,14 +30,9 @@ function isNullableString(value: unknown): value is string | null {
 }
 
 function isReservationStatus(value: unknown): value is ReservationStatus {
-  return [
-    "PENDING",
-    "CONFIRMED",
-    "CHECKED_IN",
-    "CHECKED_OUT",
-    "REJECTED",
-    "CANCELLED",
-  ].includes(String(value));
+  return ["CONFIRMED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED"].includes(
+    String(value),
+  );
 }
 
 function isReservationType(value: unknown): value is ReservationType {
@@ -304,21 +298,6 @@ export async function getWalkInPaymentEvidence(
   return parseWalkInPaymentEvidence(
     await apiRequest<unknown>(
       `/reservations/walk-ins/${encodeURIComponent(id)}/payment-evidence`,
-    ),
-  );
-}
-
-export async function updateReservationStatus(
-  id: string,
-  status: MutableReservationStatus,
-): Promise<StaffReservation> {
-  return parseReservation(
-    await apiRequest<unknown>(
-      `/reservations/${encodeURIComponent(id)}/status`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      },
     ),
   );
 }

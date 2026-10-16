@@ -101,7 +101,7 @@ export function ReservationOccupants({
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.guestsRead);
   const canUpdate = hasPermission(user, permissions.guestsUpdate);
-  const isFinished = !["PENDING", "CONFIRMED"].includes(reservation.status);
+  const isFinished = reservation.status !== "CONFIRMED";
   const canEditOccupants = canUpdate && !isFinished;
   const [registration, setRegistration] = useState<OccupantRegistration | null>(
     null,

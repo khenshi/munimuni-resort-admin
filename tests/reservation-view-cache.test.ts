@@ -30,7 +30,7 @@ describe("Reservation view cache", () => {
     await cache.read(query);
     expect(load).toHaveBeenCalledTimes(1);
     expect(cache.peek({ ...query, page: 2 })).toBeUndefined();
-    expect(cache.peek({ ...query, status: "PENDING" })).toBeUndefined();
+    expect(cache.peek({ ...query, status: "CHECKED_IN" })).toBeUndefined();
     expect(cache.peek(query, true)).toBeUndefined();
   });
   it("reads every calendar page rather than limiting the month to 100 bookings", async () => {

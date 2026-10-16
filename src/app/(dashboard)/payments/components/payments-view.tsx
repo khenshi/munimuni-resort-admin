@@ -99,19 +99,6 @@ function errorMessage(error: unknown): string {
     return "The payment service is temporarily unavailable.";
   return error.message;
 }
-function assignmentNeeded(reservation: StaffReservation): boolean {
-  const required = reservation.package.accommodationRequirements.reduce(
-    (sum, item) => sum + item.quantity,
-    0,
-  );
-  return (
-    reservation.status === "PENDING" &&
-    reservation.deposit.satisfied &&
-    reservation.package.type === "OVERNIGHT" &&
-    reservation.unitAssignments.length < required
-  );
-}
-
 export function PaymentsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
@@ -536,12 +523,6 @@ function ProofDialog({
           <p className="mt-1">
             Reservation status: {outcome.status.toLowerCase()}.
           </p>
-          {assignmentNeeded(outcome) && (
-            <p className="mt-1 font-medium text-destructive">
-              Deposit is satisfied, but physical-unit assignment still requires
-              staff follow-up. Do not request another payment.
-            </p>
-          )}
         </div>
       )}
       <dl className="grid gap-4 text-sm sm:grid-cols-2">

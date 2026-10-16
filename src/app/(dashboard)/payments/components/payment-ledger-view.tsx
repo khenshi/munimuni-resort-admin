@@ -107,24 +107,6 @@ function message(error: unknown) {
     return "Payment history changed. Review the current balance and try again.";
   return error.message;
 }
-function followUp(reservation: StaffReservation | null) {
-  if (
-    !reservation ||
-    reservation.status !== "PENDING" ||
-    !reservation.deposit.satisfied
-  )
-    return null;
-  if (reservation.package.type === "DAY_TOUR")
-    return "The deposit is satisfied but the reservation remains pending; staff follow-up is required.";
-  const required = reservation.package.accommodationRequirements.reduce(
-    (sum, item) => sum + item.quantity,
-    0,
-  );
-  return reservation.unitAssignments.length < required
-    ? "The deposit is satisfied, but physical-unit assignment still requires follow-up. Do not request another payment."
-    : "The deposit is satisfied but the reservation remains pending; review its confirmation state.";
-}
-
 export function ReservationPaymentLedgerView({
   reservationId,
   onUpdated,
@@ -300,21 +282,11 @@ export function ReservationPaymentLedgerView({
               refund records remain available for permitted corrections.
             </p>
           )}
-          {followUp(reservation) && (
-            <p
-              role="status"
-              className="mb-4 rounded-lg border border-destructive/25 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive"
-            >
-              {followUp(reservation)}
-            </p>
-          )}
           <Card
             className="mb-4"
             title={`${ledger.reservation.bookingReference} payment summary`}
             action={
-              canCreate &&
-              reservation &&
-              ["PENDING", "CONFIRMED"].includes(reservation.status) ? (
+              canCreate && reservation && reservation.status === "CONFIRMED" ? (
                 <Button
                   size="sm"
                   onClick={() => setAction({ type: "payment" })}

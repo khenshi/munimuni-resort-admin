@@ -6,8 +6,7 @@ export type ReservationStatus =
   | "CHECKED_IN"
   | "CHECKED_OUT"
   | "REJECTED"
-  | "CANCELLED"
-  | "EXPIRED";
+  | "CANCELLED";
 export type ReservationChangeStatus =
   "NONE" | "PENDING_REVIEW" | "AWAITING_CONTACT";
 
@@ -45,7 +44,6 @@ export interface PaymentSummary {
 export interface ReservationDeposit {
   percentage: number;
   requiredAmount: string;
-  paymentDeadline: string | null;
   satisfied: boolean;
 }
 
@@ -136,11 +134,6 @@ export interface ReservationList {
 export interface ReservationAssignmentInput {
   accommodationTypeId: string;
   unitIds: string[];
-}
-
-export interface ExtendPaymentDeadlineInput {
-  paymentDeadline: string;
-  reason: string;
 }
 
 export type StayReadinessBlocker =

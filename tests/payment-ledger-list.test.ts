@@ -90,7 +90,14 @@ describe("Payment list contracts", () => {
       limit: 10,
     };
     await listPaymentSubmissions(query);
-    await listStaffBookingPaymentRequests(query);
+    await listStaffBookingPaymentRequests({
+      status: query.status,
+      search: query.search,
+      from: query.from,
+      to: query.to,
+      page: query.page,
+      limit: query.limit,
+    });
     for (const [path] of mocks.apiRequest.mock.calls.slice(1)) {
       const params = new URL(path, "https://test.local").searchParams;
       expect(params.get("status")).not.toBe("ALL");

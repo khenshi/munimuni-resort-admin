@@ -9,7 +9,6 @@ export const bookingRequestFixture = {
   downpaymentPercentage: 50,
   requiredInitialAmount: "1200.00",
   amount: "1200.00",
-  method: "E_WALLET",
   booking: {
     package: {
       id: "0cbf350d-edcf-49d0-b596-6e42a45be829",
@@ -99,7 +98,6 @@ export const balanceSubmissionFixture = {
     contactEmail: "maria@example.com",
     totalAmount: "5000.00",
     requiredDepositAmount: "2500.00",
-    paymentDeadline: "2026-08-29T01:30:00.000Z",
   },
   reviewedBy: {
     id: "a397bdf8-32ec-4d98-a6a8-48d93564934c",

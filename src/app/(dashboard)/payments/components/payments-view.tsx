@@ -173,7 +173,7 @@ export function PaymentsView() {
                 className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "proofs" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setActive("proofs")}
               >
-                Legacy proof review
+                Remaining balance review
               </button>
             </>
           )}
@@ -558,14 +558,6 @@ function ProofDialog({
         <Detail
           label="Email"
           value={submission.reservation.contactEmail ?? "No email"}
-        />
-        <Detail
-          label="Payment deadline"
-          value={
-            submission.reservation.paymentDeadline === null
-              ? "No deadline"
-              : dateTime(submission.reservation.paymentDeadline)
-          }
         />
         <Detail
           label="External reference"

@@ -228,10 +228,6 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
         />
         <Detail label="Full booking total" value={money(request.totalAmount)} />
         <Detail label="Submitted amount" value={money(request.amount)} />
-        <Detail
-          label="Payment method"
-          value={request.method?.replaceAll("_", " ") ?? "Unclassified"}
-        />
         <Detail label="Submitted" value={dateTime(request.submittedAt)} />
         <Detail
           label="Reviewed"

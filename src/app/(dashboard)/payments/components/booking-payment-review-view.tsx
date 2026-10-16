@@ -457,10 +457,6 @@ function ReviewDialog({
         <Detail label="Full booking total" value={money(request.totalAmount)} />
         <Detail label="Claimed payment" value={money(request.amount)} />
         <Detail
-          label="Method"
-          value={request.method?.replaceAll("_", " ") ?? "Unclassified"}
-        />
-        <Detail
           label="External reference"
           value={request.externalReference ?? "None"}
         />

@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 15, 2026 (public reservation follow-up and booking management).
+Latest focused reconciliation: October 16, 2026 (admin payment and reservation contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -11,8 +11,15 @@ and actions remain permission-driven, and the backend remains authoritative.
 All browser API requests use the same-origin `/api/backend` proxy. The Next.js
 server forwards them to the server-only `BACKEND_API_URL`.
 
-## October 14 contract compatibility update
+## October 16 contract cleanup and October 14 compatibility update
 
+- The admin contract now treats reservation payment deadlines and `EXPIRED` as
+  removed. Admin parsers, queues, details, notifications, audit labels and
+  actions no longer read or submit those fields/statuses.
+- `BookingPaymentRequest.method` is removed from admin/shared request types and
+  responses. Public booking-payment requests do not accept or return it;
+  authenticated walk-ins continue using the payment method required by their
+  separate payment contract.
 - Public booking-payment-request intake omits guest payment classification and
   requires an external reference; staff-assisted advance intake uses this contract.
   Authenticated walk-in creation continues to send its required payment method.
@@ -262,15 +269,11 @@ response schema.
 | `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI                     |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                                                   |
 | `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                                                 |
-| `POST`  | `/reservations/:id/payment-deadline` | Extend a pending payment deadline with a reason                                                                   |
 
-Automatic expiration and historical deposit-triggered confirmation/unit
-assignment are displayed from refreshed backend reservation responses; the
-frontend does not reproduce those backend transitions. Parsing accepts current
-stay statuses, saved schedule/lifecycle data, and nullable payment deadlines.
-Historical reservations retain their saved deadline snapshots. Newly approved,
-fully paid booking requests are accepted with `paymentDeadline: null`; the
-frontend does not synthesize a deadline for them.
+The frontend displays backend-owned reservation status, payment balance and
+readiness state. It does not synthesize expiry, cancellation or payment
+deadlines, and the admin contract does not read or submit removed deadline
+fields.
 
 Milestone 17 Phase 5 validates and renders immutable reservation `extras`, the
 saved `pricing.extrasSubtotal`, full total, and effective schedule. Reservation
@@ -514,9 +517,9 @@ not application workflows.
 | `/catalog/payment-request`  | Public payment-request lookup and state display                                         |
 
 `/dashboard` composes contract-backed reservation and payment queues. Its
-payment-proof total comes from backend pagination metadata; deadline and
-unit-assignment alerts are derived only from the loaded pending-reservation
-page and are labeled as loaded-queue information rather than global metrics.
+payment-proof total comes from backend pagination metadata; unit-assignment and
+balance alerts are derived only from the loaded reservation page and are
+labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
@@ -534,8 +537,7 @@ page and are labeled as loaded-queue information rather than global metrics.
 The Phase 11 Vitest suite verifies these frontend contract boundaries:
 
 - one-time authentication refresh/retry and permission-based UX checks;
-- historical reservation deadlines and new fully paid reservations with no
-  payment deadline;
+- removed reservation deadline fields and `EXPIRED` statuses;
 - saved `Asia/Manila` timestamps and backend-provided overdue state at the
   exact scheduled departure minute;
 - refreshed private-proof URLs and expiries; and
@@ -553,8 +555,7 @@ Milestone 17 regression coverage additionally verifies:
   mutations;
 - immutable payment-request extra snapshots and authoritative Extras totals;
   and
-- immutable reservation extra snapshots alongside historical deadline and
-  Manila schedule compatibility.
+- immutable reservation extra snapshots alongside the saved Manila schedule.
 
 Housekeeping Phases 1–6 regression coverage additionally verifies:
 

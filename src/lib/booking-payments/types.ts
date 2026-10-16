@@ -5,9 +5,6 @@ import type {
 } from "@/lib/booking-extras";
 import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
 
-export type BookingPaymentMethod =
-  "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
-
 export type BookingPaymentRequestStatus =
   "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REQUIRES_RECONCILIATION";
 
@@ -44,7 +41,6 @@ export interface BookingPaymentRequest {
   downpaymentPercentage: number;
   requiredInitialAmount: string;
   amount: string;
-  method: BookingPaymentMethod | null;
   booking: {
     package: {
       id: string;

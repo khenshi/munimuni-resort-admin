@@ -33,7 +33,6 @@ const statuses: Array<{ label: string; tone: StatusTone }> = [
   { label: "Maintenance", tone: "warning" },
   { label: "Processing", tone: "info" },
   { label: "Assigned", tone: "info" },
-  { label: "Expired", tone: "expired" },
   { label: "Rejected", tone: "danger" },
   { label: "Damaged", tone: "danger" },
   { label: "Suspended", tone: "danger" },

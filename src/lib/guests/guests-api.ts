@@ -27,7 +27,6 @@ function status(value: unknown): value is ReservationStatus {
     "CHECKED_OUT",
     "REJECTED",
     "CANCELLED",
-    "EXPIRED",
   ].includes(String(value));
 }
 function invalid(): never {

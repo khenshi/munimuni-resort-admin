@@ -39,6 +39,11 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 Frontend integration Phase 2 now adds staff payment-account management, booking
 policy settings and public checkout instructions on top of the Phase 1
 payment-account approval contract.
+The admin contract cleanup slice for removed reservation payment deadlines,
+`EXPIRED` and `BookingPaymentRequest.method` is implemented in the shared admin
+parsers, reservation/payment review surfaces, queues, audit/notification
+allowlists and focused fixtures; the remaining workflow-wide verification and
+backend-owned contract rollout remain separate.
 The Phase 3 extras and quote slice now loads active extras for each package type,
 carries the same selections through staff/public quotes and submissions, and
 shows server-returned extra subtotals, effective schedules and full/downpayment

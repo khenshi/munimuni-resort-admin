@@ -68,7 +68,6 @@ function parseSubmission(value: unknown): StaffPaymentSubmission {
     nullableString(value.reservation.contactEmail) &&
     typeof value.reservation.totalAmount === "string" &&
     typeof value.reservation.requiredDepositAmount === "string" &&
-    nullableString(value.reservation.paymentDeadline) &&
     validReviewer &&
     nullableString(value.paymentId);
   if (!valid) invalidResponse();

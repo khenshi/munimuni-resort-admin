@@ -31,11 +31,9 @@ import {
 } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
-import type {
-  BookingPaymentMethod,
-  BookingPaymentRequest,
-} from "@/lib/booking-payments/types";
+import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
+import type { PaymentMethod } from "@/lib/payments/types";
 import {
   formatPackagePrice,
   listPublicPackages,
@@ -58,7 +56,7 @@ import { PackagePicker } from "./package-picker";
 import { useBookingAvailability } from "./use-booking-availability";
 
 type BookingMode = "advance" | "walk-in";
-const paymentMethods: { value: BookingPaymentMethod; label: string }[] = [
+const paymentMethods: { value: PaymentMethod; label: string }[] = [
   { value: "CASH", label: "Cash" },
   { value: "BANK_TRANSFER", label: "Bank transfer" },
   { value: "E_WALLET", label: "E-wallet" },
@@ -138,7 +136,7 @@ export function CreateBookingDialog({
     specialRequests: "",
     externalReference: "",
   });
-  const [method, setMethod] = useState<BookingPaymentMethod>("BANK_TRANSFER");
+  const [method, setMethod] = useState<PaymentMethod>("BANK_TRANSFER");
   const [paymentOption, setPaymentOption] = useState<"FULL" | "DOWNPAYMENT">(
     "FULL",
   );
@@ -938,9 +936,7 @@ export function CreateBookingDialog({
                         <Select
                           value={method}
                           onChange={(event) => {
-                            setMethod(
-                              event.target.value as BookingPaymentMethod,
-                            );
+                            setMethod(event.target.value as PaymentMethod);
                             if (
                               mode === "walk-in" &&
                               event.target.value === "CASH"

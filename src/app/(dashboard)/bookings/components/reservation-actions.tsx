@@ -14,7 +14,6 @@ import {
 } from "@/lib/booking-changes/booking-changes-api";
 import type { BookingChangePreview } from "@/lib/booking-changes/types";
 import {
-  extendPaymentDeadline,
   getReservation,
   replaceReservationAssignments,
   updateReservationNotes,
@@ -26,8 +25,7 @@ import type {
 } from "@/lib/reservations/types";
 import { ReservationAmendmentDialog } from "./reservation-amendment-dialog";
 
-type Action =
-  "status" | "notes" | "assignments" | "deadline" | "cancel" | "hold";
+type Action = "status" | "notes" | "assignments" | "cancel" | "hold";
 interface UnitOption {
   id: string;
   code: string;
@@ -82,11 +80,9 @@ export function ReservationActions({
   const canCancel = hasPermission(user, permissions.reservationsCancel);
   const canAmend = hasPermission(user, permissions.reservationsAmend);
   const canAssign = hasPermission(user, permissions.reservationsAssign);
-  const canExtend = hasPermission(user, permissions.paymentsReview);
   const [action, setAction] = useState<Action | null>(null);
   const [status, setStatus] = useState<MutableReservationStatus | "">("");
   const [notes, setNotes] = useState(reservation.internalNotes ?? "");
-  const [deadline, setDeadline] = useState("");
   const [reason, setReason] = useState("");
   const [guestMessageValue, setGuestMessageValue] = useState("");
   const [units, setUnits] = useState<Record<string, UnitOption[]>>({});
@@ -305,17 +301,10 @@ export function ReservationActions({
     reservation.deposit.satisfied &&
     reservation.package.accommodationRequirements.length > 0 &&
     reservation.unitAssignments.length < requiredUnits;
-  const deadlineUrgent =
-    reservation.status === "PENDING" && !reservation.deposit.satisfied;
   const canAssignUnits =
     canAssign &&
     reservation.package.accommodationRequirements.length > 0 &&
     (reservation.status === "PENDING" || reservation.status === "CONFIRMED");
-  const canShowDeadline =
-    canExtend &&
-    reservation.status === "PENDING" &&
-    !reservation.deposit.satisfied &&
-    Boolean(reservation.deposit.paymentDeadline);
   const canChangeStatus = canUpdate && transitions.length > 0;
   const canStartCancellation =
     canCancel && ["PENDING", "CONFIRMED"].includes(reservation.status);
@@ -327,14 +316,12 @@ export function ReservationActions({
     ["PENDING", "CONFIRMED"].includes(reservation.status);
   const showActionSection =
     canAssignUnits ||
-    canShowDeadline ||
     canChangeStatus ||
     canStartCancellation ||
     canStartAmendment ||
     canPlaceRevisionHold ||
     Boolean(notice || error) ||
     action === "status" ||
-    action === "deadline" ||
     action === "assignments";
 
   return (
@@ -417,20 +404,6 @@ export function ReservationActions({
                 onClick={() => void openAssignments()}
               >
                 Assign units
-              </Button>
-            )}
-            {canShowDeadline && (
-              <Button
-                size="sm"
-                variant={
-                  deadlineUrgent && !assignmentNeeded ? "primary" : "secondary"
-                }
-                onClick={() => {
-                  setAction("deadline");
-                  setError(null);
-                }}
-              >
-                Extend deadline
               </Button>
             )}
             {canChangeStatus && (
@@ -527,52 +500,6 @@ export function ReservationActions({
                 disabled={submitting || !status}
                 onCancel={() => setAction(null)}
                 label="Update status"
-              />
-            </form>
-          )}
-
-          {action === "deadline" && (
-            <form
-              className="mt-4 space-y-3 rounded-lg bg-background p-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void run(
-                  () =>
-                    extendPaymentDeadline(reservation.id, {
-                      paymentDeadline: new Date(deadline).toISOString(),
-                      reason: reason.trim(),
-                    }),
-                  "Payment deadline extended.",
-                );
-              }}
-            >
-              <Field label="New payment deadline" required>
-                <Input
-                  type="datetime-local"
-                  value={deadline}
-                  onChange={(event) => setDeadline(event.target.value)}
-                  required
-                />
-              </Field>
-              <Field label="Reason" required>
-                <textarea
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  minLength={1}
-                  maxLength={500}
-                  rows={3}
-                  required
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              <p className="text-xs text-muted-foreground">
-                The new deadline must be later than the current deadline and
-                current time, and no more than 30 days away.
-              </p>
-              <ActionButtons
-                disabled={submitting || !deadline || !reason.trim()}
-                onCancel={() => setAction(null)}
-                label="Extend deadline"
               />
             </form>
           )}

@@ -1,6 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
-import type { BookingPaymentMethod } from "@/lib/booking-payments/types";
+import type { PaymentMethod } from "@/lib/payments/types";
 import { parseReservation } from "./reservations-api";
 
 export function bookingQuoteError(error: unknown): string {
@@ -33,7 +33,7 @@ export interface WalkInBookingInput {
   specialRequests?: string;
   quotedTotalAmount: string;
   amount: string;
-  method: BookingPaymentMethod;
+  method: PaymentMethod;
   externalReference?: string;
   idempotencyKey: string;
   file?: File;

@@ -1,7 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import type {
-  ExtendPaymentDeadlineInput,
   MutableReservationStatus,
   ReservationAssignmentInput,
   ReservationChangeStatus,
@@ -39,7 +38,6 @@ function isReservationStatus(value: unknown): value is ReservationStatus {
     "CHECKED_OUT",
     "REJECTED",
     "CANCELLED",
-    "EXPIRED",
   ].includes(String(value));
 }
 
@@ -166,7 +164,6 @@ export function parseReservation(value: unknown): StaffReservation {
     ) &&
     typeof deposit.percentage === "number" &&
     typeof deposit.requiredAmount === "string" &&
-    isNullableString(deposit.paymentDeadline) &&
     typeof deposit.satisfied === "boolean" &&
     isNullableString(value.internalNotes) &&
     typeof value.createdAt === "string" &&
@@ -346,18 +343,6 @@ export async function replaceReservationAssignments(
     await apiRequest<unknown>(
       `/reservations/${encodeURIComponent(id)}/assignments`,
       { method: "PUT", body: JSON.stringify({ assignments }) },
-    ),
-  );
-}
-
-export async function extendPaymentDeadline(
-  id: string,
-  input: ExtendPaymentDeadlineInput,
-): Promise<StaffReservation> {
-  return parseReservation(
-    await apiRequest<unknown>(
-      `/reservations/${encodeURIComponent(id)}/payment-deadline`,
-      { method: "POST", body: JSON.stringify(input) },
     ),
   );
 }

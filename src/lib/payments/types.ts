@@ -22,7 +22,6 @@ export interface StaffPaymentSubmission extends ReceivingAccountDetails {
     contactEmail: string | null;
     totalAmount: string;
     requiredDepositAmount: string;
-    paymentDeadline: string | null;
   };
   reviewedBy: {
     id: string;

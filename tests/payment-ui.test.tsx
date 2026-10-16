@@ -97,7 +97,6 @@ const pagination = { page: 1, limit: 10, total: 11, totalPages: 2 };
 const pendingBooking = {
   ...bookingRequestFixture,
   status: "PENDING_REVIEW",
-  method: null,
   inventoryHeld: true,
   receivingAccountId: null,
   receivingAccountSnapshot: null,
@@ -115,7 +114,6 @@ const pendingBalance = {
   reservation: {
     ...balanceSubmissionFixture.reservation,
     contactEmail: null,
-    paymentDeadline: null,
   },
 };
 afterEach(cleanup);
@@ -209,7 +207,7 @@ describe("Payments UI", () => {
       render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Legacy proof review" }),
+          screen.getByRole("button", { name: "Remaining balance review" }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -218,10 +216,7 @@ describe("Payments UI", () => {
         name: "Receiving account",
       });
       await waitFor(() => expect(select).toBeEnabled());
-      expect(within(dialog).getByText("Unclassified")).toBeInTheDocument();
       expect(within(dialog).getByText("No email")).toBeInTheDocument();
-      if (!booking)
-        expect(within(dialog).getByText("No deadline")).toBeInTheDocument();
       expect(
         within(dialog).getByRole("button", { name: approvalName }),
       ).toBeDisabled();
@@ -290,7 +285,7 @@ describe("Payments UI", () => {
       render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Legacy proof review" }),
+          screen.getByRole("button", { name: "Remaining balance review" }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -347,8 +342,7 @@ describe("Payments UI", () => {
       screen.queryByRole("textbox", { name: /email/i }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check status" }));
-    await screen.findByText("Unclassified");
-    expect(screen.getByText("Downpayment (50%)")).toBeInTheDocument();
+    await screen.findByText("Downpayment (50%)");
     expect(screen.getByText("Required initial amount")).toBeInTheDocument();
     expect(screen.getByText("₱600.00")).toBeInTheDocument();
     expect(screen.getByText("Full booking total")).toBeInTheDocument();
@@ -463,7 +457,7 @@ describe("Payments UI", () => {
       ),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Legacy proof review" }),
+      screen.getByRole("button", { name: "Remaining balance review" }),
     );
     await waitFor(() =>
       expect(mocks.listPaymentSubmissions).toHaveBeenCalled(),

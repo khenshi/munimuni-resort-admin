@@ -12,7 +12,6 @@ const base = {
   downpaymentPercentage: 50,
   requiredInitialAmount: "100.00",
   amount: "100.00",
-  method: "CASH",
   booking: {
     package: {
       id: "p1",

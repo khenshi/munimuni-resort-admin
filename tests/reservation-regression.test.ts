@@ -11,7 +11,7 @@ import {
   parseStayReadiness,
 } from "@/lib/reservations/reservations-api";
 
-function reservation(paymentDeadline: string | null) {
+function reservation() {
   return {
     id: "r1",
     bookingReference: "MUNI-0123456789ABCDEF",
@@ -73,7 +73,6 @@ function reservation(paymentDeadline: string | null) {
     deposit: {
       percentage: 100,
       requiredAmount: "1000.00",
-      paymentDeadline,
       satisfied: true,
     },
     internalNotes: null,
@@ -84,7 +83,7 @@ function reservation(paymentDeadline: string | null) {
 }
 describe("reservation compatibility", () => {
   it("accepts a walk-in contact without email and retains its booking type", () => {
-    const value = reservation(null);
+    const value = reservation();
     expect(
       parseReservation({
         ...value,
@@ -97,18 +96,18 @@ describe("reservation compatibility", () => {
     ).toThrow();
   });
   it("validates and preserves booking version and change status", () => {
-    const parsed = parseReservation(reservation(null));
+    const parsed = parseReservation(reservation());
     expect(parsed.bookingVersion).toBe(4);
     expect(parsed.changeStatus).toBe("PENDING_REVIEW");
     expect(() =>
-      parseReservation({ ...reservation(null), bookingVersion: -1 }),
+      parseReservation({ ...reservation(), bookingVersion: -1 }),
     ).toThrow();
     expect(() =>
-      parseReservation({ ...reservation(null), changeStatus: "UNKNOWN" }),
+      parseReservation({ ...reservation(), changeStatus: "UNKNOWN" }),
     ).toThrow();
   });
   it("normalizes responses from before booking-change metadata existed", () => {
-    const value = reservation(null);
+    const value = reservation();
     delete (value as Record<string, unknown>).bookingVersion;
     delete (value as Record<string, unknown>).changeStatus;
     const parsed = parseReservation(value);
@@ -116,7 +115,7 @@ describe("reservation compatibility", () => {
     expect(parsed.changeStatus).toBe("NONE");
   });
   it("sends authenticated multipart walk-ins without cash screenshots, empty email, or payment-option fields", async () => {
-    const response = { ...reservation(null), bookingType: "WALK_IN" };
+    const response = { ...reservation(), bookingType: "WALK_IN" };
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify(response), {
         status: 201,
@@ -157,7 +156,7 @@ describe("reservation compatibility", () => {
     expect(new Headers(request.headers).has("content-type")).toBe(false);
   });
   it("sends optional non-cash evidence and its required reference", async () => {
-    const response = { ...reservation(null), bookingType: "WALK_IN" };
+    const response = { ...reservation(), bookingType: "WALK_IN" };
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify(response), {
         status: 201,
@@ -221,18 +220,8 @@ describe("reservation compatibility", () => {
     );
     expect(() => parseWalkInPaymentEvidence({ evidence: {} })).toThrow();
   });
-  it("keeps historical deadline snapshots readable and unchanged", () => {
-    const deadline = "2026-09-10T00:00:00.000Z";
-    expect(
-      parseReservation(reservation(deadline)).deposit.paymentDeadline,
-    ).toBe(deadline);
-  });
-  it("accepts new fully paid bookings without a payment deadline", () =>
-    expect(
-      parseReservation(reservation(null)).deposit.paymentDeadline,
-    ).toBeNull());
   it("preserves immutable saved extra snapshots and their subtotal", () => {
-    const base = reservation(null);
+    const base = reservation();
     const value = {
       ...base,
       extras: [
@@ -263,14 +252,14 @@ describe("reservation compatibility", () => {
       reservationId: "r1",
       status: "CHECKED_IN",
       evaluatedAt: "2026-09-20T04:00:00.000Z",
-      schedule: reservation(null).schedule,
+      schedule: reservation().schedule,
       overdue: true,
       occupantRegistration: {
         expectedCount: 2,
         registeredCount: 2,
         complete: true,
       },
-      paymentSummary: reservation(null).paymentSummary,
+      paymentSummary: reservation().paymentSummary,
       checkIn: { eligible: false, blockers: ["WRONG_STATUS"] },
       checkOut: { eligible: true, blockers: [] },
     });

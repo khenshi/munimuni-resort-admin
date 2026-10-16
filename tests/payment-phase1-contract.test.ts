@@ -37,25 +37,20 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Phase 1 payment contracts", () => {
-  it("accepts nullable booking method and contact email without changing historical classification", () => {
+  it("rejects the removed booking-request method field", () => {
     expect(
       parseBookingPaymentRequest({
         ...bookingRequestFixture,
-        method: null,
         booking: {
           ...bookingRequestFixture.booking,
           contact: { ...bookingRequestFixture.booking.contact, email: null },
         },
-      }).method,
-    ).toBeNull();
-    expect(
-      parseBookingPaymentRequest({ ...bookingRequestFixture, method: "CASH" })
-        .method,
-    ).toBe("CASH");
+      }),
+    ).toMatchObject({ booking: { contact: { email: null } } });
     expect(() =>
       parseBookingPaymentRequest({
         ...bookingRequestFixture,
-        method: "UNKNOWN",
+        method: "CASH",
       }),
     ).toThrow();
   });
@@ -69,21 +64,18 @@ describe("Phase 1 payment contracts", () => {
       reservation: {
         ...balanceSubmissionFixture.reservation,
         contactEmail: null,
-        paymentDeadline: null,
       },
     });
     const result = await getPaymentSubmission("balance");
     expect(result.method).toBeNull();
     expect(result.reservation.contactEmail).toBeNull();
-    expect(result.reservation.paymentDeadline).toBeNull();
     mocks.apiRequest.mockResolvedValue({
       ...bookingRequestFixture,
-      method: "CASH",
       receivingAccountId: null,
       receivingAccountSnapshot: null,
     });
-    expect((await getStaffBookingPaymentRequest("booking")).method).toBe(
-      "CASH",
+    expect((await getStaffBookingPaymentRequest("booking")).reference).toBe(
+      bookingRequestFixture.reference,
     );
     mocks.apiRequest.mockResolvedValue({
       ...bookingRequestFixture,

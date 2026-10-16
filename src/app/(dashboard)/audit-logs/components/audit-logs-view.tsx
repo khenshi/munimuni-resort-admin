@@ -87,9 +87,6 @@ const actionLabels: Record<AuditAction, string> = {
   "equipment_rental.extended": "Equipment rental extended",
   "reservation.checked_in": "Reservation checked in",
   "reservation.checked_out": "Reservation checked out",
-  "reservation.expired": "Reservation expired",
-  "reservation.payment_deadline_extended":
-    "Reservation payment deadline extended",
   "reservation.auto_confirmation_blocked":
     "Reservation auto-confirmation blocked",
   "reservation.auto_confirmed": "Reservation auto-confirmed",

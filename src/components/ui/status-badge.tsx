@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-export type StatusTone =
-  "success" | "warning" | "danger" | "info" | "expired" | "neutral";
+export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral";
 
 interface StatusBadgeProps {
   children: ReactNode;
@@ -37,7 +36,6 @@ export function statusTone(status: string): StatusTone {
     ].includes(normalized)
   )
     return "warning";
-  if (normalized === "EXPIRED") return "expired";
   if (
     ["REJECTED", "FAILED", "DAMAGED", "OVERDUE", "SUSPENDED", "POOR"].includes(
       normalized,
@@ -54,7 +52,6 @@ const toneClasses: Record<StatusTone, string> = {
   warning: "border-warning-border bg-warning-soft text-warning",
   danger: "border-destructive-border bg-destructive-soft text-destructive",
   info: "border-info-border bg-info-soft text-info",
-  expired: "border-expired-border bg-expired-soft text-expired",
   neutral:
     "border-status-neutral-border bg-status-neutral-soft text-status-neutral",
 };

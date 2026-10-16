@@ -8,7 +8,6 @@ import {
 } from "@/lib/payment-accounts/payment-accounts-api";
 import type {
   BookingPaymentConflict,
-  BookingPaymentMethod,
   BookingPaymentRequest,
   BookingPaymentRequestStatus,
   StaffBookingPaymentRequest,
@@ -42,13 +41,6 @@ const conflicts: BookingPaymentConflict[] = [
   "INVENTORY_UNAVAILABLE",
   "AMOUNT_MISMATCH",
 ];
-const methods: BookingPaymentMethod[] = [
-  "CASH",
-  "BANK_TRANSFER",
-  "E_WALLET",
-  "CARD",
-  "OTHER",
-];
 
 export function parseBookingPaymentRequest(
   value: unknown,
@@ -80,10 +72,7 @@ export function parseBookingPaymentRequest(
     value.downpaymentPercentage > 99 ||
     typeof value.requiredInitialAmount !== "string" ||
     typeof value.amount !== "string" ||
-    !(
-      value.method === null ||
-      methods.includes(value.method as BookingPaymentMethod)
-    ) ||
+    Object.prototype.hasOwnProperty.call(value, "method") ||
     typeof value.booking.package.id !== "string" ||
     typeof value.booking.package.name !== "string" ||
     !(
@@ -218,7 +207,7 @@ export async function listStaffBookingPaymentRequests(
     status?: BookingPaymentRequestStatus | "ALL";
     page?: number;
     limit?: number;
-  } & PaymentListFilters = {},
+  } & Omit<PaymentListFilters, "method"> = {},
 ): Promise<StaffBookingPaymentRequestList> {
   return filterReviewList(
     query,

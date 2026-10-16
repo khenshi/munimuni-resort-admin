@@ -35,7 +35,6 @@ const reservationStatus: Record<StaffReservation["status"], string> = {
   CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
 };
 
 function manilaDate(): string {
@@ -74,16 +73,6 @@ function needsAssignment(reservation: StaffReservation): boolean {
     required > 0 &&
     reservation.unitAssignments.length < required
   );
-}
-
-function deadlineIsSoon(reservation: StaffReservation): boolean {
-  if (reservation.status !== "PENDING" || reservation.deposit.satisfied) {
-    return false;
-  }
-  if (!reservation.deposit.paymentDeadline) return false;
-  const deadline = new Date(reservation.deposit.paymentDeadline).getTime();
-  const now = Date.now();
-  return deadline >= now && deadline <= now + 48 * 60 * 60 * 1000;
 }
 
 function dashboardError(error: unknown, area: string): string {
@@ -187,10 +176,6 @@ export function DashboardOverview() {
     void load();
   }, [load]);
 
-  const expiring = useMemo(
-    () => pendingReservations.filter(deadlineIsSoon).slice(0, 5),
-    [pendingReservations],
-  );
   const assignments = useMemo(
     () => pendingReservations.filter(needsAssignment).slice(0, 5),
     [pendingReservations],
@@ -219,9 +204,7 @@ export function DashboardOverview() {
     [recentReservations],
   );
   const attentionCount =
-    (canReviewPayments ? paymentProofTotal : 0) +
-    expiring.length +
-    assignments.length;
+    (canReviewPayments ? paymentProofTotal : 0) + assignments.length;
 
   return (
     <div>
@@ -239,15 +222,6 @@ export function DashboardOverview() {
                         href: "/payments",
                         label: "Payment proofs",
                         count: paymentProofTotal,
-                      },
-                    ]
-                  : []),
-                ...(canReadReservations
-                  ? [
-                      {
-                        href: "/bookings",
-                        label: "Deadlines within 48 hours",
-                        count: expiring.length,
                       },
                     ]
                   : []),
@@ -475,15 +449,6 @@ export function DashboardOverview() {
                       }
                     />
                   )}
-                  {canReadReservations && (
-                    <AttentionLink
-                      href="/bookings"
-                      icon={Clock3}
-                      count={expiring.length}
-                      label="Deadlines within 48 hours"
-                      detail="Pending deposits"
-                    />
-                  )}
                   {canAssign && (
                     <AttentionLink
                       href="/bookings"
@@ -511,11 +476,6 @@ export function DashboardOverview() {
                     href="/bookings?queue=departures"
                     label="Departures today"
                     count={departures.length}
-                  />
-                  <QueueLink
-                    href="/bookings?queue=expiring"
-                    label="Expiring soon"
-                    count={expiring.length}
                   />
                   <QueueLink
                     href="/bookings?queue=incomplete-guests"

@@ -57,7 +57,6 @@ type QueueFilter =
   | ""
   | "arrivals"
   | "departures"
-  | "expiring"
   | "incomplete-guests"
   | "assignment"
   | "balance";
@@ -65,7 +64,6 @@ type QueueFilter =
 const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
   arrivals: "Arrivals today",
   departures: "Departures today",
-  expiring: "Pending reservations expiring soon",
   "incomplete-guests": "Incomplete guest registrations",
   assignment: "Awaiting unit assignment",
   balance: "Outstanding balances",
@@ -77,7 +75,6 @@ const statusLabels: Record<ReservationStatus, string> = {
   CHECKED_OUT: "Checked out",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
 };
 const changeStatusLabels: Record<ReservationChangeStatus, string> = {
   NONE: "No active change",
@@ -215,11 +212,7 @@ export function BookingsView() {
   const calendarQuery = useMemo(
     () => ({
       search: search || undefined,
-      status:
-        status ||
-        (queue === "expiring" || queue === "assignment"
-          ? "PENDING"
-          : undefined),
+      status: status || (queue === "assignment" ? "PENDING" : undefined),
       type: type || undefined,
       from: from && from > calendarRange.from ? from : calendarRange.from,
       to: to && to < calendarRange.to ? to : calendarRange.to,
@@ -260,11 +253,7 @@ export function BookingsView() {
         const isCalendarView = viewMode === "calendar";
         const query = {
           search: search || undefined,
-          status:
-            status ||
-            (queue === "expiring" || queue === "assignment"
-              ? "PENDING"
-              : undefined),
+          status: status || (queue === "assignment" ? "PENDING" : undefined),
           type: type || undefined,
           from: isCalendarView
             ? from && from > calendarRange.from
@@ -290,19 +279,8 @@ export function BookingsView() {
             : (cached ??
               (await viewCache.read(query, derivedQueue || isCalendarView)));
         if (request !== requestSequence.current) return;
-        const now = Date.now();
         const filtered = result.data.filter((item) => {
           if (queue === "departures") return item.stay.endDate === today;
-          if (queue === "expiring") {
-            const deadline = item.deposit.paymentDeadline
-              ? Date.parse(item.deposit.paymentDeadline)
-              : Number.NaN;
-            return (
-              !item.deposit.satisfied &&
-              deadline >= now &&
-              deadline <= now + 48 * 60 * 60 * 1000
-            );
-          }
           if (queue === "incomplete-guests") {
             return (
               ["PENDING", "CONFIRMED"].includes(item.status) &&
@@ -434,7 +412,7 @@ export function BookingsView() {
     <div>
       <PageHeader
         title="Reservations"
-        description="Review booking status, deposit deadlines, guest-list progress, and physical-unit assignment outcomes."
+        description="Review booking status, payment balances, guest-list progress, and physical-unit assignment outcomes."
       >
         <CreateBookingButton
           onCreated={(booking) => {
@@ -984,14 +962,6 @@ function ReservationDialog({
           </p>
         </div>
       )}
-      {reservation.status === "EXPIRED" && (
-        <div className="mb-5 rounded-lg border border-expired-border bg-expired-soft px-4 py-3 text-sm">
-          <p className="font-semibold text-expired">Reservation expired</p>
-          <p className="mt-1 text-foreground-muted">
-            This unpaid hold is terminal and no longer consumes availability.
-          </p>
-        </div>
-      )}
       {reservation.status === "REJECTED" && (
         <div className="mb-5 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm">
           <p className="font-semibold text-destructive">Reservation rejected</p>
@@ -1153,16 +1123,6 @@ function ReservationDialog({
                 >
                   {reservation.deposit.satisfied ? "Satisfied" : "Outstanding"}
                 </StatusBadge>,
-              ],
-              [
-                "Payment deadline",
-                reservation.deposit.paymentDeadline
-                  ? new Intl.DateTimeFormat("en-PH", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                      timeZone: "Asia/Manila",
-                    }).format(new Date(reservation.deposit.paymentDeadline))
-                  : "Not applicable (fully paid booking)",
               ],
               [
                 "Payment",

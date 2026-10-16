@@ -27,7 +27,10 @@ import {
 } from "react";
 
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
+import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
 import { ApiRequestError } from "@/lib/api";
+import { useAuth } from "@/components/auth/auth-provider";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   PaymentAccountChoice,
   ReceivingAccountHistory,
@@ -37,12 +40,14 @@ import {
   approveStaffBookingPaymentRequest,
   getStaffBookingPaymentRequest,
   listStaffBookingPaymentRequests,
+  replaceStaffBookingPaymentRequestAssignments,
   rejectStaffBookingPaymentRequest,
 } from "@/lib/booking-payments/booking-payments-api";
 import type {
   BookingPaymentRequestStatus,
   StaffBookingPaymentRequest,
 } from "@/lib/booking-payments/types";
+import type { ReservationAssignmentInput } from "@/lib/reservations/types";
 
 import {
   PaymentFilters,
@@ -63,6 +68,12 @@ const extraPricingLabels = {
   PER_NIGHT: "Per night",
   PER_QUANTITY: "Per quantity",
 } as const;
+
+interface UnitOption {
+  id: string;
+  code: string;
+  name: string;
+}
 
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
@@ -319,7 +330,7 @@ export function BookingPaymentReviewView({
         )}
       </Card>
       {selected && (
-        <ReviewDialog
+        <BookingPaymentReviewDialog
           request={selected}
           onClose={() => setSelected(null)}
           onChanged={(updated) => {
@@ -332,7 +343,7 @@ export function BookingPaymentReviewView({
   );
 }
 
-function ReviewDialog({
+export function BookingPaymentReviewDialog({
   request,
   onClose,
   onChanged,
@@ -341,10 +352,19 @@ function ReviewDialog({
   onClose: () => void;
   onChanged: (request: StaffBookingPaymentRequest) => void;
 }) {
+  const { user } = useAuth();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [unitOptions, setUnitOptions] = useState<Record<string, UnitOption[]>>(
+    {},
+  );
+  const [selectedUnits, setSelectedUnits] = useState<Record<string, string[]>>(
+    {},
+  );
 
   async function reload() {
     const current = await getStaffBookingPaymentRequest(request.id);
@@ -352,12 +372,15 @@ function ReviewDialog({
   }
 
   const accountChoice = usePaymentAccountChoice(
-    request.status === "PENDING_REVIEW" && !request.conflict,
+    hasPermission(user, permissions.paymentsReview) &&
+      request.status === "PENDING_REVIEW" &&
+      !request.conflict,
   );
   const reviewing = useRef(false);
   async function review(
     task: () => Promise<StaffBookingPaymentRequest>,
     approving = false,
+    onSuccess?: () => void,
   ) {
     if (reviewing.current || (approving && !accountChoice.ready)) return;
     reviewing.current = true;
@@ -367,6 +390,7 @@ function ReviewDialog({
     try {
       onChanged(await task());
       setRejecting(false);
+      onSuccess?.();
     } catch (caught) {
       setError(errorMessage(caught));
       if (caught instanceof ApiRequestError && caught.status === 409) {
@@ -395,10 +419,107 @@ function ReviewDialog({
     );
   }
 
-  const canApprove = request.status === "PENDING_REVIEW" && !request.conflict;
+  const canReviewPayment = hasPermission(user, permissions.paymentsReview);
+  const canApprove =
+    canReviewPayment &&
+    request.status === "PENDING_REVIEW" &&
+    !request.conflict;
   const canReject =
-    request.status === "PENDING_REVIEW" ||
-    request.status === "REQUIRES_RECONCILIATION";
+    canReviewPayment &&
+    (request.status === "PENDING_REVIEW" ||
+      request.status === "REQUIRES_RECONCILIATION");
+  const canAssign =
+    canReviewPayment &&
+    hasPermission(user, permissions.reservationsAssign) &&
+    request.status === "PENDING_REVIEW" &&
+    !request.conflict &&
+    request.booking.package.accommodationRequirements.length > 0;
+
+  async function openAssignments() {
+    setAssignmentsOpen(true);
+    setAssignmentsLoading(true);
+    setError(null);
+    setSelectedUnits(
+      Object.fromEntries(
+        request.booking.package.accommodationRequirements.map((requirement) => [
+          requirement.accommodationTypeId,
+          request.heldUnits
+            .filter(
+              (unit) =>
+                unit.accommodationTypeId === requirement.accommodationTypeId,
+            )
+            .map((unit) => unit.id),
+        ]),
+      ),
+    );
+    try {
+      const entries = await Promise.all(
+        request.booking.package.accommodationRequirements.map(
+          async (requirement) => {
+            const result = await listAccommodationUnits({
+              accommodationTypeId: requirement.accommodationTypeId,
+              status: "ACTIVE",
+              page: 1,
+              limit: 100,
+            });
+            const options: UnitOption[] = result.data.map((unit) => ({
+              id: unit.id,
+              code: unit.code,
+              name: unit.name,
+            }));
+            for (const heldUnit of request.heldUnits.filter(
+              (unit) =>
+                unit.accommodationTypeId === requirement.accommodationTypeId,
+            )) {
+              if (!options.some((unit) => unit.id === heldUnit.id))
+                options.push({
+                  id: heldUnit.id,
+                  code: heldUnit.code,
+                  name: "Currently held",
+                });
+            }
+            return [requirement.accommodationTypeId, options] as const;
+          },
+        ),
+      );
+      setUnitOptions(Object.fromEntries(entries));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setAssignmentsLoading(false);
+    }
+  }
+
+  function toggleUnit(typeId: string, unitId: string, limit: number) {
+    setSelectedUnits((current) => {
+      const selected = current[typeId] ?? [];
+      if (selected.includes(unitId))
+        return { ...current, [typeId]: selected.filter((id) => id !== unitId) };
+      if (selected.length >= limit) return current;
+      return { ...current, [typeId]: [...selected, unitId] };
+    });
+  }
+
+  const assignmentsComplete =
+    request.booking.package.accommodationRequirements.every(
+      (requirement) =>
+        (selectedUnits[requirement.accommodationTypeId] ?? []).length ===
+        requirement.quantity,
+    );
+
+  function saveAssignments() {
+    const assignments: ReservationAssignmentInput[] =
+      request.booking.package.accommodationRequirements.map((requirement) => ({
+        accommodationTypeId: requirement.accommodationTypeId,
+        unitIds: selectedUnits[requirement.accommodationTypeId] ?? [],
+      }));
+    void review(
+      () =>
+        replaceStaffBookingPaymentRequestAssignments(request.id, assignments),
+      false,
+      () => setAssignmentsOpen(false),
+    );
+  }
 
   return (
     <Dialog
@@ -596,36 +717,168 @@ function ReviewDialog({
           </p>
         </section>
       )}
-      <section className="mt-5 border-t border-border-soft pt-5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">Private payment proof</h3>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void reload()}
+      {canAssign && (
+        <section className="mt-5 border-t border-border-soft pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold">Held-unit assignment</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Replace the held units without approving the payment request.
+              </p>
+            </div>
+            {!assignmentsOpen && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void openAssignments()}
+              >
+                Reassign units
+              </Button>
+            )}
+          </div>
+          {assignmentsOpen && (
+            <form
+              className="mt-4 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveAssignments();
+              }}
+            >
+              {assignmentsLoading ? (
+                <p
+                  role="status"
+                  className="py-6 text-center text-sm text-muted-foreground"
+                >
+                  Loading active physical units…
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {request.booking.package.accommodationRequirements.map(
+                    (requirement) => (
+                      <fieldset key={requirement.accommodationTypeId}>
+                        <legend className="text-sm font-semibold">
+                          {requirement.accommodationTypeName}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            (
+                            {
+                              (
+                                selectedUnits[
+                                  requirement.accommodationTypeId
+                                ] ?? []
+                              ).length
+                            }{" "}
+                            of {requirement.quantity})
+                          </span>
+                        </legend>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {(
+                            unitOptions[requirement.accommodationTypeId] ?? []
+                          ).map((unit) => {
+                            const checked = (
+                              selectedUnits[requirement.accommodationTypeId] ??
+                              []
+                            ).includes(unit.id);
+                            const full =
+                              (
+                                selectedUnits[
+                                  requirement.accommodationTypeId
+                                ] ?? []
+                              ).length >= requirement.quantity;
+                            return (
+                              <label
+                                key={unit.id}
+                                className="flex items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={(!checked && full) || busy}
+                                  onChange={() =>
+                                    toggleUnit(
+                                      requirement.accommodationTypeId,
+                                      unit.id,
+                                      requirement.quantity,
+                                    )
+                                  }
+                                  className="mt-0.5"
+                                />
+                                <span>
+                                  <b>{unit.code}</b>
+                                  <span className="block text-xs text-muted-foreground">
+                                    {unit.name}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                          {(unitOptions[requirement.accommodationTypeId] ?? [])
+                            .length === 0 && (
+                            <p className="text-sm text-muted-foreground">
+                              No active units are available in this type.
+                            </p>
+                          )}
+                        </div>
+                      </fieldset>
+                    ),
+                  )}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                The backend performs the final overlap and availability check.
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setAssignmentsOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={busy || assignmentsLoading || !assignmentsComplete}
+                >
+                  {busy ? "Saving…" : "Save assignments"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+      {canReviewPayment && (
+        <section className="mt-5 border-t border-border-soft pt-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Private payment proof</h3>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void reload()}
+            >
+              Refresh access
+            </Button>
+          </div>
+          <object
+            data={request.proof.url}
+            aria-label="Submitted payment proof"
+            className="mt-3 h-96 w-full rounded-lg border border-border bg-background object-contain"
           >
-            Refresh access
-          </Button>
-        </div>
-        <object
-          data={request.proof.url}
-          aria-label="Submitted payment proof"
-          className="mt-3 h-96 w-full rounded-lg border border-border bg-background object-contain"
-        >
-          <a
-            href={request.proof.url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary underline"
-          >
-            Open payment proof in a new tab
-          </a>
-        </object>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Access expires {dateTime(request.proof.expiresAt)}.
-        </p>
-      </section>
+            <a
+              href={request.proof.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline"
+            >
+              Open payment proof in a new tab
+            </a>
+          </object>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Access expires {dateTime(request.proof.expiresAt)}.
+          </p>
+        </section>
+      )}
       {request.rejectionReason && (
         <section className="mt-5 border-t border-border-soft pt-4">
           <h3 className="text-sm font-semibold">Rejection reason</h3>

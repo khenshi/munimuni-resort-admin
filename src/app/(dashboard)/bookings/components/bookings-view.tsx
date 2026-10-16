@@ -35,23 +35,33 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
 import { ApiRequestError } from "@/lib/api";
+import { useAuth } from "@/components/auth/auth-provider";
+import { createBookingViewCache } from "@/lib/bookings/booking-view-cache";
+import type {
+  UnifiedBookingItem,
+  UnifiedBookingSourceFilter,
+  UnifiedBookingStatus,
+} from "@/lib/bookings/types";
+import { getStaffBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
+import type { StaffBookingPaymentRequest } from "@/lib/booking-payments/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
 import type {
   ReservationChangeStatus,
-  ReservationStatus,
   ReservationType,
   StaffReservation,
 } from "@/lib/reservations/types";
-import { createReservationViewCache } from "@/lib/reservations/reservation-view-cache";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { CreateBookingButton } from "./create-booking-dialog";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
+import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 
-type StatusFilter = "" | ReservationStatus;
+type StatusFilter = "" | UnifiedBookingStatus;
 type TypeFilter = "" | ReservationType;
+type SourceFilter = UnifiedBookingSourceFilter;
 type ViewMode = "list" | "calendar";
 type QueueFilter =
   | ""
@@ -65,15 +75,16 @@ const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
   arrivals: "Arrivals today",
   departures: "Departures today",
   "incomplete-guests": "Incomplete guest registrations",
-  assignment: "Awaiting unit assignment",
+  assignment: "Pending booking reviews",
   balance: "Outstanding balances",
 };
-const statusLabels: Record<ReservationStatus, string> = {
-  PENDING: "Pending",
+const statusLabels: Record<UnifiedBookingStatus, string> = {
+  PENDING: "Pending review",
+  NEEDS_RECONCILIATION: "Needs reconciliation",
+  REJECTED: "Rejected",
   CONFIRMED: "Confirmed",
   CHECKED_IN: "Checked in",
   CHECKED_OUT: "Checked out",
-  REJECTED: "Rejected",
   CANCELLED: "Cancelled",
 };
 const changeStatusLabels: Record<ReservationChangeStatus, string> = {
@@ -123,9 +134,9 @@ function calendarDays(month: Date): Array<string | null> {
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
-    return "Reservations could not be loaded. Please try again.";
+    return "Bookings could not be loaded. Please try again.";
   if (error.status === 403)
-    return "You do not have permission to view reservations.";
+    return "You do not have permission to view bookings.";
   if (error.status === 429)
     return "Too many requests. Please wait before trying again.";
   if (error.status === 503)
@@ -157,25 +168,23 @@ function guestName(reservation: StaffReservation): string {
       .join(" ") || "—"
   );
 }
-function requiredUnits(reservation: StaffReservation): number {
-  return reservation.package.accommodationRequirements.reduce(
-    (sum, item) => sum + item.quantity,
-    0,
-  );
-}
-function needsAssignment(reservation: StaffReservation): boolean {
+function bookingGuestName(item: UnifiedBookingItem): string {
   return (
-    reservation.status === "PENDING" &&
-    reservation.deposit.satisfied &&
-    reservation.package.accommodationRequirements.length > 0 &&
-    reservation.unitAssignments.length < requiredUnits(reservation)
+    [item.contact.firstName, item.contact.lastName]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" ") || "—"
   );
 }
-
 export function BookingsView() {
+  const { user } = useAuth();
+  const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const searchParams = useSearchParams();
   const requestedQueue = searchParams.get("queue") as QueueFilter | null;
   const notificationReservationId = searchParams.get("reservationId");
+  const notificationBookingPaymentRequestId = searchParams.get(
+    "bookingPaymentRequestId",
+  );
   const initialQueue =
     requestedQueue && requestedQueue in queueLabels ? requestedQueue : "";
   const initialSearch = searchParams.get("search")?.trim() ?? "";
@@ -185,10 +194,11 @@ export function BookingsView() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const [items, setItems] = useState<StaffReservation[]>([]);
+  const [items, setItems] = useState<UnifiedBookingItem[]>([]);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState<StatusFilter>("");
+  const [source, setSource] = useState<SourceFilter>("ALL");
   const [type, setType] = useState<TypeFilter>("");
   const [queue, setQueue] = useState<QueueFilter>(initialQueue);
   const [from, setFrom] = useState(initialQueue === "arrivals" ? today : "");
@@ -201,17 +211,28 @@ export function BookingsView() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-  const [selected, setSelected] = useState<StaffReservation | null>(null);
+  const [selectedReservation, setSelectedReservation] =
+    useState<StaffReservation | null>(null);
+  const [selectedPaymentRequest, setSelectedPaymentRequest] =
+    useState<StaffBookingPaymentRequest | null>(null);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [viewCache] = useState(createReservationViewCache);
+  const [viewCache] = useState(createBookingViewCache);
   const requestSequence = useRef(0);
   const filterScope = useRef("");
   const calendarRange = monthBounds(calendarMonth);
+  const queueSource =
+    queue === "assignment"
+      ? "BOOKING_PAYMENT_REQUEST"
+      : ["incomplete-guests", "balance"].includes(queue)
+        ? "RESERVATION"
+        : undefined;
+  const requestedSource = source !== "ALL" ? source : queueSource;
   const calendarQuery = useMemo(
     () => ({
       search: search || undefined,
+      source: requestedSource,
       status: status || (queue === "assignment" ? "PENDING" : undefined),
       type: type || undefined,
       from: from && from > calendarRange.from ? from : calendarRange.from,
@@ -221,6 +242,7 @@ export function BookingsView() {
     }),
     [
       search,
+      requestedSource,
       status,
       queue,
       type,
@@ -234,7 +256,15 @@ export function BookingsView() {
     async (force = false) => {
       if (force) viewCache.clear();
       const request = ++requestSequence.current;
-      const scope = JSON.stringify([search, status, type, queue, from, to]);
+      const scope = JSON.stringify([
+        search,
+        source,
+        status,
+        type,
+        queue,
+        from,
+        to,
+      ]);
       if (filterScope.current !== scope) {
         setItems([]);
         filterScope.current = scope;
@@ -253,6 +283,7 @@ export function BookingsView() {
         const isCalendarView = viewMode === "calendar";
         const query = {
           search: search || undefined,
+          source: requestedSource,
           status: status || (queue === "assignment" ? "PENDING" : undefined),
           type: type || undefined,
           from: isCalendarView
@@ -279,23 +310,53 @@ export function BookingsView() {
             : (cached ??
               (await viewCache.read(query, derivedQueue || isCalendarView)));
         if (request !== requestSequence.current) return;
-        const filtered = result.data.filter((item) => {
-          if (queue === "departures") return item.stay.endDate === today;
-          if (queue === "incomplete-guests") {
+        let filtered = result.data.filter((item) => {
+          if (queue === "arrivals")
             return (
-              ["PENDING", "CONFIRMED"].includes(item.status) &&
-              !item.occupantRegistration.complete
+              item.source === "RESERVATION" && item.stay.startDate === today
             );
-          }
-          if (queue === "assignment") return needsAssignment(item);
-          if (queue === "balance") {
+          if (queue === "departures")
+            return item.source === "RESERVATION" && item.stay.endDate === today;
+          if (queue === "assignment")
             return (
-              ["PENDING", "CONFIRMED"].includes(item.status) &&
-              Number(item.paymentSummary.balanceDue) > 0
+              item.source === "BOOKING_PAYMENT_REQUEST" &&
+              item.status === "PENDING"
             );
-          }
+          if (queue === "balance")
+            return (
+              item.source === "RESERVATION" &&
+              item.balanceDue !== null &&
+              Number(item.balanceDue) > 0
+            );
           return true;
         });
+        if (queue === "incomplete-guests") {
+          const reservations = result.data.filter(
+            (item) => item.source === "RESERVATION" && item.reservationId,
+          );
+          const details = await Promise.all(
+            reservations.map(async (item) => {
+              try {
+                return await getReservation(item.reservationId!);
+              } catch {
+                return null;
+              }
+            }),
+          );
+          const incompleteIds = new Set(
+            details
+              .filter(
+                (item): item is StaffReservation =>
+                  item !== null && !item.occupantRegistration.complete,
+              )
+              .map((item) => item.id),
+          );
+          if (request !== requestSequence.current) return;
+          filtered = filtered.filter(
+            (item) =>
+              item.reservationId && incompleteIds.has(item.reservationId),
+          );
+        }
         setItems(
           derivedQueue && !isCalendarView
             ? filtered.slice((page - 1) * pageSize, page * pageSize)
@@ -322,12 +383,14 @@ export function BookingsView() {
       pageSize,
       queue,
       search,
+      source,
       status,
       today,
       to,
       type,
       viewMode,
       viewCache,
+      requestedSource,
     ],
   );
   useEffect(() => {
@@ -338,13 +401,22 @@ export function BookingsView() {
     };
   }, [load]);
   useEffect(() => {
-    if (!notificationReservationId) return;
+    if (!notificationReservationId && !notificationBookingPaymentRequestId)
+      return;
+    const id =
+      notificationReservationId ?? notificationBookingPaymentRequestId ?? "";
     let active = true;
-    setLoadingDetails(notificationReservationId);
-    void getReservation(notificationReservationId)
-      .then((reservation) => {
-        if (active) setSelected(reservation);
-      })
+    setLoadingDetails(id);
+    const loadNotification = notificationReservationId
+      ? getReservation(notificationReservationId).then((reservation) => {
+          if (active) setSelectedReservation(reservation);
+        })
+      : getStaffBookingPaymentRequest(
+          notificationBookingPaymentRequestId!,
+        ).then((request) => {
+          if (active) setSelectedPaymentRequest(request);
+        });
+    void loadNotification
       .catch((caught) => {
         if (active) setError(errorMessage(caught));
       })
@@ -354,7 +426,7 @@ export function BookingsView() {
     return () => {
       active = false;
     };
-  }, [notificationReservationId]);
+  }, [notificationBookingPaymentRequestId, notificationReservationId]);
   useEffect(() => {
     if (
       viewMode !== "list" ||
@@ -370,12 +442,17 @@ export function BookingsView() {
   }, [calendarQuery, viewMode, loading, error, viewCache]);
   const refreshUnitAssignments = useCallback(() => {
     void load(true);
-    if (selected) {
-      void getReservation(selected.id)
-        .then(setSelected)
-        .catch(() => setSelected(null));
+    if (selectedReservation) {
+      void getReservation(selectedReservation.id)
+        .then(setSelectedReservation)
+        .catch(() => setSelectedReservation(null));
     }
-  }, [load, selected]);
+    if (selectedPaymentRequest) {
+      void getStaffBookingPaymentRequest(selectedPaymentRequest.id)
+        .then(setSelectedPaymentRequest)
+        .catch(() => setSelectedPaymentRequest(null));
+    }
+  }, [load, selectedPaymentRequest, selectedReservation]);
   useUnitDeactivationRefresh(refreshUnitAssignments);
 
   function applySearch(event: FormEvent) {
@@ -390,17 +467,29 @@ export function BookingsView() {
     setSearchInput("");
     setSearch("");
     setStatus("");
+    setSource("ALL");
     setType("");
     setQueue("");
     setFrom("");
     setTo("");
     setPage(1);
   }
-  async function openDetails(reservation: StaffReservation) {
-    setLoadingDetails(reservation.id);
+  async function openDetails(item: UnifiedBookingItem) {
+    setLoadingDetails(item.key);
     setError(null);
     try {
-      setSelected(await getReservation(reservation.id));
+      if (item.source === "RESERVATION" && item.reservationId) {
+        setSelectedPaymentRequest(null);
+        setSelectedReservation(await getReservation(item.reservationId));
+      } else if (
+        item.source === "BOOKING_PAYMENT_REQUEST" &&
+        item.bookingPaymentRequestId
+      ) {
+        setSelectedReservation(null);
+        setSelectedPaymentRequest(
+          await getStaffBookingPaymentRequest(item.bookingPaymentRequestId),
+        );
+      }
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -411,12 +500,13 @@ export function BookingsView() {
   return (
     <div>
       <PageHeader
-        title="Reservations"
-        description="Review booking status, payment balances, guest-list progress, and physical-unit assignment outcomes."
+        title="Bookings"
+        description="Review reservations and unapproved booking-payment requests in one queue."
       >
         <CreateBookingButton
           onCreated={(booking) => {
-            setSelected(booking);
+            setSelectedPaymentRequest(null);
+            setSelectedReservation(booking);
             void load(true);
           }}
         />
@@ -516,7 +606,7 @@ export function BookingsView() {
           </div>
         )}
         <form className="space-y-3" onSubmit={applySearch}>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
             <Input
               autoFocus={searchParams.get("action") === "search"}
               value={searchInput}
@@ -541,6 +631,21 @@ export function BookingsView() {
                   {label}
                 </option>
               ))}
+            </select>
+            <select
+              value={source}
+              onChange={(e) => {
+                setPage(1);
+                setSource(e.target.value as SourceFilter);
+              }}
+              aria-label="Filter by source"
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="ALL">All sources</option>
+              <option value="RESERVATION">Reservations</option>
+              <option value="BOOKING_PAYMENT_REQUEST">
+                Booking payment requests
+              </option>
             </select>
             <select
               value={type}
@@ -602,67 +707,82 @@ export function BookingsView() {
             role="status"
             className="py-20 text-center text-sm text-muted-foreground"
           >
-            Loading reservations&hellip;
+            Loading bookings&hellip;
           </p>
         ) : viewMode === "calendar" ? (
           <BookingsCalendar
             month={calendarMonth}
             today={today}
-            reservations={items}
+            bookings={items}
             total={total}
             updating={loading}
             loadingDetails={loadingDetails}
+            canReviewPayments={canReviewPayments}
             onOpenDetails={openDetails}
           />
         ) : items.length === 0 ? (
           <EmptyState
-            title="No reservations found"
+            title="No bookings found"
             description={
-              search || status || type || queue || from || to
-                ? "No reservations match the current filters."
-                : "Reservations created through the connected booking service will appear here."
+              search ||
+              status ||
+              source !== "ALL" ||
+              type ||
+              queue ||
+              from ||
+              to
+                ? "No bookings match the current filters."
+                : "Reservations and customer booking requests will appear here."
             }
           />
         ) : (
           <>
             <div className="min-w-0">
               <Table
-                label="Reservations"
+                label="Bookings"
                 columns={[
                   { width: 210 },
-                  { width: 130 },
-                  { width: 180 },
+                  { width: 160 },
+                  { width: 200 },
                   { width: 140 },
-                  { width: 125 },
-                  { width: 128 },
-                  { width: 110 },
+                  { width: 180 },
+                  { width: 150 },
                   { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Reservation</TableHead>
+                    <TableHead>Booking</TableHead>
                     <TableHead>Guest Name</TableHead>
                     <TableHead>Booked item</TableHead>
                     <TableHead>Stay</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Deposit</TableHead>
-                    <TableHead numeric>Balance</TableHead>
+                    <TableHead numeric>Payment</TableHead>
                     <TableHead sticky>Details</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {items.map((item) => (
-                    <TableRow key={item.id}>
+                    <TableRow key={item.key}>
                       <TableCell>
                         <p className="font-semibold">
                           <span className="[overflow-wrap:anywhere]">
-                            {item.bookingReference}
+                            {item.reference}
                           </span>
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.source === "RESERVATION"
+                            ? "Reservation"
+                            : "Booking payment request"}
                         </p>
                       </TableCell>
                       <TableCell className="font-medium">
-                        <TruncatedText>{guestName(item)}</TruncatedText>
+                        <TruncatedText>{bookingGuestName(item)}</TruncatedText>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {item.contact.email ?? "No email"}
+                          </TruncatedText>
+                        </p>
                       </TableCell>
                       <TableCell>
                         <p className="font-semibold">
@@ -670,7 +790,6 @@ export function BookingsView() {
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           <TruncatedText>
-                            {item.bookingType === "WALK_IN" && "Walk-in · "}
                             {item.package.type === "DAY_TOUR"
                               ? "Day tour"
                               : "Overnight"}
@@ -689,43 +808,60 @@ export function BookingsView() {
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
-                        {needsAssignment(item) && (
-                          <p className="mt-2 max-w-44 text-xs font-medium text-destructive">
-                            Deposit verified; unit assignment needed
-                          </p>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          tone={item.deposit.satisfied ? "success" : "warning"}
-                        >
-                          {item.deposit.satisfied ? "Satisfied" : "Outstanding"}
-                        </StatusBadge>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {money(item.deposit.requiredAmount)} required
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {item.source === "RESERVATION"
+                            ? "Verified reservation"
+                            : item.inventoryHeld
+                              ? "Inventory held"
+                              : "No inventory hold"}
                         </p>
                       </TableCell>
                       <TableCell numeric>
-                        <p className="font-medium">
-                          {money(item.paymentSummary.balanceDue)}
-                        </p>
-                        <p className="mt-1 text-xs capitalize text-muted-foreground">
-                          {item.paymentSummary.state
-                            .replaceAll("_", " ")
-                            .toLowerCase()}
-                        </p>
+                        {item.paymentSummary ? (
+                          <>
+                            <p className="font-medium">
+                              {money(item.paymentSummary.balanceDue)} due
+                            </p>
+                            <p className="mt-1 text-xs capitalize text-muted-foreground">
+                              {item.paymentSummary.state
+                                .replaceAll("_", " ")
+                                .toLowerCase()}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="font-medium">
+                              {money(
+                                item.submittedAmount ??
+                                  item.requiredInitialAmount,
+                              )}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {item.submittedAmount
+                                ? "Submitted"
+                                : "Initial amount"}
+                            </p>
+                          </>
+                        )}
                       </TableCell>
                       <TableCell sticky>
                         <ActionPill>
-                          <ActionButton
-                            action="view"
-                            size="sm"
-                            className="justify-center"
-                            loading={loadingDetails === item.id}
-                            onClick={() => void openDetails(item)}
-                          >
-                            View
-                          </ActionButton>
+                          {item.source === "BOOKING_PAYMENT_REQUEST" &&
+                          !canReviewPayments ? (
+                            <span className="text-xs text-muted-foreground">
+                              Review permission required
+                            </span>
+                          ) : (
+                            <ActionButton
+                              action="view"
+                              size="sm"
+                              className="justify-center"
+                              loading={loadingDetails === item.key}
+                              onClick={() => void openDetails(item)}
+                            >
+                              View
+                            </ActionButton>
+                          )}
                         </ActionPill>
                       </TableCell>
                     </TableRow>
@@ -751,12 +887,22 @@ export function BookingsView() {
           />
         )}
       </Card>
-      {selected && (
+      {selectedReservation && (
         <ReservationDialog
-          reservation={selected}
-          onClose={() => setSelected(null)}
+          reservation={selectedReservation}
+          onClose={() => setSelectedReservation(null)}
           onUpdated={(reservation) => {
-            setSelected(reservation);
+            setSelectedReservation(reservation);
+            void load(true);
+          }}
+        />
+      )}
+      {selectedPaymentRequest && (
+        <BookingPaymentReviewDialog
+          request={selectedPaymentRequest}
+          onClose={() => setSelectedPaymentRequest(null)}
+          onChanged={(request) => {
+            setSelectedPaymentRequest(request);
             void load(true);
           }}
         />
@@ -768,19 +914,21 @@ export function BookingsView() {
 function BookingsCalendar({
   month,
   today,
-  reservations,
+  bookings,
   total,
   loadingDetails,
   updating,
+  canReviewPayments,
   onOpenDetails,
 }: {
   month: Date;
   today: string;
-  reservations: StaffReservation[];
+  bookings: UnifiedBookingItem[];
   total: number;
   loadingDetails: string | null;
   updating: boolean;
-  onOpenDetails: (reservation: StaffReservation) => Promise<void>;
+  canReviewPayments: boolean;
+  onOpenDetails: (booking: UnifiedBookingItem) => Promise<void>;
 }) {
   const days = calendarDays(month);
   const monthLabel = new Intl.DateTimeFormat("en-PH", {
@@ -802,7 +950,7 @@ function BookingsCalendar({
           </div>
           <div
             className="grid grid-cols-7"
-            aria-label={`${monthLabel} reservations`}
+            aria-label={`${monthLabel} bookings`}
           >
             {days.map((day, index) => {
               if (!day) {
@@ -816,15 +964,14 @@ function BookingsCalendar({
                   />
                 );
               }
-              const dayReservations = reservations.filter(
-                (reservation) =>
-                  reservation.stay.startDate <= day &&
-                  reservation.stay.endDate >= day,
+              const dayBookings = bookings.filter(
+                (booking) =>
+                  booking.stay.startDate <= day && booking.stay.endDate >= day,
               );
               return (
                 <section
                   key={day}
-                  aria-label={`${date(day)}: ${dayReservations.length} ${dayReservations.length === 1 ? "reservation" : "reservations"}`}
+                  aria-label={`${date(day)}: ${dayBookings.length} ${dayBookings.length === 1 ? "booking" : "bookings"}`}
                   className={`min-h-32 border-b border-r border-border-soft p-1.5 sm:p-2 ${
                     index % 7 === 6 ? "border-r-0" : ""
                   }`}
@@ -839,11 +986,11 @@ function BookingsCalendar({
                     {Number(day.slice(-2))}
                   </p>
                   <div className="space-y-1">
-                    {dayReservations.map((reservation) => {
-                      const isStart = reservation.stay.startDate === day;
-                      const isEnd = reservation.stay.endDate === day;
+                    {dayBookings.map((booking) => {
+                      const isStart = booking.stay.startDate === day;
+                      const isEnd = booking.stay.endDate === day;
                       const scheduleLabel =
-                        reservation.package.type === "DAY_TOUR"
+                        booking.package.type === "DAY_TOUR"
                           ? "Day tour"
                           : isStart
                             ? "Check-in"
@@ -852,19 +999,28 @@ function BookingsCalendar({
                               : "Ongoing";
                       return (
                         <button
-                          key={reservation.id}
+                          key={booking.key}
                           type="button"
-                          onClick={() => void onOpenDetails(reservation)}
-                          disabled={loadingDetails === reservation.id}
-                          aria-busy={loadingDetails === reservation.id}
-                          className="block w-full rounded-md bg-primary-soft px-1.5 py-1 text-left text-[11px] leading-4 text-foreground outline-none transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60"
-                          title={`${reservation.bookingReference}: ${reservation.package.name} (${scheduleLabel})`}
+                          onClick={() => void onOpenDetails(booking)}
+                          disabled={
+                            loadingDetails === booking.key ||
+                            (booking.source === "BOOKING_PAYMENT_REQUEST" &&
+                              !canReviewPayments)
+                          }
+                          aria-busy={loadingDetails === booking.key}
+                          className={`block w-full rounded-md px-1.5 py-1 text-left text-[11px] leading-4 text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60 ${booking.source === "RESERVATION" ? "bg-primary-soft hover:bg-primary/15" : "bg-warning-soft hover:bg-warning/15"}`}
+                          title={
+                            booking.source === "BOOKING_PAYMENT_REQUEST" &&
+                            !canReviewPayments
+                              ? "Payment review permission required"
+                              : `${booking.reference}: ${booking.package.name} (${scheduleLabel})`
+                          }
                         >
                           <span className="block truncate font-semibold">
-                            {reservation.bookingReference}
+                            {booking.reference}
                           </span>
                           <span className="block truncate text-foreground-muted">
-                            {scheduleLabel} · {guestName(reservation)}
+                            {scheduleLabel} · {bookingGuestName(booking)}
                           </span>
                         </button>
                       );
@@ -881,14 +1037,13 @@ function BookingsCalendar({
           <p role="status">Updating calendar…</p>
         ) : (
           <p>
-            {total} {total === 1 ? "reservation" : "reservations"} in{" "}
-            {monthLabel}
+            {total} {total === 1 ? "booking" : "bookings"} in {monthLabel}
           </p>
         )}
-        {!updating && total > reservations.length && (
+        {!updating && total > bookings.length && (
           <p>
-            Showing the first {reservations.length} reservations. Refine the
-            filters to narrow the calendar.
+            Showing the first {bookings.length} bookings. Refine the filters to
+            narrow the calendar.
           </p>
         )}
       </div>
@@ -906,10 +1061,6 @@ function ReservationDialog({
   onUpdated: (reservation: StaffReservation) => void;
 }) {
   const [readinessRefreshKey, setReadinessRefreshKey] = useState(0);
-  const missing = Math.max(
-    requiredUnits(reservation) - reservation.unitAssignments.length,
-    0,
-  );
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
@@ -947,29 +1098,6 @@ function ReservationDialog({
         </>
       }
     >
-      {needsAssignment(reservation) && (
-        <div
-          role="status"
-          className="mb-5 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm"
-        >
-          <p className="font-semibold text-warning">
-            Unit assignment follow-up required
-          </p>
-          <p className="mt-1 text-foreground-muted">
-            The deposit is verified, but {missing} required physical{" "}
-            {missing === 1 ? "unit is" : "units are"} still unassigned. Do not
-            request another payment.
-          </p>
-        </div>
-      )}
-      {reservation.status === "REJECTED" && (
-        <div className="mb-5 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm">
-          <p className="font-semibold text-destructive">Reservation rejected</p>
-          <p className="mt-1 text-foreground-muted">
-            This booking was declined and is no longer active.
-          </p>
-        </div>
-      )}
       {reservation.status === "CANCELLED" && (
         <div className="mb-5 rounded-lg border border-status-neutral-border bg-status-neutral-soft px-4 py-3 text-sm">
           <p className="font-semibold text-status-neutral">

@@ -4,6 +4,7 @@ import {
   getStaffBookingPaymentRequest,
   lookupBookingPaymentRequest,
   parseBookingPaymentRequest,
+  replaceStaffBookingPaymentRequestAssignments,
   submitBookingPaymentRequest,
 } from "@/lib/booking-payments/booking-payments-api";
 import {
@@ -146,6 +147,24 @@ describe("Phase 1 payment contracts", () => {
         },
       ],
     ]);
+  });
+
+  it("sends complete held-unit replacements to the booking request route", async () => {
+    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
+    const assignments = [
+      {
+        accommodationTypeId: "0cbf350d-edcf-49d0-b596-6e42a45be829",
+        unitIds: ["f20da8e0-24b0-4379-a13f-fdb3ac7fe607"],
+      },
+    ];
+    await replaceStaffBookingPaymentRequestAssignments(
+      "booking/id",
+      assignments,
+    );
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/booking-payment-requests/booking%2Fid/assignments",
+      { method: "PUT", body: JSON.stringify({ assignments }) },
+    );
   });
 
   const input = {

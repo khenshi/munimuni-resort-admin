@@ -17,36 +17,15 @@ import {
   getReservation,
   replaceReservationAssignments,
   updateReservationNotes,
-  updateReservationStatus,
 } from "@/lib/reservations/reservations-api";
-import type {
-  MutableReservationStatus,
-  StaffReservation,
-} from "@/lib/reservations/types";
+import type { StaffReservation } from "@/lib/reservations/types";
 import { ReservationAmendmentDialog } from "./reservation-amendment-dialog";
 
-type Action = "status" | "notes" | "assignments" | "cancel" | "hold";
+type Action = "notes" | "assignments" | "cancel" | "hold";
 interface UnitOption {
   id: string;
   code: string;
   name: string;
-}
-
-const statusLabels: Record<MutableReservationStatus, string> = {
-  PENDING: "Pending",
-  CONFIRMED: "Confirmed",
-  REJECTED: "Rejected",
-  CANCELLED: "Cancelled",
-};
-
-function allowedStatuses(
-  reservation: StaffReservation,
-): Exclude<MutableReservationStatus, "CANCELLED">[] {
-  if (reservation.status === "PENDING")
-    return reservation.deposit.satisfied
-      ? ["CONFIRMED", "REJECTED"]
-      : ["REJECTED"];
-  return [];
 }
 
 function mutationError(error: unknown): string {
@@ -81,7 +60,6 @@ export function ReservationActions({
   const canAmend = hasPermission(user, permissions.reservationsAmend);
   const canAssign = hasPermission(user, permissions.reservationsAssign);
   const [action, setAction] = useState<Action | null>(null);
-  const [status, setStatus] = useState<MutableReservationStatus | "">("");
   const [notes, setNotes] = useState(reservation.internalNotes ?? "");
   const [reason, setReason] = useState("");
   const [guestMessageValue, setGuestMessageValue] = useState("");
@@ -98,7 +76,6 @@ export function ReservationActions({
     useState<BookingChangePreview | null>(null);
   const [agreedRefundAmount, setAgreedRefundAmount] = useState("");
   const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
-  const transitions = allowedStatuses(reservation);
 
   useEffect(() => {
     setNotes(reservation.internalNotes ?? "");
@@ -297,31 +274,26 @@ export function ReservationActions({
     0,
   );
   const assignmentNeeded =
-    reservation.status === "PENDING" &&
+    reservation.status === "CONFIRMED" &&
     reservation.deposit.satisfied &&
     reservation.package.accommodationRequirements.length > 0 &&
     reservation.unitAssignments.length < requiredUnits;
   const canAssignUnits =
     canAssign &&
     reservation.package.accommodationRequirements.length > 0 &&
-    (reservation.status === "PENDING" || reservation.status === "CONFIRMED");
-  const canChangeStatus = canUpdate && transitions.length > 0;
-  const canStartCancellation =
-    canCancel && ["PENDING", "CONFIRMED"].includes(reservation.status);
-  const canStartAmendment =
-    canAmend && ["PENDING", "CONFIRMED"].includes(reservation.status);
+    reservation.status === "CONFIRMED";
+  const canStartCancellation = canCancel && reservation.status === "CONFIRMED";
+  const canStartAmendment = canAmend && reservation.status === "CONFIRMED";
   const canPlaceRevisionHold =
     canAmend &&
     reservation.changeStatus === "NONE" &&
-    ["PENDING", "CONFIRMED"].includes(reservation.status);
+    reservation.status === "CONFIRMED";
   const showActionSection =
     canAssignUnits ||
-    canChangeStatus ||
     canStartCancellation ||
     canStartAmendment ||
     canPlaceRevisionHold ||
     Boolean(notice || error) ||
-    action === "status" ||
     action === "assignments";
 
   return (
@@ -406,18 +378,6 @@ export function ReservationActions({
                 Assign units
               </Button>
             )}
-            {canChangeStatus && (
-              <ActionButton
-                action="status"
-                size="sm"
-                onClick={() => {
-                  setAction("status");
-                  setError(null);
-                }}
-              >
-                Change status
-              </ActionButton>
-            )}
             {canStartCancellation && (
               <ActionButton
                 action="cancel"
@@ -459,50 +419,6 @@ export function ReservationActions({
               </ActionButton>
             )}
           </div>
-
-          {action === "status" && (
-            <form
-              className="mt-4 rounded-lg bg-background p-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (status)
-                  void run(
-                    () => updateReservationStatus(reservation.id, status),
-                    `Status changed to ${statusLabels[status].toLowerCase()}.`,
-                  );
-              }}
-            >
-              <Field label="New status" required>
-                <select
-                  value={status}
-                  onChange={(event) =>
-                    setStatus(
-                      event.target.value as MutableReservationStatus | "",
-                    )
-                  }
-                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                >
-                  <option value="">Select status</option>
-                  {transitions.map((value) => (
-                    <option key={value} value={value}>
-                      {statusLabels[value]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {status === "CONFIRMED" && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Confirmation requires a verified deposit. Reservations with
-                  accommodation must also have every required unit available.
-                </p>
-              )}
-              <ActionButtons
-                disabled={submitting || !status}
-                onCancel={() => setAction(null)}
-                label="Update status"
-              />
-            </form>
-          )}
 
           {action === "cancel" && (
             <form

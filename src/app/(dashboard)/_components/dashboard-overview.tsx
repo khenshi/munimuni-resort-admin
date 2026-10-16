@@ -21,19 +21,24 @@ import {
   statusTone,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
+import { listBookings } from "@/lib/bookings/bookings-api";
+import type {
+  UnifiedBookingItem,
+  UnifiedBookingStatus,
+} from "@/lib/bookings/types";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
 import type { StaffPaymentSubmission } from "@/lib/payments/types";
-import { listReservations } from "@/lib/reservations/reservations-api";
-import type { StaffReservation } from "@/lib/reservations/types";
+import { getReservation } from "@/lib/reservations/reservations-api";
 import { MyHousekeepingTasks } from "./my-housekeeping-tasks";
 
-const reservationStatus: Record<StaffReservation["status"], string> = {
-  PENDING: "Pending",
+const bookingStatus: Record<UnifiedBookingStatus, string> = {
+  PENDING: "Pending review",
+  NEEDS_RECONCILIATION: "Needs reconciliation",
+  REJECTED: "Rejected",
   CONFIRMED: "Confirmed",
   CHECKED_IN: "Checked in",
   CHECKED_OUT: "Checked out",
-  REJECTED: "Rejected",
   CANCELLED: "Cancelled",
 };
 
@@ -58,23 +63,6 @@ function displayDateTime(value: string): string {
   }).format(new Date(value));
 }
 
-function requiredUnits(reservation: StaffReservation): number {
-  return reservation.package.accommodationRequirements.reduce(
-    (total, requirement) => total + requirement.quantity,
-    0,
-  );
-}
-
-function needsAssignment(reservation: StaffReservation): boolean {
-  const required = requiredUnits(reservation);
-  return (
-    reservation.status === "PENDING" &&
-    reservation.deposit.satisfied &&
-    required > 0 &&
-    reservation.unitAssignments.length < required
-  );
-}
-
 function dashboardError(error: unknown, area: string): string {
   if (error instanceof ApiRequestError) {
     if (error.status === 403)
@@ -88,22 +76,22 @@ function dashboardError(error: unknown, area: string): string {
 export function DashboardOverview() {
   const { user } = useAuth();
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
-  const canAssign = hasPermission(user, permissions.reservationsAssign);
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const canRecordPayments = hasPermission(user, permissions.paymentsCreate);
   const canReadGuests = hasPermission(user, permissions.guestsRead);
   const canReadHousekeeping = hasPermission(user, permissions.housekeepingRead);
   const [taskRefreshKey, setTaskRefreshKey] = useState(0);
 
-  const [todayReservations, setTodayReservations] = useState<
-    StaffReservation[]
-  >([]);
+  const [todayBookings, setTodayBookings] = useState<UnifiedBookingItem[]>([]);
   const [todayTotal, setTodayTotal] = useState(0);
-  const [pendingReservations, setPendingReservations] = useState<
-    StaffReservation[]
+  const [pendingBookingRequests, setPendingBookingRequests] = useState<
+    UnifiedBookingItem[]
   >([]);
-  const [recentReservations, setRecentReservations] = useState<
-    StaffReservation[]
+  const [recentBookings, setRecentBookings] = useState<UnifiedBookingItem[]>(
+    [],
+  );
+  const [incompleteGuests, setIncompleteGuests] = useState<
+    UnifiedBookingItem[]
   >([]);
   const [paymentProofs, setPaymentProofs] = useState<StaffPaymentSubmission[]>(
     [],
@@ -121,13 +109,24 @@ export function DashboardOverview() {
     if (canReadReservations) {
       const [todayResult, pendingResult, recentResult] =
         await Promise.allSettled([
-          listReservations({ from: today, to: today, page: 1, limit: 8 }),
-          listReservations({ status: "PENDING", page: 1, limit: 100 }),
-          listReservations({ page: 1, limit: 100 }),
+          listBookings({
+            source: "RESERVATION",
+            from: today,
+            to: today,
+            page: 1,
+            limit: 8,
+          }),
+          listBookings({
+            source: "BOOKING_PAYMENT_REQUEST",
+            status: "PENDING",
+            page: 1,
+            limit: 100,
+          }),
+          listBookings({ page: 1, limit: 100 }),
         ]);
 
       if (todayResult.status === "fulfilled") {
-        setTodayReservations(todayResult.value.data);
+        setTodayBookings(todayResult.value.data);
         setTodayTotal(todayResult.value.pagination.total);
       } else {
         nextErrors.push(
@@ -135,19 +134,49 @@ export function DashboardOverview() {
         );
       }
       if (pendingResult.status === "fulfilled") {
-        setPendingReservations(pendingResult.value.data);
+        setPendingBookingRequests(pendingResult.value.data);
       } else {
         nextErrors.push(
           dashboardError(pendingResult.reason, "reservation alerts"),
         );
       }
       if (recentResult.status === "fulfilled") {
-        setRecentReservations(
-          [...recentResult.value.data].sort(
-            (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-          ),
+        const recent = [...recentResult.value.data].sort(
+          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        );
+        setRecentBookings(recent);
+        const reservationDetails = await Promise.all(
+          recent
+            .filter(
+              (item) => item.source === "RESERVATION" && item.reservationId,
+            )
+            .map(async (item) => {
+              try {
+                return {
+                  item,
+                  reservation: await getReservation(item.reservationId!),
+                };
+              } catch {
+                return null;
+              }
+            }),
+        );
+        setIncompleteGuests(
+          reservationDetails
+            .filter(
+              (
+                value,
+              ): value is {
+                item: UnifiedBookingItem;
+                reservation: Awaited<ReturnType<typeof getReservation>>;
+              } =>
+                value !== null &&
+                !value.reservation.occupantRegistration.complete,
+            )
+            .map(({ item }) => item),
         );
       } else {
+        setIncompleteGuests([]);
         nextErrors.push(
           dashboardError(recentResult.reason, "reservation activity"),
         );
@@ -177,31 +206,26 @@ export function DashboardOverview() {
   }, [load]);
 
   const assignments = useMemo(
-    () => pendingReservations.filter(needsAssignment).slice(0, 5),
-    [pendingReservations],
+    () => pendingBookingRequests.slice(0, 5),
+    [pendingBookingRequests],
   );
   const departures = useMemo(
     () =>
-      recentReservations.filter((item) => item.stay.endDate === manilaDate()),
-    [recentReservations],
-  );
-  const incompleteGuests = useMemo(
-    () =>
-      recentReservations.filter(
+      recentBookings.filter(
         (item) =>
-          ["PENDING", "CONFIRMED"].includes(item.status) &&
-          !item.occupantRegistration.complete,
+          item.source === "RESERVATION" && item.stay.endDate === manilaDate(),
       ),
-    [recentReservations],
+    [recentBookings],
   );
   const outstandingBalances = useMemo(
     () =>
-      recentReservations.filter(
+      recentBookings.filter(
         (item) =>
-          ["PENDING", "CONFIRMED"].includes(item.status) &&
-          Number(item.paymentSummary.balanceDue) > 0,
+          item.source === "RESERVATION" &&
+          item.balanceDue !== null &&
+          Number(item.balanceDue) > 0,
       ),
-    [recentReservations],
+    [recentBookings],
   );
   const attentionCount =
     (canReviewPayments ? paymentProofTotal : 0) + assignments.length;
@@ -225,11 +249,11 @@ export function DashboardOverview() {
                       },
                     ]
                   : []),
-                ...(canAssign
+                ...(canReviewPayments
                   ? [
                       {
-                        href: "/bookings",
-                        label: "Need unit assignment",
+                        href: "/bookings?queue=assignment",
+                        label: "Pending booking reviews",
                         count: assignments.length,
                       },
                     ]
@@ -279,12 +303,12 @@ export function DashboardOverview() {
                   },
                 ]
               : []),
-            ...(canAssign
+            ...(canReviewPayments
               ? [
                   {
                     href: "/bookings?queue=assignment",
                     icon: AlertCircle,
-                    label: "Assign accommodation",
+                    label: "Review booking requests",
                   },
                 ]
               : []),
@@ -349,7 +373,7 @@ export function DashboardOverview() {
               >
                 {loading ? (
                   <LoadingLine label="Loading today's reservations…" />
-                ) : todayReservations.length === 0 ? (
+                ) : todayBookings.length === 0 ? (
                   <QuietState
                     icon={CheckCircle2}
                     title="No arrivals scheduled today"
@@ -357,11 +381,8 @@ export function DashboardOverview() {
                   />
                 ) : (
                   <div className="divide-y divide-border-soft">
-                    {todayReservations.map((reservation) => (
-                      <ReservationRow
-                        key={reservation.id}
-                        reservation={reservation}
-                      />
+                    {todayBookings.map((booking) => (
+                      <ReservationRow key={booking.key} booking={booking} />
                     ))}
                   </div>
                 )}
@@ -382,7 +403,7 @@ export function DashboardOverview() {
               >
                 {loading ? (
                   <LoadingLine label="Loading reservation activity…" />
-                ) : recentReservations.length === 0 ? (
+                ) : recentBookings.length === 0 ? (
                   <QuietState
                     icon={Clock3}
                     title="No reservation activity"
@@ -390,26 +411,25 @@ export function DashboardOverview() {
                   />
                 ) : (
                   <div className="divide-y divide-border-soft">
-                    {recentReservations.slice(0, 5).map((reservation) => (
+                    {recentBookings.slice(0, 5).map((booking) => (
                       <Link
-                        key={reservation.id}
-                        href={`/bookings?search=${encodeURIComponent(reservation.bookingReference)}`}
-                        aria-label={`Open reservation ${reservation.bookingReference}`}
+                        key={booking.key}
+                        href={`/bookings?search=${encodeURIComponent(booking.reference)}`}
+                        aria-label={`Open booking ${booking.reference}`}
                         className="flex items-center gap-3 rounded-lg py-3 first:pt-0 last:pb-0 hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30"
                       >
                         <span className="size-2 shrink-0 rounded-full bg-primary" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">
-                            {reservation.bookingReference} ·{" "}
-                            {reservation.contact.firstName}{" "}
-                            {reservation.contact.lastName}
+                            {booking.reference} · {booking.contact.firstName}{" "}
+                            {booking.contact.lastName}
                           </p>
                           <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <StatusBadge tone={statusTone(reservation.status)}>
-                              {reservationStatus[reservation.status]}
+                            <StatusBadge tone={statusTone(booking.status)}>
+                              {bookingStatus[booking.status]}
                             </StatusBadge>
                             <span className="text-xs text-muted-foreground">
-                              Updated {displayDateTime(reservation.updatedAt)}
+                              Created {displayDateTime(booking.createdAt)}
                             </span>
                           </div>
                         </div>
@@ -449,13 +469,13 @@ export function DashboardOverview() {
                       }
                     />
                   )}
-                  {canAssign && (
+                  {canReviewPayments && (
                     <AttentionLink
                       href="/bookings"
                       icon={AlertCircle}
                       count={assignments.length}
-                      label="Need unit assignment"
-                      detail="Deposit satisfied"
+                      label="Pending booking reviews"
+                      detail="Awaiting staff review"
                     />
                   )}
                 </div>
@@ -484,7 +504,7 @@ export function DashboardOverview() {
                   />
                   <QueueLink
                     href="/bookings?queue=assignment"
-                    label="Awaiting unit assignment"
+                    label="Pending booking reviews"
                     count={assignments.length}
                   />
                   <QueueLink
@@ -502,31 +522,31 @@ export function DashboardOverview() {
   );
 }
 
-function ReservationRow({ reservation }: { reservation: StaffReservation }) {
+function ReservationRow({ booking }: { booking: UnifiedBookingItem }) {
   return (
     <div className="grid gap-3 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">
-          {reservation.contact.firstName} {reservation.contact.lastName}
+          {booking.contact.firstName} {booking.contact.lastName}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {reservation.bookingReference} · {reservation.package.name} ·{" "}
-          {reservation.stay.guestCount} guest
-          {reservation.stay.guestCount === 1 ? "" : "s"}
+          {booking.reference} · {booking.package.name} ·{" "}
+          {booking.stay.guestCount} guest
+          {booking.stay.guestCount === 1 ? "" : "s"}
         </p>
       </div>
       <div className="text-xs sm:text-right">
         <p className="font-semibold text-foreground-muted">
-          {reservationStatus[reservation.status]}
+          {bookingStatus[booking.status]}
         </p>
         <p className="mt-0.5 text-muted-foreground">
-          {reservation.unitAssignments.length
-            ? `${reservation.unitAssignments.length} unit${reservation.unitAssignments.length === 1 ? "" : "s"}`
-            : "No unit assigned"}
+          {booking.units.length
+            ? `${booking.units.length} unit${booking.units.length === 1 ? "" : "s"}`
+            : "No unit held"}
         </p>
       </div>
       <Link
-        href={`/bookings?search=${encodeURIComponent(reservation.bookingReference)}`}
+        href={`/bookings?search=${encodeURIComponent(booking.reference)}`}
         className="justify-self-start rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-primary/30 sm:justify-self-end"
       >
         Details

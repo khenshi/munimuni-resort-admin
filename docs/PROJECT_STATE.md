@@ -44,6 +44,13 @@ The admin contract cleanup slice for removed reservation payment deadlines,
 parsers, reservation/payment review surfaces, queues, audit/notification
 allowlists and focused fixtures; the remaining workflow-wide verification and
 backend-owned contract rollout remain separate.
+The unified staff bookings integration now uses `/bookings` for the admin
+Bookings list, parses source-qualified reservation and booking-payment-request
+rows, routes each source to its correct detail workflow, and preserves
+source-aware review and reassignment actions. Focused API, list/cache and
+payment-review regressions are connected; credentialed browser verification
+remains pending because the local Safari session requires an unavailable saved
+password.
 The Phase 3 extras and quote slice now loads active extras for each package type,
 carries the same selections through staff/public quotes and submissions, and
 shows server-returned extra subtotals, effective schedules and full/downpayment

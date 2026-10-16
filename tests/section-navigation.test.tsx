@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
     "payments:read",
     "payments:review",
   ],
-  listReservations: vi.fn(),
+  listBookings: vi.fn(),
   listProofs: vi.fn(),
 }));
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -39,8 +39,14 @@ vi.mock(
 vi.mock("@/app/(dashboard)/payments/components/payment-ledger-table", () => ({
   PaymentLedgerView: () => null,
 }));
+vi.mock("@/lib/bookings/bookings-api", () => ({
+  listBookings: mocks.listBookings,
+}));
 vi.mock("@/lib/reservations/reservations-api", () => ({
-  listReservations: mocks.listReservations,
+  getReservation: vi.fn(),
+}));
+vi.mock("@/lib/booking-payments/booking-payments-api", () => ({
+  getStaffBookingPaymentRequest: vi.fn(),
 }));
 vi.mock("@/lib/payments/payment-submissions-api", () => ({
   listPaymentSubmissions: mocks.listProofs,
@@ -54,9 +60,9 @@ beforeEach(() => {
     "payments:read",
     "payments:review",
   ];
-  mocks.listReservations.mockResolvedValue({
+  mocks.listBookings.mockResolvedValue({
     data: [],
-    pagination: { total: 0, totalPages: 0 },
+    pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
   });
   mocks.listProofs.mockResolvedValue({
     data: [],
@@ -69,12 +75,12 @@ describe("neutral page navigation", () => {
   it("uses ten-row table paging without applying table pagination to the calendar", async () => {
     render(<BookingsView />);
     await screen.findByRole("navigation", { name: "Table pagination" });
-    expect(mocks.listReservations).toHaveBeenLastCalledWith(
+    expect(mocks.listBookings).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 1, limit: 10 }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
     await waitFor(() =>
-      expect(mocks.listReservations).toHaveBeenLastCalledWith(
+      expect(mocks.listBookings).toHaveBeenLastCalledWith(
         expect.objectContaining({ page: 1, limit: 100 }),
       ),
     );

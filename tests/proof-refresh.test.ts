@@ -18,6 +18,7 @@ const base = {
       name: "Package",
       type: "DAY_TOUR",
       pricingMode: "PER_PERSON",
+      accommodationRequirements: [],
     },
     stay: {
       startDate: "2026-09-19",

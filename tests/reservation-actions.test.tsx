@@ -52,17 +52,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ReservationActions", () => {
-  it("does not expose legacy cancellation in the generic status form", () => {
+  it("does not expose generic reservation status mutation", () => {
     render(
       <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
-
-    expect(screen.getByRole("option", { name: "Confirmed" })).toBeVisible();
-    expect(screen.getByRole("option", { name: "Rejected" })).toBeVisible();
     expect(
-      screen.queryByRole("option", { name: "Cancelled" }),
+      screen.queryByRole("button", { name: "Change status" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Cancel booking" }),
@@ -71,6 +67,10 @@ describe("ReservationActions", () => {
 
   it("exposes dedicated cancellation only with cancellation permission", async () => {
     mocks.permissions = ["reservations:update", "reservations:cancel"];
+    const confirmedReservation = {
+      ...reservation,
+      status: "CONFIRMED" as const,
+    } as StaffReservation;
     mocks.preview.mockResolvedValue({
       previewToken: "a".repeat(64),
       expiresAt: "2026-10-14T02:05:00.000Z",
@@ -92,7 +92,10 @@ describe("ReservationActions", () => {
       balanceDue: "0.00",
     });
     render(
-      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+      <ReservationActions
+        reservation={confirmedReservation}
+        onUpdated={vi.fn()}
+      />,
     );
 
     expect(
@@ -120,11 +123,18 @@ describe("ReservationActions", () => {
 
   it("places a revision hold with separate reasons and an idempotency key", async () => {
     mocks.permissions = ["reservations:amend"];
+    const confirmedReservation = {
+      ...reservation,
+      status: "CONFIRMED" as const,
+    } as StaffReservation;
     const getReservation = await import("@/lib/reservations/reservations-api");
     vi.mocked(getReservation.getReservation).mockResolvedValue(reservation);
     mocks.hold.mockResolvedValue({ id: "change-1" });
     render(
-      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+      <ReservationActions
+        reservation={confirmedReservation}
+        onUpdated={vi.fn()}
+      />,
     );
 
     fireEvent.click(
@@ -152,8 +162,15 @@ describe("ReservationActions", () => {
 
   it("exposes amendment only with amendment permission", () => {
     mocks.permissions = ["reservations:amend"];
+    const confirmedReservation = {
+      ...reservation,
+      status: "CONFIRMED" as const,
+    } as StaffReservation;
     render(
-      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+      <ReservationActions
+        reservation={confirmedReservation}
+        onUpdated={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole("button", { name: "Amend booking" })).toBeVisible();

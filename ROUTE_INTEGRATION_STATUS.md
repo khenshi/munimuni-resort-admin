@@ -264,16 +264,18 @@ response schema.
 
 | Method  | API route                            | Frontend usage                                                                                                    |
 | ------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `GET`   | `/reservations`                      | Search, status/type/date filters, and paginate bookings                                                           |
+| `GET`   | `/bookings`                          | Unified paginated bookings list combining reservations and unapproved booking-payment requests                    |
+| `GET`   | `/reservations`                      | Reservation-only reads retained for reservation-specific supporting flows                                         |
 | `GET`   | `/reservations/:id`                  | Reservation, booking version/change status, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
-| `PATCH` | `/reservations/:id/status`           | Allowed manual status transitions; legacy generic cancellation is not exposed by the admin UI                     |
+| `PATCH` | `/reservations/:id/status`           | Reservation cancellation through the booking-change preview/settlement workflow; generic confirmation/rejection is not exposed |
 | `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                                                   |
 | `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                                                 |
 
-The frontend displays backend-owned reservation status, payment balance and
-readiness state. It does not synthesize expiry, cancellation or payment
-deadlines, and the admin contract does not read or submit removed deadline
-fields.
+The frontend displays backend-owned unified booking status, reservation status,
+payment balance and readiness state. The Bookings route reads `/bookings` and
+uses source-qualified rows to choose reservation or payment-request actions.
+It does not synthesize expiry, cancellation or payment deadlines, and the
+admin contract does not read or submit removed deadline fields.
 
 Milestone 17 Phase 5 validates and renders immutable reservation `extras`, the
 saved `pricing.extrasSubtotal`, full total, and effective schedule. Reservation
@@ -508,7 +510,7 @@ not application workflows.
 | `/equipment/types`          | Profile, interval pricing, stock, and gallery administration                            |
 | `/equipment/assets`         | Individually tracked asset administration                                               |
 | `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                     |
-| `/bookings`                 | Read and manage reservations, occupants, and unit assignments                           |
+| `/bookings`                 | Unified staff bookings list, source-aware review, reservations, occupants, and unit assignments  |
 | `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues                               |
 | `/guests`                   | Guest directory, profiles, history, and corrections                                     |
 | `/payments`                 | Payment ledger and payment-proof review                                                 |

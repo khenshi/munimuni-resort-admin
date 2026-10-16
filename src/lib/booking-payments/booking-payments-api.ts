@@ -14,6 +14,7 @@ import type {
   StaffBookingPaymentRequestList,
   SubmitBookingPaymentRequestInput,
 } from "./types";
+import type { ReservationAssignmentInput } from "@/lib/reservations/types";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -82,6 +83,15 @@ export function parseBookingPaymentRequest(
     !(
       value.booking.package.pricingMode === "PER_PERSON" ||
       value.booking.package.pricingMode === "FIXED"
+    ) ||
+    !Array.isArray(value.booking.package.accommodationRequirements) ||
+    !value.booking.package.accommodationRequirements.every(
+      (requirement) =>
+        record(requirement) &&
+        typeof requirement.accommodationTypeId === "string" &&
+        typeof requirement.accommodationTypeName === "string" &&
+        typeof requirement.maxGuestsPerUnit === "number" &&
+        typeof requirement.quantity === "number",
     ) ||
     typeof value.booking.stay.startDate !== "string" ||
     typeof value.booking.stay.endDate !== "string" ||
@@ -276,6 +286,18 @@ export async function rejectStaffBookingPaymentRequest(
     await apiRequest<unknown>(
       `/booking-payment-requests/${encodeURIComponent(id)}/reject`,
       { method: "POST", body: JSON.stringify({ reason }) },
+    ),
+  );
+}
+
+export async function replaceStaffBookingPaymentRequestAssignments(
+  id: string,
+  assignments: ReservationAssignmentInput[],
+): Promise<StaffBookingPaymentRequest> {
+  return parseStaffBookingPaymentRequest(
+    await apiRequest<unknown>(
+      `/booking-payment-requests/${encodeURIComponent(id)}/assignments`,
+      { method: "PUT", body: JSON.stringify({ assignments }) },
     ),
   );
 }

@@ -47,6 +47,12 @@ export interface BookingPaymentRequest {
       name: string;
       type: PackageType;
       pricingMode: PackagePricingMode;
+      accommodationRequirements: Array<{
+        accommodationTypeId: string;
+        accommodationTypeName: string;
+        maxGuestsPerUnit: number;
+        quantity: number;
+      }>;
     };
     stay: {
       startDate: string;

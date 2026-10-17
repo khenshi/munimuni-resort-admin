@@ -4,7 +4,6 @@ export type UnifiedBookingSource = "RESERVATION" | "BOOKING_PAYMENT_REQUEST";
 export type UnifiedBookingSourceFilter = "ALL" | UnifiedBookingSource;
 export type UnifiedBookingStatus =
   | "PENDING"
-  | "NEEDS_RECONCILIATION"
   | "REJECTED"
   | "CONFIRMED"
   | "CHECKED_IN"
@@ -12,10 +11,9 @@ export type UnifiedBookingStatus =
   | "CANCELLED";
 export type UnifiedReservationStatus =
   "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED";
-export type UnifiedRequestStatus =
-  "PENDING_REVIEW" | "REQUIRES_RECONCILIATION" | "REJECTED";
+export type UnifiedRequestStatus = "PENDING_REVIEW" | "REJECTED";
 export type UnifiedVerificationState =
-  "VERIFIED" | "PENDING_REVIEW" | "NEEDS_RECONCILIATION" | "REJECTED";
+  "VERIFIED" | "PENDING_REVIEW" | "REJECTED";
 
 export interface UnifiedBookingItem {
   key: string;

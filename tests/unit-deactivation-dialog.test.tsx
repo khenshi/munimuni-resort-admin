@@ -232,30 +232,6 @@ describe("physical-unit deactivation review", () => {
       );
     },
   );
-  it("does not label a reconciliation status as awaiting payment review", async () => {
-    mocks.preview.mockResolvedValue({
-      ...preview,
-      validPaymentRequestHolds: [
-        {
-          ...row,
-          kind: "PAYMENT_REQUEST",
-          status: "REQUIRES_RECONCILIATION",
-          blocker: "INVALID_ASSIGNMENT",
-        },
-      ],
-      canDeactivate: false,
-    });
-    setup();
-    expect(
-      await screen.findByText("Requires reconciliation"),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Awaiting Payment Review"),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Confirm deactivation" }),
-    ).toBeDisabled();
-  });
   it.each([
     "STALE_PREVIEW",
     "REPLACEMENT_UNAVAILABLE",

@@ -80,7 +80,6 @@ const queueLabels: Record<Exclude<QueueFilter, "">, string> = {
 };
 const statusLabels: Record<UnifiedBookingStatus, string> = {
   PENDING: "Pending review",
-  NEEDS_RECONCILIATION: "Needs reconciliation",
   REJECTED: "Rejected",
   CONFIRMED: "Confirmed",
   CHECKED_IN: "Checked in",

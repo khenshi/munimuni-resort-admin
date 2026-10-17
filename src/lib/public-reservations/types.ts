@@ -58,7 +58,6 @@ export interface PublicReservationDeposit {
   paymentOption?: "FULL" | "DOWNPAYMENT";
   percentage: number;
   requiredAmount: string;
-  paymentDeadline: string | null;
   satisfied: boolean;
 }
 

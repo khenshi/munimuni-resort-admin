@@ -1,7 +1,7 @@
 export const bookingRequestFixture = {
   reference: "PAYREQ-A1B2C3D4E5F60708",
   status: "APPROVED",
-  conflict: null,
+  rejectionCode: null,
   inventoryHeld: false,
   quotedTotalAmount: "1200.00",
   totalAmount: "1200.00",

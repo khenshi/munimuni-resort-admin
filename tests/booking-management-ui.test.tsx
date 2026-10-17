@@ -114,7 +114,6 @@ const reservation: PublicReservation = {
     paymentOption: "DOWNPAYMENT",
     percentage: 50,
     requiredAmount: "600.00",
-    paymentDeadline: null,
     satisfied: true,
   },
   createdAt: "2026-10-01T02:00:00.000Z",

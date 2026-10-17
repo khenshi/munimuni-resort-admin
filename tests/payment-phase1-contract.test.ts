@@ -168,61 +168,55 @@ describe("Phase 1 payment contracts", () => {
   });
 
   const input = {
-    packageId: "package",
-    startDate: "2026-10-14",
-    guestCount: 1,
-    firstName: "A",
-    lastName: "B",
-    email: "guest@example.com",
-    phone: "123456789",
-    quotedTotalAmount: "1200.00",
+    holdReference: "HOLD-0123456789ABCDEF",
     amount: "1200.00",
     externalReference: "  TRANSFER-1  ",
     idempotencyKey: "retry-key",
     file: new File(["proof"], "proof.png", { type: "image/png" }),
   };
 
-  it("allows only contract fields in public intake even if legacy callers supply classification", async () => {
+  it("allows only hold-bound contract fields in public intake", async () => {
     mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
     const legacyInput = {
       ...input,
+      packageId: "package",
+      startDate: "2026-10-14",
+      guestCount: 1,
+      firstName: "A",
+      lastName: "B",
+      email: "guest@example.com",
+      phone: "123456789",
+      quotedTotalAmount: "1200.00",
+      selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+      paymentOption: "DOWNPAYMENT",
       method: "CASH",
       paymentMethod: "CASH",
       paymentAccountId: accountFixture.id,
     };
-    await submitBookingPaymentRequest(legacyInput);
+    const submitted = await submitBookingPaymentRequest(legacyInput);
+    expect(submitted).not.toHaveProperty("proof");
     const form = mocks.apiRequest.mock.calls[0][1].body as FormData;
-    for (const name of ["method", "paymentMethod", "paymentAccountId"])
+    for (const name of [
+      "method",
+      "paymentMethod",
+      "paymentAccountId",
+      "packageId",
+      "startDate",
+      "guestCount",
+      "firstName",
+      "lastName",
+      "email",
+      "phone",
+      "quotedTotalAmount",
+      "selectedExtras",
+      "paymentOption",
+    ])
       expect(form.has(name)).toBe(false);
+    expect(form.get("holdReference")).toBe(input.holdReference);
+    expect(form.get("amount")).toBe(input.amount);
     expect(form.get("externalReference")).toBe("TRANSFER-1");
-    expect(form.get("selectedExtras")).toBe("[]");
-    expect(form.get("paymentOption")).toBe("FULL");
-    expect(form.get("email")).toBe(input.email);
     expect(form.get("idempotencyKey")).toBe(input.idempotencyKey);
     expect(form.get("file")).toBe(input.file);
-  });
-
-  it("serializes selected extras in public multipart intake", async () => {
-    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
-    await submitBookingPaymentRequest({
-      ...input,
-      selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
-    });
-    const form = mocks.apiRequest.mock.calls[0][1].body as FormData;
-    expect(form.get("selectedExtras")).toBe(
-      JSON.stringify([{ extraId: "extra-1", quantity: 2 }]),
-    );
-  });
-
-  it("serializes an explicitly selected downpayment option in public multipart intake", async () => {
-    mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
-    await submitBookingPaymentRequest({
-      ...input,
-      paymentOption: "DOWNPAYMENT",
-      amount: "600.00",
-    });
-    const form = mocks.apiRequest.mock.calls[0][1].body as FormData;
-    expect(form.get("paymentOption")).toBe("DOWNPAYMENT");
   });
 
   it.each(["", "  ", "x".repeat(151)])(
@@ -249,7 +243,8 @@ describe("Phase 1 payment contracts", () => {
     expect(getSavedBookingPaymentLookup()).toEqual({ reference: "PAYREQ-OLD" });
     const lookup = { reference: " payreq-new ", email: "old@example.com" };
     mocks.apiRequest.mockResolvedValue(bookingRequestFixture);
-    await lookupBookingPaymentRequest(lookup);
+    const result = await lookupBookingPaymentRequest(lookup);
+    expect(result).not.toHaveProperty("proof");
     expect(JSON.parse(mocks.apiRequest.mock.calls[0][1].body)).toEqual({
       reference: "PAYREQ-NEW",
     });

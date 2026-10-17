@@ -1,29 +1,19 @@
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
-import type {
-  BookingExtraSelection,
-  BookingExtraSnapshot,
-} from "@/lib/booking-extras";
+import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
 
 export type BookingPaymentRequestStatus =
-  "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "REQUIRES_RECONCILIATION";
+  "PENDING_REVIEW" | "APPROVED" | "REJECTED";
 
-export type BookingPaymentConflict =
-  "PRICE_CHANGED" | "INVENTORY_UNAVAILABLE" | "AMOUNT_MISMATCH";
+export type BookingPaymentRejectionCode =
+  | "PAYMENT_WINDOW_EXPIRED"
+  | "AMOUNT_MISMATCH"
+  | "INVENTORY_UNAVAILABLE"
+  | "PAYMENT_PROOF_INVALID"
+  | "PRICE_CHANGED";
 
 export interface SubmitBookingPaymentRequestInput {
-  paymentOption?: "FULL" | "DOWNPAYMENT";
-  packageId: string;
-  startDate: string;
-  endDate?: string;
-  guestCount: number;
-  selectedExtras?: BookingExtraSelection[];
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  specialRequests?: string;
-  quotedTotalAmount: string;
+  holdReference: string;
   amount: string;
   externalReference: string;
   idempotencyKey: string;
@@ -33,7 +23,7 @@ export interface SubmitBookingPaymentRequestInput {
 export interface BookingPaymentRequest {
   reference: string;
   status: BookingPaymentRequestStatus;
-  conflict: BookingPaymentConflict | null;
+  rejectionCode: BookingPaymentRejectionCode | null;
   inventoryHeld: boolean;
   quotedTotalAmount: string;
   totalAmount: string;
@@ -89,6 +79,8 @@ export interface BookingPaymentRequest {
   bookingReference: string | null;
   proof: { url: string; expiresAt: string };
 }
+
+export type PublicBookingPaymentRequest = Omit<BookingPaymentRequest, "proof">;
 
 export interface SavedBookingPaymentLookup {
   reference: string;

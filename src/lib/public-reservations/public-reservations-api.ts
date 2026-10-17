@@ -137,15 +137,9 @@ function parseReservation(value: unknown): PublicReservation {
       value.bookingType === "ADVANCE_RESERVATION" ||
       value.bookingType === "WALK_IN"
     ) ||
-    ![
-      "PENDING",
-      "CONFIRMED",
-      "CHECKED_IN",
-      "CHECKED_OUT",
-      "REJECTED",
-      "CANCELLED",
-      "EXPIRED",
-    ].includes(value.status as string) ||
+    !["CONFIRMED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED"].includes(
+      value.status as string,
+    ) ||
     !isUuid(packageValue.id) ||
     typeof packageValue.name !== "string" ||
     !(packageValue.type === "DAY_TOUR" || packageValue.type === "OVERNIGHT") ||
@@ -218,9 +212,6 @@ function parseReservation(value: unknown): PublicReservation {
     deposit.percentage < 1 ||
     deposit.percentage > 100 ||
     !isMoney(deposit.requiredAmount) ||
-    !(
-      deposit.paymentDeadline === null || isIsoDateTime(deposit.paymentDeadline)
-    ) ||
     typeof deposit.satisfied !== "boolean" ||
     !isIsoDateTime(value.createdAt)
   )
@@ -308,7 +299,6 @@ function parseReservation(value: unknown): PublicReservation {
       paymentOption: deposit.paymentOption,
       percentage: deposit.percentage,
       requiredAmount: deposit.requiredAmount,
-      paymentDeadline: deposit.paymentDeadline,
       satisfied: deposit.satisfied,
     },
     createdAt: value.createdAt,

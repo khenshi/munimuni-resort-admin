@@ -118,7 +118,6 @@ function parseItem(value: unknown): UnifiedBookingItem {
     typeof value.reference === "string" &&
     [
       "PENDING",
-      "NEEDS_RECONCILIATION",
       "REJECTED",
       "CONFIRMED",
       "CHECKED_IN",
@@ -130,10 +129,8 @@ function parseItem(value: unknown): UnifiedBookingItem {
         String(value.reservationStatus),
       )) &&
     (value.requestStatus === null ||
-      ["PENDING_REVIEW", "REQUIRES_RECONCILIATION", "REJECTED"].includes(
-        String(value.requestStatus),
-      )) &&
-    ["VERIFIED", "PENDING_REVIEW", "NEEDS_RECONCILIATION", "REJECTED"].includes(
+      ["PENDING_REVIEW", "REJECTED"].includes(String(value.requestStatus))) &&
+    ["VERIFIED", "PENDING_REVIEW", "REJECTED"].includes(
       String(value.verificationState),
     ) &&
     (value.paymentOption === "FULL" || value.paymentOption === "DOWNPAYMENT") &&

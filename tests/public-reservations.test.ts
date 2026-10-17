@@ -78,7 +78,6 @@ const reservation = {
     paymentOption: "DOWNPAYMENT",
     percentage: 50,
     requiredAmount: "300.00",
-    paymentDeadline: "2026-10-25T00:00:00.000Z",
     satisfied: true,
   },
   createdAt: "2026-10-14T00:00:00.000Z",

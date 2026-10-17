@@ -4,7 +4,7 @@ import { parseBookingPaymentRequest } from "@/lib/booking-payments/booking-payme
 const base = {
   reference: "PAYREQ-A",
   status: "PENDING_REVIEW",
-  conflict: null,
+  rejectionCode: null,
   inventoryHeld: true,
   quotedTotalAmount: "100.00",
   totalAmount: "100.00",

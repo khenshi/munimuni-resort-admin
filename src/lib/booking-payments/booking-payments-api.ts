@@ -7,9 +7,10 @@ import {
   normalizeReceivingAccountDetails,
 } from "@/lib/payment-accounts/payment-accounts-api";
 import type {
-  BookingPaymentConflict,
   BookingPaymentRequest,
+  BookingPaymentRejectionCode,
   BookingPaymentRequestStatus,
+  PublicBookingPaymentRequest,
   StaffBookingPaymentRequest,
   StaffBookingPaymentRequestList,
   SubmitBookingPaymentRequestInput,
@@ -35,12 +36,13 @@ const statuses: BookingPaymentRequestStatus[] = [
   "PENDING_REVIEW",
   "APPROVED",
   "REJECTED",
-  "REQUIRES_RECONCILIATION",
 ];
-const conflicts: BookingPaymentConflict[] = [
-  "PRICE_CHANGED",
-  "INVENTORY_UNAVAILABLE",
+const rejectionCodes: BookingPaymentRejectionCode[] = [
+  "PAYMENT_WINDOW_EXPIRED",
   "AMOUNT_MISMATCH",
+  "INVENTORY_UNAVAILABLE",
+  "PAYMENT_PROOF_INVALID",
+  "PRICE_CHANGED",
 ];
 
 export function parseBookingPaymentRequest(
@@ -58,8 +60,10 @@ export function parseBookingPaymentRequest(
     typeof value.reference !== "string" ||
     !statuses.includes(value.status as BookingPaymentRequestStatus) ||
     !(
-      value.conflict === null ||
-      conflicts.includes(value.conflict as BookingPaymentConflict)
+      value.rejectionCode === null ||
+      rejectionCodes.includes(
+        value.rejectionCode as BookingPaymentRejectionCode,
+      )
     ) ||
     typeof value.inventoryHeld !== "boolean" ||
     typeof value.quotedTotalAmount !== "string" ||
@@ -163,7 +167,7 @@ function parseStaffBookingPaymentRequest(
 
 export async function submitBookingPaymentRequest(
   input: SubmitBookingPaymentRequestInput,
-): Promise<BookingPaymentRequest> {
+): Promise<PublicBookingPaymentRequest> {
   const externalReference = input.externalReference?.trim();
   if (!externalReference || externalReference.length > 150) {
     throw new ApiRequestError({
@@ -172,24 +176,13 @@ export async function submitBookingPaymentRequest(
     });
   }
   const form = new FormData();
-  form.set("packageId", input.packageId);
-  form.set("startDate", input.startDate);
-  if (input.endDate) form.set("endDate", input.endDate);
-  form.set("guestCount", String(input.guestCount));
-  form.set("selectedExtras", JSON.stringify(input.selectedExtras ?? []));
-  form.set("firstName", input.firstName);
-  form.set("lastName", input.lastName);
-  form.set("email", input.email);
-  form.set("phone", input.phone);
-  if (input.specialRequests) form.set("specialRequests", input.specialRequests);
-  form.set("quotedTotalAmount", input.quotedTotalAmount);
-  form.set("paymentOption", input.paymentOption ?? "FULL");
+  form.set("holdReference", input.holdReference.trim().toUpperCase());
   form.set("amount", input.amount);
   form.set("externalReference", externalReference);
   form.set("idempotencyKey", input.idempotencyKey);
   form.set("file", input.file);
 
-  return parseBookingPaymentRequest(
+  const request = parseBookingPaymentRequest(
     await apiRequest<unknown>("/public/booking-payment-requests", {
       method: "POST",
       authenticated: false,
@@ -197,12 +190,14 @@ export async function submitBookingPaymentRequest(
       body: form,
     }),
   );
+  const { proof: _proof, ...publicRequest } = request;
+  return publicRequest;
 }
 
 export async function lookupBookingPaymentRequest(input: {
   reference: string;
-}): Promise<BookingPaymentRequest> {
-  return parseBookingPaymentRequest(
+}): Promise<PublicBookingPaymentRequest> {
+  const request = parseBookingPaymentRequest(
     await apiRequest<unknown>("/public/booking-payment-requests/lookup", {
       method: "POST",
       authenticated: false,
@@ -210,6 +205,8 @@ export async function lookupBookingPaymentRequest(input: {
       body: JSON.stringify({ reference: input.reference.trim().toUpperCase() }),
     }),
   );
+  const { proof: _proof, ...publicRequest } = request;
+  return publicRequest;
 }
 
 export async function listStaffBookingPaymentRequests(
@@ -221,7 +218,7 @@ export async function listStaffBookingPaymentRequests(
 ): Promise<StaffBookingPaymentRequestList> {
   return filterReviewList(
     query,
-    ["PENDING_REVIEW", "REQUIRES_RECONCILIATION", "APPROVED", "REJECTED"],
+    ["PENDING_REVIEW", "APPROVED", "REJECTED"],
     async (status, page, limit) => {
       const params = new URLSearchParams({
         page: String(page),

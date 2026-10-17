@@ -57,7 +57,6 @@ import {
 
 const statusLabels: Record<BookingPaymentRequestStatus, string> = {
   PENDING_REVIEW: "Pending review",
-  REQUIRES_RECONCILIATION: "Requires reconciliation",
   APPROVED: "Approved",
   REJECTED: "Rejected",
 };
@@ -374,7 +373,7 @@ export function BookingPaymentReviewDialog({
   const accountChoice = usePaymentAccountChoice(
     hasPermission(user, permissions.paymentsReview) &&
       request.status === "PENDING_REVIEW" &&
-      !request.conflict,
+      !request.rejectionCode,
   );
   const reviewing = useRef(false);
   async function review(
@@ -423,16 +422,13 @@ export function BookingPaymentReviewDialog({
   const canApprove =
     canReviewPayment &&
     request.status === "PENDING_REVIEW" &&
-    !request.conflict;
-  const canReject =
-    canReviewPayment &&
-    (request.status === "PENDING_REVIEW" ||
-      request.status === "REQUIRES_RECONCILIATION");
+    !request.rejectionCode;
+  const canReject = canReviewPayment && request.status === "PENDING_REVIEW";
   const canAssign =
     canReviewPayment &&
     hasPermission(user, permissions.reservationsAssign) &&
     request.status === "PENDING_REVIEW" &&
-    !request.conflict &&
+    !request.rejectionCode &&
     request.booking.package.accommodationRequirements.length > 0;
 
   async function openAssignments() {
@@ -703,10 +699,9 @@ export function BookingPaymentReviewDialog({
           Timezone: {request.booking.schedule.timezone}
         </p>
       </section>
-      {request.conflict && (
+      {request.rejectionCode && (
         <p className="mt-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
-          Conflict: {request.conflict.replaceAll("_", " ")}. Reconciliation
-          requests cannot be approved directly.
+          Rejection reason: {request.rejectionCode.replaceAll("_", " ")}.
         </p>
       )}
       {request.heldUnits.length > 0 && (

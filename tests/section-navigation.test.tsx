@@ -158,13 +158,15 @@ describe("neutral page navigation", () => {
   });
 
   it("preserves equipment permission gating and active section styling", () => {
-    mocks.permissions = ["rentals:read"];
-    render(<EquipmentSectionNav active="rentals" />);
-    expect(screen.getByRole("link", { name: "Rentals" })).toHaveClass(
+    mocks.permissions = ["equipment:read", "rentals:read"];
+    render(<EquipmentSectionNav active="types" />);
+    expect(screen.getByRole("link", { name: "Types" })).toHaveClass(
       "bg-surface",
       "text-foreground",
       "shadow-sm",
     );
+    expect(screen.getByRole("link", { name: "Assets" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rentals" })).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Categories" }),
     ).not.toBeInTheDocument();

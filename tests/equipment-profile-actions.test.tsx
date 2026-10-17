@@ -16,23 +16,28 @@ vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({
     user: {
       permissions: mocks.canUpdate
-        ? ["equipment:read", "equipment:update"]
+        ? ["equipment:read", "equipment:create", "equipment:update"]
         : ["equipment:read"],
     },
   }),
 }));
 vi.mock("@/lib/equipment/equipment-api", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  listEquipmentCategories: vi.fn().mockResolvedValue({ data: [] }),
   listEquipmentTypes: vi.fn().mockResolvedValue({
     data: ["QUANTITY", "INDIVIDUAL"].map((trackingMode) => ({
       id: trackingMode,
       name: `${trackingMode} profile`,
       trackingMode,
-      category: { id: "category", name: "Equipment" },
+      description: null,
+      capacity: 1,
+      rentalPrice: "350.00",
+      pricingMode: "PER_HOUR",
+      rentalIntervalMinutes: null,
       stock: { total: 2, available: 2, unavailable: 0 },
       status: trackingMode === "QUANTITY" ? "ACTIVE" : "INACTIVE",
       images: [],
+      createdAt: "2026-10-17T00:00:00.000Z",
+      updatedAt: "2026-10-17T00:00:00.000Z",
     })),
     pagination: { totalPages: 1 },
   }),
@@ -43,7 +48,7 @@ afterEach(() => {
   mocks.canUpdate = true;
 });
 
-describe("equipment profile action slots", () => {
+describe("rental type action slots", () => {
   it("aligns actions without offering stock changes for individual tracking", async () => {
     render(<EquipmentTypesView />);
     for (const mode of ["QUANTITY", "INDIVIDUAL"]) {
@@ -89,5 +94,18 @@ describe("equipment profile action slots", () => {
     expect(
       screen.queryByRole("button", { name: "Edit" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows rental fields directly without category or rentable controls", async () => {
+    render(<EquipmentTypesView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add rental type" }),
+    );
+    const dialog = screen.getByRole("dialog");
+
+    expect(dialog.querySelector('input[name="rentalPrice"]')).toBeRequired();
+    expect(dialog.querySelector('select[name="pricingMode"]')).toBeRequired();
+    expect(dialog.querySelector('[name="categoryId"]')).not.toBeInTheDocument();
+    expect(dialog.querySelector('[name="isRentable"]')).not.toBeInTheDocument();
   });
 });

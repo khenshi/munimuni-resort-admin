@@ -21,8 +21,10 @@ const mocks = vi.hoisted(() => ({
   listExtras: vi.fn(),
   quote: vi.fn(),
   availability: vi.fn(),
+  staffHold: vi.fn(),
+  staffComplete: vi.fn(),
+  listActiveAccounts: vi.fn(),
   walkIn: vi.fn(),
-  advance: vi.fn(),
 }));
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ user: { id: "staff", permissions: mocks.permissions } }),
@@ -44,8 +46,13 @@ vi.mock("@/lib/reservations/create-booking", async (original) => ({
   bookingFileFingerprint: async (file: File | null) =>
     file ? { digest: file.name } : null,
 }));
-vi.mock("@/lib/booking-payments/booking-payments-api", () => ({
-  submitBookingPaymentRequest: mocks.advance,
+vi.mock("@/lib/checkout-holds/staff-checkout-holds-api", () => ({
+  createStaffCheckoutHold: mocks.staffHold,
+  completeStaffCheckoutHold: mocks.staffComplete,
+  getStaffCheckoutHold: vi.fn(),
+}));
+vi.mock("@/lib/payment-accounts/payment-accounts-api", () => ({
+  listActivePaymentAccounts: mocks.listActiveAccounts,
 }));
 
 const packageItem = {
@@ -110,19 +117,40 @@ beforeEach(() => {
   mocks.listExtras.mockResolvedValue([extra]);
   mocks.quote.mockResolvedValue(quote);
   mocks.availability.mockResolvedValue({ available: true });
+  mocks.staffHold.mockResolvedValue({
+    reference: "STAFF-HOLD-AAAAAAAAAAAAAAAA",
+    status: "ACTIVE",
+    expiresAt: "2099-01-01T00:10:00.000Z",
+    totalAmount: "1200.00",
+    paymentOption: "DOWNPAYMENT",
+    downpaymentPercentage: 50,
+    requiredInitialAmount: "600.00",
+    inventoryHeld: true,
+  });
+  mocks.listActiveAccounts.mockResolvedValue([
+    {
+      id: "account-1",
+      institution: "GCash",
+      method: "E_WALLET",
+      accountName: "Muni Muni Resort",
+      accountNumber: "09171234567",
+      instructions: null,
+      position: 1,
+      qr: null,
+    },
+  ]);
   mocks.walkIn.mockResolvedValue({
     id: "booking-1",
     bookingReference: "MUNI-TEST",
     status: "CONFIRMED",
     bookingType: "WALK_IN",
   });
-  mocks.advance.mockResolvedValue({
-    reference: "PAYREQ-TEST",
-    status: "PENDING_REVIEW",
-    booking: {
-      package: packageItem,
-      contact: { firstName: "Ana", lastName: "Guest" },
-      stay: { guestCount: 1 },
+  mocks.staffComplete.mockResolvedValue({
+    reservation: {
+      id: "booking-1",
+      bookingReference: "MUNI-TEST",
+      status: "CONFIRMED",
+      bookingType: "ADVANCE_RESERVATION",
     },
   });
 });
@@ -341,7 +369,7 @@ describe("staff booking creation", () => {
       }),
       expect.any(AbortSignal),
     );
-    expect(mocks.advance).not.toHaveBeenCalled();
+    expect(mocks.staffComplete).not.toHaveBeenCalled();
   });
   it("requires a non-cash reference and preserves optional walk-in evidence", async () => {
     const created = vi.fn();
@@ -371,7 +399,7 @@ describe("staff booking creation", () => {
       }),
     );
   });
-  it("submits an advance downpayment for approval without claiming a reservation exists", async () => {
+  it("holds an advance booking before payment and immediately creates a confirmed reservation", async () => {
     const created = vi.fn();
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={created} />);
     await nextStep(false);
@@ -379,11 +407,15 @@ describe("staff booking creation", () => {
     fireEvent.change(screen.getByLabelText(/^Email/), {
       target: { value: "ana@example.com" },
     });
-    fireEvent.change(screen.getByLabelText(/^Payment reference/), {
-      target: { value: "TRANSFER-1" },
-    });
     fireEvent.change(screen.getByLabelText(/^Payment option/), {
       target: { value: "DOWNPAYMENT" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue to payment" }),
+    );
+    await screen.findByText("Payment window");
+    fireEvent.change(screen.getByLabelText(/^Payment reference/), {
+      target: { value: "TRANSFER-1" },
     });
     fireEvent.change(screen.getByLabelText(/^Payment proof/), {
       target: {
@@ -391,23 +423,29 @@ describe("staff booking creation", () => {
       },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Submit for approval" }),
+      screen.getByRole("button", { name: "Create confirmed booking" }),
     );
-    await screen.findByText("Awaiting approval");
-    expect(
-      screen.getByText(/will appear in Reservations after payment approval/),
-    ).toBeInTheDocument();
-    expect(mocks.advance).toHaveBeenCalledWith(
+    await waitFor(() => expect(created).toHaveBeenCalledOnce());
+    expect(mocks.staffComplete).toHaveBeenCalledWith(
       expect.objectContaining({
-        paymentOption: "DOWNPAYMENT",
+        reference: "STAFF-HOLD-AAAAAAAAAAAAAAAA",
         amount: "600.00",
+        paymentAccountId: "account-1",
       }),
     );
-    expect(created).not.toHaveBeenCalled();
-    const submitted = mocks.advance.mock.calls[0][0];
+    expect(mocks.staffHold).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentOption: "DOWNPAYMENT",
+        selectedExtras: [],
+      }),
+    );
+    expect(mocks.staffHold.mock.calls[0][0]).not.toHaveProperty("method");
+    expect(mocks.staffHold.mock.calls[0][0]).not.toHaveProperty(
+      "paymentAccountId",
+    );
+    const submitted = mocks.staffComplete.mock.calls[0][0];
     expect(submitted.externalReference).toBe("TRANSFER-1");
-    for (const key of ["method", "paymentMethod", "paymentAccountId"])
-      expect(submitted).not.toHaveProperty(key);
+    expect(submitted).not.toHaveProperty("method");
     expect(mocks.walkIn).not.toHaveBeenCalled();
   });
   it("blocks unavailable capacity before payment", async () => {

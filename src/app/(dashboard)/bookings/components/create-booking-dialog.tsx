@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -10,19 +9,12 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { CalendarDays, Check, Phone, Plus, UserRound } from "lucide-react";
+import { CalendarDays, Phone, Plus, UserRound } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
 import { BookingQuoteDetails } from "@/components/booking/booking-quote-details";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
-import {
-  Button,
-  Dialog,
-  Field,
-  Input,
-  Select,
-  StatusBadge,
-} from "@/components/ui";
+import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import {
   ApiRequestError,
   getIdempotencyAttempt,
@@ -30,10 +22,16 @@ import {
   type IdempotencyAttempt,
 } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
-import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
-import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
+import {
+  completeStaffCheckoutHold,
+  createStaffCheckoutHold,
+  getStaffCheckoutHold,
+} from "@/lib/checkout-holds/staff-checkout-holds-api";
+import type { StaffCheckoutHold } from "@/lib/checkout-holds/staff-checkout-holds-types";
 import type { PaymentMethod } from "@/lib/payments/types";
+import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import type { PublicPaymentAccount } from "@/lib/payment-accounts/types";
 import {
   formatPackagePrice,
   listPublicPackages,
@@ -56,6 +54,7 @@ import { PackagePicker } from "./package-picker";
 import { useBookingAvailability } from "./use-booking-availability";
 
 type BookingMode = "advance" | "walk-in";
+type BookingStep = "booking" | "guest" | "payment";
 const paymentMethods: { value: PaymentMethod; label: string }[] = [
   { value: "CASH", label: "Cash" },
   { value: "BANK_TRANSFER", label: "Bank transfer" },
@@ -70,6 +69,12 @@ const dateLabel = (value: string) =>
     dateStyle: "medium",
     timeZone: "Asia/Manila",
   }).format(new Date(`${value}T00:00:00+08:00`));
+const formatHoldTime = (milliseconds: number) => {
+  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+};
 
 export function CreateBookingButton({
   onCreated,
@@ -115,6 +120,7 @@ export function CreateBookingDialog({
     hasPermission(user, permissions.paymentsCreate);
   const formId = useId();
   const [mode, setMode] = useState<BookingMode>("advance");
+  const [step, setStep] = useState<BookingStep>("booking");
   const [packages, setPackages] = useState<PublicPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -148,7 +154,14 @@ export function CreateBookingDialog({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const attempt = useRef<IdempotencyAttempt | null>(null);
-  const [receipt, setReceipt] = useState<BookingPaymentRequest | null>(null);
+  const holdAttempt = useRef<IdempotencyAttempt | null>(null);
+  const completionAttempt = useRef<IdempotencyAttempt | null>(null);
+  const [staffHold, setStaffHold] = useState<StaffCheckoutHold | null>(null);
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    PublicPaymentAccount[]
+  >([]);
+  const [paymentAccountId, setPaymentAccountId] = useState("");
+  const [holdNow, setHoldNow] = useState(() => Date.now());
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const extraOptions = usePublicBookingExtras(packageType);
   const [selectedQuote, setSelectedQuote] = useState<{
@@ -246,11 +259,59 @@ export function CreateBookingDialog({
     setErrorReference(null);
   }
 
+  function clearStaffHold() {
+    setStaffHold(null);
+    setPaymentAccounts([]);
+    setPaymentAccountId("");
+    holdAttempt.current = null;
+    completionAttempt.current = null;
+  }
+
+  const holdRemaining = staffHold
+    ? Math.max(0, Date.parse(staffHold.expiresAt) - holdNow)
+    : 0;
+  const holdExpired = !!staffHold && holdRemaining === 0;
+
+  useEffect(() => {
+    if (mode !== "advance" || step !== "payment" || !staffHold) return;
+    setHoldNow(Date.now());
+    const timer = window.setInterval(() => setHoldNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, staffHold, step]);
+
+  useEffect(() => {
+    if (!holdExpired || error) return;
+    setError("The payment window expired. Start the payment step again.");
+  }, [error, holdExpired]);
+
+  useEffect(() => {
+    if (mode !== "advance" || step !== "payment" || !staffHold) return;
+    const refresh = () => {
+      void getStaffCheckoutHold(staffHold.reference)
+        .then((next) => {
+          setStaffHold(next);
+          setHoldNow(Date.now());
+        })
+        .catch((caught: unknown) => {
+          if (caught instanceof ApiRequestError && caught.status === 410) {
+            setError(
+              "The payment window expired. Start the payment step again.",
+            );
+          }
+        });
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [mode, staffHold, step]);
+
   const paymentAmount = quote
-    ? mode === "advance" && paymentOption === "DOWNPAYMENT"
-      ? quote.payment.requiredAmount
+    ? mode === "advance"
+      ? (staffHold?.requiredInitialAmount ?? "")
       : quote.pricing.totalAmount
     : "";
+  const selectedPaymentAccount = paymentAccounts.find(
+    (account) => account.id === paymentAccountId,
+  );
 
   useEffect(() => {
     let alive = true;
@@ -325,7 +386,7 @@ export function CreateBookingDialog({
       );
   }
 
-  function checkBooking(event: FormEvent<HTMLFormElement>) {
+  async function checkBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
       busyRef.current ||
@@ -338,13 +399,107 @@ export function CreateBookingDialog({
     setError(null);
     setErrorReference(null);
     setErrors({});
-    setQuote(readyQuote);
-    setPaymentOption("FULL");
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      let checkedQuote = readyQuote;
+      if (mode === "advance") {
+        const result = await quotePublicReservation(
+          {
+            packageId,
+            ...availabilityInput!,
+            selectedExtras,
+          },
+          undefined,
+        );
+        if (!result.availability.available) {
+          throw new ApiRequestError({
+            status: 409,
+            message:
+              "This package is no longer available. Choose another package.",
+          });
+        }
+        checkedQuote = result;
+      }
+      setQuote(checkedQuote);
+      setPaymentOption("FULL");
+      setStep("guest");
+    } catch (caught) {
+      handleError(caught);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  function bookingInput(currentQuote: PublicReservationQuote) {
+    return {
+      packageId: currentQuote.package.id,
+      startDate: currentQuote.stay.startDate,
+      ...(currentQuote.package.type === "OVERNIGHT" && {
+        endDate: currentQuote.stay.endDate,
+      }),
+      guestCount: currentQuote.stay.guestCount,
+      selectedExtras,
+      firstName: guest.firstName.trim(),
+      lastName: guest.lastName.trim(),
+      email: guest.email.trim().toLowerCase(),
+      phone: guest.phone.trim(),
+      specialRequests: guest.specialRequests.trim() || undefined,
+    };
+  }
+
+  async function startAdvancePayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busyRef.current || !quote || !canCreate || mode !== "advance") return;
+    setError(null);
+    setErrorReference(null);
+    setErrors({});
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const accounts = await listActivePaymentAccounts();
+      if (!accounts.length) {
+        throw new ApiRequestError({
+          status: 409,
+          message: "Add an active receiving account before taking payment.",
+        });
+      }
+      const input = bookingInput(quote);
+      const fingerprint = JSON.stringify({
+        actorId: user?.id,
+        ...input,
+        paymentOption,
+      });
+      const next = getIdempotencyAttempt(holdAttempt.current, fingerprint);
+      holdAttempt.current = next;
+      const hold = await createStaffCheckoutHold({
+        ...input,
+        paymentOption,
+        idempotencyKey: next.key,
+      });
+      setPaymentAccounts(accounts);
+      setPaymentAccountId(accounts[0].id);
+      setStaffHold(hold);
+      setHoldNow(Date.now());
+      setStep("payment");
+    } catch (caught) {
+      handleStaffError(caught, "start");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   }
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busyRef.current || !quote || !canCreate || receipt) return;
+    if (
+      busyRef.current ||
+      !quote ||
+      !canCreate ||
+      (mode === "advance" && (step !== "payment" || !staffHold))
+    )
+      return;
     setError(null);
     setErrors({});
     if (fileError) return;
@@ -362,19 +517,16 @@ export function CreateBookingDialog({
     busyRef.current = true;
     setBusy(true);
     try {
+      if (mode === "advance" && (!paymentAccountId || holdExpired)) {
+        setError(
+          holdExpired
+            ? "The payment window expired. Start the payment step again."
+            : "Choose the receiving account used for this payment.",
+        );
+        return;
+      }
       const input = {
-        packageId: quote.package.id,
-        startDate: quote.stay.startDate,
-        ...(quote.package.type === "OVERNIGHT" && {
-          endDate: quote.stay.endDate,
-        }),
-        guestCount: quote.stay.guestCount,
-        selectedExtras,
-        firstName: guest.firstName.trim(),
-        lastName: guest.lastName.trim(),
-        email: guest.email.trim().toLowerCase(),
-        phone: guest.phone.trim(),
-        specialRequests: guest.specialRequests.trim() || undefined,
+        ...bookingInput(quote),
         quotedTotalAmount: quote.pricing.totalAmount,
         amount: paymentAmount,
         externalReference: guest.externalReference.trim(),
@@ -412,435 +564,474 @@ export function CreateBookingDialog({
         });
         onCreated(booking);
       } else {
-        const result = await submitBookingPaymentRequest({
-          ...input,
-          paymentOption,
-          idempotencyKey: next.key,
+        const proofFingerprint = JSON.stringify({
+          actorId: user?.id,
+          holdReference: staffHold!.reference,
+          amount: staffHold!.requiredInitialAmount,
+          paymentAccountId,
+          externalReference: input.externalReference,
+          file: await bookingFileFingerprint(file),
+        });
+        const proofNext = getIdempotencyAttempt(
+          completionAttempt.current,
+          proofFingerprint,
+        );
+        completionAttempt.current = proofNext;
+        const result = await completeStaffCheckoutHold({
+          reference: staffHold!.reference,
+          amount: staffHold!.requiredInitialAmount,
+          paymentAccountId,
+          externalReference: input.externalReference,
+          idempotencyKey: proofNext.key,
           file: file!,
         });
-        setReceipt(result);
+        onCreated(result.reservation);
       }
     } catch (caught) {
-      handleError(caught, true);
+      handleStaffError(caught, mode === "advance" ? "complete" : "walk-in");
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   }
 
-  const footer = receipt ? (
-    <div className="flex flex-wrap justify-end gap-2">
-      {hasPermission(user, permissions.paymentsReview) && (
-        <Link
-          href="/payments?view=booking-requests"
-          className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary"
-          onClick={close}
-        >
-          Review payments
-        </Link>
-      )}
-      <Button onClick={close}>Done</Button>
-    </div>
-  ) : (
+  function handleStaffError(
+    caught: unknown,
+    phase: "start" | "complete" | "walk-in",
+  ) {
+    setErrorReference(
+      caught instanceof ApiRequestError ? caught.requestId : null,
+    );
+    if (caught instanceof ApiRequestError) {
+      setErrors(
+        Object.fromEntries(
+          (caught.body?.errors ?? []).map((issue) => [
+            String(issue.path[0]),
+            getValidationErrorMessage(issue),
+          ]),
+        ),
+      );
+      if (phase === "complete" && caught.status === 410) {
+        clearStaffHold();
+        setStep("guest");
+        setError("The payment window expired. Start the payment step again.");
+      } else if (
+        (phase === "start" || phase === "walk-in") &&
+        caught.status === 409
+      ) {
+        setQuote(null);
+        resetSelection();
+        setStep("booking");
+        setAvailabilityRetry((value) => value + 1);
+        setError(
+          phase === "start"
+            ? "Price or availability changed. Check the booking again before starting payment."
+            : "Price or availability changed. Check the booking again before submitting.",
+        );
+      } else {
+        setError(
+          caught.status === 0 || caught.status >= 500
+            ? "The result could not be confirmed. Retry the same details to recover it safely."
+            : caught.message,
+        );
+      }
+    } else {
+      setError(
+        phase === "start"
+          ? "The payment step could not be started. Try again."
+          : "The booking could not be submitted. Try again.",
+      );
+    }
+  }
+
+  const footer = (
     <div className="flex items-center justify-between gap-3">
       <Button
         variant="secondary"
         onClick={() => {
-          if (quote) {
+          if (step === "payment") {
+            close();
+          } else if (step === "guest") {
             setQuote(null);
             resetSelection();
             setAvailabilityRetry((value) => value + 1);
             setError(null);
             setErrors({});
-          } else close();
+            setStep("booking");
+          } else {
+            close();
+          }
         }}
         disabled={busy}
       >
-        {quote ? "Back" : "Cancel"}
+        {step === "booking" || step === "payment" ? "Cancel" : "Back"}
       </Button>
-      <Button
-        type="submit"
-        form={formId}
-        loading={
-          busy ||
-          (!quote && (loading || availability.pending || pricingPending))
-        }
-        disabled={
-          !canCreate ||
-          loading ||
-          !!catalogError ||
-          (!quote && (!readyQuote || availability.pending || pricingPending))
-        }
-      >
-        {quote
-          ? mode === "walk-in"
-            ? "Create paid booking"
-            : "Submit for approval"
-          : "Continue"}
-      </Button>
+      {step === "payment" && holdExpired ? (
+        <Button
+          onClick={() => {
+            clearStaffHold();
+            setStep("guest");
+            setError(null);
+            setErrors({});
+          }}
+          disabled={busy}
+        >
+          Restart payment
+        </Button>
+      ) : (
+        <Button
+          type="submit"
+          form={formId}
+          loading={
+            busy ||
+            (step === "booking" &&
+              (loading || availability.pending || pricingPending))
+          }
+          disabled={
+            !canCreate ||
+            (step === "booking" &&
+              (loading ||
+                !!catalogError ||
+                !readyQuote ||
+                availability.pending ||
+                pricingPending)) ||
+            (step === "payment" && holdExpired)
+          }
+        >
+          {step === "booking"
+            ? "Continue"
+            : mode === "advance" && step === "guest"
+              ? "Continue to payment"
+              : mode === "walk-in"
+                ? "Create paid booking"
+                : "Create confirmed booking"}
+        </Button>
+      )}
     </div>
   );
 
   return (
-    <Dialog
-      title={receipt ? "Payment request submitted" : "Create booking"}
-      size="lg"
-      onClose={close}
-      footer={footer}
-    >
-      {receipt ? (
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <Check
-              aria-hidden="true"
-              className="mt-0.5 text-success"
-              size={20}
-            />
-            <div>
-              <p className="font-semibold">{receipt.reference}</p>
-              <StatusBadge
-                tone={
-                  receipt.status === "REQUIRES_RECONCILIATION"
-                    ? "warning"
-                    : "neutral"
-                }
-              >
-                {receipt.status === "REQUIRES_RECONCILIATION"
-                  ? "Needs reconciliation"
-                  : receipt.status === "APPROVED"
-                    ? "Approved"
-                    : receipt.status === "REJECTED"
-                      ? "Rejected"
-                      : "Awaiting approval"}
-              </StatusBadge>
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {receipt.status === "REQUIRES_RECONCILIATION"
-              ? "Payment was received for review, but price, amount, or availability needs resolving. No booking has been created."
-              : receipt.status === "APPROVED"
-                ? `Booking ${receipt.bookingReference ?? ""} has been created.`
-                : receipt.status === "REJECTED"
-                  ? "This payment request was rejected. Review it in Payments before submitting another request."
-                  : "The booking will appear in Reservations after payment approval."}
-          </p>
-          <div className="rounded-xl border border-border bg-background p-4 text-sm">
-            <p className="font-semibold">{receipt.booking.package.name}</p>
-            <p className="mt-1 text-muted-foreground">
-              {receipt.booking.contact.firstName}{" "}
-              {receipt.booking.contact.lastName} ·{" "}
-              {receipt.booking.stay.guestCount}{" "}
-              {receipt.booking.stay.guestCount === 1 ? "guest" : "guests"}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <ol
-            aria-label="Booking steps"
-            className="mb-5 flex gap-4 border-b border-border pb-4 text-sm"
-          >
-            {["Booking", "Guest & payment"].map((label, index) => (
+    <Dialog title="Create booking" size="lg" onClose={close} footer={footer}>
+      <>
+        <ol
+          aria-label="Booking steps"
+          className="mb-5 flex gap-4 border-b border-border pb-4 text-sm"
+        >
+          {(mode === "advance"
+            ? ["Booking", "Guest", "Payment"]
+            : ["Booking", "Guest & payment"]
+          ).map((label, index) => {
+            const activeIndex =
+              step === "booking" ? 0 : step === "guest" ? 1 : 2;
+            return (
               <li
                 key={label}
-                aria-current={(quote ? 1 : 0) === index ? "step" : undefined}
-                className={`flex items-center gap-2 ${(quote ? 1 : 0) === index ? "font-semibold text-primary" : "text-muted-foreground"}`}
+                aria-current={activeIndex === index ? "step" : undefined}
+                className={`flex items-center gap-2 ${activeIndex === index ? "font-semibold text-primary" : "text-muted-foreground"}`}
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-background text-xs">
                   {index + 1}
                 </span>
                 {label}
               </li>
-            ))}
-          </ol>
-          {error && (
-            <p
-              role="alert"
-              className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
-            >
-              {error}
-              {errorReference && (
-                <span className="mt-1 block break-all text-xs">
-                  Reference: {errorReference}
-                </span>
-              )}
-            </p>
-          )}
-          {!canCreate && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              You do not have permission to create bookings and record payments.
-            </p>
-          )}
-          {!quote ? (
-            <form id={formId} onSubmit={checkBooking} className="space-y-5">
-              <fieldset disabled={busy || !canCreate} className="space-y-5">
-                <div
-                  role="group"
-                  aria-label="Booking type"
-                  className="grid gap-3 sm:grid-cols-2"
-                >
-                  {(["advance", "walk-in"] as const).map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      aria-pressed={mode === value}
-                      onClick={() => {
-                        setMode(value);
-                        resetSelection();
-                        setQuote(null);
-                        setError(null);
-                        setErrors({});
-                        setSelectedExtras([]);
-                        setStartDate(manilaBookingToday());
-                        setMethod(
-                          value === "walk-in" ? "CASH" : "BANK_TRANSFER",
-                        );
-                        setFile(null);
-                        setFileError(null);
-                      }}
-                      className={`rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-primary ${mode === value ? "border-primary bg-primary-soft" : "border-border bg-surface"}`}
-                    >
-                      <span className="flex items-center gap-2 text-sm font-semibold">
-                        {value === "advance" ? (
-                          <Phone aria-hidden="true" size={16} />
-                        ) : (
-                          <UserRound aria-hidden="true" size={16} />
-                        )}
-                        {value === "advance"
-                          ? "Phone / advance booking"
-                          : "Walk-in today"}
-                      </span>
-                      <span className="mt-1.5 block text-xs text-muted-foreground">
-                        {value === "advance"
-                          ? "Payment proof · approval required"
-                          : "Full payment · confirmed immediately"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <div
-                  role="group"
-                  aria-label="Stay type"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  {(["DAY_TOUR", "OVERNIGHT"] as const).map((type) => (
-                    <Button
-                      key={type}
-                      variant={
-                        packageType === type ? "soft-primary" : "secondary"
-                      }
-                      aria-pressed={packageType === type}
-                      onClick={() => {
-                        resetSelection();
-                        setPackageType(type);
-                        setSelectedExtras([]);
-                      }}
-                      className="justify-center"
-                    >
-                      {type === "DAY_TOUR" ? "Day tour" : "Overnight"}
-                    </Button>
-                  ))}
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Arrival" required error={errors.startDate}>
+            );
+          })}
+        </ol>
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+            {errorReference && (
+              <span className="mt-1 block break-all text-xs">
+                Reference: {errorReference}
+              </span>
+            )}
+          </p>
+        )}
+        {!canCreate && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            You do not have permission to create bookings and record payments.
+          </p>
+        )}
+        {step === "booking" ? (
+          <form id={formId} onSubmit={checkBooking} className="space-y-5">
+            <fieldset disabled={busy || !canCreate} className="space-y-5">
+              <div
+                role="group"
+                aria-label="Booking type"
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                {(["advance", "walk-in"] as const).map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={mode === value}
+                    onClick={() => {
+                      setMode(value);
+                      setStep("booking");
+                      clearStaffHold();
+                      resetSelection();
+                      setQuote(null);
+                      setError(null);
+                      setErrors({});
+                      setSelectedExtras([]);
+                      setStartDate(manilaBookingToday());
+                      setMethod(value === "walk-in" ? "CASH" : "BANK_TRANSFER");
+                      setFile(null);
+                      setFileError(null);
+                    }}
+                    className={`rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-primary ${mode === value ? "border-primary bg-primary-soft" : "border-border bg-surface"}`}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      {value === "advance" ? (
+                        <Phone aria-hidden="true" size={16} />
+                      ) : (
+                        <UserRound aria-hidden="true" size={16} />
+                      )}
+                      {value === "advance"
+                        ? "Phone / advance booking"
+                        : "Walk-in today"}
+                    </span>
+                    <span className="mt-1.5 block text-xs text-muted-foreground">
+                      {value === "advance"
+                        ? "Payment proof · auto-confirmed"
+                        : "Full payment · confirmed immediately"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div
+                role="group"
+                aria-label="Stay type"
+                className="grid grid-cols-2 gap-2"
+              >
+                {(["DAY_TOUR", "OVERNIGHT"] as const).map((type) => (
+                  <Button
+                    key={type}
+                    variant={
+                      packageType === type ? "soft-primary" : "secondary"
+                    }
+                    aria-pressed={packageType === type}
+                    onClick={() => {
+                      resetSelection();
+                      setPackageType(type);
+                      setSelectedExtras([]);
+                    }}
+                    className="justify-center"
+                  >
+                    {type === "DAY_TOUR" ? "Day tour" : "Overnight"}
+                  </Button>
+                ))}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Arrival" required error={errors.startDate}>
+                  <Input
+                    disabled={!packageType || loading || !!catalogError}
+                    type="date"
+                    required
+                    min={manilaBookingToday()}
+                    value={
+                      mode === "walk-in" ? manilaBookingToday() : startDate
+                    }
+                    readOnly={mode === "walk-in"}
+                    onChange={(event) => {
+                      resetSelection();
+                      setStartDate(event.target.value);
+                    }}
+                  />
+                </Field>
+                {packageType === "OVERNIGHT" && (
+                  <Field label="Departure" required error={errors.endDate}>
                     <Input
-                      disabled={!packageType || loading || !!catalogError}
                       type="date"
                       required
-                      min={manilaBookingToday()}
-                      value={
-                        mode === "walk-in" ? manilaBookingToday() : startDate
-                      }
-                      readOnly={mode === "walk-in"}
+                      min={startDate}
+                      value={endDate}
                       onChange={(event) => {
                         resetSelection();
-                        setStartDate(event.target.value);
+                        setEndDate(event.target.value);
                       }}
                     />
                   </Field>
-                  {packageType === "OVERNIGHT" && (
-                    <Field label="Departure" required error={errors.endDate}>
-                      <Input
-                        type="date"
-                        required
-                        min={startDate}
-                        value={endDate}
-                        onChange={(event) => {
-                          resetSelection();
-                          setEndDate(event.target.value);
-                        }}
-                      />
-                    </Field>
-                  )}
-                  <Field label="Guests" required error={errors.guestCount}>
-                    <Input
-                      type="number"
-                      required
-                      min={1}
-                      max={1000}
-                      step={1}
-                      value={guestCount}
-                      onChange={(event) => {
-                        resetSelection();
-                        setGuestCount(event.target.value);
-                      }}
-                    />
-                  </Field>
-                </div>
-                {packageType && (
-                  <BookingExtrasPicker
-                    extras={extraOptions.extras}
-                    selected={selectedExtras}
-                    loading={extraOptions.loading}
-                    error={extraOptions.error}
-                    disabled={busy || !canCreate || loading}
-                    onRetry={extraOptions.retry}
-                    onChange={setSelectedExtras}
-                  />
                 )}
-                <section
-                  aria-label="Available packages"
-                  className="space-y-3"
-                  aria-busy={loading || availability.pending || pricingPending}
-                >
-                  {loading ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      Loading packages…
-                    </p>
-                  ) : catalogError ? (
-                    <div>
-                      <p role="alert" className="text-sm text-destructive">
-                        {catalogError}
-                      </p>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setCatalogRetry((value) => value + 1)}
-                      >
-                        Retry
-                      </Button>
-                    </div>
-                  ) : !validCriteria ? (
-                    <p className="text-sm text-muted-foreground">
-                      Choose the stay type, dates and guest count to see
-                      available packages.
-                    </p>
-                  ) : availability.pending ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      Finding available packages…
-                    </p>
-                  ) : availability.error ? (
-                    <div>
-                      <p role="alert" className="text-sm text-destructive">
-                        {bookingQuoteError(availability.error)}
-                        {availability.error instanceof ApiRequestError &&
-                          availability.error.requestId && (
-                            <span className="mt-1 block text-xs">
-                              Reference: {availability.error.requestId}
-                            </span>
-                          )}
-                      </p>
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          resetSelection();
-                          setAvailabilityRetry((value) => value + 1);
-                        }}
-                      >
-                        Retry availability
-                      </Button>
-                    </div>
-                  ) : availability.items.length === 0 ? (
-                    <p
-                      role="status"
-                      className="rounded-lg border border-border bg-background px-4 py-5 text-sm text-muted-foreground"
-                    >
-                      No available{" "}
-                      {packageType === "DAY_TOUR" ? "day tour" : "overnight"}{" "}
-                      packages for these dates and guests.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-xs text-muted-foreground">
-                        {availability.items.length} available{" "}
-                        {availability.items.length === 1
-                          ? "package"
-                          : "packages"}
-                      </p>
-                      <PackagePicker
-                        autoOpen
-                        packages={availability.items}
-                        value={packageId}
-                        onChange={setPackageId}
-                        disabled={busy || !canCreate || pricingPending}
-                        error={errors.packageId}
-                      />
-                      {pricingPending && (
-                        <p
-                          role="status"
-                          className="text-sm text-muted-foreground"
-                        >
-                          Getting the booking total…
-                        </p>
-                      )}
-                      {readyQuote && (
-                        <p className="text-sm font-semibold">
-                          Booking total:{" "}
-                          {amountLabel(readyQuote.pricing.totalAmount)}
-                        </p>
-                      )}
-                      {selectionError && (
-                        <div>
-                          <p role="alert" className="text-sm text-destructive">
-                            {selectionError instanceof ApiRequestError &&
-                            selectionError.message ===
-                              "This package is no longer available. Choose another package."
-                              ? "This package is no longer available. Refresh the available packages."
-                              : bookingQuoteError(selectionError)}
-                          </p>
-                          <Button
-                            variant="secondary"
-                            onClick={() => {
-                              resetSelection();
-                              setAvailabilityRetry((value) => value + 1);
-                            }}
-                          >
-                            Refresh packages
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </section>
-              </fieldset>
-            </form>
-          ) : (
-            <form id={formId} onSubmit={submitBooking} className="space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-background p-4">
-                <div>
-                  <p className="text-sm font-semibold">{quote.package.name}</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <CalendarDays
-                      aria-hidden="true"
-                      size={14}
-                      className="shrink-0"
-                    />
-                    <span>
-                      {dateLabel(quote.stay.startDate)}
-                      {quote.package.type === "OVERNIGHT" &&
-                        ` → ${dateLabel(quote.stay.endDate)}`}{" "}
-                      · {quote.stay.guestCount}{" "}
-                      {quote.stay.guestCount === 1 ? "guest" : "guests"}
-                    </span>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Booking total</p>
-                  <p className="text-lg font-semibold tabular-nums">
-                    {amountLabel(quote.pricing.totalAmount)}
-                  </p>
-                </div>
+                <Field label="Guests" required error={errors.guestCount}>
+                  <Input
+                    type="number"
+                    required
+                    min={1}
+                    max={1000}
+                    step={1}
+                    value={guestCount}
+                    onChange={(event) => {
+                      resetSelection();
+                      setGuestCount(event.target.value);
+                    }}
+                  />
+                </Field>
               </div>
-              <BookingQuoteDetails quote={quote} />
+              {packageType && (
+                <BookingExtrasPicker
+                  extras={extraOptions.extras}
+                  selected={selectedExtras}
+                  loading={extraOptions.loading}
+                  error={extraOptions.error}
+                  disabled={busy || !canCreate || loading}
+                  onRetry={extraOptions.retry}
+                  onChange={setSelectedExtras}
+                />
+              )}
+              <section
+                aria-label="Available packages"
+                className="space-y-3"
+                aria-busy={loading || availability.pending || pricingPending}
+              >
+                {loading ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading packages…
+                  </p>
+                ) : catalogError ? (
+                  <div>
+                    <p role="alert" className="text-sm text-destructive">
+                      {catalogError}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCatalogRetry((value) => value + 1)}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : !validCriteria ? (
+                  <p className="text-sm text-muted-foreground">
+                    Choose the stay type, dates and guest count to see available
+                    packages.
+                  </p>
+                ) : availability.pending ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Finding available packages…
+                  </p>
+                ) : availability.error ? (
+                  <div>
+                    <p role="alert" className="text-sm text-destructive">
+                      {bookingQuoteError(availability.error)}
+                      {availability.error instanceof ApiRequestError &&
+                        availability.error.requestId && (
+                          <span className="mt-1 block text-xs">
+                            Reference: {availability.error.requestId}
+                          </span>
+                        )}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        resetSelection();
+                        setAvailabilityRetry((value) => value + 1);
+                      }}
+                    >
+                      Retry availability
+                    </Button>
+                  </div>
+                ) : availability.items.length === 0 ? (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-border bg-background px-4 py-5 text-sm text-muted-foreground"
+                  >
+                    No available{" "}
+                    {packageType === "DAY_TOUR" ? "day tour" : "overnight"}{" "}
+                    packages for these dates and guests.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {availability.items.length} available{" "}
+                      {availability.items.length === 1 ? "package" : "packages"}
+                    </p>
+                    <PackagePicker
+                      autoOpen
+                      packages={availability.items}
+                      value={packageId}
+                      onChange={setPackageId}
+                      disabled={busy || !canCreate || pricingPending}
+                      error={errors.packageId}
+                    />
+                    {pricingPending && (
+                      <p
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                      >
+                        Getting the booking total…
+                      </p>
+                    )}
+                    {readyQuote && (
+                      <p className="text-sm font-semibold">
+                        Booking total:{" "}
+                        {amountLabel(readyQuote.pricing.totalAmount)}
+                      </p>
+                    )}
+                    {selectionError && (
+                      <div>
+                        <p role="alert" className="text-sm text-destructive">
+                          {selectionError instanceof ApiRequestError &&
+                          selectionError.message ===
+                            "This package is no longer available. Choose another package."
+                            ? "This package is no longer available. Refresh the available packages."
+                            : bookingQuoteError(selectionError)}
+                        </p>
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            resetSelection();
+                            setAvailabilityRetry((value) => value + 1);
+                          }}
+                        >
+                          Refresh packages
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            </fieldset>
+          </form>
+        ) : quote ? (
+          <form
+            id={formId}
+            onSubmit={
+              mode === "advance" && step === "guest"
+                ? startAdvancePayment
+                : submitBooking
+            }
+            className="space-y-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-background p-4">
+              <div>
+                <p className="text-sm font-semibold">{quote.package.name}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CalendarDays
+                    aria-hidden="true"
+                    size={14}
+                    className="shrink-0"
+                  />
+                  <span>
+                    {dateLabel(quote.stay.startDate)}
+                    {quote.package.type === "OVERNIGHT" &&
+                      ` → ${dateLabel(quote.stay.endDate)}`}{" "}
+                    · {quote.stay.guestCount}{" "}
+                    {quote.stay.guestCount === 1 ? "guest" : "guests"}
+                  </span>
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Booking total</p>
+                <p className="text-lg font-semibold tabular-nums">
+                  {amountLabel(quote.pricing.totalAmount)}
+                </p>
+              </div>
+            </div>
+            <BookingQuoteDetails quote={quote} />
+            {step === "guest" && (
               <fieldset disabled={busy || !canCreate} className="space-y-5">
                 <legend className="mb-3 text-sm font-semibold">
                   Main guest
@@ -907,40 +1098,50 @@ export function CreateBookingDialog({
                     }
                   />
                 </Field>
-                <div className="border-t border-border pt-4">
-                  <h3 className="mb-3 text-sm font-semibold">
-                    Payment received
-                  </h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {mode === "advance" &&
-                      !quote.payment.fullPaymentRequired && (
-                        <Field label="Payment option">
-                          <Select
-                            value={paymentOption}
-                            onChange={(event) =>
-                              setPaymentOption(
-                                event.target.value as "FULL" | "DOWNPAYMENT",
-                              )
-                            }
-                          >
-                            <option value="FULL">Full payment</option>
-                            <option value="DOWNPAYMENT">Downpayment</option>
-                          </Select>
-                        </Field>
-                      )}
-                    <Field label="Amount">
-                      <Input readOnly value={amountLabel(paymentAmount)} />
-                    </Field>
-                    {mode === "walk-in" && (
+                {mode === "advance" ? (
+                  <div className="border-t border-border pt-4">
+                    <h3 className="mb-3 text-sm font-semibold">
+                      Payment terms
+                    </h3>
+                    {quote.payment.fullPaymentRequired ? (
+                      <p className="text-sm text-muted-foreground">
+                        Full payment is required for this package.
+                      </p>
+                    ) : (
+                      <Field label="Payment option">
+                        <Select
+                          value={paymentOption}
+                          onChange={(event) =>
+                            setPaymentOption(
+                              event.target.value as "FULL" | "DOWNPAYMENT",
+                            )
+                          }
+                        >
+                          <option value="FULL">Full payment</option>
+                          <option value="DOWNPAYMENT">Downpayment</option>
+                        </Select>
+                      </Field>
+                    )}
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Continue to payment to reserve the selected package and
+                      resources for a limited time.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="border-t border-border pt-4">
+                    <h3 className="mb-3 text-sm font-semibold">
+                      Payment received
+                    </h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Amount">
+                        <Input readOnly value={amountLabel(paymentAmount)} />
+                      </Field>
                       <Field label="Method" required error={errors.method}>
                         <Select
                           value={method}
                           onChange={(event) => {
                             setMethod(event.target.value as PaymentMethod);
-                            if (
-                              mode === "walk-in" &&
-                              event.target.value === "CASH"
-                            ) {
+                            if (event.target.value === "CASH") {
                               setFile(null);
                               setFileError(null);
                             }
@@ -953,67 +1154,180 @@ export function CreateBookingDialog({
                           ))}
                         </Select>
                       </Field>
-                    )}
-                    <Field
-                      label="Payment reference"
-                      required={mode === "advance" || method !== "CASH"}
-                      error={errors.externalReference}
-                    >
-                      <Input
-                        required={mode === "advance" || method !== "CASH"}
-                        maxLength={150}
-                        value={guest.externalReference}
-                        onChange={(event) =>
-                          setGuestField("externalReference", event.target.value)
-                        }
-                      />
-                    </Field>
-                    {(mode === "advance" || method !== "CASH") && (
                       <Field
-                        label={
-                          mode === "advance"
-                            ? "Payment proof"
-                            : "Payment screenshot (optional)"
-                        }
-                        required={mode === "advance"}
-                        error={fileError ?? errors.file}
+                        label="Payment reference"
+                        required={method !== "CASH"}
+                        error={errors.externalReference}
                       >
                         <Input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          required={mode === "advance" && !file}
-                          onChange={(event) => {
-                            const selected = event.target.files?.[0] ?? null;
-                            const issue = paymentProofError(selected);
-                            setFileError(issue);
-                            setFile(issue ? null : selected);
-                          }}
+                          required={method !== "CASH"}
+                          maxLength={150}
+                          value={guest.externalReference}
+                          onChange={(event) =>
+                            setGuestField(
+                              "externalReference",
+                              event.target.value,
+                            )
+                          }
                         />
-                        <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                          JPEG, PNG or WebP · up to 5 MB
-                        </span>
-                        {file && (
-                          <span
-                            className="mt-1 block truncate text-xs font-normal text-foreground"
-                            title={file.name}
-                          >
-                            Selected: {file.name}
-                          </span>
-                        )}
                       </Field>
-                    )}
+                      {method !== "CASH" && (
+                        <Field
+                          label="Payment screenshot (optional)"
+                          error={fileError ?? errors.file}
+                        >
+                          <Input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={(event) => {
+                              const selected = event.target.files?.[0] ?? null;
+                              const issue = paymentProofError(selected);
+                              setFileError(issue);
+                              setFile(issue ? null : selected);
+                            }}
+                          />
+                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                            JPEG, PNG or WebP · up to 5 MB
+                          </span>
+                          {file && (
+                            <span
+                              className="mt-1 block truncate text-xs font-normal text-foreground"
+                              title={file.name}
+                            >
+                              Selected: {file.name}
+                            </span>
+                          )}
+                        </Field>
+                      )}
+                    </div>
+                    <p className="mt-4 text-xs text-muted-foreground">
+                      Record only verified payment. Register guests and check
+                      them in after creating the booking.
+                    </p>
                   </div>
-                  <p className="mt-4 text-xs text-muted-foreground">
-                    {mode === "walk-in"
-                      ? "Record only verified payment. Register guests and check them in after creating the booking."
-                      : "Payment approval creates the booking. Submit only after receiving the guest’s payment."}
+                )}
+              </fieldset>
+            )}
+            {mode === "advance" && step === "payment" && (
+              <fieldset disabled={busy || !canCreate} className="space-y-5">
+                <div
+                  className={`rounded-xl border p-4 ${holdExpired ? "border-destructive bg-destructive-soft" : "border-primary bg-primary-soft"}`}
+                  role="status"
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm font-semibold">
+                      {holdExpired
+                        ? "Payment window expired"
+                        : "Payment window"}
+                    </p>
+                    <p className="text-2xl font-semibold tabular-nums">
+                      {formatHoldTime(holdRemaining)}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    The selected package and resources are held until the timer
+                    ends. Payment proof is auto-verified for staff bookings.
                   </p>
                 </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Amount">
+                    <Input readOnly value={amountLabel(paymentAmount)} />
+                  </Field>
+                  <Field
+                    label="Receiving account"
+                    required
+                    error={errors.paymentAccountId}
+                  >
+                    <Select
+                      required
+                      value={paymentAccountId}
+                      onChange={(event) =>
+                        setPaymentAccountId(event.target.value)
+                      }
+                    >
+                      <option value="">Choose an account</option>
+                      {paymentAccounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.institution} · {account.accountName} ·{" "}
+                          {account.method === "BANK_TRANSFER"
+                            ? "Bank transfer"
+                            : "E-wallet"}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {selectedPaymentAccount && (
+                    <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm sm:col-span-2">
+                      <p className="font-semibold">
+                        {selectedPaymentAccount.institution} ·{" "}
+                        {selectedPaymentAccount.accountName}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        {selectedPaymentAccount.accountNumber} ·{" "}
+                        {selectedPaymentAccount.method === "BANK_TRANSFER"
+                          ? "Bank transfer"
+                          : "E-wallet"}
+                      </p>
+                      {selectedPaymentAccount.instructions && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {selectedPaymentAccount.instructions}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <Field
+                    label="Payment reference"
+                    required
+                    error={errors.externalReference}
+                  >
+                    <Input
+                      required
+                      maxLength={150}
+                      value={guest.externalReference}
+                      onChange={(event) =>
+                        setGuestField("externalReference", event.target.value)
+                      }
+                    />
+                  </Field>
+                  <Field
+                    label="Payment proof"
+                    required
+                    error={fileError ?? errors.file}
+                  >
+                    <Input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      required={!file}
+                      onChange={(event) => {
+                        const selected = event.target.files?.[0] ?? null;
+                        const issue = paymentProofError(selected);
+                        setFileError(issue);
+                        setFile(issue ? null : selected);
+                      }}
+                    />
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      JPEG, PNG or WebP · up to 5 MB
+                    </span>
+                    {file && (
+                      <span
+                        className="mt-1 block truncate text-xs font-normal text-foreground"
+                        title={file.name}
+                      >
+                        Selected: {file.name}
+                      </span>
+                    )}
+                  </Field>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  The booking is confirmed immediately after this payment is
+                  submitted. The payment method is taken from the selected
+                  receiving account.
+                </p>
               </fieldset>
-            </form>
-          )}
-        </>
-      )}
+            )}
+          </form>
+        ) : null}
+      </>
     </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-15
+Last updated: 2026-10-16
 
 ## Current status
 
@@ -42,8 +42,11 @@ payment-account approval contract.
 The admin contract cleanup slice for removed reservation payment deadlines,
 `EXPIRED` and `BookingPaymentRequest.method` is implemented in the shared admin
 parsers, reservation/payment review surfaces, queues, audit/notification
-allowlists and focused fixtures; the remaining workflow-wide verification and
-backend-owned contract rollout remain separate.
+allowlists and focused fixtures. The customer checkout-hold integration now
+uses the deployed hold routes, binds proof to the frozen hold amount, keeps
+private proof URLs out of browser state, and removes obsolete public deadline
+and reconciliation behavior. Focused tests pass; browser and live mutation
+verification remain separate.
 The unified staff bookings integration now uses `/bookings` for the admin
 Bookings list, parses source-qualified reservation and booking-payment-request
 rows, routes each source to its correct detail workflow, and preserves
@@ -52,11 +55,17 @@ payment-review regressions are connected; credentialed browser verification
 remains pending because the local Safari session requires an unavailable saved
 password.
 The Phase 3 extras and quote slice now loads active extras for each package type,
-carries the same selections through staff/public quotes and submissions, and
+carries the same selections through staff/public quotes and checkout holds, and
 shows server-returned extra subtotals, effective schedules and full/downpayment
-terms. Public checkout submits the selected payment option with the quote's exact
-required amount, and saved terms are visible in customer receipts, lookup and
-staff review.
+terms. Public checkout treats the quote as advisory, creates one server hold,
+then submits proof with the hold's exact required amount.
+Admin advance booking creation now uses the protected staff checkout-hold
+contract: the modal revalidates the selected package/resources before Payment,
+starts a server-expiring `STAFF-HOLD-...` hold, requires an active receiving
+account and proof, and completes directly to a confirmed reservation. Walk-ins
+remain on their existing final-validation path. The local contract is covered by
+focused tests; the deployed OpenAPI checked on October 16 still lacks the staff
+routes, so live rollout/browser proof remains pending.
 Unclassified nullable payment methods, receiving-account snapshots,
 reference-only payment-request lookup, catalog deactivation reasons and the
 booking-change/refund stay-readiness blockers remain integrated. Public proof
@@ -326,10 +335,11 @@ status document now distinguishes connected workflows from history endpoints
 whose response schemas have not been published.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
-responses accept current stay statuses, schedule/lifecycle snapshots, and
-nullable payment deadlines. New frontend actions no longer call the retired
-unpaid reservation creation endpoint. API fallbacks explicitly recognize
-`410 Gone`, and payload-bound idempotency state is available for mutations.
+responses accept current stay statuses and schedule/lifecycle snapshots while
+retired reservation payment deadlines and `EXPIRED` are absent from public
+parsers. New frontend actions no longer call the retired unpaid reservation
+creation endpoint. API fallbacks explicitly recognize `410 Gone`, and
+payload-bound idempotency state is available for mutations.
 
 Phase 2 is also complete. Resort settings now use the current day-tour
 capacity, Manila stay clocks, rental operating-hour, booking-fee and reservation
@@ -337,27 +347,26 @@ downpayment contracts without sending retired deposit fields. Equipment type adm
 `PER_INTERVAL` pricing and its 1-to-1440-minute interval.
 
 Phase 3 is complete. Public package details now perform an advisory availability
-check and request the authoritative quote, including saved Manila schedule,
+check and request the current server quote, including saved Manila schedule,
 capacity details and payment terms. These calls create no booking or inventory
-hold.
+hold until the customer explicitly starts checkout.
 
-Phase 4 is complete. A successful quote now exposes the public multipart
-checkout and private proof form. Identical retries retain their idempotency key,
-changed submissions receive a new key, and the returned payment-request
-reference plus normalized lookup email are retained for the current browser
-session. The receipt does not claim that a reservation is confirmed.
+Phase 4 is complete. A successful advisory quote now starts a server checkout
+hold with frozen booking details, expiry and inventory state. The hold reference
+is retained for reloads and retries; proof submission sends only the hold-bound
+fields, exact required amount, external reference, idempotency key and file.
+The receipt does not claim that a reservation is confirmed.
 
 Phase 5 is complete. Customers can look up a booking payment request using its
-reference and normalized checkout email, refresh its current review state and
-five-minute private proof link, and distinguish held, reconciliation, approved,
-and rejected outcomes. A Phase 4 receipt prefills the lookup within the current
-browser session.
+reference, refresh its current review state, and distinguish pending, approved
+and rejected outcomes with documented rejection codes. Private proof URLs are
+not retained in public browser state.
 
 Phase 6 is complete. Staff with `payments:review` can use a separate review
 queue for new booking payment requests, inspect held units and fresh private
-proof access, approve eligible pending requests, and reject pending or
-reconciliation requests with a reason. Legacy reservation proof review remains
-available as a separate workflow.
+proof access, approve eligible pending requests, and reject pending requests
+with a reason. Legacy reservation proof review remains available as a separate
+workflow.
 
 Phase 7 is complete. Reservation details now expose advisory stay readiness to
 authorized staff, translate stable blocker codes into actionable feedback, and
@@ -435,7 +444,7 @@ refund remains active. Live mutation verification remains manual.
   Reconciliation and any future batch or expiration workflows remain pending.
 - Housekeeping task queue and lifecycle, material catalog, and material
   movements are connected.
-- Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. Staff reservation creation is retired, so Issue #85 requires an authoritative backend date rule and a supported admin payment-first creation contract before it can be considered complete.
+- Past arrival dates are blocked in the public quote and checkout UI, but the backend availability and quote endpoints still accept them. The Admin staff payment-first creation flow is now implemented against the local protected hold contract; the backend date rule and deployed-route rollout remain separate follow-up gates.
 - Credentialed physical-device runtime and final UI deletion remain manual
   verification gates. The isolated development API proof permanently deleted
   the known inactive, unreferenced `COTTAGE-04` fixture, verified its `204`
@@ -486,7 +495,7 @@ refund remains active. Live mutation verification remains manual.
 - Filter submit buttons consistently use the primary blue Search style,
   including Housekeeping and Audit Logs.
 
-### Staff booking creation (2026-10-09)
+### Staff booking creation (2026-10-16)
 
 - Bookings has a permission-gated Create booking modal with separate phone/advance
   and walk-in paths, authoritative quotes, dates, guest contact, and payment.
@@ -495,20 +504,19 @@ refund remains active. Live mutation verification remains manual.
   Active extras for the chosen stay type can be selected, including bounded
   per-quantity extras. Package selection fetches the exact total with those
   selections and shows the returned extra subtotal, payment terms and effective
-  schedule; public checkout submits the selected full/downpayment option with the
-  exact server amount;
-  Continue waits for the quote. Changed criteria cancel old reads and clear the
-  selected package.
+  schedule. Advance creation performs a fresh authoritative quote/resource
+  check before entering a separate Payment step and starts one protected
+  `STAFF-HOLD-...` hold only there. The server expiry drives the visible timer.
 - Paid walk-ins arriving today create confirmed reservations with full payment;
   creation opens reservation details and invalidates both list/calendar caches.
 - Walk-in reservation details can request optional non-cash payment evidence
   through the permission-gated signed endpoint; refresh replaces the temporary
   URL and expiry, and missing screenshots are shown as an explicit empty state.
-- Phone/advance submissions require email and payment proof, with full payment
-  or backend-offered downpayment. Approval in Payments creates the reservation;
-  reconciliation is reported without claiming a booking exists.
-- Public package checkout and staff-assisted booking submit the same selected-extra
-  JSON shape used by their authoritative quote, and retry fingerprints include it.
-- Identical retries retain a UUID and file-content fingerprint. Conflicts require
-  another quote. Contact email can be absent for walk-ins and guest profiles.
-- Backend files remain unchanged. Direct unpaid advance creation is unsupported.
+- Phone/advance submissions require email, an active receiving account, payment
+  proof and an external reference. Protected staff completion records the
+  payment and creates a confirmed reservation immediately; it does not enter
+  payment review. Public package checkout remains a separate customer flow.
+- Staff hold and completion retries preserve idempotency for identical inputs;
+  changed account, reference or proof is a new intent. Contact email can be
+  absent for walk-ins and guest profiles.
+- Direct unpaid advance creation remains unsupported.

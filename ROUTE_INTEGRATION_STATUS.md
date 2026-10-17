@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 16, 2026 (admin payment and reservation contract cleanup).
+Latest focused reconciliation: October 16, 2026 (checkout holds and admin payment/reservation contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -21,11 +21,18 @@ server forwards them to the server-only `BACKEND_API_URL`.
   authenticated walk-ins continue using the payment method required by their
   separate payment contract.
 - Public booking-payment-request intake omits guest payment classification and
-  requires an external reference; staff-assisted advance intake uses this contract.
-  Authenticated walk-in creation continues to send its required payment method.
+  requires an external reference. Admin staff-assisted advance creation uses
+  the protected staff checkout-hold contract below; authenticated walk-in
+  creation continues to send its required payment method.
+- Public catalog checkout creates and refreshes a server-owned checkout hold
+  before proof submission. Proof is bound to the hold reference and exact
+  required initial amount; customer browser state retains no private proof URL.
 - `GET /public/payment-accounts` supplies uncached active receiving-account
   choices for both staff review dialogs. Both approval POSTs send
   `{paymentAccountId}` and refresh stale choices after conflicts.
+- The Admin advance-booking modal loads active payment-account records and
+  submits only the selected account ID to the protected staff completion route;
+  the backend resolves payment method and receiving-account snapshots.
 - Review and reservation payment history support nullable classification and
   saved receiving-account snapshots. Balance-proof reservation email/deadline
   fields accept null.
@@ -69,16 +76,26 @@ connected below.
 
 ### Public catalog
 
-| Method | API route                                 | Frontend usage                                                   |
-| ------ | ----------------------------------------- | ---------------------------------------------------------------- |
-| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                     |
-| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                    |
-| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                   |
-| `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images      |
-| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                |
-| `POST` | `/public/reservations/quote`              | Authoritative quote, payment terms, and saved Manila schedule    |
-| `POST` | `/public/booking-payment-requests`        | Multipart checkout, explicit payment option, and private proof   |
-| `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status and refreshed private proof access |
+| Method | API route                                 | Frontend usage                                                      |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------- |
+| `GET`  | `/public/accommodation-types`             | Public accommodation catalog                                        |
+| `GET`  | `/public/packages`                        | Filtered and paginated active package catalog                       |
+| `GET`  | `/public/packages/:slug`                  | Public package details by slug                                      |
+| `GET`  | `/public/payment-accounts`                | Uncached active payment instructions and optional QR images         |
+| `GET`  | `/public/packages/:slug/availability`     | Advisory date, guest, and physical-capacity check                   |
+| `POST` | `/public/reservations/quote`              | Advisory quote, payment terms, and saved Manila schedule            |
+| `POST` | `/public/checkout-holds`                  | Create one short-lived hold with frozen booking and amount          |
+| `GET`  | `/public/checkout-holds/:reference`       | Refresh hold expiry, inventory state, frozen booking and amount     |
+| `POST` | `/public/booking-payment-requests`        | Hold-bound multipart proof without payment classification           |
+| `POST` | `/public/booking-payment-requests/lookup` | Reference-only request status without private proof URL persistence |
+
+### Authenticated staff advance booking
+
+| Method | API route                                   | Frontend usage                                                        |
+| ------ | ------------------------------------------- | --------------------------------------------------------------------- |
+| `POST` | `/checkout-holds/staff`                     | Start one server-owned Admin hold before the Payment step             |
+| `GET`  | `/checkout-holds/staff/:reference`          | Refresh the server expiry and hold state while Payment is open        |
+| `POST` | `/checkout-holds/staff/:reference/complete` | Upload proof, record the selected account payment and confirm booking |
 
 ### Accommodation administration
 
@@ -262,20 +279,25 @@ response schema.
 
 ### Reservations and unit assignment
 
-| Method  | API route                            | Frontend usage                                                                                                    |
-| ------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `GET`   | `/bookings`                          | Unified paginated bookings list combining reservations and unapproved booking-payment requests                    |
-| `GET`   | `/reservations`                      | Reservation-only reads retained for reservation-specific supporting flows                                         |
-| `GET`   | `/reservations/:id`                  | Reservation, booking version/change status, saved Extras/pricing, schedule, lifecycle, and legacy deposit details |
-| `PATCH` | `/reservations/:id/status`           | Reservation cancellation through the booking-change preview/settlement workflow; generic confirmation/rejection is not exposed |
-| `PATCH` | `/reservations/:id/notes`            | Replace or clear internal notes                                                                                   |
-| `PUT`   | `/reservations/:id/assignments`      | Replace the complete physical-unit assignment set                                                                 |
+| Method  | API route                       | Frontend usage                                                                                                                 |
+| ------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`   | `/bookings`                     | Unified paginated bookings list combining reservations and unapproved booking-payment requests                                 |
+| `GET`   | `/reservations`                 | Reservation-only reads retained for reservation-specific supporting flows                                                      |
+| `GET`   | `/reservations/:id`             | Reservation, booking version/change status, saved Extras/pricing, schedule, lifecycle, and legacy deposit details              |
+| `PATCH` | `/reservations/:id/status`      | Reservation cancellation through the booking-change preview/settlement workflow; generic confirmation/rejection is not exposed |
+| `PATCH` | `/reservations/:id/notes`       | Replace or clear internal notes                                                                                                |
+| `PUT`   | `/reservations/:id/assignments` | Replace the complete physical-unit assignment set                                                                              |
 
 The frontend displays backend-owned unified booking status, reservation status,
 payment balance and readiness state. The Bookings route reads `/bookings` and
 uses source-qualified rows to choose reservation or payment-request actions.
 It does not synthesize expiry, cancellation or payment deadlines, and the
 admin contract does not read or submit removed deadline fields.
+
+Advance creation uses the protected staff hold routes above. A successful
+completion returns a confirmed reservation directly and does not enter the
+payment-review queue. Walk-in creation remains a separate final-validation
+flow.
 
 Milestone 17 Phase 5 validates and renders immutable reservation `extras`, the
 saved `pricing.extrasSubtotal`, full total, and effective schedule. Reservation
@@ -324,18 +346,18 @@ the payment-first booking-request workflow above.
 
 ### Payments and proof review
 
-| Method | API route                          | Frontend usage                              |
-| ------ | ---------------------------------- | ------------------------------------------- |
+| Method | API route                          | Frontend usage                                          |
+| ------ | ---------------------------------- | ------------------------------------------------------- |
 | `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history |
-| `POST` | `/reservations/:id/payments`       | Record an externally collected payment      |
-| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI       |
-| `POST` | `/payments/:id/void`               | Void an incorrect payment                   |
-| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                    |
-| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer  |
-| `GET`  | `/payment-submissions`             | Paginated payment-proof review queue        |
-| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access  |
-| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment |
-| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason         |
+| `POST` | `/reservations/:id/payments`       | Record an externally collected payment                  |
+| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                    |
+| `POST` | `/payments/:id/void`               | Void an incorrect payment                               |
+| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                |
+| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                |
+| `GET`  | `/payment-submissions`             | Paginated payment-proof review queue                    |
+| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access              |
+| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment             |
+| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                     |
 
 Ledger and proof mutations reload reservation/payment state so automatic
 confirmation and assignment results come from the backend response rather than
@@ -374,7 +396,7 @@ reason fields remain out of the report surface.
 | `GET`  | `/booking-payment-requests`             | Permission-gated staff queue with status pagination |
 | `GET`  | `/booking-payment-requests/:id`         | Review details, held units, and fresh proof access  |
 | `POST` | `/booking-payment-requests/:id/approve` | Confirm an eligible booking payment request         |
-| `POST` | `/booking-payment-requests/:id/reject`  | Reject a pending or reconciliation request          |
+| `POST` | `/booking-payment-requests/:id/reject`  | Reject a pending booking payment request            |
 
 Milestone 17 Phase 4 validates and renders the immutable
 `booking.extras` snapshot, `booking.pricing.extrasSubtotal`, full booking total,
@@ -382,10 +404,10 @@ saved effective schedule and payment terms returned by the queue/detail and
 mutation responses. The review UI never resolves historical extra IDs against the
 live Booking Extras catalog.
 
-## Contract routes not currently connected
+## Additional documented route inventory
 
-These routes are documented by the integration guide but have no production
-frontend workflow yet.
+These route groups retain their existing inventory notes and are separate from
+the connected checkout-hold flow above.
 
 ### Booking Extras catalog
 
@@ -404,18 +426,18 @@ The validated domain client now covers the staff request list/detail and
 approve/reject contracts. The queue and review UI remain unconnected until the
 preview, settlement, and revision workflows are integrated.
 
-| Method | API route                              | Current frontend status                   |
-| ------ | -------------------------------------- | ----------------------------------------- |
-| `GET`  | `/booking-change-requests`             | Permission-gated booking-change queue     |
-| `GET`  | `/booking-change-requests/:id`         | Permission-gated read-only request detail |
-| `POST` | `/booking-change-requests/:id/approve` | Quoted guest-request approval UI           |
-| `POST` | `/booking-change-requests/:id/reject`  | Guest-request rejection UI                |
-| `POST` | `/reservations/:id/change-preview`     | Reservation detail cancellation quote    |
-| `POST` | `/reservations/:id/amend`              | Reservation detail preview/submit UI      |
-| `POST` | `/reservations/:id/cancel`             | Reservation detail cancellation workflow  |
-| `POST` | `/reservations/:id/revision-hold`     | Reservation detail hold UI               |
-| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Hold dismissal UI in request detail |
-| `GET`  | `/reservations/:id/revisions`          | Reservation detail immutable revision history |
+| Method | API route                                           | Current frontend status                       |
+| ------ | --------------------------------------------------- | --------------------------------------------- |
+| `GET`  | `/booking-change-requests`                          | Permission-gated booking-change queue         |
+| `GET`  | `/booking-change-requests/:id`                      | Permission-gated read-only request detail     |
+| `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval UI              |
+| `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection UI                    |
+| `POST` | `/reservations/:id/change-preview`                  | Reservation detail cancellation quote         |
+| `POST` | `/reservations/:id/amend`                           | Reservation detail preview/submit UI          |
+| `POST` | `/reservations/:id/cancel`                          | Reservation detail cancellation workflow      |
+| `POST` | `/reservations/:id/revision-hold`                   | Reservation detail hold UI                    |
+| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Hold dismissal UI in request detail           |
+| `GET`  | `/reservations/:id/revisions`                       | Reservation detail immutable revision history |
 
 ### Housekeeping tasks and materials
 
@@ -426,25 +448,25 @@ and immutable movement history with idempotent mutations.
 
 ### Public reservation workflow
 
-| Method | API route                                         | Current frontend status                      |
-| ------ | ------------------------------------------------- | -------------------------------------------- |
+| Method | API route                                         | Current frontend status                                                             |
+| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `POST` | `/public/reservations/lookup`                     | Reference-only reservation overview and refreshed balance in `/catalog/reservation` |
-| `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation` |
-| `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement in `/catalog/reservation` |
+| `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation`                                 |
+| `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement in `/catalog/reservation`           |
 | `POST` | `/public/reservations/payment-submissions`        | Remaining-balance proof upload with stable retry identity in `/catalog/reservation` |
-| `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation` |
+| `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation`                                  |
 
 ### Public booking management workflow
 
-| Method | API route                                             | Current frontend status |
-| ------ | ----------------------------------------------------- | ----------------------- |
-| `POST` | `/public/booking-management/otp`                      | OTP request in `/catalog/booking-management` |
-| `POST` | `/public/booking-management/otp/verify`               | OTP verification and memory-only management token in `/catalog/booking-management` |
-| `GET`  | `/public/booking-management/fee-policy`              | Server fee policy displayed before preview in `/catalog/booking-management` |
-| `POST` | `/public/booking-management/preview`                  | Server-calculated amendment/cancellation preview in `/catalog/booking-management` |
-| `POST` | `/public/booking-management/requests`                 | Explicit fee acknowledgement and stable retry submission in `/catalog/booking-management` |
-| `GET`  | `/public/booking-management/requests`                 | Guest-safe request history in `/catalog/booking-management` |
-| `POST` | `/public/booking-management/requests/:id/withdraw`    | Pending guest-request withdrawal in `/catalog/booking-management` |
+| Method | API route                                          | Current frontend status                                                                   |
+| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `POST` | `/public/booking-management/otp`                   | OTP request in `/catalog/booking-management`                                              |
+| `POST` | `/public/booking-management/otp/verify`            | OTP verification and memory-only management token in `/catalog/booking-management`        |
+| `GET`  | `/public/booking-management/fee-policy`            | Server fee policy displayed before preview in `/catalog/booking-management`               |
+| `POST` | `/public/booking-management/preview`               | Server-calculated amendment/cancellation preview in `/catalog/booking-management`         |
+| `POST` | `/public/booking-management/requests`              | Explicit fee acknowledgement and stable retry submission in `/catalog/booking-management` |
+| `GET`  | `/public/booking-management/requests`              | Guest-safe request history in `/catalog/booking-management`                               |
+| `POST` | `/public/booking-management/requests/:id/withdraw` | Pending guest-request withdrawal in `/catalog/booking-management`                         |
 
 ### Retired reservation creation
 
@@ -461,7 +483,8 @@ and immutable movement history with idempotent mutations.
 | `GET`  | `/reservations/walk-ins/:id/payment-evidence` | Reservation details; optional signed evidence with both reservation-read and payment-read permissions, refreshable expiry                                                             |
 | `GET`  | `/public/packages/:slug/availability`         | Automatic package discovery for staff stay-type/date/guest criteria                                                                                                                   |
 | `POST` | `/public/reservations/quote`                  | Authoritative pricing/availability check for the selected package and selected extras; returned subtotal and schedule are displayed                                                   |
-| `POST` | `/public/booking-payment-requests`            | Phone/advance mode submits guest details, selected extras, explicit full/downpayment option and proof; approval creates the reservation                                               |
+| `POST` | `/public/checkout-holds`                      | Phone/advance mode creates a server hold from guest details, selected extras and payment option                                                                                       |
+| `POST` | `/public/booking-payment-requests`            | Phone/advance mode submits hold-bound proof; approval creates the reservation                                                                                                         |
 
 Nullable emails are accepted for reservation contacts and guest profiles.
 Walk-ins are labeled in booking rows and details. No direct unpaid advance
@@ -491,32 +514,32 @@ not application workflows.
 
 ### Connected to backend data
 
-| Frontend route              | Integration status                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| `/dashboard`                | Permission-aware reservation/payment overview and read-only assigned housekeeping tasks |
-| `/login`                    | Staff authentication                                                                    |
-| `/change-password`          | Required password change                                                                |
-| `/staff-access`             | Staff and role administration                                                           |
-| `/audit-logs`               | Permission-guarded audit history                                                        |
-| `/settings`                 | Permission-guarded resort operational settings                                          |
-| `/accommodations`           | Accommodation-type administration and galleries                                         |
-| `/accommodations/types`     | Accommodation-type administration and galleries                                         |
-| `/accommodations/amenities` | Amenity administration                                                                  |
-| `/amenities`                | Redirect alias for accommodation amenity administration                                 |
-| `/accommodations/units`     | Physical-unit administration                                                            |
-| `/packages`                 | Package administration and galleries                                                    |
-| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details                           |
-| `/equipment`                | Equipment-category administration                                                       |
-| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration                            |
-| `/equipment/assets`         | Individually tracked asset administration                                               |
-| `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                     |
-| `/bookings`                 | Unified staff bookings list, source-aware review, reservations, occupants, and unit assignments  |
-| `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues                               |
-| `/guests`                   | Guest directory, profiles, history, and corrections                                     |
-| `/payments`                 | Payment ledger and payment-proof review                                                 |
-| `/catalog`                  | Public accommodation and package browsing                                               |
-| `/catalog/packages/:slug`   | Package details, availability, quote, and payment-proof checkout                        |
-| `/catalog/payment-request`  | Public payment-request lookup and state display                                         |
+| Frontend route              | Integration status                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `/dashboard`                | Permission-aware reservation/payment overview and read-only assigned housekeeping tasks         |
+| `/login`                    | Staff authentication                                                                            |
+| `/change-password`          | Required password change                                                                        |
+| `/staff-access`             | Staff and role administration                                                                   |
+| `/audit-logs`               | Permission-guarded audit history                                                                |
+| `/settings`                 | Permission-guarded resort operational settings                                                  |
+| `/accommodations`           | Accommodation-type administration and galleries                                                 |
+| `/accommodations/types`     | Accommodation-type administration and galleries                                                 |
+| `/accommodations/amenities` | Amenity administration                                                                          |
+| `/amenities`                | Redirect alias for accommodation amenity administration                                         |
+| `/accommodations/units`     | Physical-unit administration                                                                    |
+| `/packages`                 | Package administration and galleries                                                            |
+| `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details                                   |
+| `/equipment`                | Equipment-category administration                                                               |
+| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration                                    |
+| `/equipment/assets`         | Individually tracked asset administration                                                       |
+| `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                             |
+| `/bookings`                 | Unified staff bookings list, source-aware review, reservations, occupants, and unit assignments |
+| `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues                                       |
+| `/guests`                   | Guest directory, profiles, history, and corrections                                             |
+| `/payments`                 | Payment ledger and payment-proof review                                                         |
+| `/catalog`                  | Public accommodation and package browsing                                                       |
+| `/catalog/packages/:slug`   | Package details, availability, quote, and payment-proof checkout                                |
+| `/catalog/payment-request`  | Public payment-request lookup and state display                                                 |
 
 `/dashboard` composes contract-backed reservation and payment queues. Its
 payment-proof total comes from backend pagination metadata; unit-assignment and

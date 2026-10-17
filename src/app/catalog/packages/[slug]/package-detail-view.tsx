@@ -36,8 +36,18 @@ import {
 } from "@/lib/api";
 import { submitBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { saveBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
-import type { BookingPaymentRequest } from "@/lib/booking-payments/types";
+import type { PublicBookingPaymentRequest } from "@/lib/booking-payments/types";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
+import {
+  createCheckoutHold,
+  getCheckoutHold,
+} from "@/lib/checkout-holds/checkout-holds-api";
+import {
+  clearCheckoutHoldReference,
+  getCheckoutHoldReference,
+  saveCheckoutHoldReference,
+} from "@/lib/checkout-holds/checkout-hold-storage";
+import type { CheckoutHold } from "@/lib/checkout-holds/types";
 import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
 import type { PublicPaymentAccount } from "@/lib/payment-accounts/types";
 import {
@@ -275,13 +285,30 @@ function QuoteCard({ item }: { item: PublicPackage }) {
   const [selectedExtras, setSelectedExtras] = useState<BookingExtraSelection[]>(
     [],
   );
+  const [restoredHold, setRestoredHold] = useState<CheckoutHold | null>(null);
   const extraOptions = usePublicBookingExtras(item.type);
+
+  useEffect(() => {
+    const reference = getCheckoutHoldReference(item.id);
+    if (!reference) return;
+    void getCheckoutHold(reference)
+      .then((hold) => {
+        if (hold.status === "ACTIVE" && hold.inventoryHeld) {
+          setRestoredHold(hold);
+        } else {
+          clearCheckoutHoldReference();
+        }
+      })
+      .catch(() => clearCheckoutHoldReference());
+  }, [item.id]);
 
   function changed() {
     setAvailability(null);
     setQuote(null);
     setError(null);
     setErrors({});
+    setRestoredHold(null);
+    clearCheckoutHoldReference();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -345,7 +372,7 @@ function QuoteCard({ item }: { item: PublicPackage }) {
   }
 
   return (
-    <Card title="Check dates and authoritative price">
+    <Card title="Check dates and current price">
       <p className="mb-5 text-sm leading-6 text-foreground-muted">
         Availability is checked first, then the backend calculates the current
         payment quote and any available downpayment terms. Neither step holds
@@ -413,6 +440,8 @@ function QuoteCard({ item }: { item: PublicPackage }) {
             setSelectedExtras(next);
             setAvailability(null);
             setQuote(null);
+            setRestoredHold(null);
+            clearCheckoutHoldReference();
           }}
         />
       </div>
@@ -441,11 +470,19 @@ function QuoteCard({ item }: { item: PublicPackage }) {
           <CapacityDetails availability={availability} />
         </div>
       )}
-      {quote && (
+      {quote && !restoredHold && (
         <>
           <QuoteResult quote={quote} />
-          <CheckoutForm quote={quote} selectedExtras={selectedExtras} />
         </>
+      )}
+      {(quote || restoredHold) && (
+        <CheckoutForm
+          quote={quote}
+          selectedExtras={selectedExtras}
+          restoredHold={restoredHold}
+          onHoldCreated={setRestoredHold}
+          onHoldCleared={() => setRestoredHold(null)}
+        />
       )}
     </Card>
   );
@@ -487,9 +524,9 @@ function QuoteResult({ quote }: { quote: PublicReservationQuote }) {
       <BookingQuoteDetails quote={quote} />
       <p className="mt-4 flex gap-2 text-xs leading-5 text-foreground-muted">
         <Clock3 aria-hidden="true" size={15} className="mt-0.5 shrink-0" />
-        Times use {quote.schedule.timezone}. This quote is non-binding and does
-        not hold inventory. Availability and price will be checked again when
-        checkout and payment proof are submitted.
+        Times use {quote.schedule.timezone}. This quote is advisory. Confirm
+        your details below to start a timed server hold with the authoritative
+        amount and inventory state.
       </p>
       <CapacityDetails availability={quote.availability} />
     </section>
@@ -501,48 +538,116 @@ const acceptedProofTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function checkoutError(error: unknown): string {
   if (!(error instanceof ApiRequestError))
-    return "The payment request could not be submitted. Please try again.";
+    return "Checkout could not be started. Please try again.";
   if (error.status === 404)
-    return "The quoted package is no longer available. Request a new quote.";
+    return "This checkout hold is no longer available. Start again with fresh availability.";
   if (error.status === 409)
-    return `${error.message} Refresh availability and request a new quote before changing the submission.`;
+    return `${error.message} Refresh availability and start a new hold.`;
   if (error.status === 429)
-    return "Too many submission attempts. Please wait before trying again.";
+    return "Too many checkout attempts. Please wait before trying again.";
   if (error.status === 502 || error.status === 503)
-    return "The request may already have been recorded. Retry the identical submission so the same idempotency key can recover its result.";
+    return "The service is temporarily unavailable. Retry the same action shortly.";
   return error.message;
 }
 
 function CheckoutForm({
   quote,
   selectedExtras,
+  restoredHold,
+  onHoldCreated,
+  onHoldCleared,
 }: {
-  quote: PublicReservationQuote;
+  quote: PublicReservationQuote | null;
   selectedExtras: BookingExtraSelection[];
+  restoredHold: CheckoutHold | null;
+  onHoldCreated: (hold: CheckoutHold) => void;
+  onHoldCleared: () => void;
 }) {
-  const fullPaymentAmount =
-    quote.payment.fullAmount ?? quote.pricing.totalAmount;
+  const fullPaymentAmount = quote
+    ? (quote.payment.fullAmount ?? quote.pricing.totalAmount)
+    : null;
   const [paymentOption, setPaymentOption] = useState<"FULL" | "DOWNPAYMENT">(
-    "FULL",
+    restoredHold?.paymentOption ?? "FULL",
   );
-  const [amount, setAmount] = useState(fullPaymentAmount);
+  const [hold, setHold] = useState<CheckoutHold | null>(restoredHold);
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
-  const [receipt, setReceipt] = useState<BookingPaymentRequest | null>(null);
+  const [holdAttempt, setHoldAttempt] = useState<IdempotencyAttempt | null>(
+    null,
+  );
+  const [proofAttempt, setProofAttempt] = useState<IdempotencyAttempt | null>(
+    null,
+  );
+  const [receipt, setReceipt] = useState<PublicBookingPaymentRequest | null>(
+    null,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [startingHold, setStartingHold] = useState(false);
+  const [submittingProof, setSubmittingProof] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [paymentAccounts, setPaymentAccounts] = useState<
     PublicPaymentAccount[] | null
   >(null);
   const [paymentAccountsError, setPaymentAccountsError] = useState(false);
-  const requiredAmount =
-    paymentOption === "DOWNPAYMENT"
-      ? quote.payment.requiredAmount
-      : fullPaymentAmount;
 
   useEffect(() => {
+    setHold(restoredHold);
+    if (restoredHold) setPaymentOption(restoredHold.paymentOption);
+  }, [restoredHold]);
+
+  useEffect(() => {
+    if (!hold) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hold]);
+
+  const commitHold = useCallback(
+    (next: CheckoutHold) => {
+      setHold(next);
+      setPaymentOption(next.paymentOption);
+      onHoldCreated(next);
+      if (next.status === "ACTIVE" && next.inventoryHeld) {
+        saveCheckoutHoldReference({
+          packageId: next.booking.package.id,
+          reference: next.reference,
+        });
+      } else {
+        clearCheckoutHoldReference();
+      }
+    },
+    [onHoldCreated],
+  );
+
+  const refreshHold = useCallback(async () => {
+    if (!hold) return null;
+    const next = await getCheckoutHold(hold.reference);
+    commitHold(next);
+    return next;
+  }, [commitHold, hold]);
+
+  useEffect(() => {
+    if (!hold) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void refreshHold().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [hold, refreshHold]);
+
+  useEffect(() => {
+    const holdPackageId = hold?.booking.package.id;
+    if (!holdPackageId) {
+      setPaymentAccounts(null);
+      setPaymentAccountsError(false);
+      return;
+    }
     let current = true;
     setPaymentAccounts(null);
     setPaymentAccountsError(false);
@@ -556,7 +661,7 @@ function CheckoutForm({
     return () => {
       current = false;
     };
-  }, [quote.package.id]);
+  }, [hold?.booking.package.id]);
 
   function selectProof(selected: File | null) {
     setFileError(null);
@@ -573,26 +678,16 @@ function CheckoutForm({
     setFile(selected);
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function startHold(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!quote) return;
     if (quote.stay.startDate < manilaToday()) {
       setError(
         "This quote's arrival date is now in the past. Check availability and request a new quote.",
       );
       return;
     }
-    if (!file) {
-      setFileError("Choose one payment-proof image.");
-      return;
-    }
     const data = new FormData(event.currentTarget);
-    const externalReference = String(
-      data.get("externalReference") ?? "",
-    ).trim();
-    if (!externalReference) {
-      setErrors({ externalReference: "Enter the payment reference." });
-      return;
-    }
     const inputWithoutKey = {
       packageId: quote.package.id,
       startDate: quote.stay.startDate,
@@ -601,41 +696,29 @@ function CheckoutForm({
       }),
       guestCount: quote.stay.guestCount,
       selectedExtras,
-      paymentOption,
+      paymentOption: quote.payment.fullPaymentRequired ? "FULL" : paymentOption,
       firstName: String(data.get("firstName") ?? "").trim(),
       lastName: String(data.get("lastName") ?? "").trim(),
       email: String(data.get("email") ?? "").trim(),
       phone: String(data.get("phone") ?? "").trim(),
       specialRequests:
         String(data.get("specialRequests") ?? "").trim() || undefined,
-      quotedTotalAmount: quote.pricing.totalAmount,
-      amount,
-      externalReference,
-      file,
     };
-    const fingerprint = JSON.stringify({
-      ...inputWithoutKey,
-      file: {
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        lastModified: file.lastModified,
-      },
-    });
-    const nextAttempt = getIdempotencyAttempt(attempt, fingerprint);
-    setAttempt(nextAttempt);
-    setSubmitting(true);
+    const nextAttempt = getIdempotencyAttempt(
+      holdAttempt,
+      JSON.stringify(inputWithoutKey),
+    );
+    setHoldAttempt(nextAttempt);
+    setStartingHold(true);
     setError(null);
     setErrors({});
     try {
-      const result = await submitBookingPaymentRequest({
-        ...inputWithoutKey,
-        idempotencyKey: nextAttempt.key,
-      });
-      setReceipt(result);
-      saveBookingPaymentLookup({
-        reference: result.reference,
-      });
+      commitHold(
+        await createCheckoutHold({
+          ...inputWithoutKey,
+          idempotencyKey: nextAttempt.key,
+        }),
+      );
     } catch (caught: unknown) {
       if (caught instanceof ApiRequestError) {
         const fieldErrors = Object.fromEntries(
@@ -653,25 +736,119 @@ function CheckoutForm({
         setError(checkoutError(caught));
       }
     } finally {
-      setSubmitting(false);
+      setStartingHold(false);
     }
+  }
+
+  async function submitProof(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!hold) return;
+    if (!file) {
+      setFileError("Choose one payment-proof image.");
+      return;
+    }
+    const data = new FormData(event.currentTarget);
+    const externalReference = String(
+      data.get("externalReference") ?? "",
+    ).trim();
+    if (!externalReference) {
+      setErrors({ externalReference: "Enter the payment reference." });
+      return;
+    }
+    setSubmittingProof(true);
+    setError(null);
+    setErrors({});
+    try {
+      const refreshed = await refreshHold();
+      if (
+        !refreshed ||
+        refreshed.status !== "ACTIVE" ||
+        !refreshed.inventoryHeld ||
+        Date.parse(refreshed.expiresAt) <= Date.now()
+      ) {
+        setError("This payment window has expired. Start checkout again.");
+        return;
+      }
+      const fingerprint = JSON.stringify({
+        holdReference: refreshed.reference,
+        amount: refreshed.requiredInitialAmount,
+        externalReference,
+        file: {
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          lastModified: file.lastModified,
+        },
+      });
+      const nextAttempt = getIdempotencyAttempt(proofAttempt, fingerprint);
+      setProofAttempt(nextAttempt);
+      const result = await submitBookingPaymentRequest({
+        holdReference: refreshed.reference,
+        amount: refreshed.requiredInitialAmount,
+        externalReference,
+        idempotencyKey: nextAttempt.key,
+        file,
+      });
+      setReceipt(result);
+      saveBookingPaymentLookup({ reference: result.reference });
+      clearCheckoutHoldReference();
+    } catch (caught: unknown) {
+      if (caught instanceof ApiRequestError) {
+        const fieldErrors = Object.fromEntries(
+          (caught.body?.errors ?? [])
+            .filter((issue) => typeof issue.path[0] === "string")
+            .map((issue) => [
+              String(issue.path[0]),
+              getValidationErrorMessage(issue),
+            ]),
+        );
+        setErrors(fieldErrors);
+        if (Object.keys(fieldErrors).length === 0)
+          setError(checkoutError(caught));
+      } else {
+        setError(checkoutError(caught));
+      }
+    } finally {
+      setSubmittingProof(false);
+    }
+  }
+
+  function clearHold() {
+    setHold(null);
+    setFile(null);
+    setFileError(null);
+    setErrors({});
+    setError(null);
+    setHoldAttempt(null);
+    setProofAttempt(null);
+    clearCheckoutHoldReference();
+    onHoldCleared();
   }
 
   if (receipt) return <PaymentRequestReceipt receipt={receipt} />;
 
+  const secondsRemaining = hold
+    ? Math.max(0, Math.ceil((Date.parse(hold.expiresAt) - now) / 1000))
+    : 0;
+  const holdUsable = Boolean(
+    hold &&
+    hold.status === "ACTIVE" &&
+    hold.inventoryHeld &&
+    secondsRemaining > 0,
+  );
+
   return (
     <section className="mt-5 border-t border-border-soft pt-5">
-      <h3 className="text-base font-bold">Submit checkout and payment proof</h3>
+      <h3 className="text-base font-bold">
+        {hold
+          ? "Complete payment within the hold"
+          : "Start your payment window"}
+      </h3>
       <p className="mt-1 text-sm leading-6 text-foreground-muted">
-        {quote.payment.fullPaymentRequired
-          ? "Pay the full quoted amount first, then submit one private proof image."
-          : "Choose full payment or the available downpayment, then submit one private proof image."}
-        Successful submission creates a review request, not a confirmed booking.
+        {hold
+          ? "Your booking details and required amount are now frozen for this payment window."
+          : "Confirm your booking details to reserve the selected inventory for a short payment window."}
       </p>
-      <PaymentInstructions
-        accounts={paymentAccounts}
-        unavailable={paymentAccountsError}
-      />
       {error && (
         <p
           role="alert"
@@ -680,117 +857,224 @@ function CheckoutForm({
           {error}
         </p>
       )}
-      <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={submit}>
-        <CheckoutField
-          name="firstName"
-          label="First name"
-          error={errors.firstName}
-          autoComplete="given-name"
-          maxLength={100}
-        />
-        <CheckoutField
-          name="lastName"
-          label="Last name"
-          error={errors.lastName}
-          autoComplete="family-name"
-          maxLength={100}
-        />
-        <CheckoutField
-          name="email"
-          label="Email"
-          error={errors.email}
-          type="email"
-          autoComplete="email"
-          maxLength={320}
-        />
-        <CheckoutField
-          name="phone"
-          label="Phone"
-          error={errors.phone}
-          type="tel"
-          autoComplete="tel"
-        />
-        {!quote.payment.fullPaymentRequired && (
-          <Field label="Payment option">
-            <Select
-              value={paymentOption}
-              disabled={submitting}
-              onChange={(event) => {
-                const next = event.target.value as "FULL" | "DOWNPAYMENT";
-                setPaymentOption(next);
-                setAmount(
-                  next === "DOWNPAYMENT"
-                    ? quote.payment.requiredAmount
-                    : fullPaymentAmount,
-                );
-              }}
-            >
-              <option value="FULL">
-                Full payment · {money(fullPaymentAmount)}
-              </option>
-              <option value="DOWNPAYMENT">
-                Downpayment · {money(quote.payment.requiredAmount)}
-                {quote.payment.downpaymentPercentage
-                  ? ` (${quote.payment.downpaymentPercentage}%)`
-                  : ""}
-              </option>
-            </Select>
-          </Field>
-        )}
-        <Field label="Amount shown on proof" required>
-          <Input
-            name="amount"
-            inputMode="decimal"
-            pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
-            value={amount}
-            readOnly
-            required
+      {hold && (
+        <>
+          <CheckoutHoldSummary
+            hold={hold}
+            secondsRemaining={secondsRemaining}
+            onRefresh={() => {
+              void refreshHold().catch((caught: unknown) =>
+                setError(checkoutError(caught)),
+              );
+            }}
+            onStartOver={clearHold}
           />
-          <p className="mt-1 text-xs text-muted-foreground">
-            Required{" "}
-            {paymentOption === "DOWNPAYMENT" ? "downpayment" : "full payment"}:{" "}
-            {money(requiredAmount)}
-          </p>
-          <FieldError message={errors.amount} />
-        </Field>
-        <CheckoutField
-          name="externalReference"
-          label="Payment reference"
-          error={errors.externalReference}
-          maxLength={150}
-        />
-        <div className="sm:col-span-2">
-          <Field label="Special requests">
-            <textarea
-              name="specialRequests"
-              maxLength={2000}
-              rows={3}
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          {holdUsable && (
+            <PaymentInstructions
+              accounts={paymentAccounts}
+              unavailable={paymentAccountsError}
             />
-            <FieldError message={errors.specialRequests} />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Private payment proof" required>
-            <Input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              required
-              onChange={(event) => selectProof(event.target.files?.[0] ?? null)}
+          )}
+        </>
+      )}
+      <form
+        className="mt-5 grid gap-4 sm:grid-cols-2"
+        onSubmit={hold ? submitProof : startHold}
+      >
+        {!hold && (
+          <>
+            <CheckoutField
+              name="firstName"
+              label="First name"
+              error={errors.firstName}
+              autoComplete="given-name"
+              maxLength={100}
             />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Exactly one JPEG, PNG, or WebP image, up to 5 MB.
-              {file ? ` Selected: ${file.name}` : ""}
-            </p>
-            <FieldError message={fileError ?? errors.file} />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Button type="submit" disabled={submitting || !file}>
-            {submitting ? "Submitting…" : "Submit for payment review"}
-          </Button>
-        </div>
+            <CheckoutField
+              name="lastName"
+              label="Last name"
+              error={errors.lastName}
+              autoComplete="family-name"
+              maxLength={100}
+            />
+            <CheckoutField
+              name="email"
+              label="Email"
+              error={errors.email}
+              type="email"
+              autoComplete="email"
+              maxLength={320}
+            />
+            <CheckoutField
+              name="phone"
+              label="Phone"
+              error={errors.phone}
+              type="tel"
+              autoComplete="tel"
+            />
+            {quote && !quote.payment.fullPaymentRequired && (
+              <Field label="Payment option">
+                <Select
+                  name="paymentOption"
+                  value={paymentOption}
+                  disabled={startingHold}
+                  onChange={(event) =>
+                    setPaymentOption(
+                      event.target.value as "FULL" | "DOWNPAYMENT",
+                    )
+                  }
+                >
+                  <option value="FULL">
+                    Full payment ·{" "}
+                    {money(fullPaymentAmount ?? quote.pricing.totalAmount)}
+                  </option>
+                  <option value="DOWNPAYMENT">
+                    Downpayment · {money(quote.payment.requiredAmount)}
+                    {quote.payment.downpaymentPercentage
+                      ? ` (${quote.payment.downpaymentPercentage}%)`
+                      : ""}
+                  </option>
+                </Select>
+              </Field>
+            )}
+
+            <div className="sm:col-span-2">
+              <Field label="Special requests">
+                <textarea
+                  name="specialRequests"
+                  maxLength={2000}
+                  rows={3}
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+                <FieldError message={errors.specialRequests} />
+              </Field>
+            </div>
+          </>
+        )}
+        {!hold && (
+          <div className="sm:col-span-2">
+            <Button type="submit" disabled={startingHold}>
+              {startingHold ? "Holding availability…" : "Start payment window"}
+            </Button>
+          </div>
+        )}
+        {hold && holdUsable && (
+          <>
+            <Field label="Required initial amount" required>
+              <Input value={hold.requiredInitialAmount} readOnly />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Submit exactly {money(hold.requiredInitialAmount)}.
+              </p>
+              <FieldError message={errors.amount} />
+            </Field>
+            <CheckoutField
+              name="externalReference"
+              label="Payment reference"
+              error={errors.externalReference}
+              maxLength={150}
+            />
+            <div className="sm:col-span-2">
+              <Field label="Private payment proof" required>
+                <Input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  required
+                  onChange={(event) =>
+                    selectProof(event.target.files?.[0] ?? null)
+                  }
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Exactly one JPEG, PNG, or WebP image, up to 5 MB.
+                  {file ? ` Selected: ${file.name}` : ""}
+                </p>
+                <FieldError message={fileError ?? errors.file} />
+              </Field>
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={submittingProof || !file}>
+                {submittingProof ? "Submitting…" : "Submit for payment review"}
+              </Button>
+            </div>
+          </>
+        )}
       </form>
+    </section>
+  );
+}
+
+function CheckoutHoldSummary({
+  hold,
+  secondsRemaining,
+  onRefresh,
+  onStartOver,
+}: {
+  hold: CheckoutHold;
+  secondsRemaining: number;
+  onRefresh: () => void;
+  onStartOver: () => void;
+}) {
+  const minutes = Math.floor(secondsRemaining / 60);
+  const seconds = String(secondsRemaining % 60).padStart(2, "0");
+  const usable =
+    hold.status === "ACTIVE" && hold.inventoryHeld && secondsRemaining > 0;
+  return (
+    <section className="mt-5 rounded-xl border border-primary/25 bg-primary-soft p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="font-semibold text-primary">
+            {usable ? "Payment window active" : "Payment window closed"}
+          </p>
+          <p className="mt-1 text-sm text-foreground-muted">
+            {hold.booking.contact.firstName} {hold.booking.contact.lastName} ·{" "}
+            {hold.booking.stay.guestCount} guest
+            {hold.booking.stay.guestCount === 1 ? "" : "s"}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {usable ? "Time remaining" : "Payment window closed"}
+          </p>
+          <p className="mt-1 text-xl font-bold text-primary">
+            {usable ? `${minutes}:${seconds}` : "Expired"}
+          </p>
+        </div>
+      </div>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <QuoteDetail label="Hold reference" value={hold.reference} />
+        <QuoteDetail label="Package" value={hold.booking.package.name} />
+        <QuoteDetail
+          label="Stay dates"
+          value={`${hold.booking.stay.startDate} – ${hold.booking.stay.endDate}`}
+        />
+        <QuoteDetail
+          label="Payment option"
+          value={
+            hold.paymentOption === "DOWNPAYMENT"
+              ? `Downpayment (${hold.downpaymentPercentage}%)`
+              : "Full payment"
+          }
+        />
+        <QuoteDetail
+          label="Full booking total"
+          value={money(hold.totalAmount)}
+        />
+        <QuoteDetail
+          label="Required initial amount"
+          value={money(hold.requiredInitialAmount)}
+        />
+        <QuoteDetail
+          label="Inventory held"
+          value={hold.inventoryHeld ? "Yes" : "No"}
+        />
+      </dl>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={onRefresh} disabled={!usable}>
+          Refresh payment window
+        </Button>
+        <Button variant="ghost" onClick={onStartOver}>
+          Start over
+        </Button>
+      </div>
     </section>
   );
 }
@@ -807,7 +1091,7 @@ function PaymentInstructions({
       <h4 className="font-semibold">Payment instructions</h4>
       <p className="mt-1 text-sm leading-6 text-foreground-muted">
         Use one of the active accounts below before uploading your payment
-        proof. Your payment reference is required for staff reconciliation.
+        proof. Keep your transfer reference ready for the review.
       </p>
       {unavailable ? (
         <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
@@ -902,19 +1186,13 @@ function CheckoutField({
 function PaymentRequestReceipt({
   receipt,
 }: {
-  receipt: BookingPaymentRequest;
+  receipt: PublicBookingPaymentRequest;
 }) {
-  const reconciliation = receipt.status === "REQUIRES_RECONCILIATION";
   const copy = {
     PENDING_REVIEW: {
       title: "Payment request submitted",
       message:
         "Your private proof is awaiting staff review. Inventory is currently held, but no booking is confirmed yet.",
-    },
-    REQUIRES_RECONCILIATION: {
-      title: "Submission requires reconciliation",
-      message:
-        "No inventory is held. Staff cannot approve this request directly; retain the reference while the submission is reviewed or rejected.",
     },
     APPROVED: {
       title: "Payment request approved",
@@ -924,14 +1202,14 @@ function PaymentRequestReceipt({
     REJECTED: {
       title: "Payment request rejected",
       message:
-        "This request has already been rejected and its inventory hold has been released.",
+        "This proof was rejected and did not create a payment or reservation. Start again with a fresh payment window.",
     },
   }[receipt.status];
   return (
     <section
       role="status"
       className={`mt-5 rounded-xl border p-4 ${
-        reconciliation
+        receipt.status === "REJECTED"
           ? "border-destructive/25 bg-destructive-soft"
           : "border-primary/25 bg-primary-soft"
       }`}
@@ -967,11 +1245,14 @@ function PaymentRequestReceipt({
           label="Inventory held"
           value={receipt.inventoryHeld ? "Yes" : "No"}
         />
-        {receipt.conflict && (
+        {receipt.rejectionCode && (
           <QuoteDetail
-            label="Reconciliation reason"
-            value={receipt.conflict.replaceAll("_", " ")}
+            label="Rejection reason"
+            value={receipt.rejectionCode.replaceAll("_", " ")}
           />
+        )}
+        {receipt.rejectionReason && (
+          <QuoteDetail label="Staff note" value={receipt.rejectionReason} />
         )}
       </dl>
       <p className="mt-4 text-xs text-muted-foreground">

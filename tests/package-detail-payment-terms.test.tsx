@@ -5,7 +5,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PackageDetailView } from "@/app/catalog/packages/[slug]/package-detail-view";
@@ -16,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   quote: vi.fn(),
   extras: vi.fn(),
   accounts: vi.fn(),
+  createHold: vi.fn(),
 }));
 
 vi.mock("@/lib/catalog/public-catalog-api", async (original) => ({
@@ -33,6 +33,10 @@ vi.mock("@/lib/payment-accounts/payment-accounts-api", async (original) => ({
     typeof import("@/lib/payment-accounts/payment-accounts-api")
   >()),
   listActivePaymentAccounts: mocks.accounts,
+}));
+vi.mock("@/lib/checkout-holds/checkout-holds-api", async (original) => ({
+  ...(await original<typeof import("@/lib/checkout-holds/checkout-holds-api")>()),
+  createCheckoutHold: mocks.createHold,
 }));
 
 const packageItem = {
@@ -113,6 +117,28 @@ beforeEach(() => {
   mocks.quote.mockResolvedValue(quote);
   mocks.extras.mockResolvedValue([]);
   mocks.accounts.mockResolvedValue([]);
+  mocks.createHold.mockResolvedValue({
+    reference: "HOLD-0123456789ABCDEF",
+    status: "ACTIVE",
+    expiresAt: "2099-10-20T00:10:00.000Z",
+    totalAmount: "1200.00",
+    paymentOption: "DOWNPAYMENT",
+    downpaymentPercentage: 50,
+    requiredInitialAmount: "600.00",
+    inventoryHeld: true,
+    booking: {
+      package: {
+        id: packageItem.id,
+        name: packageItem.name,
+      },
+      stay: {
+        startDate: quote.stay.startDate,
+        endDate: quote.stay.endDate,
+        guestCount: 1,
+      },
+      contact: { firstName: "Maria", lastName: "Santos" },
+    },
+  });
 });
 afterEach(cleanup);
 
@@ -129,21 +155,51 @@ describe("public package payment terms", () => {
     await screen.findByText("Downpayment available: ₱600.00 (50%)");
 
     const paymentOption = screen.getByLabelText("Payment option");
-    const amount = screen.getByDisplayValue("1200.00");
     expect(paymentOption).toHaveValue("FULL");
-    expect(amount).toHaveValue("1200.00");
-    expect(amount).toHaveAttribute("readonly");
+    expect(screen.queryByDisplayValue("1200.00")).not.toBeInTheDocument();
 
     fireEvent.change(paymentOption, { target: { value: "DOWNPAYMENT" } });
-    await waitFor(() => expect(amount).toHaveValue("600.00"));
-    expect(
-      screen.getByText("Required downpayment: ₱600.00"),
-    ).toBeInTheDocument();
+    expect(paymentOption).toHaveValue("DOWNPAYMENT");
 
     fireEvent.change(paymentOption, { target: { value: "FULL" } });
-    await waitFor(() => expect(amount).toHaveValue("1200.00"));
-    expect(
-      screen.getByText("Required full payment: ₱1,200.00"),
-    ).toBeInTheDocument();
+    expect(paymentOption).toHaveValue("FULL");
+  });
+
+  it("creates one hold before showing the exact required amount", async () => {
+    render(<PackageDetailView slug={packageItem.slug} />);
+    await screen.findByRole("heading", { name: packageItem.name });
+    fireEvent.change(screen.getByLabelText(/^Arrival date/), {
+      target: { value: quote.stay.startDate },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check availability and price" }),
+    );
+    await screen.findByText("Start your payment window");
+    fireEvent.change(screen.getByLabelText(/First name/), {
+      target: { value: "Maria" },
+    });
+    fireEvent.change(screen.getByLabelText(/Last name/), {
+      target: { value: "Santos" },
+    });
+    fireEvent.change(screen.getByLabelText(/Email/), {
+      target: { value: "maria@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/Phone/), {
+      target: { value: "+639171234567" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start payment window" }),
+    );
+    await screen.findByText("Payment window active");
+    expect(mocks.createHold).toHaveBeenCalledWith(
+      expect.objectContaining({
+        packageId: packageItem.id,
+        paymentOption: "FULL",
+        firstName: "Maria",
+        lastName: "Santos",
+      }),
+    );
+    expect(screen.getByDisplayValue("600.00")).toHaveAttribute("readonly");
+    expect(screen.getByText("Submit exactly ₱600.00.")).toBeInTheDocument();
   });
 });

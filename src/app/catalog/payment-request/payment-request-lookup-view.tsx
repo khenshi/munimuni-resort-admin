@@ -8,9 +8,9 @@ import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { lookupBookingPaymentRequest } from "@/lib/booking-payments/booking-payments-api";
 import { getSavedBookingPaymentLookup } from "@/lib/booking-payments/saved-lookup";
 import type {
-  BookingPaymentConflict,
-  BookingPaymentRequest,
   BookingPaymentRequestStatus,
+  BookingPaymentRejectionCode,
+  PublicBookingPaymentRequest,
 } from "@/lib/booking-payments/types";
 
 const statusCopy: Record<
@@ -23,12 +23,6 @@ const statusCopy: Record<
       "Your proof was accepted for review and inventory is held. This is not yet a confirmed booking.",
     tone: "primary",
   },
-  REQUIRES_RECONCILIATION: {
-    title: "Reconciliation required",
-    message:
-      "The request could not hold inventory and cannot be approved directly. Do not assume that a booking or refund exists.",
-    tone: "danger",
-  },
   APPROVED: {
     title: "Payment approved and booking confirmed",
     message:
@@ -38,15 +32,18 @@ const statusCopy: Record<
   REJECTED: {
     title: "Payment request rejected",
     message:
-      "The proof was rejected and the request-owned inventory hold was released. Start again with fresh availability and a new quote.",
+      "The proof was rejected and did not create a payment or reservation. Start again with a fresh payment window.",
     tone: "danger",
   },
 };
 
-const conflictLabels: Record<BookingPaymentConflict, string> = {
+const rejectionLabels: Partial<Record<BookingPaymentRejectionCode, string>> = {
+  PAYMENT_WINDOW_EXPIRED:
+    "The payment window expired before the proof was received.",
+  AMOUNT_MISMATCH: "The submitted amount did not match the required amount.",
+  INVENTORY_UNAVAILABLE: "The held inventory was no longer available.",
+  PAYMENT_PROOF_INVALID: "The submitted proof could not be accepted.",
   PRICE_CHANGED: "The authoritative package price changed.",
-  INVENTORY_UNAVAILABLE: "Inventory was no longer available.",
-  AMOUNT_MISMATCH: "The claimed payment did not match the required total.",
 };
 
 function money(value: string): string {
@@ -69,7 +66,7 @@ function lookupError(error: unknown): string {
   if (error.status === 429)
     return "Too many lookup attempts. Please wait before trying again.";
   if (error.status === 502)
-    return "The request exists, but private proof access could not be refreshed. Try again shortly.";
+    return "The payment request response could not be verified. Try again shortly.";
   if (error.status === 503)
     return "The booking service is temporarily unavailable.";
   return error.message;
@@ -77,7 +74,9 @@ function lookupError(error: unknown): string {
 
 export function PaymentRequestLookupView() {
   const [reference, setReference] = useState("");
-  const [request, setRequest] = useState<BookingPaymentRequest | null>(null);
+  const [request, setRequest] = useState<PublicBookingPaymentRequest | null>(
+    null,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -139,8 +138,7 @@ export function PaymentRequestLookupView() {
           Check payment-request status
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-foreground-muted">
-          Enter the request reference. This refreshes the current review state
-          and private proof link.
+          Enter the request reference to refresh its current review state.
         </p>
       </header>
       <Card className="mt-6">
@@ -175,7 +173,7 @@ export function PaymentRequestLookupView() {
   );
 }
 
-function RequestDetails({ request }: { request: BookingPaymentRequest }) {
+function RequestDetails({ request }: { request: PublicBookingPaymentRequest }) {
   const copy = statusCopy[request.status];
   return (
     <Card className="mt-5">
@@ -193,9 +191,10 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
         <p className="mt-2 text-sm leading-6 text-foreground-muted">
           {copy.message}
         </p>
-        {request.conflict && (
+        {request.rejectionCode && (
           <p className="mt-2 text-sm font-medium text-destructive">
-            {conflictLabels[request.conflict]}
+            {rejectionLabels[request.rejectionCode] ??
+              request.rejectionCode.replaceAll("_", " ")}
           </p>
         )}
         {request.rejectionReason && (
@@ -242,25 +241,17 @@ function RequestDetails({ request }: { request: BookingPaymentRequest }) {
         )}
       </dl>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-4">
+      <div className="mt-5 border-t border-border-soft pt-4">
         <p className="text-xs text-muted-foreground">
-          Private proof access expires {dateTime(request.proof.expiresAt)}. Use
-          Refresh to request a new temporary link.
+          This page shows the current review result. Keep your request reference
+          if you need to check again later.
         </p>
-        <a
-          href={request.proof.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center rounded-[9px] border border-border bg-surface px-3 py-2 text-sm font-semibold hover:border-primary"
-        >
-          View submitted proof
-        </a>
       </div>
     </Card>
   );
 }
 
-function paymentOptionLabel(request: BookingPaymentRequest): string {
+function paymentOptionLabel(request: PublicBookingPaymentRequest): string {
   return request.paymentOption === "DOWNPAYMENT"
     ? `Downpayment (${request.downpaymentPercentage}%)`
     : "Full payment";

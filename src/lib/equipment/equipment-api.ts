@@ -1,18 +1,16 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isMediaImage } from "@/lib/media/types";
 import type {
-  CreateEquipmentCategoryInput,
-  EquipmentCategory,
-  EquipmentCategoryList,
-  EquipmentCategoryListQuery,
   EquipmentAsset,
   EquipmentAssetCondition,
+  EquipmentAssetList,
   EquipmentAssetStatus,
+  EquipmentPagination,
   EquipmentTrackingMode,
   EquipmentType,
+  EquipmentTypeList,
   EquipmentTypeInput,
   EquipmentTypeStatus,
-  UpdateEquipmentCategoryInput,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -24,111 +22,28 @@ function invalidResponse(): never {
     message: "The server returned an unexpected equipment response.",
   });
 }
-function parseCategory(value: unknown): EquipmentCategory {
-  if (!isRecord(value)) invalidResponse();
-  const valid =
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
-    (typeof value.description === "string" || value.description === null) &&
-    typeof value.isActive === "boolean" &&
-    typeof value.typeCount === "number" &&
-    typeof value.createdAt === "string" &&
-    typeof value.updatedAt === "string";
-  if (!valid) invalidResponse();
-  return value as unknown as EquipmentCategory;
-}
-function parseList(value: unknown): EquipmentCategoryList {
-  if (
-    !isRecord(value) ||
-    !Array.isArray(value.data) ||
-    !isRecord(value.pagination)
-  )
-    invalidResponse();
-  if (
-    !["page", "limit", "total", "totalPages"].every(
-      (key) =>
-        typeof (value.pagination as Record<string, unknown>)[key] === "number",
-    )
-  )
-    invalidResponse();
-  return {
-    data: value.data.map(parseCategory),
-    pagination:
-      value.pagination as unknown as EquipmentCategoryList["pagination"],
-  };
-}
-
-export async function listEquipmentCategories(
-  query: EquipmentCategoryListQuery = {},
-): Promise<EquipmentCategoryList> {
-  const params = new URLSearchParams();
-  if (query.search?.trim()) params.set("search", query.search.trim());
-  if (query.isActive !== undefined)
-    params.set("isActive", String(query.isActive));
-  if (query.page !== undefined) params.set("page", String(query.page));
-  if (query.limit !== undefined) params.set("limit", String(query.limit));
-  const suffix = params.size ? `?${params.toString()}` : "";
-  return parseList(await apiRequest<unknown>(`/equipment-categories${suffix}`));
-}
-export async function getEquipmentCategory(
-  id: string,
-): Promise<EquipmentCategory> {
-  return parseCategory(
-    await apiRequest<unknown>(
-      `/equipment-categories/${encodeURIComponent(id)}`,
-    ),
+function isPositiveDecimalString(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^(?=.*[1-9])(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(value)
   );
 }
-export async function createEquipmentCategory(
-  input: CreateEquipmentCategoryInput,
-): Promise<EquipmentCategory> {
-  return parseCategory(
-    await apiRequest<unknown>("/equipment-categories", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
-  );
-}
-export async function updateEquipmentCategory(
-  id: string,
-  input: UpdateEquipmentCategoryInput,
-): Promise<EquipmentCategory> {
-  return parseCategory(
-    await apiRequest<unknown>(
-      `/equipment-categories/${encodeURIComponent(id)}`,
-      { method: "PATCH", body: JSON.stringify(input) },
-    ),
-  );
-}
-
-export async function deleteEquipmentCategory(id: string): Promise<void> {
-  await apiRequest<unknown>(`/equipment-categories/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
 function parseType(value: unknown): EquipmentType {
-  if (!isRecord(value) || !isRecord(value.category) || !isRecord(value.stock))
-    invalidResponse();
+  if (!isRecord(value) || !isRecord(value.stock)) invalidResponse();
   if (!(
     typeof value.id === "string" &&
-    typeof value.category.id === "string" &&
-    typeof value.category.name === "string" &&
-    typeof value.category.isActive === "boolean" &&
     typeof value.name === "string" &&
     (typeof value.description === "string" || value.description === null) &&
     (value.trackingMode === "INDIVIDUAL" ||
       value.trackingMode === "QUANTITY") &&
     (typeof value.capacity === "number" || value.capacity === null) &&
-    typeof value.isRentable === "boolean" &&
     (typeof value.rentalIntervalMinutes === "number" ||
       value.rentalIntervalMinutes === null) &&
-    (typeof value.rentalPrice === "string" || value.rentalPrice === null) &&
+    isPositiveDecimalString(value.rentalPrice) &&
     (value.pricingMode === "PER_USE" ||
       value.pricingMode === "PER_HOUR" ||
       value.pricingMode === "PER_DAY" ||
-      value.pricingMode === "PER_INTERVAL" ||
-      value.pricingMode === null) &&
+      value.pricingMode === "PER_INTERVAL") &&
     (value.status === "ACTIVE" || value.status === "INACTIVE") &&
     Array.isArray(value.images) &&
     value.images.every(isMediaImage) &&
@@ -138,6 +53,13 @@ function parseType(value: unknown): EquipmentType {
     typeof value.createdAt === "string" &&
     typeof value.updatedAt === "string"
   ))
+    invalidResponse();
+  const interval = value.rentalIntervalMinutes;
+  if (
+    (interval !== null &&
+      (!Number.isInteger(interval) || interval < 1 || interval > 1440)) ||
+    (value.pricingMode === "PER_INTERVAL") === (interval === null)
+  )
     invalidResponse();
   return value as unknown as EquipmentType;
 }
@@ -172,7 +94,7 @@ function parseAsset(value: unknown): EquipmentAsset {
 function parsePaged<T>(
   value: unknown,
   parser: (item: unknown) => T,
-): { data: T[]; pagination: EquipmentCategoryList["pagination"] } {
+): { data: T[]; pagination: EquipmentPagination } {
   if (
     !isRecord(value) ||
     !Array.isArray(value.data) ||
@@ -181,8 +103,7 @@ function parsePaged<T>(
     invalidResponse();
   return {
     data: value.data.map(parser),
-    pagination:
-      value.pagination as unknown as EquipmentCategoryList["pagination"],
+    pagination: value.pagination as unknown as EquipmentPagination,
   };
 }
 function queryString(query: Record<string, unknown>): string {
@@ -196,7 +117,6 @@ function queryString(query: Record<string, unknown>): string {
 export async function listEquipmentTypes(
   query: {
     search?: string;
-    categoryId?: string;
     trackingMode?: EquipmentTrackingMode;
     status?: EquipmentTypeStatus;
     page?: number;
@@ -206,7 +126,7 @@ export async function listEquipmentTypes(
   return parsePaged(
     await apiRequest<unknown>(`/equipment-types${queryString(query)}`),
     parseType,
-  );
+  ) as EquipmentTypeList;
 }
 export async function getEquipmentType(id: string) {
   return parseType(
@@ -265,7 +185,7 @@ export async function listEquipmentAssets(
   return parsePaged(
     await apiRequest<unknown>(`/equipment-assets${queryString(query)}`),
     parseAsset,
-  );
+  ) as EquipmentAssetList;
 }
 export async function getEquipmentAsset(id: string) {
   return parseAsset(

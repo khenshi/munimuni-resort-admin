@@ -733,9 +733,7 @@ function IssueDialog({
           })),
         );
         setTypes(
-          equipment.data
-            .filter((item) => item.isRentable)
-            .map((item) => ({ id: item.id, name: item.name })),
+          equipment.data.map((item) => ({ id: item.id, name: item.name })),
         );
       })
       .catch((caught) => setError(message(caught)));
@@ -761,9 +759,7 @@ function IssueDialog({
             })),
           );
           setTypes(
-            equipment.data
-              .filter((item) => item.isRentable)
-              .map((item) => ({ id: item.id, name: item.name })),
+            equipment.data.map((item) => ({ id: item.id, name: item.name })),
           );
           setAvailability(currentAvailability);
         } catch {}

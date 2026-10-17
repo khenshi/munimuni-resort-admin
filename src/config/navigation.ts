@@ -145,8 +145,8 @@ export const navigation: NavigationGroup[] = [
       },
       {
         key: "equipment",
-        label: "Equipment",
-        href: "/equipment",
+        label: "Rental Equipment",
+        href: "/equipment/types",
         icon: LifeBuoy,
         permission: permissions.equipmentRead,
       },

@@ -123,8 +123,8 @@ export function EquipmentAssetsView() {
   return (
     <div>
       <PageHeader
-        title="Equipment catalog"
-        description="Only individually tracked profiles appear here. Quantity-tracked stock is managed from Equipment Profiles."
+        title="Rental Equipment"
+        description="Manage physical assets for individually tracked rental types. Quantity-tracked stock is managed from Types."
       >
         {canCreate && (
           <Button
@@ -167,7 +167,7 @@ export function EquipmentAssetsView() {
             }}
             className={selectClass}
           >
-            <option value="">All individual profiles</option>
+            <option value="">All individual types</option>
             {types.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -191,7 +191,7 @@ export function EquipmentAssetsView() {
         ) : !assets.length ? (
           <EmptyState
             title="No individual assets found"
-            description="Create an asset under an individually tracked equipment profile."
+            description="Create an asset under an individually tracked rental type."
           />
         ) : (
           <>
@@ -208,7 +208,7 @@ export function EquipmentAssetsView() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Code</TableHead>
-                    <TableHead>Profile</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead sticky className="whitespace-nowrap">
                       Actions
@@ -337,7 +337,7 @@ function AssetForm({
     >
       <form className="space-y-4" onSubmit={submit}>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Field label="Individual equipment profile" required>
+        <Field label="Individual rental type" required>
           <select
             name="equipmentTypeId"
             defaultValue={asset?.equipmentType.id ?? ""}
@@ -345,7 +345,7 @@ function AssetForm({
             className={selectClass}
           >
             <option value="" disabled>
-              Select profile
+              Select type
             </option>
             {types.map((x) => (
               <option key={x.id} value={x.id}>
@@ -410,7 +410,7 @@ function AssetDetails({
     <Dialog title="Individual asset details" onClose={onClose}>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail k="Code" v={asset.code} />
-        <Detail k="Profile" v={asset.equipmentType.name} />
+        <Detail k="Type" v={asset.equipmentType.name} />
         <Detail
           k="Status"
           v={

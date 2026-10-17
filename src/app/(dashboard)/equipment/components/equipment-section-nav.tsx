@@ -7,27 +7,21 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 export function EquipmentSectionNav({
   active,
 }: {
-  active: "categories" | "types" | "assets" | "rentals";
+  active: "types" | "assets" | "rentals";
 }) {
   const { user } = useAuth();
   const catalog = hasPermission(user, permissions.equipmentRead);
   const rentals = hasPermission(user, permissions.rentalsRead);
   const items = [
     {
-      key: "categories",
-      label: "Categories",
-      href: "/equipment",
-      visible: catalog,
-    },
-    {
       key: "types",
-      label: "Equipment profiles",
+      label: "Types",
       href: "/equipment/types",
       visible: catalog,
     },
     {
       key: "assets",
-      label: "Individual assets",
+      label: "Assets",
       href: "/equipment/assets",
       visible: catalog,
     },
@@ -40,7 +34,7 @@ export function EquipmentSectionNav({
   ] as const;
   return (
     <nav
-      aria-label="Equipment catalog sections"
+      aria-label="Rental equipment sections"
       className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
     >
       {items

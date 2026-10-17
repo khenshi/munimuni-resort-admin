@@ -1,5 +1,5 @@
-import { EquipmentCategoriesView } from "./components/equipment-categories-view";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <EquipmentCategoriesView />;
+  redirect("/equipment/types");
 }

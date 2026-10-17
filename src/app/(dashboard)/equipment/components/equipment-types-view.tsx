@@ -39,13 +39,11 @@ import {
   createEquipmentType,
   deleteEquipmentType,
   getEquipmentType,
-  listEquipmentCategories,
   listEquipmentTypes,
   updateEquipmentStock,
   updateEquipmentType,
 } from "@/lib/equipment/equipment-api";
 import type {
-  EquipmentCategory,
   EquipmentPricingMode,
   EquipmentTrackingMode,
   EquipmentType,
@@ -66,7 +64,7 @@ function message(error: unknown) {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed.";
   if (error.status === 409)
-    return "An equipment profile with this name already exists.";
+    return "A rental type with this name already exists.";
   return error.message;
 }
 function fields(error: unknown) {
@@ -84,7 +82,6 @@ export function EquipmentTypesView() {
   const canCreate = hasPermission(user, permissions.equipmentCreate);
   const canUpdate = hasPermission(user, permissions.equipmentUpdate);
   const [items, setItems] = useState<EquipmentType[]>([]);
-  const [categories, setCategories] = useState<EquipmentCategory[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<EquipmentTrackingMode | "">("");
@@ -119,11 +116,6 @@ export function EquipmentTypesView() {
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => {
-    void listEquipmentCategories({ isActive: true, limit: 100 })
-      .then((x) => setCategories(x.data))
-      .catch((e) => setError(message(e)));
-  }, []);
   async function details(item: EquipmentType) {
     try {
       setDialog({ type: "details", item: await getEquipmentType(item.id) });
@@ -150,15 +142,12 @@ export function EquipmentTypesView() {
   return (
     <div>
       <PageHeader
-        title="Equipment catalog"
-        description="Profiles define tracking, capacity, rental policy, and calculated inventory."
+        title="Rental Equipment"
+        description="Types define tracking, capacity, rental pricing, and calculated inventory."
       >
         {canCreate && (
-          <Button
-            disabled={!categories.length}
-            onClick={() => setDialog({ type: "create" })}
-          >
-            Add equipment profile
+          <Button onClick={() => setDialog({ type: "create" })}>
+            Add rental type
           </Button>
         )}
       </PageHeader>
@@ -181,10 +170,10 @@ export function EquipmentTypesView() {
           className="grid gap-3 md:grid-cols-[1fr_190px_auto]"
         >
           <Input
-            aria-label="Search profiles"
+            aria-label="Search rental types"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search profiles"
+            placeholder="Search rental types"
             maxLength={150}
           />
           <select
@@ -209,18 +198,18 @@ export function EquipmentTypesView() {
           <ErrorState text={error} retry={() => void load()} />
         ) : loading ? (
           <p className="py-20 text-center text-sm text-muted-foreground">
-            Loading equipment profiles…
+            Loading rental types…
           </p>
         ) : !items.length ? (
           <EmptyState
-            title="No equipment profiles found"
-            description="Create a profile under an active category."
+            title="No rental types found"
+            description="Create a rental equipment type to start tracking inventory."
           />
         ) : (
           <>
             <div className="min-w-0">
               <Table
-                label="Equipment profiles"
+                label="Rental equipment types"
                 columns={[
                   { width: 300 },
                   { width: 140 },
@@ -231,7 +220,7 @@ export function EquipmentTypesView() {
               >
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Profile</TableHead>
+                    <TableHead>Type</TableHead>
                     <TableHead>Tracking</TableHead>
                     <TableHead>Stock</TableHead>
                     <TableHead>Status</TableHead>
@@ -251,16 +240,9 @@ export function EquipmentTypesView() {
                             fallbackSrc="/images/equipment-placeholder.svg"
                             className="h-12 w-16 shrink-0 rounded-lg"
                           />
-                          <div>
-                            <b>
-                              <TruncatedText>{item.name}</TruncatedText>
-                            </b>
-                            <p className="text-xs text-muted-foreground">
-                              <TruncatedText>
-                                {item.category.name}
-                              </TruncatedText>
-                            </p>
-                          </div>
+                          <b>
+                            <TruncatedText>{item.name}</TruncatedText>
+                          </b>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -363,20 +345,18 @@ export function EquipmentTypesView() {
       </Card>
       {dialog?.type === "create" && (
         <TypeForm
-          categories={categories}
           onClose={() => setDialog(null)}
           onSubmit={(input) => createEquipmentType(input as EquipmentTypeInput)}
-          onSaved={() => done("Equipment profile created as inactive.")}
+          onSaved={() => done("Rental type created as inactive.")}
         />
       )}
       {dialog?.type === "edit" && (
         <TypeForm
           item={dialog.item}
-          categories={categories}
           onClose={() => setDialog(null)}
           onSubmit={(input) => updateEquipmentType(dialog.item.id, input)}
           onGalleryChanged={() => void load()}
-          onSaved={() => done("Equipment profile updated.")}
+          onSaved={() => done("Rental type updated.")}
         />
       )}
       {dialog?.type === "details" && (
@@ -403,14 +383,14 @@ export function EquipmentTypesView() {
         <StatusDialog
           item={dialog.item}
           onClose={() => setDialog(null)}
-          onSaved={() => done("Equipment profile status updated.")}
+          onSaved={() => done("Rental type status updated.")}
         />
       )}
       {dialog?.type === "delete" && (
         <DeleteDialog
           item={dialog.item}
           onClose={() => setDialog(null)}
-          onSaved={() => done("Equipment profile deleted permanently.")}
+          onSaved={() => done("Rental type deleted permanently.")}
         />
       )}
     </div>
@@ -419,14 +399,12 @@ export function EquipmentTypesView() {
 
 function TypeForm({
   item,
-  categories,
   onClose,
   onSubmit,
   onGalleryChanged,
   onSaved,
 }: {
   item?: EquipmentType;
-  categories: EquipmentCategory[];
   onClose: () => void;
   onSubmit: (
     input: EquipmentTypeInput | Parameters<typeof updateEquipmentType>[1],
@@ -437,33 +415,43 @@ function TypeForm({
   const [trackingMode, setTrackingMode] = useState<EquipmentTrackingMode>(
     item?.trackingMode ?? "QUANTITY",
   );
-  const [rentable, setRentable] = useState(item?.isRentable ?? false);
   const [pricingMode, setPricingMode] = useState<EquipmentPricingMode>(
     item?.pricingMode ?? "PER_USE",
   );
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const categoryOptions =
-    item && !categories.some((category) => category.id === item.category.id)
-      ? [item.category, ...categories]
-      : categories;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
+    const rentalPrice = String(d.get("rentalPrice") || "").trim();
+    const intervalValue = String(d.get("rentalIntervalMinutes") || "");
+    const nextFieldErrors: Record<string, string> = {};
+    if (!/(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(rentalPrice)) {
+      nextFieldErrors.rentalPrice =
+        "Enter a positive amount with up to two decimal places.";
+    }
+    if (pricingMode === "PER_INTERVAL") {
+      const interval = Number(intervalValue);
+      if (!Number.isInteger(interval) || interval < 1 || interval > 1440) {
+        nextFieldErrors.rentalIntervalMinutes =
+          "Enter a whole number of minutes from 1 to 1440.";
+      }
+    }
+    if (Object.keys(nextFieldErrors).length) {
+      setFieldErrors(nextFieldErrors);
+      setError(null);
+      return;
+    }
     const input = {
-      categoryId: String(d.get("categoryId")),
       name: String(d.get("name") || "").trim(),
       description: String(d.get("description") || "").trim() || null,
       ...(!item && { trackingMode }),
       capacity: d.get("capacity") ? Number(d.get("capacity")) : null,
-      isRentable: rentable,
-      rentalPrice: rentable ? String(d.get("rentalPrice") || "") : null,
-      pricingMode: rentable ? pricingMode : null,
+      rentalPrice,
+      pricingMode,
       rentalIntervalMinutes:
-        rentable && pricingMode === "PER_INTERVAL"
-          ? Number(d.get("rentalIntervalMinutes"))
-          : null,
+        pricingMode === "PER_INTERVAL" ? Number(intervalValue) : null,
     };
     setSaving(true);
     setError(null);
@@ -480,7 +468,7 @@ function TypeForm({
   }
   return (
     <Dialog
-      title={item ? "Edit equipment profile" : "Add equipment profile"}
+      title={item ? "Edit rental type" : "Add rental type"}
       onClose={onClose}
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -498,25 +486,6 @@ function TypeForm({
             </p>
           )}
           <div className="space-y-4">
-            <Field label="Category" required>
-              <select
-                name="categoryId"
-                defaultValue={item?.category.id ?? ""}
-                required
-                className={selectClass}
-              >
-                <option value="" disabled>
-                  Select category
-                </option>
-                {categoryOptions.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                    {!x.isActive ? " (inactive)" : ""}
-                  </option>
-                ))}
-              </select>
-              <Err value={fieldErrors.categoryId} />
-            </Field>
             <Field label="Name" required>
               <Input
                 name="name"
@@ -597,65 +566,57 @@ function TypeForm({
                 defaultValue={item?.capacity ?? ""}
               />
             </Field>
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={rentable}
-                onChange={(event) => setRentable(event.target.checked)}
-              />
-              Rentable
-            </label>
-            {rentable && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Rental price" required>
-                  <Input
-                    name="rentalPrice"
-                    defaultValue={item?.rentalPrice ?? ""}
-                    pattern="\d{1,10}(\.\d{1,2})?"
-                    required
-                  />
-                  <Err value={fieldErrors.rentalPrice} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Rental price" required>
+                <Input
+                  name="rentalPrice"
+                  inputMode="decimal"
+                  defaultValue={item?.rentalPrice ?? ""}
+                  pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
+                  required
+                />
+                <Err value={fieldErrors.rentalPrice} />
+              </Field>
+              <Field label="Pricing mode" required>
+                <select
+                  name="pricingMode"
+                  value={pricingMode}
+                  onChange={(event) =>
+                    setPricingMode(event.target.value as EquipmentPricingMode)
+                  }
+                  className={selectClass}
+                  required
+                >
+                  <option value="PER_USE">Per use</option>
+                  <option value="PER_HOUR">Per hour</option>
+                  <option value="PER_DAY">Per day</option>
+                  <option value="PER_INTERVAL">Per interval</option>
+                </select>
+                <Err value={fieldErrors.pricingMode} />
+              </Field>
+              {pricingMode === "PER_INTERVAL" && (
+                <Field label="Interval length" required>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      name="rentalIntervalMinutes"
+                      type="number"
+                      min={1}
+                      max={1440}
+                      step={1}
+                      defaultValue={item?.rentalIntervalMinutes ?? ""}
+                      required
+                    />
+                    <span className="text-sm text-muted-foreground">
+                      minutes
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    One prepaid block uses this whole-minute duration.
+                  </p>
+                  <Err value={fieldErrors.rentalIntervalMinutes} />
                 </Field>
-                <Field label="Pricing mode" required>
-                  <select
-                    name="pricingMode"
-                    value={pricingMode}
-                    onChange={(event) =>
-                      setPricingMode(event.target.value as EquipmentPricingMode)
-                    }
-                    className={selectClass}
-                  >
-                    <option value="PER_USE">Per use</option>
-                    <option value="PER_HOUR">Per hour</option>
-                    <option value="PER_DAY">Per day</option>
-                    <option value="PER_INTERVAL">Per interval</option>
-                  </select>
-                  <Err value={fieldErrors.pricingMode} />
-                </Field>
-                {pricingMode === "PER_INTERVAL" && (
-                  <Field label="Interval length" required>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        name="rentalIntervalMinutes"
-                        type="number"
-                        min={1}
-                        max={1440}
-                        step={1}
-                        defaultValue={item?.rentalIntervalMinutes ?? ""}
-                        required
-                      />
-                      <span className="text-sm text-muted-foreground">
-                        minutes
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      One prepaid block uses this whole-minute duration.
-                    </p>
-                    <Err value={fieldErrors.rentalIntervalMinutes} />
-                  </Field>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
         <div className="flex justify-end gap-2">
@@ -663,7 +624,7 @@ function TypeForm({
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save profile"}
+            {saving ? "Saving…" : "Save rental type"}
           </Button>
         </div>
       </form>
@@ -695,10 +656,9 @@ function TypeDetails({
   onGalleryChanged: () => void;
 }) {
   return (
-    <Dialog title="Equipment profile details" onClose={onClose}>
+    <Dialog title="Rental type details" onClose={onClose}>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
         <Detail k="Name" v={item.name} />
-        <Detail k="Category" v={item.category.name} />
         <Detail k="Tracking" v={item.trackingMode} />
         <Detail
           k="Status"
@@ -713,16 +673,12 @@ function TypeDetails({
           v={`${item.stock.available} available / ${item.stock.total} total`}
         />
         <Detail
-          k="Rental"
-          v={
-            item.isRentable
-              ? `${item.rentalPrice} · ${item.pricingMode}${
-                  item.pricingMode === "PER_INTERVAL"
-                    ? ` · ${item.rentalIntervalMinutes} minutes`
-                    : ""
-                }`
-              : "Not rentable"
-          }
+          k="Rental rate"
+          v={`${item.rentalPrice} · ${item.pricingMode}${
+            item.pricingMode === "PER_INTERVAL"
+              ? ` · ${item.rentalIntervalMinutes} minutes`
+              : ""
+          }`}
         />
       </dl>
       {canUpdate && (
@@ -736,7 +692,7 @@ function TypeDetails({
           />
           <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border-soft pt-4">
             <Button type="button" variant="secondary" onClick={onEdit}>
-              Edit profile
+              Edit type
             </Button>
             <div className="flex flex-wrap gap-2">
               {item.status !== "ACTIVE" && (
@@ -783,11 +739,10 @@ function DeleteDialog({
   }
 
   return (
-    <Dialog title="Delete equipment profile" onClose={onClose}>
+    <Dialog title="Delete rental type" onClose={onClose}>
       <p className="text-sm leading-6 text-muted-foreground">
         Permanently delete <span className="font-semibold">{item.name}</span>?
-        This cannot be undone. Deactivate the profile first if it is still
-        active.
+        This cannot be undone. Deactivate the type first if it is still active.
       </p>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex justify-end gap-2">
@@ -887,11 +842,11 @@ function StatusDialog({
   }
   return (
     <Dialog
-      title={`${next === "ACTIVE" ? "Activate" : "Deactivate"} equipment profile`}
+      title={`${next === "ACTIVE" ? "Activate" : "Deactivate"} rental type`}
       onClose={onClose}
     >
       <p className="text-sm text-muted-foreground">
-        Activation requires usable inventory in the profile’s tracking mode.
+        Activation requires usable inventory in the type’s tracking mode.
       </p>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex justify-end gap-2">

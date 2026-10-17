@@ -14,6 +14,7 @@ const settings = {
   bookingChangeFee: "125.00",
   bookingCancellationFee: "250.00",
   reservationDownpaymentPercentage: 50,
+  checkoutHoldMinutes: 10,
   rentalOpeningTime: "06:00",
   rentalCutoffTime: "17:00",
   overnightCheckInTime: "14:00",
@@ -50,6 +51,9 @@ describe("resort settings contracts", () => {
     ["bookingCancellationFee", "12.5"],
     ["reservationDownpaymentPercentage", 100],
     ["reservationDownpaymentPercentage", 50.5],
+    ["checkoutHoldMinutes", 0],
+    ["checkoutHoldMinutes", 61],
+    ["checkoutHoldMinutes", 10.5],
   ])("rejects invalid %s responses", async (key, value) => {
     mocks.apiRequest.mockResolvedValue({ ...settings, [key]: value });
 

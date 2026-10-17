@@ -16,6 +16,10 @@ function parseSettings(value: unknown): ResortSettings {
     Number.isInteger(settings.reservationDownpaymentPercentage) &&
     settings.reservationDownpaymentPercentage >= 1 &&
     settings.reservationDownpaymentPercentage <= 99 &&
+    typeof settings.checkoutHoldMinutes === "number" &&
+    Number.isInteger(settings.checkoutHoldMinutes) &&
+    settings.checkoutHoldMinutes >= 1 &&
+    settings.checkoutHoldMinutes <= 60 &&
     typeof settings.rentalOpeningTime === "string" &&
     typeof settings.rentalCutoffTime === "string" &&
     typeof settings.overnightCheckInTime === "string" &&

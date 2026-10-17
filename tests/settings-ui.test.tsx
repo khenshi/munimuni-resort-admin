@@ -31,6 +31,7 @@ const settings = {
   bookingChangeFee: "125.00",
   bookingCancellationFee: "250.00",
   reservationDownpaymentPercentage: 50,
+  checkoutHoldMinutes: 10,
   rentalOpeningTime: "06:00",
   rentalCutoffTime: "17:00",
   overnightCheckInTime: "14:00",
@@ -83,5 +84,20 @@ describe("resort settings editing", () => {
       screen.getByText("Enter a whole percentage from 1 to 99."),
     ).toBeInTheDocument();
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("sends a changed checkout hold duration in minutes", async () => {
+    mocks.get.mockResolvedValue(settings);
+    mocks.update.mockResolvedValue({ ...settings, checkoutHoldMinutes: 15 });
+
+    render(<ResortSettingsView />);
+    fireEvent.change(await screen.findByDisplayValue("10"), {
+      target: { value: "15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith({ checkoutHoldMinutes: 15 }),
+    );
   });
 });

@@ -19,6 +19,7 @@ type Values = Record<
   | "bookingChangeFee"
   | "bookingCancellationFee"
   | "reservationDownpaymentPercentage"
+  | "checkoutHoldMinutes"
   | "dayTourDailyCapacity"
   | "rentalOpeningTime"
   | "rentalCutoffTime"
@@ -36,6 +37,7 @@ function values(settings: ResortSettings): Values {
     reservationDownpaymentPercentage: String(
       settings.reservationDownpaymentPercentage,
     ),
+    checkoutHoldMinutes: String(settings.checkoutHoldMinutes),
     dayTourDailyCapacity: String(settings.dayTourDailyCapacity),
     rentalOpeningTime: settings.rentalOpeningTime,
     rentalCutoffTime: settings.rentalCutoffTime,
@@ -115,6 +117,7 @@ export function ResortSettingsView() {
     const downpaymentPercentage = Number(
       formValues.reservationDownpaymentPercentage,
     );
+    const checkoutHoldMinutes = Number(formValues.checkoutHoldMinutes);
     const nextErrors: Record<string, string> = {};
     if (!moneyPattern.test(formValues.bookingChangeFee)) {
       nextErrors.bookingChangeFee =
@@ -131,6 +134,14 @@ export function ResortSettingsView() {
     ) {
       nextErrors.reservationDownpaymentPercentage =
         "Enter a whole percentage from 1 to 99.";
+    }
+    if (
+      !Number.isInteger(checkoutHoldMinutes) ||
+      checkoutHoldMinutes < 1 ||
+      checkoutHoldMinutes > 60
+    ) {
+      nextErrors.checkoutHoldMinutes =
+        "Enter a whole number of minutes from 1 to 60.";
     }
     if (formValues.rentalOpeningTime >= formValues.rentalCutoffTime) {
       nextErrors.rentalCutoffTime =
@@ -150,6 +161,8 @@ export function ResortSettingsView() {
       input.bookingCancellationFee = formValues.bookingCancellationFee;
     if (downpaymentPercentage !== settings.reservationDownpaymentPercentage)
       input.reservationDownpaymentPercentage = downpaymentPercentage;
+    if (checkoutHoldMinutes !== settings.checkoutHoldMinutes)
+      input.checkoutHoldMinutes = checkoutHoldMinutes;
     const timeKeys = [
       "rentalOpeningTime",
       "rentalCutoffTime",
@@ -188,8 +201,9 @@ export function ResortSettingsView() {
       <PageHeader title="Resort settings" />
       <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
         Manage Manila operating hours, saved stay schedules, day-tour capacity,
-        and payment instructions. Changes apply to new booking submissions;
-        existing reservations keep their saved schedule and payment history.
+        checkout holds, and payment instructions. Changes apply to new booking
+        submissions; existing reservations keep their saved schedule and payment
+        history.
       </p>
       {error && (
         <div
@@ -303,7 +317,7 @@ export function ResortSettingsView() {
                 These values apply to future booking requests and staff review
                 of booking changes or cancellations.
               </p>
-              <div className="mt-3 grid gap-4 md:grid-cols-3">
+              <div className="mt-3 grid gap-4 md:grid-cols-4">
                 <MoneyField
                   label="Booking change fee"
                   help="Fixed PHP fee for approved guest booking changes."
@@ -332,6 +346,17 @@ export function ResortSettingsView() {
                   onChange={(value) =>
                     set("reservationDownpaymentPercentage", value)
                   }
+                />
+                <SettingField
+                  label="Checkout hold duration"
+                  help="Payment window for new checkout holds."
+                  value={formValues.checkoutHoldMinutes}
+                  error={errors.checkoutHoldMinutes}
+                  min={1}
+                  max={60}
+                  suffix="minutes"
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("checkoutHoldMinutes", value)}
                 />
               </div>
             </fieldset>

@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-10-16
+Last updated: 2026-10-17
 
 ## Current status
 
@@ -14,7 +14,7 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Staff, roles, permission catalog and assignment, and audit-log administration
 - Accommodation types, physical units, amenities, image galleries, and availability calendars
 - Overnight/day-tour packages, accommodation requirements, amenities, add-ons, and create/edit image workflows
-- Equipment categories, types, individual assets, stock, and image galleries
+- Rental equipment types, individual assets, stock, and image galleries
 - Historical reservation administration, including deposits, expiry, deadline extensions, notes, occupants, status changes, and unit assignments
 - Guest profiles and stay history
 - Payment ledger, proof review, refunds, voids, and reservation payment actions
@@ -207,7 +207,7 @@ Bookings table Booked item cells show only a single-line package name and stay
 type. Accommodation quantities and assigned units are available in Details;
 actionable unit-assignment warnings remain in the Status column.
 
-Equipment profile table actions use fixed Details, Edit, stock, and status slots.
+Rental type table actions use fixed Details, Edit, stock, and status slots.
 Individual tracking leaves the stock slot empty; read-only users see only Details.
 All table actions use neutral buttons, with equal-width Activate/Deactivate labels.
 
@@ -393,6 +393,12 @@ Phase 11 is complete. Focused regressions verify authentication recovery and
 permission helpers, historical reservation compatibility, null deadlines for
 new fully paid bookings, saved Manila clocks and backend overdue state, private
 proof refresh responses, and retry/idempotency behavior.
+
+Phase 12 is complete. The Admin equipment catalog now manages rental types and
+physical assets directly. Category management and the editable rentable toggle
+were removed, rental rates and pricing modes are required, interval pricing is
+validated, and the existing issued-rental workflow continues to use calculated
+availability state and server-authoritative conflicts.
 
 Milestone 17 Phase 1 is manually verified. The
 Booking Extras catalog now has validated API types and request helpers, typed

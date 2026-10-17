@@ -1,137 +1,101 @@
-# Frontend Integration Guide — Staff Advance Booking
+# Rental Equipment — Admin Integration
 
-**Updated:** 2026-10-16 (Asia/Manila)
-**Status:** backend contract implemented
+**Updated:** 2026-10-17 (Asia/Manila)
 
-The Admin frontend uses a protected checkout hold when staff creates an
-advance booking. The hold starts when the Admin user enters the Payment step,
-not while staff is editing booking details. The backend rechecks price,
-capacity, required accommodation resources and the configured
-`checkoutHoldMinutes` value before holding inventory. Money is always a
-two-decimal string and dates use `YYYY-MM-DD`.
+The equipment catalog contains rental equipment exclusively. Every type has a
+positive rental rate, including inactive types. Remove the editable rentable
+toggle from Admin forms; use the existing ACTIVE/INACTIVE status action. The
+catalog has no categories: manage types directly and their physical assets.
 
-## Permissions and hold lifecycle
+## Routes and permissions
 
-- Creating and completing a staff hold requires both `reservations:create` and
-  `payments:create`.
-- Reading a staff hold requires both `reservations:read` and `payments:read`.
-- Staff holds use `STAFF-HOLD-<16 uppercase hex characters>` references and are
-  separate from public `HOLD-...` references. Never send a staff reference to
-  a public customer route.
-- `expiresAt` is server authority. An active hold keeps its selected units and
-  shared capacity until completion or expiry.
-- A successful completion immediately creates a `CONFIRMED` reservation. It
-  does not create a `BookingPaymentRequest` or enter the payment-review queue.
+Type/asset paths and shared permission identifiers are retained:
 
-## Start the hold
+| Resource                     | Operations                  | Permissions                                                           |
+| ---------------------------- | --------------------------- | --------------------------------------------------------------------- |
+| `/equipment-types`           | GET, POST; GET/PATCH `/:id` | `equipment:read`, `equipment:create`, `equipment:update` respectively |
+| `/equipment-types/:id/stock` | PATCH                       | `equipment:update`                                                    |
+| `/equipment-assets`          | GET, POST; GET/PATCH `/:id` | `equipment:read`, `equipment:create`, `equipment:update` respectively |
 
-```text
-POST /api/v1/checkout-holds/staff
-Authorization: Bearer <access token>
-```
+All routes use the `/api/v1` prefix and require staff authentication. Image and
+rental transaction routes retain their existing contracts and permissions.
+The `/equipment-categories` resource is removed. Delete its management UI and
+API calls. Shared equipment permissions remain required for types and assets.
 
-Send the same booking details used for the quote, plus `paymentOption` and a
-new UUID `idempotencyKey`:
+## Type creation
 
 ```json
 {
-  "packageId": "0cbf350d-edcf-49d0-b596-6e42a45be829",
-  "startDate": "2026-10-20",
-  "endDate": "2026-10-22",
-  "guestCount": 2,
-  "firstName": "Maria",
-  "lastName": "Santos",
-  "email": "maria@example.com",
-  "phone": "+639171234567",
-  "specialRequests": "Quiet room requested",
-  "selectedExtras": [],
-  "paymentOption": "FULL",
-  "idempotencyKey": "7df3616b-17ce-453b-8754-405011f62f5e"
+  "name": "Single Kayak",
+  "trackingMode": "INDIVIDUAL",
+  "capacity": 1,
+  "rentalPrice": "350.00",
+  "pricingMode": "PER_HOUR"
 }
 ```
 
-The response returns the frozen booking snapshot, exact total and required
-initial amount, selected inventory state, and the server expiry:
+`name`, `trackingMode`, `rentalPrice`, and `pricingMode` are
+required. Description and capacity retain their existing optional behavior.
+Creation starts INACTIVE, and stock/assets are managed using the existing
+endpoints before activation.
 
-```json
-{
-  "reference": "STAFF-HOLD-A1B2C3D4E5F60708",
-  "status": "ACTIVE",
-  "expiresAt": "2026-10-16T04:10:00.000Z",
-  "totalAmount": "1200.00",
-  "paymentOption": "FULL",
-  "downpaymentPercentage": 50,
-  "requiredInitialAmount": "1200.00",
-  "inventoryHeld": true,
-  "booking": { "package": {}, "stay": {}, "contact": {}, "pricing": {} }
-}
-```
+`rentalPrice` must be a positive decimal string with at most two decimal places.
+Supported modes remain `PER_USE`, `PER_HOUR`, `PER_DAY`, and `PER_INTERVAL`.
+Interval pricing requires integer `rentalIntervalMinutes` from 1 to 1440.
+Other pricing modes store null interval minutes; an hourly rental reports an
+effective interval of 60 minutes in its rate snapshot.
 
-Retrying the same payload with the same hold-start idempotency key returns the
-original hold. Reusing that key for changed booking details or another
-workflow returns `409 Conflict`.
+## Updates and responses
 
-Refresh a hold with:
+- Stop sending `isRentable` on create/PATCH. Supplying it returns HTTP 400;
+  there is no compatibility alias.
+- Remove `categoryId` from create, PATCH, and list query inputs. Supplying it
+  returns HTTP 400. Remove category selectors and filters; type responses no
+  longer include `category`.
+- PATCH may omit `rentalPrice` or `pricingMode` to keep the existing value.
+  Explicit null is invalid for either field.
+- Changing to `PER_INTERVAL` must produce a valid merged interval. Changing
+  away clears stored interval minutes. Contradictory supplied minutes fail
+  validation.
+- Type responses retain their existing shape except that `isRentable` is
+  removed together with `category`, `rentalPrice` is always a decimal string,
+  and `pricingMode` is always one of the four modes. Existing images, stock, tracking,
+  capacity, timestamps, and status fields remain.
+- Deactivating a type retains its rate. It returns HTTP 409 when issued rental
+  equipment must first be returned. Activation requires available stock.
 
-```text
-GET /api/v1/checkout-holds/staff/:reference
-Authorization: Bearer <access token>
-```
+The rental-availability response still exposes a calculated `rentable` boolean.
+It indicates that type status permits renting; it is not stored or
+editable. Also check `withinOperatingHours` and `availableQuantity` before
+presenting issuance as available. Inactive types report
+`rentable: false`, zero available quantity, and a null rate.
 
-## Complete the hold
+## Errors and preserved rental rules
 
-Submit one multipart request with the exact amount, the selected active
-receiving account, the transfer reference and one proof image:
+HTTP 400 covers missing/null/nonpositive rates, invalid pricing mode or interval,
+the removed toggle/category input, and invalid activation/stock state. HTTP 401/403 retain the
+existing authentication/permission rules; missing resources return HTTP 404.
+HTTP 409 covers uniqueness, outstanding-rental deactivation, unavailable
+inventory, stale expected rates, and existing rental/payment conflicts.
 
-```text
-POST /api/v1/checkout-holds/staff/:reference/complete
-Authorization: Bearer <access token>
-Content-Type: multipart/form-data
-```
+Issuance remains restricted to checked-in reservations during rental operating
+hours, with exact upfront payment and idempotency. Returns, timed extensions,
+historical rate snapshots, rental settlement, and stay-checkout gates retain
+their existing behavior. Rename catalog labels to Rental Equipment, Types, and
+Assets while keeping Rentals for issued transactions.
 
-Fields:
+## Rollout checklist
 
-| Field | Type | Rule |
-| --- | --- | --- |
-| `amount` | decimal string | Must exactly equal `requiredInitialAmount` |
-| `paymentAccountId` | UUID | Must identify an active resort payment account |
-| `externalReference` | string | Required, 1–150 characters |
-| `idempotencyKey` | UUID | New key for this completion intent |
-| `file` | image | Required JPEG, PNG or WebP, at most 5 MB |
+1. Deploy the schema migrations and backend together. Required rental rates
+   are enforced by the database. The category-removal migration drops the
+   category table and type relation;
+   it does not provide old-field compatibility. Disposable development rollout
+   may use the guarded reset/reseed. Prior development data and sessions are
+   replaced by that reset.
+2. Update Admin request builders, response parsers, forms, and fixtures to remove
+   `isRentable`, `categoryId`, category responses, and category routes, and require
+   rates. Coordinate these breaking field changes with backend deployment.
+3. Verify type creation, both tracking modes, activation/deactivation, rental
+   availability, paid issuance, and timed extension against the new contract.
 
-The payment method and receiving-account snapshot are resolved from the
-selected payment account. Do not send or invent a `method` field.
-
-A successful response contains the normal staff reservation representation and
-the recorded initial payment:
-
-```json
-{
-  "reservation": { "bookingReference": "MUNI-A1B2C3D4E5F60708", "status": "CONFIRMED" },
-  "payment": {
-    "payment": { "amount": "1200.00", "method": "E_WALLET" },
-    "paymentSummary": { "balanceDue": "0.00", "state": "PAID" }
-  }
-}
-```
-
-`FULL` confirms with zero balance. `DOWNPAYMENT` also confirms immediately,
-but the response payment summary leaves the remaining balance due.
-
-## Errors and retries
-
-- `404`: staff hold or payment account does not exist.
-- `409`: amount mismatch, inactive account, held-unit conflict, already
-  completed hold, or changed idempotency intent.
-- `410`: the hold expired before completion; staff must start a new hold.
-- `502`: private proof storage failed before the transaction began.
-
-Completion is transactional: one valid completion creates one reservation, one
-initial payment, one payment-evidence record, assignment ownership transfer,
-and a converted hold. Retrying the same completion key with the same amount,
-account, external reference and file returns the original confirmed result.
-Changing any of those values, including the proof file, is rejected as a
-different intent. No `payments:review` permission is required for this flow.
-
-Walk-in creation remains on `POST /api/v1/reservations/walk-ins` and retains
-its existing final-submission validation and immediate full-payment behavior.
+The separate Admin repository implementation is outside this backend change.

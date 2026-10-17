@@ -1,6 +1,6 @@
 # Route Integration Status
 
-Latest focused reconciliation: October 16, 2026 (checkout holds and admin payment/reservation contract cleanup).
+Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
 This document tracks frontend usage of the backend routes documented in
@@ -42,10 +42,22 @@ server forwards them to the server-only `BACKEND_API_URL`.
 - Stay readiness accepts `BOOKING_REQUEST_PENDING`, `AWAITING_CONTACT` and
   `REFUND_PAYOUT_DUE` alongside the existing blockers.
 
+## October 17 rental-equipment catalog contract
+
+- The Admin catalog now treats every equipment type as rental equipment with a
+  required positive rate and pricing mode. Category management and the stored
+  rentable toggle are removed from the frontend contract.
+- Type and asset administration uses direct `Types` and `Assets` sections;
+  `/equipment` redirects to `/equipment/types` without calling the removed
+  category resource.
+- Rental issuance continues to use calculated availability `rentable` state,
+  operating hours, stock, checked-in reservations, exact upfront payment, and
+  the existing idempotent transaction workflow.
+
 Revenue summary/trends/sales, booking-change/
 settlement workflows, notifications, recovery and remaining public workflows
-are planned in `docs/current.md`; the paginated revenue transaction report is
-connected below.
+remain outside this equipment integration update; the paginated revenue
+transaction report is connected below.
 
 ## Connected backend routes
 
@@ -259,22 +271,18 @@ response schema.
 
 | Method   | API route                              | Frontend usage                                               |
 | -------- | -------------------------------------- | ------------------------------------------------------------ |
-| `GET`    | `/equipment-categories`                | Search, filter, and paginate categories                      |
-| `GET`    | `/equipment-categories/:id`            | Category details                                             |
-| `POST`   | `/equipment-categories`                | Create a category                                            |
-| `PATCH`  | `/equipment-categories/:id`            | Edit or change category lifecycle                            |
-| `GET`    | `/equipment-types`                     | Filter profiles, interval pricing, and calculated stock      |
-| `GET`    | `/equipment-types/:id`                 | Profile details and gallery refresh                          |
-| `POST`   | `/equipment-types`                     | Create an inactive profile, including interval pricing       |
-| `PATCH`  | `/equipment-types/:id`                 | Edit lifecycle and rental policy, including interval pricing |
+| `GET`    | `/equipment-types`                     | Search, filter, and paginate rental types                         |
+| `GET`    | `/equipment-types/:id`                 | Rental-type details and gallery refresh                           |
+| `POST`   | `/equipment-types`                     | Create an inactive rental type with required rate and pricing mode |
+| `PATCH`  | `/equipment-types/:id`                 | Edit rental type, rate, pricing mode, and lifecycle                |
 | `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                                   |
 | `POST`   | `/equipment-types/:id/images`          | Upload one type image                                        |
 | `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order                           |
 | `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover                              |
 | `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation                            |
-| `GET`    | `/equipment-assets`                    | List individually tracked assets                             |
+| `GET`    | `/equipment-assets`                    | List individually tracked rental assets                      |
 | `GET`    | `/equipment-assets/:id`                | Individual asset details                                     |
-| `POST`   | `/equipment-assets`                    | Create an individual asset                                   |
+| `POST`   | `/equipment-assets`                    | Create an individual rental asset                            |
 | `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle                       |
 
 ### Reservations and unit assignment
@@ -529,9 +537,9 @@ not application workflows.
 | `/accommodations/units`     | Physical-unit administration                                                                    |
 | `/packages`                 | Package administration and galleries                                                            |
 | `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details                                   |
-| `/equipment`                | Equipment-category administration                                                               |
-| `/equipment/types`          | Profile, interval pricing, stock, and gallery administration                                    |
-| `/equipment/assets`         | Individually tracked asset administration                                                       |
+| `/equipment`                | Redirect alias to Rental Equipment Types                                                        |
+| `/equipment/types`          | Rental type, rate, stock, status, and gallery administration                                   |
+| `/equipment/assets`         | Individually tracked rental asset administration                                                |
 | `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                             |
 | `/bookings`                 | Unified staff bookings list, source-aware review, reservations, occupants, and unit assignments |
 | `/front-desk`               | Confirmed arrivals, active stays, and overdue-stay queues                                       |

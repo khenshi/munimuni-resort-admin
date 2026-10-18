@@ -273,20 +273,22 @@ handles conflicts as stale task state rather than assuming a client transition.
 
 Housekeeping Phase 4 is complete. Authorized inventory users can load, filter,
 inspect, create, and edit the backend material catalog for consumables and
-linen. The catalog displays authoritative on-hand quantities and stock states,
-but does not offer client-side quantity edits; stock movements remain Phase 5.
+reusable materials. The catalog displays authoritative available and in-use
+quantities, outstanding holdings, and stock states; it does not offer
+client-side quantity edits.
 
 Housekeeping Phase 5 is complete. Authorized staff can view immutable material
-movement history, record stock-in, issue, return, and adjustment movements, and
-inspect saved before/after quantities. Each mutation uses a payload-bound
-idempotency key; a conflict refreshes both the material catalog and movement
-history from the backend.
+movement history, record stock-in, issue, reusable transfer, return, consume,
+dispose, and stock adjustment movements, and inspect available/in-use
+before-and-after balances with source and destination holding snapshots. Each
+mutation uses a payload-bound idempotency key; a conflict refreshes both the
+material catalog and movement history from the backend.
 
 Housekeeping Phase 6 regression reconciliation is complete. Focused tests
-cover independent task and inventory permissions, validated response boundaries,
-all four movement endpoints, and idempotency helper behavior. Destructive,
-credentialed browser checks remain intentionally manual and are listed in the
-handoff verification steps.
+cover independent task and inventory permissions, validated response
+boundaries, all documented movement endpoints, holding-aware payloads, and
+idempotency helper behavior. Destructive, credentialed browser checks remain
+intentionally manual and are listed in the handoff verification steps.
 
 Housekeeping assignment compatibility is complete. Task filters and assignment
 forms use HRIS staff-profile IDs through the backend assignee-discovery route,

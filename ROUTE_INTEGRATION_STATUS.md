@@ -175,19 +175,22 @@ transaction report is connected below.
 | ------- | ----------------------------- | ----------------------------------------------------------------------------- |
 | `GET`   | `/housekeeping/materials`     | Permission-gated catalog search, filters, pagination, and stock-state display |
 | `GET`   | `/housekeeping/materials/:id` | Read-only material detail                                                     |
-| `POST`  | `/housekeeping/materials`     | Permission-gated consumable or linen catalog creation                         |
+| `POST`  | `/housekeeping/materials`     | Permission-gated consumable or reusable catalog creation                      |
 | `PATCH` | `/housekeeping/materials/:id` | Permission-gated catalog metadata and active/inactive lifecycle edits         |
 
 ### Housekeeping material movements
 
-| Method | API route                                     | Frontend usage                                                            |
-| ------ | --------------------------------------------- | ------------------------------------------------------------------------- |
-| `GET`  | `/housekeeping/material-movements`            | Permission-gated immutable movement history, filters, and pagination      |
-| `GET`  | `/housekeeping/material-movements/:id`        | Read-only movement detail with saved stock quantities                     |
-| `POST` | `/housekeeping/material-movements/stock-in`   | Permission-gated stock receipt with a payload-bound idempotency key       |
-| `POST` | `/housekeeping/material-movements/issue`      | Permission-gated material issue, optionally linked to a housekeeping task |
-| `POST` | `/housekeeping/material-movements/return`     | Permission-gated return to stock linked to its source issue movement      |
-| `POST` | `/housekeeping/material-movements/adjustment` | Permission-gated increase/decrease correction with a required reason      |
+| Method | API route                                     | Frontend usage                                                                                             |
+| ------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/housekeeping/material-movements`            | Permission-gated immutable history with holding, location, room, task, actor, date, and pagination filters |
+| `GET`  | `/housekeeping/material-movements/:id`        | Read-only detail with available/in-use balances and holding snapshots                                      |
+| `POST` | `/housekeeping/material-movements/stock-in`   | Permission-gated available-stock receipt with a payload-bound idempotency key                              |
+| `POST` | `/housekeeping/material-movements/issue`      | Permission-gated issue to a room or use location with optional task context                                |
+| `POST` | `/housekeeping/material-movements/transfer`   | Permission-gated reusable-holding transfer to a destination                                                |
+| `POST` | `/housekeeping/material-movements/return`     | Permission-gated partial or full holding return to available stock                                         |
+| `POST` | `/housekeeping/material-movements/consume`    | Permission-gated consumable holding consumption                                                            |
+| `POST` | `/housekeeping/material-movements/dispose`    | Adjust-authorized in-use holding disposal with a required reason                                           |
+| `POST` | `/housekeeping/material-movements/adjustment` | Adjust-authorized available-stock correction with a required reason                                        |
 
 ### HRIS configuration
 
@@ -269,21 +272,21 @@ response schema.
 
 ### Equipment administration
 
-| Method   | API route                              | Frontend usage                                               |
-| -------- | -------------------------------------- | ------------------------------------------------------------ |
-| `GET`    | `/equipment-types`                     | Search, filter, and paginate rental types                         |
-| `GET`    | `/equipment-types/:id`                 | Rental-type details and gallery refresh                           |
+| Method   | API route                              | Frontend usage                                                     |
+| -------- | -------------------------------------- | ------------------------------------------------------------------ |
+| `GET`    | `/equipment-types`                     | Search, filter, and paginate rental types                          |
+| `GET`    | `/equipment-types/:id`                 | Rental-type details and gallery refresh                            |
 | `POST`   | `/equipment-types`                     | Create an inactive rental type with required rate and pricing mode |
 | `PATCH`  | `/equipment-types/:id`                 | Edit rental type, rate, pricing mode, and lifecycle                |
-| `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                                   |
-| `POST`   | `/equipment-types/:id/images`          | Upload one type image                                        |
-| `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order                           |
-| `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover                              |
-| `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation                            |
-| `GET`    | `/equipment-assets`                    | List individually tracked rental assets                      |
-| `GET`    | `/equipment-assets/:id`                | Individual asset details                                     |
-| `POST`   | `/equipment-assets`                    | Create an individual rental asset                            |
-| `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle                       |
+| `PATCH`  | `/equipment-types/:id/stock`           | Set quantity-tracked stock                                         |
+| `POST`   | `/equipment-types/:id/images`          | Upload one type image                                              |
+| `PUT`    | `/equipment-types/:id/images/order`    | Replace the complete gallery order                                 |
+| `PATCH`  | `/equipment-types/:id/images/:imageId` | Edit alt text or select a cover                                    |
+| `DELETE` | `/equipment-types/:id/images/:imageId` | Delete an image with confirmation                                  |
+| `GET`    | `/equipment-assets`                    | List individually tracked rental assets                            |
+| `GET`    | `/equipment-assets/:id`                | Individual asset details                                           |
+| `POST`   | `/equipment-assets`                    | Create an individual rental asset                                  |
+| `PATCH`  | `/equipment-assets/:id`                | Edit identity, condition, or lifecycle                             |
 
 ### Reservations and unit assignment
 
@@ -538,7 +541,7 @@ not application workflows.
 | `/packages`                 | Package administration and galleries                                                            |
 | `/booking-extras`           | Booking Extras catalog list, filters, pagination, and details                                   |
 | `/equipment`                | Redirect alias to Rental Equipment Types                                                        |
-| `/equipment/types`          | Rental type, rate, stock, status, and gallery administration                                   |
+| `/equipment/types`          | Rental type, rate, stock, status, and gallery administration                                    |
 | `/equipment/assets`         | Individually tracked rental asset administration                                                |
 | `/equipment/rentals`        | Rental lifecycle, payments, returns, and extensions                                             |
 | `/bookings`                 | Unified staff bookings list, source-aware review, reservations, occupants, and unit assignments |

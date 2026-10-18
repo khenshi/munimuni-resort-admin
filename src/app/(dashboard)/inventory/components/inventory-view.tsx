@@ -54,6 +54,17 @@ const stockStateLabels: Record<HousekeepingMaterialStockState, string> = {
   OUT_OF_STOCK: "Out of stock",
 };
 
+const locationLabels = {
+  ROOM: "Room",
+  GENERAL_USE: "General use",
+  LAUNDRY: "Laundry",
+  MAINTENANCE: "Maintenance",
+} as const;
+
+function materialKindLabel(kind: HousekeepingMaterialKind): string {
+  return kind === "REUSABLE" ? "Reusable" : "Consumable";
+}
+
 function errorMessage(error: unknown, mutation = false): string {
   if (!(error instanceof ApiRequestError))
     return mutation
@@ -165,7 +176,7 @@ export function InventoryView() {
     <div>
       <PageHeader
         title="Inventory"
-        description="Manage housekeeping consumables, linen, and authorized stock movements."
+        description="Manage housekeeping consumables, reusable supplies, and authorized stock movements."
       >
         {canManage && (
           <Button onClick={() => setDialog({ mode: "create" })}>
@@ -206,7 +217,7 @@ export function InventoryView() {
           >
             <option value="">All kinds</option>
             <option value="CONSUMABLE">Consumable</option>
-            <option value="LINEN">Linen</option>
+            <option value="REUSABLE">Reusable</option>
           </select>
           <select
             aria-label="Filter materials by status"
@@ -264,7 +275,7 @@ export function InventoryView() {
             description={
               search || kind || status || stockState
                 ? "No materials match the current filters."
-                : "Configured consumables and linen will appear here."
+                : "Configured consumables and reusable supplies will appear here."
             }
           />
         ) : (
@@ -276,6 +287,7 @@ export function InventoryView() {
                   { width: 260 },
                   { width: 130 },
                   { width: 120 },
+                  { width: 120 },
                   { width: 130 },
                   { width: 120 },
                   { width: 104, fixed: true },
@@ -286,6 +298,7 @@ export function InventoryView() {
                     <TableHead>Material</TableHead>
                     <TableHead>Kind</TableHead>
                     <TableHead numeric>On hand</TableHead>
+                    <TableHead numeric>In use</TableHead>
                     <TableHead>Stock state</TableHead>
                     <TableHead>Catalog status</TableHead>
                     <TableHead sticky>Actions</TableHead>
@@ -302,11 +315,12 @@ export function InventoryView() {
                           <TruncatedText>{material.sku}</TruncatedText>
                         </p>
                       </TableCell>
-                      <TableCell>
-                        {material.kind === "LINEN" ? "Linen" : "Consumable"}
-                      </TableCell>
+                      <TableCell>{materialKindLabel(material.kind)}</TableCell>
                       <TableCell numeric className="font-medium tabular-nums">
                         {material.onHandQuantity} {material.unitOfMeasure}
+                      </TableCell>
+                      <TableCell numeric className="font-medium tabular-nums">
+                        {material.inUseQuantity} {material.unitOfMeasure}
                       </TableCell>
                       <TableCell>
                         <StatusBadge tone={stockTone(material.stockState)}>
@@ -434,14 +448,15 @@ function MaterialDetailsDialog({
       <dl className="grid gap-4 sm:grid-cols-2">
         <Detail label="Name" value={material.name} />
         <Detail label="SKU" value={material.sku} />
-        <Detail
-          label="Kind"
-          value={material.kind === "LINEN" ? "Linen" : "Consumable"}
-        />
+        <Detail label="Kind" value={materialKindLabel(material.kind)} />
         <Detail label="Unit of measure" value={material.unitOfMeasure} />
         <Detail
           label="On hand"
           value={`${material.onHandQuantity} ${material.unitOfMeasure}`}
+        />
+        <Detail
+          label="In use"
+          value={`${material.inUseQuantity} ${material.unitOfMeasure}`}
         />
         <Detail
           label="Low-stock threshold"
@@ -460,6 +475,42 @@ function MaterialDetailsDialog({
           value={material.description || "No description"}
         />
       </dl>
+      <div className="mt-6 border-t border-border-soft pt-4">
+        <h3 className="text-sm font-semibold text-foreground">
+          Outstanding holdings
+        </h3>
+        {material.holdings.length ? (
+          <ul className="mt-3 space-y-2 text-sm">
+            {material.holdings.map((holding) => (
+              <li
+                key={holding.id}
+                className="rounded-lg border border-border-soft bg-background p-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-medium">
+                    {holding.accommodationUnit?.name ??
+                      locationLabels[holding.location]}
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {holding.quantity} {material.unitOfMeasure}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {locationLabels[holding.location]} · Holding {holding.id}·
+                  Origin movement {holding.originMovementId}
+                  {holding.housekeepingTaskId
+                    ? ` · Task ${holding.housekeepingTaskId}`
+                    : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            No outstanding holdings.
+          </p>
+        )}
+      </div>
     </Dialog>
   );
 }
@@ -593,10 +644,7 @@ function MaterialFormDialog({
         {material ? (
           <>
             <Detail label="SKU" value={material.sku} />
-            <Detail
-              label="Kind"
-              value={material.kind === "LINEN" ? "Linen" : "Consumable"}
-            />
+            <Detail label="Kind" value={materialKindLabel(material.kind)} />
           </>
         ) : (
           <>
@@ -616,7 +664,7 @@ function MaterialFormDialog({
                 className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               >
                 <option value="CONSUMABLE">Consumable</option>
-                <option value="LINEN">Linen</option>
+                <option value="REUSABLE">Reusable</option>
               </select>
             </Field>
           </>

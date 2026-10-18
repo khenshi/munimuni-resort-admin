@@ -18,6 +18,9 @@ import {
   startHousekeepingTask,
   stockInHousekeepingMaterials,
   adjustHousekeepingMaterials,
+  consumeHousekeepingMaterials,
+  disposeHousekeepingMaterials,
+  transferHousekeepingMaterials,
   updateHousekeepingMaterial,
 } from "@/lib/housekeeping";
 import { parseStayReadiness } from "@/lib/reservations/reservations-api";
@@ -57,13 +60,25 @@ const task = {
 
 const material = {
   id: "material-1",
-  sku: "LINEN-TOWEL",
+  sku: "TOWEL-001",
   name: "Bath towel",
   description: "White cotton towel",
-  kind: "LINEN",
+  kind: "REUSABLE",
   unitOfMeasure: "piece",
   lowStockThreshold: "5",
   onHandQuantity: "12",
+  inUseQuantity: "2",
+  holdings: [
+    {
+      id: "holding-1",
+      originMovementId: "movement-1",
+      quantity: "2",
+      location: "ROOM",
+      accommodationUnitId: "unit-1",
+      accommodationUnit: { id: "unit-1", code: "VILLA-01", name: "Villa 1" },
+      housekeepingTaskId: "task-1",
+    },
+  ],
   stockState: "IN_STOCK",
   status: "ACTIVE",
   createdAt: "2026-09-27T00:00:00.000Z",
@@ -91,6 +106,21 @@ const movement = {
       quantity: "2",
       beforeQuantity: "12",
       afterQuantity: "10",
+      beforeInUseQuantity: "0",
+      afterInUseQuantity: "2",
+      sourceHolding: null,
+      destinationHolding: {
+        id: "holding-1",
+        originMovementId: "movement-1",
+        location: "ROOM",
+        accommodationUnitId: "unit-1",
+        accommodationUnit: {
+          id: "unit-1",
+          code: "VILLA-01",
+          name: "Villa 1",
+        },
+        housekeepingTaskId: "task-1",
+      },
     },
   ],
   createdAt: "2026-09-27T00:00:00.000Z",
@@ -215,7 +245,7 @@ describe("housekeeping foundation", () => {
     await createHousekeepingTask({
       accommodationUnitId: "unit-1",
       priority: "HIGH",
-      notes: "Refresh linens",
+      notes: "Refresh rooms",
     });
     await assignHousekeepingTask("task-1", { assignedToStaffId: "staff-1" });
     await startHousekeepingTask("task-1");
@@ -232,7 +262,7 @@ describe("housekeeping foundation", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
       accommodationUnitId: "unit-1",
       priority: "HIGH",
-      notes: "Refresh linens",
+      notes: "Refresh rooms",
     });
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
       assignedToStaffId: "staff-1",
@@ -333,16 +363,16 @@ describe("housekeeping foundation", () => {
 
     const result = await listHousekeepingMaterials({
       search: "towel",
-      kind: "LINEN",
+      kind: "REUSABLE",
       stockState: "IN_STOCK",
       page: 1,
       limit: 20,
     });
     await createHousekeepingMaterial({
-      sku: "LINEN-TOWEL-2",
+      sku: "TOWEL-002",
       name: "Hand towel",
       description: null,
-      kind: "LINEN",
+      kind: "REUSABLE",
       unitOfMeasure: "piece",
       lowStockThreshold: "3",
     });
@@ -352,15 +382,15 @@ describe("housekeeping foundation", () => {
 
     expect(result.data[0]?.onHandQuantity).toBe("12");
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      "/api/backend/housekeeping/materials?search=towel&kind=LINEN&stockState=IN_STOCK&page=1&limit=20",
+      "/api/backend/housekeeping/materials?search=towel&kind=REUSABLE&stockState=IN_STOCK&page=1&limit=20",
       "/api/backend/housekeeping/materials",
       "/api/backend/housekeeping/materials/material-1",
     ]);
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-      sku: "LINEN-TOWEL-2",
+      sku: "TOWEL-002",
       name: "Hand towel",
       description: null,
-      kind: "LINEN",
+      kind: "REUSABLE",
       unitOfMeasure: "piece",
       lowStockThreshold: "3",
     });
@@ -415,7 +445,7 @@ describe("housekeeping foundation", () => {
 
   it("rejects a material movement with an unknown movement type", () => {
     expect(() =>
-      parseHousekeepingMaterialMovement({ ...movement, type: "TRANSFER" }),
+      parseHousekeepingMaterialMovement({ ...movement, type: "INVALID" }),
     ).toThrow("Something went wrong. Try again.");
   });
 
@@ -444,6 +474,15 @@ describe("housekeeping foundation", () => {
           },
           201,
         ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ ...movement, type: "TRANSFER" }, 201),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ ...movement, type: "CONSUME" }, 201),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ ...movement, type: "DISPOSE", reason: "Damaged" }, 201),
       );
     vi.stubGlobal("fetch", fetchMock);
     const base = {
@@ -456,17 +495,62 @@ describe("housekeeping foundation", () => {
       ...base,
       type: "RETURN_TO_STOCK",
       sourceMovementId: movement.id,
+      lines: [
+        {
+          materialId: material.id,
+          quantity: "1",
+          sourceHoldingId: "holding-1",
+        },
+      ],
     });
     await adjustHousekeepingMaterials({
       ...base,
       type: "ADJUSTMENT_OUT",
       reason: "Damaged during handling",
     });
+    await transferHousekeepingMaterials({
+      ...base,
+      type: "TRANSFER",
+      destination: { location: "LAUNDRY" },
+      lines: [
+        {
+          materialId: material.id,
+          quantity: "1",
+          sourceHoldingId: "holding-1",
+        },
+      ],
+    });
+    await consumeHousekeepingMaterials({
+      ...base,
+      type: "CONSUME",
+      lines: [
+        {
+          materialId: material.id,
+          quantity: "1",
+          sourceHoldingId: "holding-1",
+        },
+      ],
+    });
+    await disposeHousekeepingMaterials({
+      ...base,
+      type: "DISPOSE",
+      reason: "Damaged",
+      lines: [
+        {
+          materialId: material.id,
+          quantity: "1",
+          sourceHoldingId: "holding-1",
+        },
+      ],
+    });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/backend/housekeeping/material-movements/stock-in",
       "/api/backend/housekeeping/material-movements/return",
       "/api/backend/housekeeping/material-movements/adjustment",
+      "/api/backend/housekeeping/material-movements/transfer",
+      "/api/backend/housekeeping/material-movements/consume",
+      "/api/backend/housekeeping/material-movements/dispose",
     ]);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).type).toBe(
       "STOCK_IN",

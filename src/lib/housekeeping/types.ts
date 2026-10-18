@@ -104,10 +104,28 @@ export interface AssignHousekeepingTaskInput {
   assignedToStaffId: string | null;
 }
 
-export type HousekeepingMaterialKind = "CONSUMABLE" | "LINEN";
+export type HousekeepingMaterialKind = "CONSUMABLE" | "REUSABLE";
 export type HousekeepingMaterialStatus = "ACTIVE" | "INACTIVE";
 export type HousekeepingMaterialStockState =
   "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+export type HousekeepingMaterialLocation =
+  "ROOM" | "GENERAL_USE" | "LAUNDRY" | "MAINTENANCE";
+
+export interface HousekeepingMaterialRoomSummary {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface HousekeepingMaterialHolding {
+  id: string;
+  originMovementId: string;
+  quantity: string;
+  location: HousekeepingMaterialLocation;
+  accommodationUnitId: string | null;
+  accommodationUnit: HousekeepingMaterialRoomSummary | null;
+  housekeepingTaskId: string | null;
+}
 
 export interface HousekeepingMaterial {
   id: string;
@@ -118,6 +136,8 @@ export interface HousekeepingMaterial {
   unitOfMeasure: string;
   lowStockThreshold: string;
   onHandQuantity: string;
+  inUseQuantity: string;
+  holdings: HousekeepingMaterialHolding[];
   stockState: HousekeepingMaterialStockState;
   status: HousekeepingMaterialStatus;
   createdAt: string;
@@ -156,7 +176,23 @@ export interface UpdateHousekeepingMaterialInput {
 }
 
 export type HousekeepingMaterialMovementType =
-  "STOCK_IN" | "ISSUE" | "RETURN_TO_STOCK" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT";
+  | "STOCK_IN"
+  | "ISSUE"
+  | "TRANSFER"
+  | "RETURN_TO_STOCK"
+  | "CONSUME"
+  | "DISPOSE"
+  | "ADJUSTMENT_IN"
+  | "ADJUSTMENT_OUT";
+
+export interface HousekeepingMaterialMovementHoldingSnapshot {
+  id: string;
+  originMovementId: string;
+  location: HousekeepingMaterialLocation;
+  accommodationUnitId: string | null;
+  accommodationUnit: HousekeepingMaterialRoomSummary | null;
+  housekeepingTaskId: string | null;
+}
 
 export interface HousekeepingMaterialMovementLine {
   id: string;
@@ -167,6 +203,10 @@ export interface HousekeepingMaterialMovementLine {
   quantity: string;
   beforeQuantity: string;
   afterQuantity: string;
+  beforeInUseQuantity: string;
+  afterInUseQuantity: string;
+  sourceHolding: HousekeepingMaterialMovementHoldingSnapshot | null;
+  destinationHolding: HousekeepingMaterialMovementHoldingSnapshot | null;
 }
 
 export interface HousekeepingMaterialMovement {
@@ -191,6 +231,9 @@ export interface HousekeepingMaterialMovementListQuery {
   materialId?: string;
   housekeepingTaskId?: string;
   createdByUserId?: string;
+  sourceHoldingId?: string;
+  location?: HousekeepingMaterialLocation;
+  accommodationUnitId?: string;
   from?: string;
   to?: string;
   page?: number;
@@ -204,5 +247,13 @@ export interface CreateHousekeepingMaterialMovementInput {
   sourceMovementId?: string | null;
   reference?: string | null;
   reason?: string | null;
-  lines: Array<{ materialId: string; quantity: string }>;
+  destination?: {
+    location: HousekeepingMaterialLocation;
+    accommodationUnitId?: string;
+  };
+  lines: Array<{
+    materialId: string;
+    quantity: string;
+    sourceHoldingId?: string;
+  }>;
 }

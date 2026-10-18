@@ -1,6 +1,8 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   CreateHousekeepingMaterialInput,
+  HousekeepingMaterialHolding,
+  HousekeepingMaterialLocation,
   HousekeepingMaterial,
   HousekeepingMaterialKind,
   HousekeepingMaterialList,
@@ -11,12 +13,18 @@ import type {
   UpdateHousekeepingMaterialInput,
 } from "./types";
 
-const kinds: HousekeepingMaterialKind[] = ["CONSUMABLE", "LINEN"];
+const kinds: HousekeepingMaterialKind[] = ["CONSUMABLE", "REUSABLE"];
 const statuses: HousekeepingMaterialStatus[] = ["ACTIVE", "INACTIVE"];
 const stockStates: HousekeepingMaterialStockState[] = [
   "IN_STOCK",
   "LOW_STOCK",
   "OUT_OF_STOCK",
+];
+const locations: HousekeepingMaterialLocation[] = [
+  "ROOM",
+  "GENERAL_USE",
+  "LAUNDRY",
+  "MAINTENANCE",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -31,6 +39,45 @@ function invalidResponse(): never {
   });
 }
 
+function isQuantity(value: unknown, positive = false): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{1,20}(?:\.\d{1,3})?$/.test(value) &&
+    (!positive || Number(value) > 0)
+  );
+}
+
+function parseRoomSummary(value: unknown) {
+  if (value === null) return null;
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.code !== "string" ||
+    typeof value.name !== "string"
+  )
+    invalidResponse();
+  return value as { id: string; code: string; name: string };
+}
+
+function parseHolding(value: unknown): HousekeepingMaterialHolding {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.originMovementId !== "string" ||
+    !isQuantity(value.quantity, true) ||
+    !locations.includes(value.location as HousekeepingMaterialLocation) ||
+    (typeof value.accommodationUnitId !== "string" &&
+      value.accommodationUnitId !== null) ||
+    (typeof value.housekeepingTaskId !== "string" &&
+      value.housekeepingTaskId !== null)
+  )
+    invalidResponse();
+  return {
+    ...(value as unknown as HousekeepingMaterialHolding),
+    accommodationUnit: parseRoomSummary(value.accommodationUnit),
+  };
+}
+
 export function parseHousekeepingMaterial(
   value: unknown,
 ): HousekeepingMaterial {
@@ -42,8 +89,14 @@ export function parseHousekeepingMaterial(
     (typeof value.description !== "string" && value.description !== null) ||
     !kinds.includes(value.kind as HousekeepingMaterialKind) ||
     typeof value.unitOfMeasure !== "string" ||
-    typeof value.lowStockThreshold !== "string" ||
-    typeof value.onHandQuantity !== "string" ||
+    !isQuantity(value.lowStockThreshold) ||
+    !isQuantity(value.onHandQuantity) ||
+    !isQuantity(value.inUseQuantity) ||
+    !Array.isArray(value.holdings) ||
+    !value.holdings.every((holding) => {
+      parseHolding(holding);
+      return true;
+    }) ||
     !stockStates.includes(value.stockState as HousekeepingMaterialStockState) ||
     !statuses.includes(value.status as HousekeepingMaterialStatus) ||
     typeof value.createdAt !== "string" ||

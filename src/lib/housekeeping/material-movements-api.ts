@@ -1,7 +1,9 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   CreateHousekeepingMaterialMovementInput,
+  HousekeepingMaterialLocation,
   HousekeepingMaterialMovement,
+  HousekeepingMaterialMovementHoldingSnapshot,
   HousekeepingMaterialMovementLine,
   HousekeepingMaterialMovementList,
   HousekeepingMaterialMovementListQuery,
@@ -13,9 +15,18 @@ import type {
 const movementTypes: HousekeepingMaterialMovementType[] = [
   "STOCK_IN",
   "ISSUE",
+  "TRANSFER",
   "RETURN_TO_STOCK",
+  "CONSUME",
+  "DISPOSE",
   "ADJUSTMENT_IN",
   "ADJUSTMENT_OUT",
+];
+const locations: HousekeepingMaterialLocation[] = [
+  "ROOM",
+  "GENERAL_USE",
+  "LAUNDRY",
+  "MAINTENANCE",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -32,6 +43,39 @@ function invalidResponse(): never {
 
 function nullableString(value: unknown): value is string | null {
   return typeof value === "string" || value === null;
+}
+
+function quantity(value: unknown): value is string {
+  return typeof value === "string" && /^\d{1,20}(?:\.\d{1,3})?$/.test(value);
+}
+
+function parseHoldingSnapshot(
+  value: unknown,
+): HousekeepingMaterialMovementHoldingSnapshot {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.originMovementId !== "string" ||
+    !locations.includes(value.location as HousekeepingMaterialLocation) ||
+    (typeof value.accommodationUnitId !== "string" &&
+      value.accommodationUnitId !== null) ||
+    !nullableString(value.housekeepingTaskId)
+  )
+    invalidResponse();
+  const room = value.accommodationUnit;
+  if (
+    room !== null &&
+    (!isRecord(room) ||
+      typeof room.id !== "string" ||
+      typeof room.code !== "string" ||
+      typeof room.name !== "string")
+  )
+    invalidResponse();
+  return {
+    ...(value as unknown as HousekeepingMaterialMovementHoldingSnapshot),
+    accommodationUnit:
+      room as HousekeepingMaterialMovementHoldingSnapshot["accommodationUnit"],
+  };
 }
 
 function parseStaff(value: unknown): HousekeepingStaffSummary {
@@ -54,14 +98,36 @@ function parseLine(value: unknown): HousekeepingMaterialMovementLine {
     typeof value.material.id !== "string" ||
     typeof value.material.sku !== "string" ||
     typeof value.material.name !== "string" ||
-    !["CONSUMABLE", "LINEN"].includes(String(value.material.kind)) ||
+    !["CONSUMABLE", "REUSABLE"].includes(String(value.material.kind)) ||
     typeof value.material.unitOfMeasure !== "string" ||
-    typeof value.quantity !== "string" ||
-    typeof value.beforeQuantity !== "string" ||
-    typeof value.afterQuantity !== "string"
+    !quantity(value.quantity) ||
+    !quantity(value.beforeQuantity) ||
+    !quantity(value.afterQuantity) ||
+    !quantity(value.beforeInUseQuantity) ||
+    !quantity(value.afterInUseQuantity) ||
+    !(
+      value.sourceHolding === null ||
+      (isRecord(value.sourceHolding) &&
+        parseHoldingSnapshot(value.sourceHolding))
+    ) ||
+    !(
+      value.destinationHolding === null ||
+      (isRecord(value.destinationHolding) &&
+        parseHoldingSnapshot(value.destinationHolding))
+    )
   )
     invalidResponse();
-  return value as unknown as HousekeepingMaterialMovementLine;
+  return {
+    ...(value as unknown as HousekeepingMaterialMovementLine),
+    sourceHolding:
+      value.sourceHolding === null
+        ? null
+        : parseHoldingSnapshot(value.sourceHolding),
+    destinationHolding:
+      value.destinationHolding === null
+        ? null
+        : parseHoldingSnapshot(value.destinationHolding),
+  };
 }
 
 export function parseHousekeepingMaterialMovement(
@@ -133,7 +199,14 @@ export async function getHousekeepingMaterialMovement(
 }
 
 async function createMovement(
-  endpoint: "stock-in" | "issue" | "return" | "adjustment",
+  endpoint:
+    | "stock-in"
+    | "issue"
+    | "transfer"
+    | "return"
+    | "consume"
+    | "dispose"
+    | "adjustment",
   input: CreateHousekeepingMaterialMovementInput,
 ): Promise<HousekeepingMaterialMovement> {
   return parseHousekeepingMaterialMovement(
@@ -156,10 +229,28 @@ export function issueHousekeepingMaterials(
   return createMovement("issue", input);
 }
 
+export function transferHousekeepingMaterials(
+  input: CreateHousekeepingMaterialMovementInput,
+) {
+  return createMovement("transfer", input);
+}
+
 export function returnHousekeepingMaterials(
   input: CreateHousekeepingMaterialMovementInput,
 ) {
   return createMovement("return", input);
+}
+
+export function consumeHousekeepingMaterials(
+  input: CreateHousekeepingMaterialMovementInput,
+) {
+  return createMovement("consume", input);
+}
+
+export function disposeHousekeepingMaterials(
+  input: CreateHousekeepingMaterialMovementInput,
+) {
+  return createMovement("dispose", input);
 }
 
 export function adjustHousekeepingMaterials(

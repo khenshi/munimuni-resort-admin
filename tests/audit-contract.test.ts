@@ -41,6 +41,72 @@ describe("audit log response contract", () => {
       ],
     });
   });
+
+  it("accepts seeded, payment-account, and checkout-hold events", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          {
+            id: "5acaf02e-6d79-43ad-be2e-73438ec81da7",
+            actor: {
+              id: "a397bdf8-32ec-4d98-a6a8-48d93564934c",
+              email: "owner@example.com",
+              firstName: "Resort",
+              lastName: "Owner",
+            },
+            action: "DEMO_DATA_SEEDED",
+            targetType: "SYSTEM",
+            targetId: null,
+            details: { purpose: "Frontend and API testing" },
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-08-20T08:45:00.000Z",
+          },
+          {
+            id: "6bcaf02e-6d79-43ad-be2e-73438ec81da8",
+            actor: null,
+            action: "payment_account.created",
+            targetType: "PAYMENT_ACCOUNT",
+            targetId: "c0cc0389-4b87-481a-a769-1d8244906d52",
+            details: null,
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-08-20T08:44:00.000Z",
+          },
+          {
+            id: "7dcaf02e-6d79-43ad-be2e-73438ec81da9",
+            actor: null,
+            action: "checkout_hold.created",
+            targetType: "CHECKOUT_HOLD",
+            targetId: "d1dd0389-4b87-481a-a769-1d8244906d53",
+            details: null,
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-08-20T08:43:00.000Z",
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 3, totalPages: 1 },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listAuditLogs({ page: 1, limit: 20 })).resolves.toMatchObject({
+      data: [
+        expect.objectContaining({
+          action: "DEMO_DATA_SEEDED",
+          targetType: "SYSTEM",
+        }),
+        expect.objectContaining({
+          action: "payment_account.created",
+          targetType: "PAYMENT_ACCOUNT",
+        }),
+        expect.objectContaining({
+          action: "checkout_hold.created",
+          targetType: "CHECKOUT_HOLD",
+        }),
+      ],
+    });
+  });
 });
 
 function jsonResponse(body: unknown): Response {

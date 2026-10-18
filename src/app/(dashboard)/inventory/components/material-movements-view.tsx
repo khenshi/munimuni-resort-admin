@@ -397,7 +397,7 @@ export function MaterialMovementsView({
         }}
         className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
       >
-        <option value="">All source holdings</option>
+        <option value="">All current material locations</option>
         {holdingOptions.map((holding) => (
           <option key={holding.id} value={holding.id}>
             {holding.label}
@@ -905,7 +905,8 @@ function MovementDialog({
           (candidate) => candidate.id === line.sourceHoldingId,
         );
         if (!line.sourceHoldingId)
-          next[`${prefix}.sourceHoldingId`] = "Select a source holding.";
+          next[`${prefix}.sourceHoldingId`] =
+            "Select where the material is currently held.";
         else if (!holding)
           next[`${prefix}.sourceHoldingId`] =
             "Select a holding belonging to this material.";
@@ -1146,7 +1147,7 @@ function MovementDialog({
                   </Button>
                   {holdingAction && (
                     <Field
-                      label="Source holding"
+                      label="Current material location"
                       required
                       error={lineError("sourceHoldingId")}
                     >

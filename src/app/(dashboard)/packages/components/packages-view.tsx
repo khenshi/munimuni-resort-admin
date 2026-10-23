@@ -61,6 +61,7 @@ import { uploadGalleryImage } from "@/lib/media/media-api";
 
 type DialogState =
   | { type: "create" }
+  | { type: "edit-loading"; item: StaffPackage }
   | { type: "details" | "edit" | "status" | "delete"; item: StaffPackage };
 
 const statusLabels: Record<PackageStatus, string> = {
@@ -175,6 +176,16 @@ export function PackagesView() {
       setError(getErrorMessage(caught));
     }
   }
+  async function openEdit(item: StaffPackage) {
+    setError(null);
+    setDialog({ type: "edit-loading", item });
+    try {
+      setDialog({ type: "edit", item: await getPackage(item.id) });
+    } catch (caught: unknown) {
+      setDialog(null);
+      setError(getErrorMessage(caught));
+    }
+  }
   function afterMutation(message: string) {
     setDialog(null);
     setNotice(message);
@@ -207,6 +218,16 @@ export function PackagesView() {
           </Button>
         )}
       </PageHeader>
+      {dialog?.type === "edit-loading" && (
+        <Dialog title="Edit package" onClose={() => setDialog(null)} size="xl">
+          <p
+            role="status"
+            className="py-8 text-center text-sm text-muted-foreground"
+          >
+            Loading the latest package details…
+          </p>
+        </Dialog>
+      )}
       {notice && (
         <p
           role="status"
@@ -355,7 +376,7 @@ export function PackagesView() {
                           name={item.name}
                           canUpdate={canUpdate}
                           onDetails={() => void openDetails(item)}
-                          onEdit={() => setDialog({ type: "edit", item })}
+                          onEdit={() => void openEdit(item)}
                           onStatus={() => setDialog({ type: "status", item })}
                         />
                       </TableCell>
@@ -410,7 +431,7 @@ export function PackagesView() {
           item={dialog.item}
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
-          onEdit={() => setDialog({ type: "edit", item: dialog.item })}
+          onEdit={() => void openEdit(dialog.item)}
           onDelete={() => setDialog({ type: "delete", item: dialog.item })}
         />
       )}

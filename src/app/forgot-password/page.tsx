@@ -12,7 +12,8 @@ export default function ForgotPasswordPage() {
     <main
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background bg-cover bg-center bg-no-repeat px-4 py-10 text-foreground sm:px-6"
       style={{
-        backgroundImage: "url('/images/accommodation-placeholder.svg')",
+        backgroundImage:
+          "url('https://images.squarespace-cdn.com/content/v1/675fa9231ba5d05cbb28c56a/da212aae-f5a7-4d38-b8da-cf86dd9b8faa/2023-12-11+%281%29.jpg?format=1500w'), url('/images/accommodation-placeholder.svg')",
       }}
     >
       <div

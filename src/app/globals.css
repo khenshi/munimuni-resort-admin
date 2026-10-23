@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Figtree:wght@300;400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -8,8 +9,8 @@
   single source of truth for colors and typography.
 */
 @theme {
-  --font-body: var(--font-figtree), system-ui, sans-serif;
-  --font-accent: var(--font-barlow-condensed), sans-serif;
+  --font-body: "Figtree", var(--font-figtree), system-ui, sans-serif;
+  --font-accent: "Barlow Condensed", var(--font-barlow-condensed), sans-serif;
 
   --color-background: #f5f5f5;
   --color-surface: #ffffff;

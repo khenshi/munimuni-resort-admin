@@ -1,24 +1,31 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookingsView } from "@/app/(dashboard)/bookings/components/bookings-view";
+import { balanceSubmissionFixture } from "./payment-phase1-fixtures";
 import type {
   UnifiedBookingItem,
   UnifiedBookingList,
   UnifiedBookingListQuery,
 } from "@/lib/bookings/types";
 
-const mocks = vi.hoisted(() => ({ listBookings: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listBookings: vi.fn(),
+  listReceipts: vi.fn(),
+  permissions: [] as string[],
+}));
 
 vi.mock("@/components/auth/auth-provider", () => ({
-  useAuth: () => ({ user: { id: "staff-1", permissions: [] } }),
+  useAuth: () => ({ user: { id: "staff-1", permissions: mocks.permissions } }),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -26,6 +33,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/bookings/bookings-api", async (original) => ({
   ...(await original<typeof import("@/lib/bookings/bookings-api")>()),
   listBookings: mocks.listBookings,
+}));
+vi.mock("@/lib/payments/payment-submissions-api", async (original) => ({
+  ...(await original<
+    typeof import("@/lib/payments/payment-submissions-api")
+  >()),
+  listPaymentSubmissions: mocks.listReceipts,
 }));
 
 const today = new Intl.DateTimeFormat("en-CA", {
@@ -117,7 +130,10 @@ const result: UnifiedBookingList = {
 };
 
 afterEach(cleanup);
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.permissions = [];
+});
 
 describe("Bookings view switching", () => {
   it("renders reservation and unapproved payment-request rows together", async () => {
@@ -127,6 +143,161 @@ describe("Bookings view switching", () => {
     expect(screen.getByText("PAYREQ-CACHE-TEST")).toBeInTheDocument();
     expect(screen.getByText("Booking payment request")).toBeInTheDocument();
     expect(screen.getAllByText("Pending review").length).toBeGreaterThan(1);
+    expect(mocks.listReceipts).not.toHaveBeenCalled();
+  });
+
+  it("uses the existing payment subtext for a pending receipt found on a later page", async () => {
+    mocks.permissions = ["payments:review"];
+    mocks.listBookings.mockResolvedValue(result);
+    mocks.listReceipts
+      .mockResolvedValueOnce({
+        data: [{ ...balanceSubmissionFixture, status: "PENDING" }],
+        pagination: { totalPages: 2 },
+      })
+      .mockResolvedValueOnce({
+        data: [
+          {
+            ...balanceSubmissionFixture,
+            status: "PENDING",
+            reservation: {
+              ...balanceSubmissionFixture.reservation,
+              id: booking.reservationId,
+            },
+          },
+        ],
+        pagination: { totalPages: 2 },
+      });
+    render(<BookingsView />);
+    const indicator = await screen.findByText("Receipt awaiting review");
+    const row = screen.getByText(booking.reference).closest("tr")!;
+    const payment = within(row).getAllByRole("cell")[5];
+    expect(payment.children).toHaveLength(2);
+    expect(payment.firstElementChild).toHaveTextContent("₱0.00 due");
+    expect(payment.lastElementChild).toBe(indicator);
+    expect(indicator).toHaveClass("truncate", "text-warning");
+    expect(within(row).queryByText("paid")).not.toBeInTheDocument();
+    expect(mocks.listReceipts).toHaveBeenNthCalledWith(2, {
+      status: "PENDING",
+      page: 2,
+      limit: 100,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+    await screen.findByText("Day tour · Test Guest");
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    await screen.findByText("Receipt awaiting review");
+    expect(mocks.listReceipts).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps normal subtext for reviewed or unrelated receipts and new booking requests", async () => {
+    mocks.permissions = ["payments:review"];
+    mocks.listBookings.mockResolvedValue(result);
+    mocks.listReceipts.mockResolvedValue({
+      data: [
+        {
+          ...balanceSubmissionFixture,
+          status: "APPROVED",
+          reservation: {
+            ...balanceSubmissionFixture.reservation,
+            id: booking.reservationId,
+          },
+        },
+        { ...balanceSubmissionFixture, status: "PENDING" },
+      ],
+      pagination: { totalPages: 1 },
+    });
+    render(<BookingsView />);
+    await screen.findByText(booking.reference);
+    await waitFor(() => expect(mocks.listReceipts).toHaveBeenCalledOnce());
+    expect(
+      screen.queryByText("Receipt awaiting review"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("paid")).toBeInTheDocument();
+    expect(screen.getByText("Submitted")).toBeInTheDocument();
+  });
+
+  it("clears the indicator when booking updates refresh a reviewed receipt", async () => {
+    mocks.permissions = ["payments:review"];
+    mocks.listBookings.mockResolvedValue(result);
+    mocks.listReceipts
+      .mockResolvedValueOnce({
+        data: [
+          {
+            ...balanceSubmissionFixture,
+            status: "PENDING",
+            reservation: {
+              ...balanceSubmissionFixture.reservation,
+              id: booking.reservationId,
+            },
+          },
+        ],
+        pagination: { totalPages: 1 },
+      })
+      .mockResolvedValue({ data: [], pagination: { totalPages: 0 } });
+    render(<BookingsView />);
+    await screen.findByText("Receipt awaiting review");
+    act(() => window.dispatchEvent(new Event("munimuni-unit-deactivated")));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Receipt awaiting review"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("paid")).toBeInTheDocument();
+    expect(mocks.listReceipts).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the same subtext line for failed receipt checks and recovers on refresh", async () => {
+    mocks.permissions = ["payments:review"];
+    mocks.listBookings.mockResolvedValue(result);
+    mocks.listReceipts
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ data: [], pagination: { totalPages: 0 } });
+    render(<BookingsView />);
+    const unavailable = await screen.findByText("Receipt check unavailable");
+    expect(unavailable.parentElement!.children).toHaveLength(2);
+    act(() => window.dispatchEvent(new Event("munimuni-unit-deactivated")));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Receipt check unavailable"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("paid")).toBeInTheDocument();
+  });
+
+  it("ignores a late receipt check after a newer booking refresh", async () => {
+    mocks.permissions = ["payments:review"];
+    mocks.listBookings.mockResolvedValue(result);
+    let finish!: (value: unknown) => void;
+    mocks.listReceipts
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue({ data: [], pagination: { totalPages: 0 } });
+    render(<BookingsView />);
+    await screen.findByText(booking.reference);
+    act(() => window.dispatchEvent(new Event("munimuni-unit-deactivated")));
+    await waitFor(() => expect(mocks.listReceipts).toHaveBeenCalledTimes(2));
+    await act(async () =>
+      finish({
+        data: [
+          {
+            ...balanceSubmissionFixture,
+            status: "PENDING",
+            reservation: {
+              ...balanceSubmissionFixture.reservation,
+              id: booking.reservationId,
+            },
+          },
+        ],
+        pagination: { totalPages: 1 },
+      }),
+    );
+    expect(
+      screen.queryByText("Receipt awaiting review"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("paid")).toBeInTheDocument();
   });
 
   it("keeps loaded bookings visible while completing the calendar and restores the cached list", async () => {

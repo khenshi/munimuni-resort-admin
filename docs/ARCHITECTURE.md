@@ -42,6 +42,12 @@ approval, rejection, or conflict. Its busy state also prevents closing the
 reservation dialog during review. The payment queue keeps the same review
 content in its standalone dialog.
 
+The Bookings table checks the existing pending-proof queue once per mount and
+after forced booking reloads, independently of list/calendar filtering and
+pagination. It matches reservation IDs and replaces the Payment subtext with
+the receipt-review indicator or an unavailable message, preserving the amount
+and two-line cell. Stale requests cannot overwrite a newer receipt check.
+
 ## Authentication and authorization
 
 The access token is held in memory. Session restoration and renewal use the backend refresh cookie through the proxy; failed authenticated requests may refresh once and retry once. The auth provider exposes the current user and permission set to the dashboard.

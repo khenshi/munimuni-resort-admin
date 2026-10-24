@@ -8,6 +8,12 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Completed milestones
 
+- The Bookings table reuses the Payment cell's existing subtext for an amber
+  "Receipt awaiting review" indicator. Pending proof pages are loaded once per
+  view mount and refreshed after booking updates, with payment-review permission
+  and an unavailable state when receipt checks fail. Balance amounts and row
+  spacing are preserved; the existing backend endpoints are unchanged.
+
 - Reservation View Details now embeds pending additional-payment receipt review
   directly below Deposit and balance. It reuses the balance-proof approval and
   rejection controls, requires payment-review permission, and reloads backend

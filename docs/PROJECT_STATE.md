@@ -8,6 +8,19 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 ## Completed milestones
 
+- The Bookings table reuses the Payment cell's existing subtext for an amber
+  "Receipt awaiting review" indicator. Pending proof pages are loaded once per
+  view mount and refreshed after booking updates, with payment-review permission
+  and an unavailable state when receipt checks fail. Balance amounts and row
+  spacing are preserved; the existing backend endpoints are unchanged.
+
+- Reservation View Details now embeds pending additional-payment receipt review
+  directly below Deposit and balance. It reuses the balance-proof approval and
+  rejection controls, requires payment-review permission, and reloads backend
+  reservation totals and stay readiness after a decision. Receipt queries are
+  loaded across the existing pending queue's pages and filtered by reservation
+  ID in the frontend; no backend changes are required.
+
 - Booking-safe physical-unit deactivation: validated preview and confirmation APIs, explicit per-assignment selection of backend-suggested replacements and final approval, visible blockers, conflict refresh with renewed approval, duplicate-submit protection, and inventory/reservation/held-unit reloads. Frontend regressions use mocked APIs; live backend/browser verification remains separate.
 
 - Authentication, session restoration, password change, and signed-in profile editing

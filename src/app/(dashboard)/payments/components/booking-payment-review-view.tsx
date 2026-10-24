@@ -855,20 +855,19 @@ export function BookingPaymentReviewDialog({
               Refresh access
             </Button>
           </div>
+          <a
+            href={request.proof.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex rounded-sm text-sm font-semibold text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+          >
+            Open receipt in new tab
+          </a>
           <object
             data={request.proof.url}
             aria-label="Submitted payment proof"
             className="mt-3 h-96 w-full rounded-lg border border-border bg-background object-contain"
-          >
-            <a
-              href={request.proof.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline"
-            >
-              Open payment proof in a new tab
-            </a>
-          </object>
+          />
           <p className="mt-2 text-xs text-muted-foreground">
             Access expires {dateTime(request.proof.expiresAt)}.
           </p>

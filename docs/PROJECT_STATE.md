@@ -1,12 +1,14 @@
 # Project State
 
-Last updated: 2026-10-17
+Last updated: 2026-10-24
 
 ## Current status
 
 The dashboard is an actively integrated admin frontend, not a data-free prototype. Core administration, catalog, reservation, guest, and payment workflows use the backend through the same-origin proxy. Route-level coverage is tracked in `ROUTE_INTEGRATION_STATUS.md`.
 
 ## Completed milestones
+
+- Booking amendment response fix (2026-10-24): staff preview, request queue/detail and decision responses now accept the backend's saved `checkInTime`/`checkOutTime` schedule without requiring reservation-only effective timestamps. Extended schedules remain compatible, malformed clock values still fail validation, and an omitted optional waiver reason normalizes to null. Regression tests reproduced the parser failure before the fix and cover preview/list/detail/approval responses. Focused booking-change, amendment-dialog, review-queue and guest-management tests pass; no live booking change or approval was submitted.
 
 - Booking-safe physical-unit deactivation: validated preview and confirmation APIs, explicit per-assignment selection of backend-suggested replacements and final approval, visible blockers, conflict refresh with renewed approval, duplicate-submit protection, and inventory/reservation/held-unit reloads. Frontend regressions use mocked APIs; live backend/browser verification remains separate.
 

@@ -64,9 +64,9 @@ export interface BookingChangeProposal {
   schedule?: {
     checkInTime: string;
     checkOutTime: string;
-    timezone: "Asia/Manila";
-    scheduledCheckInAt: string;
-    scheduledCheckOutAt: string;
+    timezone?: "Asia/Manila";
+    scheduledCheckInAt?: string;
+    scheduledCheckOutAt?: string;
   };
 }
 

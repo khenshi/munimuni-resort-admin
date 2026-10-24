@@ -13,6 +13,18 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Booking-change request review layout (2026-10-24): the queue filter now uses the shared Select, standard compact Card spacing and Clear filters action, matching the other admin tabs. Request metadata is condensed above a proposed-booking card and a separate financial-impact summary. Package, formatted stay dates, guests, saved extras with subtotals and proposed contact details are grouped together; guest/staff notes retain their full text. Quoted total, balance, refund and applied fee receive clear emphasis, with supporting quote rows and saved refund settlement amounts kept distinct. The shared dialog footer keeps review/confirmation controls visible while the content scrolls, and internal/guest-facing decision messages use separate columns on desktop. Existing permission gates, fee-waiver rules, decimal amounts, API payloads and conflict/retry behavior remain unchanged. Focused request-review and contract regressions pass against mocked data; backend files unchanged.
 
 - Booking amendment response fix (2026-10-24): staff preview, request queue/detail and decision responses now accept the backend's saved `checkInTime`/`checkOutTime` schedule without requiring reservation-only effective timestamps. Extended schedules remain compatible, malformed clock values still fail validation, and an omitted optional waiver reason normalizes to null. Regression tests reproduced the parser failure before the fix and cover preview/list/detail/approval responses. Focused booking-change, amendment-dialog, review-queue and guest-management tests pass; no live booking change or approval was submitted.
+- The Bookings table reuses the Payment cell's existing subtext for an amber
+  "Receipt awaiting review" indicator. Pending proof pages are loaded once per
+  view mount and refreshed after booking updates, with payment-review permission
+  and an unavailable state when receipt checks fail. Balance amounts and row
+  spacing are preserved; the existing backend endpoints are unchanged.
+
+- Reservation View Details now embeds pending additional-payment receipt review
+  directly below Deposit and balance. It reuses the balance-proof approval and
+  rejection controls, requires payment-review permission, and reloads backend
+  reservation totals and stay readiness after a decision. Receipt queries are
+  loaded across the existing pending queue's pages and filtered by reservation
+  ID in the frontend; no backend changes are required.
 
 - Booking-safe physical-unit deactivation: validated preview and confirmation APIs, explicit per-assignment selection of backend-suggested replacements and final approval, visible blockers, conflict refresh with renewed approval, duplicate-submit protection, and inventory/reservation/held-unit reloads. Frontend regressions use mocked APIs; live backend/browser verification remains separate.
 

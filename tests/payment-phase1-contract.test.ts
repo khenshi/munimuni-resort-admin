@@ -14,6 +14,7 @@ import {
 import {
   approvePaymentSubmission,
   getPaymentSubmission,
+  listPaymentSubmissions,
 } from "@/lib/payments/payment-submissions-api";
 import {
   getPaymentHistory,
@@ -38,6 +39,21 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Phase 1 payment contracts", () => {
+  it("loads pending receipts using the existing status and pagination contract", async () => {
+    mocks.apiRequest.mockResolvedValue({
+      data: [balanceSubmissionFixture],
+      pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    });
+    const reservationId = balanceSubmissionFixture.reservation.id;
+    const result = await listPaymentSubmissions({
+      status: "PENDING",
+      limit: 100,
+    });
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/payment-submissions?page=1&limit=100&status=PENDING",
+    );
+    expect(result.data[0].reservation.id).toBe(reservationId);
+  });
   it("rejects the removed booking-request method field", () => {
     expect(
       parseBookingPaymentRequest({

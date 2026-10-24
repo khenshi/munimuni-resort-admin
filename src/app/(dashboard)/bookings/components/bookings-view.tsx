@@ -56,6 +56,8 @@ import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { CreateBookingButton } from "./create-booking-dialog";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
+import { ReservationPaymentProofs } from "./reservation-payment-proofs";
+import { usePendingPaymentReceipts } from "./use-pending-payment-receipts";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
 import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 
@@ -178,6 +180,8 @@ function bookingGuestName(item: UnifiedBookingItem): string {
 export function BookingsView() {
   const { user } = useAuth();
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
+  const { refresh: refreshReceipts, statusFor: receiptStatusFor } =
+    usePendingPaymentReceipts(canReviewPayments);
   const searchParams = useSearchParams();
   const requestedQueue = searchParams.get("queue") as QueueFilter | null;
   const notificationReservationId = searchParams.get("reservationId");
@@ -253,7 +257,10 @@ export function BookingsView() {
   );
   const load = useCallback(
     async (force = false) => {
-      if (force) viewCache.clear();
+      if (force) {
+        viewCache.clear();
+        void refreshReceipts();
+      }
       const request = ++requestSequence.current;
       const scope = JSON.stringify([
         search,
@@ -390,6 +397,7 @@ export function BookingsView() {
       viewMode,
       viewCache,
       requestedSource,
+      refreshReceipts,
     ],
   );
   useEffect(() => {
@@ -821,10 +829,17 @@ export function BookingsView() {
                             <p className="font-medium">
                               {money(item.paymentSummary.balanceDue)} due
                             </p>
-                            <p className="mt-1 text-xs capitalize text-muted-foreground">
-                              {item.paymentSummary.state
-                                .replaceAll("_", " ")
-                                .toLowerCase()}
+                            <p
+                              className={`mt-1 truncate text-xs ${receiptStatusFor(item.reservationId) ? "text-warning" : "capitalize text-muted-foreground"}`}
+                              title={
+                                receiptStatusFor(item.reservationId) ??
+                                undefined
+                              }
+                            >
+                              {receiptStatusFor(item.reservationId) ??
+                                item.paymentSummary.state
+                                  .replaceAll("_", " ")
+                                  .toLowerCase()}
                             </p>
                           </>
                         ) : (
@@ -1050,7 +1065,7 @@ function BookingsCalendar({
   );
 }
 
-function ReservationDialog({
+export function ReservationDialog({
   reservation,
   onClose,
   onUpdated,
@@ -1060,6 +1075,7 @@ function ReservationDialog({
   onUpdated: (reservation: StaffReservation) => void;
 }) {
   const [readinessRefreshKey, setReadinessRefreshKey] = useState(0);
+  const [reviewingPayment, setReviewingPayment] = useState(false);
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
@@ -1068,7 +1084,9 @@ function ReservationDialog({
     <Dialog
       title={`Reservation ${reservation.bookingReference}`}
       size="2xl"
-      onClose={onClose}
+      onClose={() => {
+        if (!reviewingPayment) onClose();
+      }}
       description={
         <>
           <span className="font-medium text-foreground">
@@ -1261,6 +1279,12 @@ function ReservationDialog({
                 </StatusBadge>,
               ],
             ]}
+          />
+          <ReservationPaymentProofs
+            key={reservation.id}
+            reservationId={reservation.id}
+            onUpdated={handleUpdated}
+            onBusyChange={setReviewingPayment}
           />
           {reservation.bookingType === "WALK_IN" && (
             <WalkInPaymentEvidence reservationId={reservation.id} />

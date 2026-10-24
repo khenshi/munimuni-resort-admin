@@ -13,6 +13,7 @@ import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
+  reservation: vi.fn(),
   approve: vi.fn(),
   dismiss: vi.fn(),
   list: vi.fn(),
@@ -30,6 +31,10 @@ vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
   getBookingChangeRequest: mocks.detail,
   listBookingChangeRequests: mocks.list,
   rejectBookingChangeRequest: mocks.reject,
+}));
+
+vi.mock("@/lib/reservations/reservations-api", () => ({
+  getReservation: mocks.reservation,
 }));
 
 const request = {
@@ -62,7 +67,10 @@ const request = {
 };
 
 beforeEach(() => {
-  mocks.permissions = ["reservations:review_requests"];
+  mocks.permissions = ["reservations:review_requests", "reservations:read"];
+  mocks.reservation
+    .mockReset()
+    .mockResolvedValue({ bookingReference: "MUNI-A1B2C3D4E5F60708" });
   mocks.approve
     .mockReset()
     .mockResolvedValue({ ...request, status: "APPROVED" });
@@ -87,7 +95,10 @@ describe("BookingChangeRequestsView", () => {
   it("loads the pending queue and approves against the saved server quote", async () => {
     render(<BookingChangeRequestsView />);
 
-    expect(await screen.findByText("reservation-1")).toBeInTheDocument();
+    expect(
+      await screen.findByText("MUNI-A1B2C3D4E5F60708"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("reservation-1")).not.toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledWith({
       status: "PENDING",
       page: 1,
@@ -114,6 +125,43 @@ describe("BookingChangeRequestsView", () => {
       }),
     );
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
+    expect(mocks.reservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps review available without reservation-read permission and never substitutes an internal ID", async () => {
+    mocks.permissions = ["reservations:review_requests"];
+    render(<BookingChangeRequestsView />);
+    expect(await screen.findByText("Unavailable")).toBeInTheDocument();
+    expect(mocks.reservation).not.toHaveBeenCalled();
+    expect(screen.queryByText("reservation-1")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent(
+      "reservation-1",
+    );
+  });
+
+  it("looks up each reservation once when several requests share a booking", async () => {
+    mocks.list.mockResolvedValue({
+      data: [request, { ...request, id: "change-2" }],
+      page: 1,
+      limit: 10,
+      total: 2,
+    });
+    render(<BookingChangeRequestsView />);
+    expect(await screen.findAllByText("MUNI-A1B2C3D4E5F60708")).toHaveLength(2);
+    expect(mocks.reservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries failed reference lookups without blocking the request queue", async () => {
+    mocks.reservation.mockRejectedValueOnce(new Error("Unavailable"));
+    render(<BookingChangeRequestsView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Retry references" }),
+    );
+    expect(
+      await screen.findByText("MUNI-A1B2C3D4E5F60708"),
+    ).toBeInTheDocument();
+    expect(mocks.reservation).toHaveBeenCalledTimes(2);
   });
 
   it("does not query the queue without the review permission", () => {
@@ -214,7 +262,9 @@ describe("BookingChangeRequestsView", () => {
     render(<BookingChangeRequestsView />);
 
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Approve request" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Approve request" }),
+    );
     fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
       target: { value: "Reviewed the updated settlement" },
     });
@@ -226,9 +276,9 @@ describe("BookingChangeRequestsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
 
     await waitFor(() =>
-      expect(
-        screen.getByRole("alert").textContent,
-      ).toContain("The settlement changed while this request was open."),
+      expect(screen.getByRole("alert").textContent).toContain(
+        "The settlement changed while this request was open.",
+      ),
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "The current booking change was reloaded.",
@@ -255,7 +305,9 @@ describe("BookingChangeRequestsView", () => {
     render(<BookingChangeRequestsView />);
 
     expect(
-      await screen.findByText("Too many requests. Please wait before trying again."),
+      await screen.findByText(
+        "Too many requests. Please wait before trying again.",
+      ),
     ).toBeVisible();
   });
 });

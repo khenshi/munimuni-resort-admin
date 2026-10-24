@@ -9,6 +9,7 @@ import {
   EmptyState,
   Field,
   PageHeader,
+  Select,
   StatusBadge,
   Table,
   TableBody,
@@ -17,11 +18,12 @@ import {
   TableHeader,
   TablePagination,
   TableRow,
-  TruncatedText,
   DEFAULT_PAGE_SIZE,
   statusTone,
 } from "@/components/ui";
 import { useSearchParams } from "next/navigation";
+import { BookingChangeSummary } from "./booking-change-summary";
+import { useBookingReferences } from "./use-booking-references";
 import {
   ApiRequestError,
   getIdempotencyAttempt,
@@ -44,6 +46,7 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -105,6 +108,18 @@ export function BookingChangeRequestsView() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestSequence = useRef(0);
+  const canReadReservations = hasPermission(user, permissions.reservationsRead);
+  const { references, retryReferences } = useBookingReferences(
+    [
+      ...items.map((item) => item.reservationId),
+      ...(selected ? [selected.reservationId] : []),
+    ],
+    canReview && canReadReservations,
+  );
+  const referenceLabel = (id: string) =>
+    !canReadReservations || references[id] === null
+      ? "Unavailable"
+      : (references[id] ?? "Loading…");
 
   const load = useCallback(async () => {
     if (!canReview) return;
@@ -184,29 +199,37 @@ export function BookingChangeRequestsView() {
         description="Review guest amendments, cancellations, and revision holds against their saved booking versions."
       />
       <Card className="mb-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="grid gap-1.5 text-sm font-semibold">
-            <span>Request status</span>
-            <select
-              aria-label="Filter by request status"
-              value={status}
-              onChange={(event) => {
-                setPage(1);
-                setStatus(event.target.value as BookingChangeStatus | "");
-              }}
-              className="min-w-52 rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] font-normal outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All statuses</option>
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="text-sm text-muted-foreground">
-            {total} {total === 1 ? "request" : "requests"}
-          </p>
+        <div
+          className="flex flex-col gap-3 sm:flex-row"
+          role="group"
+          aria-label="Booking change filters"
+        >
+          <Select
+            aria-label="Filter by request status"
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value as BookingChangeStatus | "");
+            }}
+            className="sm:max-w-60"
+          >
+            <option value="">All statuses</option>
+            {Object.entries(statusLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setPage(1);
+              setStatus("");
+            }}
+          >
+            Clear filters
+          </Button>
         </div>
       </Card>
       {error && (
@@ -220,6 +243,15 @@ export function BookingChangeRequestsView() {
           </Button>
         </div>
       )}
+      {canReadReservations &&
+      items.some((item) => references[item.reservationId] === null) ? (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span>Some booking references could not be loaded.</span>
+          <Button size="sm" variant="secondary" onClick={retryReferences}>
+            Retry references
+          </Button>
+        </div>
+      ) : null}
       <Card>
         {loading ? (
           <p
@@ -243,7 +275,7 @@ export function BookingChangeRequestsView() {
               <Table
                 label="Booking changes"
                 columns={[
-                  { width: 180 },
+                  { width: 225 },
                   { width: 150 },
                   { width: 150 },
                   { width: 115 },
@@ -253,7 +285,7 @@ export function BookingChangeRequestsView() {
               >
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Reservation ID</TableHead>
+                    <TableHead>Booking reference</TableHead>
                     <TableHead>Request</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead numeric>Version</TableHead>
@@ -265,7 +297,9 @@ export function BookingChangeRequestsView() {
                   {items.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>
-                        <TruncatedText>{item.reservationId}</TruncatedText>
+                        <span className="whitespace-nowrap font-medium">
+                          {referenceLabel(item.reservationId)}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <p className="font-semibold">{kindLabels[item.kind]}</p>
@@ -320,6 +354,7 @@ export function BookingChangeRequestsView() {
       {selected && (
         <BookingChangeRequestDialog
           request={selected}
+          bookingReference={referenceLabel(selected.reservationId)}
           onClose={() => setSelected(null)}
           onUpdated={(updated) => {
             setSelected(updated);
@@ -333,14 +368,17 @@ export function BookingChangeRequestsView() {
 
 function BookingChangeRequestDialog({
   request,
+  bookingReference,
   onClose,
   onUpdated,
 }: {
   request: StaffBookingChange;
+  bookingReference: string;
   onClose: () => void;
   onUpdated: (request: StaffBookingChange) => void;
 }) {
   const { user } = useAuth();
+  const decisionFormId = useId();
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
   const canWaiveFee = hasPermission(user, permissions.bookingFeesWaive);
   const [mode, setMode] = useState<
@@ -373,6 +411,14 @@ function BookingChangeRequestDialog({
     setConfirmedQuote(false);
     setAttempt(null);
   }, [canWaiveFee]);
+
+  useEffect(() => {
+    if (mode)
+      document
+        .getElementById(decisionFormId)
+        ?.querySelector("textarea")
+        ?.focus();
+  }, [mode, decisionFormId]);
 
   function openDecision(nextMode: "approve" | "reject" | "dismiss-hold") {
     setMode(nextMode);
@@ -488,83 +534,112 @@ function BookingChangeRequestDialog({
       title={`${kindLabels[request.kind]} request`}
       size="2xl"
       onClose={onClose}
+      footer={
+        mode ? (
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => setMode(null)}
+            >
+              Back
+            </Button>
+            <Button
+              type="submit"
+              form={decisionFormId}
+              variant={mode === "approve" ? "primary" : "danger"}
+              disabled={
+                submitting ||
+                !internalReason.trim() ||
+                !guestMessage.trim() ||
+                (approvalWaiverActive && !waiverReason.trim()) ||
+                (mode === "approve" && !confirmedQuote)
+              }
+            >
+              {submitting
+                ? "Working…"
+                : mode === "approve"
+                  ? "Confirm approval"
+                  : mode === "reject"
+                    ? "Confirm rejection"
+                    : "Confirm dismissal"}
+            </Button>
+          </div>
+        ) : canDecide || canDismissHold ? (
+          <>
+            {canDecide && !mode && (
+              <section className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <h3 className="text-sm font-semibold">Review decision</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Approval applies the booking change. Refund payouts are
+                    recorded separately.
+                  </p>
+                  {!request.feeQuote && (
+                    <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                      Approval is unavailable because this request has no server
+                      fee quote. Reject it or wait for a new quoted request.
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {request.feeQuote && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => openDecision("approve")}
+                    >
+                      Approve request
+                    </Button>
+                  )}
+                  <ActionButton
+                    action="reject"
+                    size="sm"
+                    onClick={() => openDecision("reject")}
+                  >
+                    Reject request
+                  </ActionButton>
+                </div>
+              </section>
+            )}
+            {canDismissHold && !mode && (
+              <section>
+                <h3 className="text-sm font-semibold">Resolve revision hold</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Dismissal preserves the booking and removes the check-in
+                  block. Record the contact outcome for the internal record and
+                  guest.
+                </p>
+                <div className="mt-4">
+                  <ActionButton
+                    action="reject"
+                    size="sm"
+                    onClick={() => openDecision("dismiss-hold")}
+                  >
+                    Dismiss hold
+                  </ActionButton>
+                </div>
+              </section>
+            )}
+          </>
+        ) : undefined
+      }
       description={
         <>
           <StatusBadge tone={statusTone(request.status)}>
             {statusLabels[request.status]}
           </StatusBadge>
-          <span>Reservation {request.reservationId}</span>
+          <span className="min-w-0 break-all text-xs text-muted-foreground">
+            Booking reference{" "}
+            <span className="font-medium text-foreground">
+              {bookingReference}
+            </span>
+          </span>
         </>
       }
     >
-      <div className="grid gap-8 lg:grid-cols-2">
-        <Details
-          title="Request"
-          rows={[
-            ["Source", request.source === "GUEST" ? "Guest" : "Staff"],
-            ["Booking version", String(request.bookingVersion)],
-            ["Submitted", dateTime(request.createdAt)],
-            [
-              "Decided",
-              request.decidedAt ? dateTime(request.decidedAt) : "Not decided",
-            ],
-            ["Guest reason", request.guestReason ?? "None provided"],
-            ["Guest message", request.guestMessage ?? "None provided"],
-          ]}
-        />
-        {request.feeQuote ? (
-          <Details
-            title="Server fee quote"
-            rows={[
-              ["Configured fee", money(request.feeQuote.configuredFee)],
-              ["Applied fee", money(request.feeQuote.appliedFee)],
-              [
-                "Refundable before fee",
-                money(request.feeQuote.refundableBeforeFee),
-              ],
-              ["Net refund", money(request.feeQuote.netRefund)],
-              ["Balance due", money(request.feeQuote.balanceDue)],
-              ["Available payments", money(request.feeQuote.availablePayments)],
-            ]}
-          />
-        ) : (
-          <Details
-            title="Server fee quote"
-            rows={[["Quote", "Not available"]]}
-          />
-        )}
-      </div>
-      {request.proposal && (
-        <Details
-          title="Proposed booking"
-          rows={[
-            ["Package", request.proposal.package.name],
-            [
-              "Stay",
-              `${request.proposal.stay.startDate} – ${request.proposal.stay.endDate}`,
-            ],
-            ["Guests", String(request.proposal.stay.guestCount)],
-            ["Total", money(request.proposal.pricing.totalAmount)],
-            [
-              "Extras",
-              request.proposal.extras.length
-                ? request.proposal.extras.map((extra) => extra.name).join(", ")
-                : "None",
-            ],
-          ]}
-        />
-      )}
-      {request.settlement && (
-        <Details
-          title="Saved settlement"
-          rows={[
-            ["Agreed amount", money(request.settlement.agreedAmount)],
-            ["Retained fee", money(request.settlement.retainedFee)],
-            ["Refunded", money(request.settlement.refundedAmount)],
-            ["Remaining", money(request.settlement.remainingAmount)],
-          ]}
-        />
-      )}
+      <BookingChangeSummary request={request} />
       {error && (
         <p
           role="alert"
@@ -581,60 +656,10 @@ function BookingChangeRequestDialog({
           {notice}
         </p>
       )}
-      {canDecide && !mode && (
-        <section className="mt-6 border-t border-border-soft pt-5">
-          <h3 className="text-sm font-semibold">Review decision</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Approval records the saved server quote as a settlement obligation;
-            it does not record a refund payout.
-          </p>
-          {!request.feeQuote && (
-            <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
-              Approval is unavailable because this request has no server fee
-              quote. Reject it or wait for a new quoted request.
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {request.feeQuote && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => openDecision("approve")}
-              >
-                Approve request
-              </Button>
-            )}
-            <ActionButton
-              action="reject"
-              size="sm"
-              onClick={() => openDecision("reject")}
-            >
-              Reject request
-            </ActionButton>
-          </div>
-        </section>
-      )}
-      {canDismissHold && !mode && (
-        <section className="mt-6 border-t border-border-soft pt-5">
-          <h3 className="text-sm font-semibold">Resolve revision hold</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Dismissal preserves the booking and removes the check-in block.
-            Record the contact outcome for the internal record and guest.
-          </p>
-          <div className="mt-4">
-            <ActionButton
-              action="reject"
-              size="sm"
-              onClick={() => openDecision("dismiss-hold")}
-            >
-              Dismiss hold
-            </ActionButton>
-          </div>
-        </section>
-      )}
       {mode && (
         <form
-          className="mt-6 space-y-3 border-t border-border-soft pt-5"
+          id={decisionFormId}
+          className="mt-5 space-y-4 rounded-xl border border-border bg-background p-4"
           onSubmit={submitDecision}
         >
           <h3 className="text-sm font-semibold">
@@ -644,28 +669,30 @@ function BookingChangeRequestDialog({
                 ? "Reject request"
                 : "Dismiss revision hold"}
           </h3>
-          <Field label="Internal reason" required>
-            <textarea
-              value={internalReason}
-              onChange={(event) => setInternalReason(event.target.value)}
-              minLength={1}
-              maxLength={1000}
-              rows={3}
-              required
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            />
-          </Field>
-          <Field label="Guest-facing message" required>
-            <textarea
-              value={guestMessage}
-              onChange={(event) => setGuestMessage(event.target.value)}
-              minLength={1}
-              maxLength={1000}
-              rows={3}
-              required
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Internal reason" required>
+              <textarea
+                value={internalReason}
+                onChange={(event) => setInternalReason(event.target.value)}
+                minLength={1}
+                maxLength={1000}
+                rows={2}
+                required
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+            <Field label="Guest-facing message" required>
+              <textarea
+                value={guestMessage}
+                onChange={(event) => setGuestMessage(event.target.value)}
+                minLength={1}
+                maxLength={1000}
+                rows={2}
+                required
+                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              />
+            </Field>
+          </div>
           {mode === "approve" &&
             request.feeQuote &&
             canWaiveFee &&
@@ -724,64 +751,8 @@ function BookingChangeRequestDialog({
               </span>
             </label>
           )}
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={submitting}
-              onClick={() => setMode(null)}
-            >
-              Back
-            </Button>
-            <Button
-              type="submit"
-              variant={mode === "approve" ? "primary" : "danger"}
-              disabled={
-                submitting ||
-                !internalReason.trim() ||
-                !guestMessage.trim() ||
-                (approvalWaiverActive && !waiverReason.trim()) ||
-                (mode === "approve" && !confirmedQuote)
-              }
-            >
-              {submitting
-                ? "Working…"
-                : mode === "approve"
-                  ? "Confirm approval"
-                  : mode === "reject"
-                    ? "Confirm rejection"
-                    : "Confirm dismissal"}
-            </Button>
-          </div>
         </form>
       )}
     </Dialog>
-  );
-}
-
-function Details({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: Array<[string, string]>;
-}) {
-  return (
-    <section className="mt-6 first:mt-0">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <dl className="mt-3 grid gap-3 text-sm">
-        {rows.map(([label, value]) => (
-          <div
-            key={label}
-            className="grid gap-1 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-3"
-          >
-            <dt className="text-xs font-semibold text-muted-foreground">
-              {label}
-            </dt>
-            <dd className="break-words text-foreground">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

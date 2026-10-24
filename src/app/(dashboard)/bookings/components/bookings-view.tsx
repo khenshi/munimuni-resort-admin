@@ -56,6 +56,7 @@ import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { CreateBookingButton } from "./create-booking-dialog";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
+import { ReservationPaymentProofs } from "./reservation-payment-proofs";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
 import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 
@@ -1050,7 +1051,7 @@ function BookingsCalendar({
   );
 }
 
-function ReservationDialog({
+export function ReservationDialog({
   reservation,
   onClose,
   onUpdated,
@@ -1060,6 +1061,7 @@ function ReservationDialog({
   onUpdated: (reservation: StaffReservation) => void;
 }) {
   const [readinessRefreshKey, setReadinessRefreshKey] = useState(0);
+  const [reviewingPayment, setReviewingPayment] = useState(false);
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
@@ -1068,7 +1070,9 @@ function ReservationDialog({
     <Dialog
       title={`Reservation ${reservation.bookingReference}`}
       size="2xl"
-      onClose={onClose}
+      onClose={() => {
+        if (!reviewingPayment) onClose();
+      }}
       description={
         <>
           <span className="font-medium text-foreground">
@@ -1261,6 +1265,12 @@ function ReservationDialog({
                 </StatusBadge>,
               ],
             ]}
+          />
+          <ReservationPaymentProofs
+            key={reservation.id}
+            reservationId={reservation.id}
+            onUpdated={handleUpdated}
+            onBusyChange={setReviewingPayment}
           />
           {reservation.bookingType === "WALK_IN" && (
             <WalkInPaymentEvidence reservationId={reservation.id} />

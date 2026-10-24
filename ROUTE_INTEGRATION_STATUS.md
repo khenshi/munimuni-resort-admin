@@ -365,7 +365,7 @@ the payment-first booking-request workflow above.
 | `POST` | `/payments/:id/void`               | Void an incorrect payment                               |
 | `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                |
 | `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                |
-| `GET`  | `/payment-submissions`             | Paginated payment-proof review queue                    |
+| `GET`  | `/payment-submissions`             | Paginated review queue; reservation details load pending pages and filter by reservation ID locally |
 | `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access              |
 | `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment             |
 | `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                     |

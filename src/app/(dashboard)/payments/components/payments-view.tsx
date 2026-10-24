@@ -430,32 +430,42 @@ function PaymentProofReviewView({
   );
 }
 
-function ProofDialog({
+export function ProofDialog({
   submission,
   outcome,
   onClose,
   onReload,
   onReviewed,
+  embedded = false,
+  onBusyChange,
 }: {
   submission: StaffPaymentSubmission;
   outcome: StaffReservation | null;
   onClose: () => void;
   onReload: () => Promise<void>;
   onReviewed: (submission: StaffPaymentSubmission) => Promise<void>;
+  embedded?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
+  const { user } = useAuth();
+  const canReview = hasPermission(user, permissions.paymentsReview);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const accountChoice = usePaymentAccountChoice(
-    submission.status === "PENDING",
+    canReview && submission.status === "PENDING",
   );
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   const reviewing = useRef(false);
   async function review(
     task: () => Promise<StaffPaymentSubmission>,
     approving = false,
   ) {
-    if (reviewing.current || (approving && !accountChoice.ready)) return;
+    if (!canReview || reviewing.current || (approving && !accountChoice.ready))
+      return;
     reviewing.current = true;
     if (approving) accountChoice.setLocked(true);
     setBusy(true);
@@ -497,13 +507,8 @@ function ProofDialog({
     event.preventDefault();
     void review(() => rejectPaymentSubmission(submission.id, reason.trim()));
   }
-  return (
-    <Dialog
-      title={`Payment proof · ${submission.reservation.bookingReference}`}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+  const content = (
+    <>
       {error && (
         <p
           role="alert"
@@ -518,7 +523,8 @@ function ProofDialog({
           className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-3 py-3 text-sm"
         >
           <p className="font-semibold">
-            Payment approved and reservation reloaded
+            Payment {submission.status === "APPROVED" ? "approved" : "reviewed"}{" "}
+            and reservation reloaded
           </p>
           <p className="mt-1">
             Reservation status: {outcome.status.toLowerCase()}.
@@ -595,10 +601,10 @@ function ProofDialog({
           <p className="mt-2 text-sm">{submission.rejectionReason}</p>
         </section>
       )}
-      {submission.status === "PENDING" && !rejecting && (
+      {canReview && submission.status === "PENDING" && !rejecting && (
         <PaymentAccountChoice choice={accountChoice} busy={busy} />
       )}
-      {submission.status === "PENDING" && !rejecting && (
+      {canReview && submission.status === "PENDING" && !rejecting && (
         <div className="mt-5 flex justify-end gap-2 border-t border-border-soft pt-5">
           <Button
             variant="danger"
@@ -624,7 +630,7 @@ function ProofDialog({
           </Button>
         </div>
       )}
-      {submission.status === "PENDING" && rejecting && (
+      {canReview && submission.status === "PENDING" && rejecting && (
         <form
           onSubmit={reject}
           className="mt-5 border-t border-border-soft pt-5"
@@ -658,6 +664,17 @@ function ProofDialog({
           </div>
         </form>
       )}
+    </>
+  );
+  if (embedded) return content;
+  return (
+    <Dialog
+      title={`Payment proof · ${submission.reservation.bookingReference}`}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      {content}
     </Dialog>
   );
 }

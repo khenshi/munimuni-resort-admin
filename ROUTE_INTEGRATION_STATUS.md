@@ -624,3 +624,13 @@ collection route is not called. Reservation history and financial mutations
 retain their existing endpoints. The two review queues apply advanced filters
 to complete status/pagination reads; unsupported filter parameters are not sent
 to those endpoints.
+
+## October 24 booking-change reference display
+
+The booking-change queue resolves visible and selected `reservationId` values through
+the existing `GET /reservations/:id` integration to display `bookingReference`.
+This enrichment requires `reservations:read` in addition to the queue's existing
+review permission. Failed or unauthorized enrichment never blocks request review
+and never substitutes the internal UUID into the reference column. Reads are
+deduplicated, limited to four concurrently and cached only as reference strings
+within the mounted queue. No backend route coverage was added.

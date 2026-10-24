@@ -61,10 +61,14 @@ function isSchedule(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value.checkInTime === "string" &&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(value.checkInTime) &&
     typeof value.checkOutTime === "string" &&
-    value.timezone === "Asia/Manila" &&
-    typeof value.scheduledCheckInAt === "string" &&
-    typeof value.scheduledCheckOutAt === "string"
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(value.checkOutTime) &&
+    (value.timezone === undefined || value.timezone === "Asia/Manila") &&
+    (value.scheduledCheckInAt === undefined ||
+      typeof value.scheduledCheckInAt === "string") &&
+    (value.scheduledCheckOutAt === undefined ||
+      typeof value.scheduledCheckOutAt === "string")
   );
 }
 
@@ -194,7 +198,7 @@ export function parseBookingChange(value: unknown): StaffBookingChange {
     !(value.settlement === null || isSettlement(value.settlement)) ||
     !isNullableString(value.internalReason) ||
     !isNullableString(value.actorUserId) ||
-    !isNullableString(value.waiverReason)
+    !(value.waiverReason === undefined || isNullableString(value.waiverReason))
   )
     invalidResponse();
   const settlement = value.settlement;

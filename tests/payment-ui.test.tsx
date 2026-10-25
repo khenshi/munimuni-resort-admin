@@ -48,6 +48,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/revenue/revenue-api", async (original) => ({
   ...(await original<typeof import("@/lib/revenue/revenue-api")>()),

@@ -68,7 +68,9 @@ function accountLabel(entry: RevenueTransaction) {
   return snapshot ? `${snapshot.institution} · ${snapshot.accountName}` : "—";
 }
 
-export function PaymentLedgerView() {
+export function PaymentLedgerView({
+  reservationId,
+}: { reservationId?: string | null } = {}) {
   const { user } = useAuth();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
   const canReadReservationHistory = hasPermission(
@@ -86,6 +88,11 @@ export function PaymentLedgerView() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<RevenueTransaction | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
+  useEffect(() => {
+    if (reservationId && canReadReservationHistory)
+      setReservation({ id: reservationId });
+    else if (reservationId === null) setReservation(null);
+  }, [reservationId, canReadReservationHistory]);
   const sequence = useRef(0);
   const load = useCallback(async () => {
     const request = ++sequence.current;

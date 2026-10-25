@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Info, Undo2 } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { ReportMetric as OverviewMetric } from "./report-metric";
 import {
   Button,
   Card,
   Input,
   Select,
+  StatusBadge,
   Table,
   TableHeader,
   TableHead,
@@ -279,6 +284,10 @@ export function OverviewDisplay({
   grouping: TrendGrouping;
   onGrouping: (value: TrendGrouping) => void;
 }) {
+  const { user } = useAuth();
+  const canReviewPayments = hasPermission(user, permissions.paymentsReview);
+  const router = useRouter();
+  const refundInfoId = useId();
   return (
     <div className="space-y-4">
       <ReportFilters
@@ -334,28 +343,74 @@ export function OverviewDisplay({
               help="The number of recorded payments and refunds included in this report."
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3">
-            <div>
-              <p className="text-xs font-semibold">
-                Outstanding Agreed Refunds
-              </p>
+          <section
+            aria-label="Pending guest refunds"
+            className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0">
+              <div className="relative flex flex-wrap items-center gap-2">
+                <Undo2
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0 text-muted-foreground"
+                />
+                <h3 className="text-sm font-semibold">Pending Guest Refunds</h3>
+                {BigInt(
+                  summary.cumulative.outstandingAgreedRefunds.replace(".", ""),
+                ) > BigInt(0) && (
+                  <StatusBadge tone="warning">Needs Review</StatusBadge>
+                )}
+                <span className="group inline-flex">
+                  <button
+                    type="button"
+                    aria-label="About pending guest refunds"
+                    aria-describedby={refundInfoId}
+                    className="rounded text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    <Info size={13} aria-hidden="true" />
+                  </button>
+                  <span
+                    id={refundInfoId}
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-0 z-20 mt-2 hidden w-64 max-w-[calc(100vw-4rem)] rounded-lg border border-border bg-surface p-2 text-xs text-foreground shadow-md group-focus-within:block group-hover:block"
+                  >
+                    Pending refunds cover all dates, sources, and payment
+                    methods, regardless of the selected report filters.
+                  </span>
+                </span>
+              </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Agreed refunds not yet paid. Separate from Total Refunded above.
+                Approved refunds not yet recorded as fully paid.
               </p>
+              {BigInt(
+                summary.cumulative.outstandingAgreedRefunds.replace(".", ""),
+              ) === BigInt(0) && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  No pending refunds
+                </p>
+              )}
             </div>
-            <p className="text-lg font-semibold tabular-nums">
-              {money(summary.cumulative.outstandingAgreedRefunds)}
-            </p>
-            <p className="w-full text-xs text-muted-foreground">
-              All dates, sources, and payment methods. As of{" "}
-              {new Intl.DateTimeFormat("en-PH", {
-                timeZone: "Asia/Manila",
-                dateStyle: "medium",
-                timeStyle: "short",
-              }).format(new Date(summary.cumulative.asOf))}
-              .
-            </p>
-          </div>
+            <div className="flex items-center justify-between gap-4 sm:shrink-0 sm:justify-end">
+              <div className="sm:text-right">
+                <p className="text-[11px] text-muted-foreground">
+                  All-time outstanding
+                </p>
+                <p className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums">
+                  {money(summary.cumulative.outstandingAgreedRefunds)}
+                </p>
+              </div>
+              {canReviewPayments && (
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    router.push("/payment-management?view=refunds")
+                  }
+                >
+                  Review Refunds
+                </Button>
+              )}
+            </div>
+          </section>
           {summary.totals.paymentCount + summary.totals.refundCount === 0 && (
             <div className="rounded-xl border border-dashed border-border px-4 py-5">
               <p className="text-sm font-semibold">

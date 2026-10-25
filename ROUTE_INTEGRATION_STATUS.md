@@ -638,3 +638,12 @@ within the mounted queue. No backend route coverage was added.
 
 Payment review queues now live at `/payment-management`; `/payments` retains
 ledger views. Existing backend queue and review endpoints are unchanged.
+
+
+Refund Review reuses GET `/booking-change-requests?status=APPROVED`, including
+existing pagination and settlement fields, plus permitted GET reservation details.
+Its optional all-time summary reuses GET `/revenue/summary` with `revenue:read`.
+No dedicated bulk refund queue endpoint exists: complete queue loads traverse
+approved change pages, and guest metadata uses bounded per-reservation reads.
+Staff without booking-change review access see an explicit access limitation.
+No API route, contract, financial calculation, or backend file is changed.

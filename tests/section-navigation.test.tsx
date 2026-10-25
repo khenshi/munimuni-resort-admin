@@ -19,6 +19,8 @@ import {
 import { BookingsView } from "@/app/(dashboard)/bookings/components/bookings-view";
 
 const mocks = vi.hoisted(() => ({
+  query: "",
+  push: vi.fn(),
   permissions: [
     "equipment:read",
     "rentals:read",
@@ -33,7 +35,8 @@ vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ user: { id: "staff-1", permissions: mocks.permissions } }),
 }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.query),
+  useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock(
   "@/app/(dashboard)/payments/components/booking-payment-review-view",
@@ -55,7 +58,13 @@ vi.mock("@/lib/payments/payment-submissions-api", () => ({
   listPaymentSubmissions: mocks.listProofs,
 }));
 
+vi.mock("@/app/(dashboard)/payments/components/refund-review-view", () => ({
+  RefundReviewView: () => <p>Refund review queue</p>,
+}));
+
 beforeEach(() => {
+  mocks.query = "";
+  mocks.push.mockClear();
   mocks.permissions = [
     "equipment:read",
     "rentals:read",
@@ -250,5 +259,27 @@ it("offers three financial report views and retains transaction history state", 
   fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
   expect(screen.getByLabelText("History draft")).toHaveValue(
     "Saved history state",
+  );
+});
+
+it("opens refund review from its URL and follows forward/back query changes", async () => {
+  mocks.query = "view=refunds";
+  const { rerender } = render(<PaymentManagementView />);
+  expect(screen.getByText("Refund review queue")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /New booking review/ }));
+  expect(mocks.push).toHaveBeenLastCalledWith(
+    "/payment-management?view=booking-requests",
+  );
+  mocks.query = "view=booking-requests";
+  rerender(<PaymentManagementView />);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /New booking review/ }),
+    ).toHaveAttribute("aria-pressed", "true"),
+  );
+  mocks.query = "view=refunds";
+  rerender(<PaymentManagementView />);
+  await waitFor(() =>
+    expect(screen.getByText("Refund review queue")).toBeVisible(),
   );
 });

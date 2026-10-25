@@ -28,7 +28,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
 import { ApiRequestError } from "@/lib/api";
@@ -50,6 +50,7 @@ import type {
 } from "@/lib/payments/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { RefundReviewView } from "./refund-review-view";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-table";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
@@ -107,6 +108,7 @@ export function PaymentsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const canRead = hasPermission(user, permissions.revenueRead);
+  const requestedReservationId = searchParams.get("reservationId");
   const historyRequested =
     searchParams.get("view") === "ledger" ||
     searchParams.get("action") === "record";
@@ -168,7 +170,13 @@ export function PaymentsView() {
       )}
       {(historyVisited || current === "history") && (
         <div hidden={current !== "history"}>
-          {canRead ? <PaymentLedgerView /> : <ReservationPaymentLedgerView />}
+          {canRead ? (
+            <PaymentLedgerView reservationId={requestedReservationId} />
+          ) : (
+            <ReservationPaymentLedgerView
+              reservationId={requestedReservationId || undefined}
+            />
+          )}
         </div>
       )}
     </div>
@@ -178,16 +186,22 @@ export function PaymentsView() {
 export function PaymentManagementView() {
   const searchParams = useSearchParams();
   const { booking, balance } = usePaymentReviewCounts();
+  const router = useRouter();
   const requested = searchParams.get("view");
-  const [selected, setSelected] = useState<string | null>(null);
-  const active =
-    selected ?? (requested === "proofs" ? "proofs" : "booking-requests");
+  const requestedView =
+    requested === "proofs" || requested === "refunds"
+      ? requested
+      : "booking-requests";
+  const [active, setActive] = useState(requestedView);
+  useEffect(() => {
+    setActive(requestedView);
+  }, [requestedView]);
   const notificationId = searchParams.get("notification");
   return (
     <div>
       <PageHeader
         title="Payment Review"
-        description="Review customer payment receipts for new bookings and remaining balances."
+        description="Review new booking receipts, remaining balance receipts, and guest refund obligations."
       />
       <div
         role="group"
@@ -198,20 +212,26 @@ export function PaymentManagementView() {
           [
             ["booking-requests", "New booking review", booking],
             ["proofs", "Remaining balance review", balance],
+            ["refunds", "Refund Review", null],
           ] as const
         ).map(([key, label, count]) => (
           <button
             key={key}
             type="button"
             aria-pressed={active === key}
-            onClick={() => setSelected(key)}
+            onClick={() => {
+              setActive(key);
+              router.push(`/payment-management?view=${key}`);
+            }}
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
           >
-            {label} <ReviewCount value={count} />
+            {label} {count !== null && <ReviewCount value={count} />}
           </button>
         ))}
       </div>
-      {active === "proofs" ? (
+      {active === "refunds" ? (
+        <RefundReviewView />
+      ) : active === "proofs" ? (
         <PaymentProofReviewView notificationId={notificationId} />
       ) : (
         <BookingPaymentReviewView notificationId={notificationId} />

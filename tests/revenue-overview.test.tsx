@@ -6,19 +6,24 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RevenueOverview } from "@/app/(dashboard)/payments/components/revenue-overview";
 
 const mocks = vi.hoisted(() => ({
+  permissions: ["revenue:read"],
+  push: vi.fn(),
   sales: vi.fn(),
   summary: vi.fn(),
   trends: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
-  useAuth: () => ({ user: { permissions: ["revenue:read"] } }),
+  useAuth: () => ({ user: { permissions: mocks.permissions } }),
 }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 
 vi.mock("@/lib/revenue/revenue-api", () => ({
   getRevenueSales: mocks.sales,
@@ -84,6 +89,8 @@ const sales = {
 };
 
 beforeEach(() => {
+  mocks.permissions = ["revenue:read"];
+  mocks.push.mockClear();
   mocks.summary.mockReset().mockResolvedValue(summary);
   mocks.trends.mockReset().mockResolvedValue(trends);
   mocks.sales.mockReset().mockResolvedValue(sales);
@@ -240,19 +247,19 @@ it("explains an empty reporting period without showing a misleading chart", asyn
 
 it("keeps cumulative refund obligations distinct from period refunds and net collections", async () => {
   render(<RevenueOverview section="overview" />);
-  await screen.findByText("Outstanding Agreed Refunds");
+  await screen.findByText("Pending Guest Refunds");
   expect(
     screen.getByText("All-time net collected: \u20b112,000.00"),
   ).toBeVisible();
   expect(screen.getByText("\u20b1500.00")).toBeVisible();
   expect(
-    screen.getByText(
-      "Agreed refunds not yet paid. Separate from Total Refunded above.",
-    ),
+    screen.getByText("Approved refunds not yet recorded as fully paid."),
   ).toBeVisible();
   expect(
-    screen.getByText(/All dates, sources, and payment methods. As of/),
-  ).toBeVisible();
+    screen.getByText(
+      /Pending refunds cover all dates, sources, and payment methods/,
+    ),
+  ).toBeInTheDocument();
   expect(screen.getByText("Total Refunded")).toBeVisible();
 });
 it("preserves recognized service totals and separate cancellation fees in Sales Summary", async () => {
@@ -262,9 +269,7 @@ it("preserves recognized service totals and separate cancellation fees in Sales 
   expect(screen.getByText("\u20b1500.00")).toBeVisible();
   expect(screen.queryByText("\u20b16,500.00")).not.toBeInTheDocument();
   expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
-  expect(
-    screen.queryByText("Outstanding Agreed Refunds"),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Pending Guest Refunds")).not.toBeInTheDocument();
   expect(screen.getByText("Financial data notice")).toBeVisible();
   expect(screen.getByText(/missing an immutable sales snapshot/)).toBeVisible();
   expect(
@@ -323,5 +328,39 @@ it("shares date presets with Sales Summary and resets to this year without colle
   expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
     "aria-pressed",
     "true",
+  );
+});
+
+it("links the unchanged outstanding-refund total directly to Refund Review for authorized staff", async () => {
+  mocks.permissions = ["revenue:read", "payments:review"];
+  render(<RevenueOverview section="overview" />);
+  const button = await screen.findByRole("button", { name: "Review Refunds" });
+  fireEvent.click(button);
+  expect(mocks.push).toHaveBeenCalledWith("/payment-management?view=refunds");
+  expect(screen.getByText("Needs Review")).toBeVisible();
+  expect(screen.getByText("\u20b1500.00")).toBeVisible();
+});
+
+it("shows the exact zero refund amount with a neutral state and no review badge", async () => {
+  mocks.summary.mockResolvedValue({
+    ...summary,
+    cumulative: { ...summary.cumulative, outstandingAgreedRefunds: "0.00" },
+  });
+  render(<RevenueOverview section="overview" />);
+  await screen.findByText("No pending refunds");
+  expect(
+    within(
+      screen.getByRole("region", { name: "Pending guest refunds" }),
+    ).getByText("\u20b10.00"),
+  ).toBeVisible();
+  expect(screen.queryByText("Needs Review")).not.toBeInTheDocument();
+  expect(screen.getByText("All-time outstanding")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Review Refunds" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "About pending guest refunds" }),
+  ).toHaveAccessibleDescription(
+    "Pending refunds cover all dates, sources, and payment methods, regardless of the selected report filters.",
   );
 });

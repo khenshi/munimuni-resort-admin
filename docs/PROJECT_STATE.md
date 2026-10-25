@@ -593,3 +593,25 @@ year-to-date. Status and transaction-type filters remain available alongside
 source and payment method. Apply, presets, and Reset retain pagination reset
 behavior. The loaded-page search, transaction details, recording, and backend
 query contracts remain unchanged. Payment Review retains its existing filters.
+
+
+Refund Review is the third Payment Review subtab (`?view=refunds`). It reads
+existing approved booking-change settlements across all pages and uses the
+server-provided agreed, refunded, and remaining values without recomputing them.
+Guest names/references are resolved once per reservation with at most four
+concurrent reads. Failures remain unavailable; partial queue loads show an error.
+The existing payment-review route gate remains, and settlement access additionally
+requires booking-change review permission; booking metadata requires reservation
+read permission. No new permission or backend endpoint is introduced.
+Overview labels its unchanged outstanding total Pending Guest Refunds and links
+authorized staff directly to the queue. View Booking opens existing booking
+details; Reservation payments opens the existing permission-gated workflow via
+`/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
+ledger semantics, and receipt-only navigation badges are unchanged.
+
+
+The Pending Guest Refunds action card keeps the authoritative all-time amount
+next to Review Refunds, with a compact title badge, scope tooltip, and neutral
+zero state. Review Refunds uses normal client navigation to the refund queue;
+its existing payment-review permission gate and financial calculation remain
+unchanged.

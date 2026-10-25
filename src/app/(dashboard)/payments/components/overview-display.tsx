@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Info, Undo2 } from "lucide-react";
+import { Info } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -349,18 +349,13 @@ export function OverviewDisplay({
           >
             <div className="min-w-0">
               <div className="relative flex flex-wrap items-center gap-2">
-                <Undo2
-                  size={16}
-                  aria-hidden="true"
-                  className="shrink-0 text-muted-foreground"
-                />
                 <h3 className="text-sm font-semibold">Pending Guest Refunds</h3>
                 {BigInt(
                   summary.cumulative.outstandingAgreedRefunds.replace(".", ""),
                 ) > BigInt(0) && (
                   <StatusBadge tone="warning">Needs Review</StatusBadge>
                 )}
-                <span className="group inline-flex">
+                <span className="group relative inline-flex">
                   <button
                     type="button"
                     aria-label="About pending guest refunds"
@@ -372,7 +367,7 @@ export function OverviewDisplay({
                   <span
                     id={refundInfoId}
                     role="tooltip"
-                    className="pointer-events-none absolute top-full left-0 z-20 mt-2 hidden w-64 max-w-[calc(100vw-4rem)] rounded-lg border border-border bg-surface p-2 text-xs text-foreground shadow-md group-focus-within:block group-hover:block"
+                    className="pointer-events-none absolute top-1/2 left-full z-20 ml-2 hidden w-64 max-w-[calc(100vw-4rem)] -translate-y-1/2 rounded-lg border border-border bg-surface p-2 text-xs text-foreground shadow-md group-focus-within:block group-hover:block"
                   >
                     Pending refunds cover all dates, sources, and payment
                     methods, regardless of the selected report filters.

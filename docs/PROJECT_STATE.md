@@ -579,3 +579,17 @@ completedSales value excludes cancellation fees; no total is recalculated.
 Overview retains period Net Collections with a small all-time net-collected note
 and a separate cumulative unpaid-refund summary, clearly distinct from refunds
 paid in the selected period. The transaction workflow and backend are unchanged.
+
+
+Overview and Sales Summary reuse the date-preset filter component (Today, This
+Week, This Month, This Year, Custom), defaulting to year-to-date with Apply and
+Reset. Sales Summary exposes dates only because recognized-sales queries do not
+support collection source or payment-method filters. Existing date validation,
+shared report state, recognition values, and transaction actions are preserved.
+
+
+Transaction History now reuses the report preset filter layout, defaulting to
+year-to-date. Status and transaction-type filters remain available alongside
+source and payment method. Apply, presets, and Reset retain pagination reset
+behavior. The loaded-page search, transaction details, recording, and backend
+query contracts remain unchanged. Payment Review retains its existing filters.

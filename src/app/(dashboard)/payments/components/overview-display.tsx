@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ReportMetric as OverviewMetric } from "./report-metric";
 import {
   Button,
@@ -59,6 +59,195 @@ function date(value: string, short = false) {
   );
 }
 
+export function ReportFilters({
+  draft,
+  filters,
+  onDraft,
+  onPreset,
+  onApply,
+  onClear,
+  formError,
+  loading,
+  salesOnly = false,
+  extraControls,
+  activeDetails,
+  extraEdited = false,
+}: {
+  draft: OverviewFilters;
+  filters: OverviewFilters;
+  onDraft: (value: OverviewFilters) => void;
+  onPreset: (preset: Exclude<DatePreset, "custom">) => void;
+  onApply: (event: FormEvent) => void;
+  onClear: () => void;
+  formError: string | null;
+  loading: boolean;
+  salesOnly?: boolean;
+  extraControls?: ReactNode;
+  activeDetails?: string;
+  extraEdited?: boolean;
+}) {
+  const [preset, setPreset] = useState<DatePreset>(() => {
+    for (const candidate of ["year", "month", "week", "today"] as const) {
+      const range = overviewDateRange(candidate);
+      if (draft.from === range.from && draft.to === range.to) return candidate;
+    }
+    return "custom";
+  });
+  const edited = JSON.stringify(draft) !== JSON.stringify(filters);
+  return (
+    <Card>
+      <form onSubmit={onApply} className="space-y-3">
+        <div
+          role="group"
+          aria-label="Quick date range"
+          className="flex flex-wrap gap-1.5"
+        >
+          {(
+            [
+              ["today", "Today"],
+              ["week", "This Week"],
+              ["month", "This Month"],
+              ["year", "This Year"],
+              ["custom", "Custom"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={preset === key}
+              onClick={() => {
+                setPreset(key);
+                if (key !== "custom") onPreset(key);
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${preset === key ? "border-primary/20 bg-primary-soft text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div
+          className={`grid items-end gap-3 sm:grid-cols-2 ${salesOnly ? "lg:grid-cols-[1fr_1fr_auto]" : "xl:grid-cols-[1fr_1fr_1fr_1fr_auto]"}`}
+        >
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            Start date
+            <Input
+              aria-label="From"
+              type="date"
+              value={draft.from}
+              onChange={(e) => {
+                setPreset("custom");
+                onDraft({ ...draft, from: e.target.value });
+              }}
+            />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            End date
+            <Input
+              aria-label="To"
+              type="date"
+              value={draft.to}
+              min={draft.from || undefined}
+              onChange={(e) => {
+                setPreset("custom");
+                onDraft({ ...draft, to: e.target.value });
+              }}
+            />
+          </label>
+          {!salesOnly && (
+            <>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                Source
+                <Select
+                  aria-label="Source"
+                  value={draft.source}
+                  onChange={(e) =>
+                    onDraft({
+                      ...draft,
+                      source: e.target.value as OverviewFilters["source"],
+                    })
+                  }
+                >
+                  {Object.entries(sources).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+                Payment method
+                <Select
+                  aria-label="Method"
+                  value={draft.method}
+                  onChange={(e) =>
+                    onDraft({
+                      ...draft,
+                      method: e.target.value as OverviewFilters["method"],
+                    })
+                  }
+                >
+                  <option value="">All payment methods</option>
+                  {Object.entries(methods).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={loading}>
+              {loading ? "Loading..." : "Apply"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setPreset("year");
+                onClear();
+              }}
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+        {extraControls}
+        {formError && (
+          <p role="alert" className="text-sm text-destructive">
+            {formError}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          {filters.from && filters.to
+            ? `${date(filters.from)} to ${date(filters.to)}`
+            : filters.from
+              ? `From ${date(filters.from)}`
+              : filters.to
+                ? `Through ${date(filters.to)}`
+                : "All dates"}{" "}
+          {!salesOnly && (
+            <>
+              {" "}
+              | {sources[filters.source]} |{" "}
+              {filters.method ? methods[filters.method] : "All payment methods"}
+            </>
+          )}
+          {salesOnly && (
+            <span> | Completed services and cancellation settlements</span>
+          )}
+          {activeDetails && <span> | {activeDetails}</span>}
+          {(edited || extraEdited) && (
+            <span className="ml-2 font-medium text-primary">
+              Changes not applied
+            </span>
+          )}
+        </p>
+      </form>
+    </Card>
+  );
+}
+
 export function OverviewDisplay({
   draft,
   filters,
@@ -90,146 +279,18 @@ export function OverviewDisplay({
   grouping: TrendGrouping;
   onGrouping: (value: TrendGrouping) => void;
 }) {
-  const [preset, setPreset] = useState<DatePreset>(() => {
-    for (const candidate of ["year", "month", "week", "today"] as const) {
-      const range = overviewDateRange(candidate);
-      if (draft.from === range.from && draft.to === range.to) return candidate;
-    }
-    return "custom";
-  });
-  const edited = JSON.stringify(draft) !== JSON.stringify(filters);
   return (
     <div className="space-y-4">
-      <Card>
-        <form onSubmit={onApply} className="space-y-3">
-          <div
-            role="group"
-            aria-label="Quick date range"
-            className="flex flex-wrap gap-1.5"
-          >
-            {(
-              [
-                ["today", "Today"],
-                ["week", "This Week"],
-                ["month", "This Month"],
-                ["year", "This Year"],
-                ["custom", "Custom"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={preset === key}
-                onClick={() => {
-                  setPreset(key);
-                  if (key !== "custom") onPreset(key);
-                }}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${preset === key ? "border-primary/20 bg-primary-soft text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              Start date
-              <Input
-                aria-label="From"
-                type="date"
-                value={draft.from}
-                onChange={(e) => {
-                  setPreset("custom");
-                  onDraft({ ...draft, from: e.target.value });
-                }}
-              />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              End date
-              <Input
-                aria-label="To"
-                type="date"
-                value={draft.to}
-                min={draft.from || undefined}
-                onChange={(e) => {
-                  setPreset("custom");
-                  onDraft({ ...draft, to: e.target.value });
-                }}
-              />
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              Source
-              <Select
-                aria-label="Source"
-                value={draft.source}
-                onChange={(e) =>
-                  onDraft({
-                    ...draft,
-                    source: e.target.value as OverviewFilters["source"],
-                  })
-                }
-              >
-                {Object.entries(sources).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              Payment method
-              <Select
-                aria-label="Method"
-                value={draft.method}
-                onChange={(e) =>
-                  onDraft({
-                    ...draft,
-                    method: e.target.value as OverviewFilters["method"],
-                  })
-                }
-              >
-                <option value="">All payment methods</option>
-                {Object.entries(methods).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <div className="flex gap-2">
-              <Button type="submit" disabled={loading}>
-                {loading ? "Loading..." : "Apply"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setPreset("year");
-                  onClear();
-                }}
-              >
-                Reset
-              </Button>
-            </div>
-          </div>
-          {formError && (
-            <p role="alert" className="text-sm text-destructive">
-              {formError}
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            {filters.from && filters.to
-              ? `${date(filters.from)} to ${date(filters.to)}`
-              : "Default reporting period"}{" "}
-            | {sources[filters.source]} |{" "}
-            {filters.method ? methods[filters.method] : "All payment methods"}
-            {edited && (
-              <span className="ml-2 font-medium text-primary">
-                Changes not applied
-              </span>
-            )}
-          </p>
-        </form>
-      </Card>
+      <ReportFilters
+        draft={draft}
+        filters={filters}
+        onDraft={onDraft}
+        onPreset={onPreset}
+        onApply={onApply}
+        onClear={onClear}
+        formError={formError}
+        loading={loading}
+      />
       {error && (
         <div
           role="alert"

@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   Dialog,
-  Input,
   Table,
   TableHeader,
   TableRow,
@@ -29,7 +28,10 @@ import type {
   RevenueTransactionsResponse,
 } from "@/lib/revenue/types";
 import type { PaymentMethod } from "@/lib/payments/types";
-import { PaymentFilters, emptyPaymentFilters } from "./payment-filters";
+import {
+  TransactionReportFilters,
+  initialTransactionFilters,
+} from "./transaction-report-filters";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 const statuses = { ACTIVE: "Recorded", VOIDED: "Voided" };
@@ -73,7 +75,7 @@ export function PaymentLedgerView() {
     user,
     permissions.paymentsRead,
   );
-  const [filters, setFilters] = useState(emptyPaymentFilters);
+  const [filters, setFilters] = useState(initialTransactionFilters);
   const [pageSearch, setPageSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -172,11 +174,11 @@ export function PaymentLedgerView() {
 
   return (
     <div>
-      <PaymentFilters
-        statuses={statuses}
-        transactions
-        showSearch={false}
-        disabled={loading}
+      <TransactionReportFilters
+        filters={filters}
+        loading={loading}
+        pageSearch={pageSearch}
+        onPageSearchChange={setPageSearch}
         onApply={(values) => {
           setPage(1);
           setFilters(values);
@@ -203,21 +205,6 @@ export function PaymentLedgerView() {
           ) : undefined
         }
       >
-        <label className="mb-4 block max-w-md text-xs font-semibold text-muted-foreground">
-          Search this page
-          <Input
-            type="search"
-            value={pageSearch}
-            maxLength={100}
-            onChange={(event) => setPageSearch(event.target.value)}
-            placeholder="Transaction, booking or rental reference"
-            className="mt-1.5"
-          />
-          <span className="mt-1.5 block font-normal">
-            Searches the loaded page only. Date, source, method and status
-            filters apply to all transactions.
-          </span>
-        </label>
         <Table
           label="Revenue transactions"
           columns={[

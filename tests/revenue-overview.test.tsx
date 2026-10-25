@@ -300,3 +300,28 @@ it("shows an honest empty Sales Summary while preserving incomplete-data warning
   await screen.findByText("No completed sales in this period");
   expect(screen.queryByText("Financial data notice")).not.toBeInTheDocument();
 });
+
+it("shares date presets with Sales Summary and resets to this year without collection filters", async () => {
+  render(<RevenueOverview section="sales" />);
+  await screen.findByText("Total Recognized Sales");
+  expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.queryByLabelText("Source")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Method")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await waitFor(() => {
+    const query = mocks.sales.mock.calls.at(-1)?.[0];
+    expect(query.from).toBe(query.to);
+  });
+  await screen.findByText("Total Recognized Sales");
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await waitFor(() =>
+    expect(mocks.sales.mock.calls.at(-1)?.[0].from).toMatch(/-01-01$/),
+  );
+  expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});

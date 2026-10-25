@@ -401,7 +401,7 @@ describe("Payments UI", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Source" }), {
       target: { value: "BOOKING" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() =>
       expect(mocks.listRevenueTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -413,7 +413,7 @@ describe("Payments UI", () => {
       ),
     );
     await screen.findByText("MUNI-001");
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() =>
       expect(mocks.listRevenueTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -518,4 +518,43 @@ it("searches loaded transaction references without changing server pagination", 
     { target: { value: "" } },
   );
   expect(screen.getByText("MUNI-001")).toBeVisible();
+});
+
+it("uses consistent transaction date presets while preserving status and type filters", async () => {
+  render(<PaymentLedgerView />);
+  await screen.findByText("MUNI-001");
+  expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(mocks.listRevenueTransactions.mock.calls[0][0].from).toMatch(
+    /-01-01$/,
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
+    target: { value: "VOIDED" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Transaction" }), {
+    target: { value: "REFUND" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await waitFor(() => {
+    const query = mocks.listRevenueTransactions.mock.calls.at(-1)?.[0];
+    expect(query.from).toBe(query.to);
+    expect(query).toMatchObject({
+      page: 1,
+      status: "VOIDED",
+      direction: "OUT",
+    });
+  });
+  await screen.findByRole("button", { name: "Apply" });
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await waitFor(() => {
+    const query = mocks.listRevenueTransactions.mock.calls.at(-1)?.[0];
+    expect(query.from).toMatch(/-01-01$/);
+    expect(query).toMatchObject({
+      page: 1,
+      status: undefined,
+      direction: undefined,
+    });
+  });
 });

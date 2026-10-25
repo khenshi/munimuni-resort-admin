@@ -8,7 +8,11 @@ import {
   type FormEvent,
 } from "react";
 import { SalesSummary } from "./sales-summary";
-import { OverviewDisplay, type TrendGrouping } from "./overview-display";
+import {
+  OverviewDisplay,
+  ReportFilters,
+  type TrendGrouping,
+} from "./overview-display";
 import { overviewDateRange, type DatePreset } from "./overview-presentation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -116,9 +120,7 @@ export function RevenueOverview({
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.revenueRead);
   const [filters, setFilters] = useState<RevenueFilters>({
-    ...(section === "overview"
-      ? overviewDateRange("year")
-      : { from: "", to: "" }),
+    ...(section !== "all" ? overviewDateRange("year") : { from: "", to: "" }),
     source: "ALL",
     method: "",
   });
@@ -206,13 +208,55 @@ export function RevenueOverview({
     setFormError(null);
   }
 
-  if (section === "overview") {
+  if (["overview", "sales"].includes(section)) {
     function preset(value: Exclude<DatePreset, "custom">) {
       const next = { ...draft, ...overviewDateRange(value) };
       setDraft(next);
       setFilters(next);
       setFormError(null);
     }
+    if (section === "sales")
+      return (
+        <div className="space-y-4">
+          <ReportFilters
+            salesOnly
+            draft={draft}
+            filters={filters}
+            onDraft={setDraft}
+            onPreset={preset}
+            onApply={apply}
+            onClear={() => {
+              const next = {
+                ...overviewDateRange("year"),
+                source: "ALL" as const,
+                method: "" as const,
+              };
+              setDraft(next);
+              setFilters(next);
+              setFormError(null);
+            }}
+            formError={formError}
+            loading={loading}
+          />
+          {error && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive-border bg-destructive-soft px-4 py-3 text-sm text-destructive"
+            >
+              <span>{error}</span>
+              <Button size="sm" variant="secondary" onClick={() => void load()}>
+                Retry
+              </Button>
+            </div>
+          )}
+          {loading && (
+            <p role="status" className="py-6 text-sm text-muted-foreground">
+              Loading sales summary...
+            </p>
+          )}
+          {snapshot && <SalesSummary sales={snapshot.sales} />}
+        </div>
+      );
     return (
       <OverviewDisplay
         draft={draft}

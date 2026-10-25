@@ -152,6 +152,13 @@ export function PaymentsView() {
           </button>
         ))}
       </div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        {current === "overview"
+          ? "Review collections, refunds, and net collections. Use filters to compare financial activity for a selected period."
+          : current === "sales"
+            ? "Review recognized sales from completed services and retained cancellation fees. Use date filters to select the reporting period."
+            : "Browse recorded payments and refunds. Use filters to narrow the history or open a transaction for details."}
+      </p>
       {canRead && (
         <div hidden={current === "history"}>
           <RevenueOverview
@@ -161,10 +168,6 @@ export function PaymentsView() {
       )}
       {(historyVisited || current === "history") && (
         <div hidden={current !== "history"}>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Browse recorded payments and refunds. Use filters to narrow the
-            history or open a transaction for details.
-          </p>
           {canRead ? <PaymentLedgerView /> : <ReservationPaymentLedgerView />}
         </div>
       )}

@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   Dialog,
+  Input,
   Table,
   TableHeader,
   TableRow,
@@ -73,6 +74,7 @@ export function PaymentLedgerView() {
     permissions.paymentsRead,
   );
   const [filters, setFilters] = useState(emptyPaymentFilters);
+  const [pageSearch, setPageSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [result, setResult] = useState<RevenueTransactionsResponse | null>(
@@ -133,6 +135,22 @@ export function PaymentLedgerView() {
     };
   }, [load]);
 
+  const term = pageSearch.trim().toLocaleLowerCase();
+  const visibleTransactions =
+    result?.data.filter(
+      (entry) =>
+        !term ||
+        [
+          entry.reference,
+          entry.paymentReference,
+          entry.bookingReference,
+          entry.rentalReference,
+          methods[entry.method],
+          statuses[entry.status],
+          entry.amount,
+        ].some((value) => value?.toLocaleLowerCase().includes(term)),
+    ) ?? [];
+
   if (reservation)
     return (
       <div className="space-y-4">
@@ -185,6 +203,21 @@ export function PaymentLedgerView() {
           ) : undefined
         }
       >
+        <label className="mb-4 block max-w-md text-xs font-semibold text-muted-foreground">
+          Search this page
+          <Input
+            type="search"
+            value={pageSearch}
+            maxLength={100}
+            onChange={(event) => setPageSearch(event.target.value)}
+            placeholder="Transaction, booking or rental reference"
+            className="mt-1.5"
+          />
+          <span className="mt-1.5 block font-normal">
+            Searches the loaded page only. Date, source, method and status
+            filters apply to all transactions.
+          </span>
+        </label>
         <Table
           label="Revenue transactions"
           columns={[
@@ -209,20 +242,22 @@ export function PaymentLedgerView() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading || error || !result?.data.length ? (
+            {loading || error || !visibleTransactions.length ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-muted-foreground">
                   {loading ? (
                     <span role="status">Loading transactions…</span>
                   ) : error ? (
                     "Transactions are unavailable."
+                  ) : term ? (
+                    "No transactions on this page match your search."
                   ) : (
                     "No transactions match these filters."
                   )}
                 </TableCell>
               </TableRow>
             ) : (
-              result.data.map((entry) => (
+              visibleTransactions.map((entry) => (
                 <TableRow key={entry.id}>
                   <TableCell>
                     {date.format(new Date(entry.movementAt))}

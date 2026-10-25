@@ -40,7 +40,7 @@ vi.mock(
   () => ({ BookingPaymentReviewView: () => null }),
 );
 vi.mock("@/app/(dashboard)/payments/components/payment-ledger-table", () => ({
-  PaymentLedgerView: () => null,
+  PaymentLedgerView: () => <input aria-label="History draft" />,
 }));
 vi.mock("@/lib/bookings/bookings-api", () => ({
   listBookings: mocks.listBookings,
@@ -222,4 +222,32 @@ describe("neutral page navigation", () => {
     expect(calendar).toHaveAttribute("aria-pressed", "true");
     expect(list).not.toHaveClass("bg-surface");
   });
+});
+
+it("offers three financial report views and retains transaction history state", () => {
+  render(<PaymentsView />);
+  expect(
+    screen.getByRole("heading", { name: "Financial Reports" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Sales & Collections" }));
+  expect(
+    screen.getByRole("button", { name: "Sales & Collections" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
+  expect(
+    screen.getByRole("button", { name: "Transaction History" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  fireEvent.change(screen.getByLabelText("History draft"), {
+    target: { value: "Saved history state" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  expect(screen.getByLabelText("History draft")).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
+  expect(screen.getByLabelText("History draft")).toHaveValue(
+    "Saved history state",
+  );
 });

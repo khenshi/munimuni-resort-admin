@@ -105,7 +105,11 @@ function queryFor(filters: RevenueFilters) {
   };
 }
 
-export function RevenueOverview() {
+export function RevenueOverview({
+  section = "all",
+}: {
+  section?: "overview" | "sales" | "all";
+}) {
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.revenueRead);
   const [filters, setFilters] = useState<RevenueFilters>({
@@ -195,62 +199,80 @@ export function RevenueOverview() {
 
   return (
     <div className="space-y-4">
-      <Card title="Revenue overview" className="mb-4">
+      <Card title="Report filters" className="mb-4">
+        <p className="mb-4 text-sm text-muted-foreground">
+          {section === "sales"
+            ? "Completed sales use the selected dates. Cumulative collection covers all dates, sources, and payment methods."
+            : "View cash received and refunded during the selected period. Net cash is payments received less refunds paid."}
+        </p>
         <form onSubmit={apply} className="space-y-3">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-            <Input
-              aria-label="From"
-              type="date"
-              value={draft.from}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  from: event.target.value,
-                }))
-              }
-            />
-            <Input
-              aria-label="To"
-              type="date"
-              min={draft.from || undefined}
-              value={draft.to}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, to: event.target.value }))
-              }
-            />
-            <Select
-              aria-label="Source"
-              value={draft.source}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  source: event.target.value as RevenueSourceFilter,
-                }))
-              }
-            >
-              {Object.entries(sourceLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Method"
-              value={draft.method}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  method: event.target.value as RevenueFilters["method"],
-                }))
-              }
-            >
-              <option value="">All methods</option>
-              {Object.entries(methodLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+            <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
+              Start date
+              <Input
+                aria-label="From"
+                type="date"
+                value={draft.from}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    from: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
+              End date
+              <Input
+                aria-label="To"
+                type="date"
+                min={draft.from || undefined}
+                value={draft.to}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    to: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            {section !== "sales" && (
+              <>
+                <Select
+                  aria-label="Source"
+                  value={draft.source}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      source: event.target.value as RevenueSourceFilter,
+                    }))
+                  }
+                >
+                  {Object.entries(sourceLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Method"
+                  value={draft.method}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      method: event.target.value as RevenueFilters["method"],
+                    }))
+                  }
+                >
+                  <option value="">All methods</option>
+                  {Object.entries(methodLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            )}
             <div className="flex gap-2">
               <Button type="submit" disabled={loading}>
                 {loading ? "Loading…" : "Apply"}
@@ -261,19 +283,21 @@ export function RevenueOverview() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Trend grouping</span>
-              <Select
-                aria-label="Trend grouping"
-                value={groupBy}
-                onChange={(event) =>
-                  setGroupBy(event.target.value as "DAY" | "MONTH")
-                }
-              >
-                <option value="DAY">Daily</option>
-                <option value="MONTH">Monthly</option>
-              </Select>
-            </label>
+            {section !== "sales" && (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Trend grouping</span>
+                <Select
+                  aria-label="Trend grouping"
+                  value={groupBy}
+                  onChange={(event) =>
+                    setGroupBy(event.target.value as "DAY" | "MONTH")
+                  }
+                >
+                  <option value="DAY">Daily</option>
+                  <option value="MONTH">Monthly</option>
+                </Select>
+              </label>
+            )}
             {snapshot && (
               <span className="text-xs text-muted-foreground">
                 {date(snapshot.summary.filters.from)} –{" "}
@@ -308,154 +332,187 @@ export function RevenueOverview() {
           </p>
         </Card>
       )}
-      {snapshot && <RevenueSnapshotView snapshot={snapshot} />}
+      {snapshot && (
+        <RevenueSnapshotView snapshot={snapshot} section={section} />
+      )}
     </div>
   );
 }
 
-function RevenueSnapshotView({ snapshot }: { snapshot: RevenueSnapshot }) {
+function RevenueSnapshotView({
+  snapshot,
+  section,
+}: {
+  snapshot: RevenueSnapshot;
+  section: "overview" | "sales" | "all";
+}) {
   const { summary, trends, sales } = snapshot;
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric
-          label="Payments received"
-          value={money(summary.totals.moneyReceived)}
-        />
-        <Metric
-          label="Refunds paid"
-          value={money(summary.totals.refundsPaid)}
-        />
-        <Metric label="Net cash" value={money(summary.totals.netRevenue)} />
-        <Metric
-          label="Transactions"
-          value={`${summary.totals.paymentCount} receipts · ${summary.totals.refundCount} refunds`}
-        />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Cumulative collection">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Metric
-              label="Net collected to date"
-              value={money(summary.cumulative.netCollectedToDate)}
-            />
-            <Metric
-              label="Outstanding agreed refunds"
-              value={money(summary.cumulative.outstandingAgreedRefunds)}
-            />
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            As of {dateTime(summary.cumulative.asOf)}. Scope: all sources and
-            methods.
-          </p>
-        </Card>
-        <Card title="Completed sales">
-          <p className="mb-4 text-xs text-muted-foreground">
-            Checkout-recognized sales for the selected dates; source and
-            payment-method filters do not apply.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Metric
-              label="Completed sales"
-              value={money(sales.completedSales)}
-            />
-            <Metric
-              label="Completed stays"
-              value={String(sales.completedStayCount)}
-            />
-            <Metric label="Booking sales" value={money(sales.bookingSales)} />
-            <Metric label="Rental sales" value={money(sales.rentalSales)} />
-            <Metric
-              label="Retained cancellation fees"
-              value={money(sales.retainedCancellationFees)}
-            />
-            <Metric
-              label="Approved cancellations"
-              value={String(sales.cancellationCount)}
-            />
-          </div>
-          {sales.legacyCompletedStaysWithoutSnapshot > 0 && (
-            <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
-              {sales.legacyCompletedStaysWithoutSnapshot} completed stay
-              {sales.legacyCompletedStaysWithoutSnapshot === 1
-                ? " is"
-                : "s are"}{" "}
-              missing an immutable sales snapshot and{" "}
-              {sales.legacyCompletedStaysWithoutSnapshot === 1 ? "is" : "are"}{" "}
-              excluded from totals.
+      {section !== "sales" && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric
+            label="Payments received"
+            value={money(summary.totals.moneyReceived)}
+          />
+          <Metric
+            label="Refunds paid"
+            value={money(summary.totals.refundsPaid)}
+          />
+          <Metric label="Net cash" value={money(summary.totals.netRevenue)} />
+          <Metric
+            label="Total transactions"
+            value={String(
+              summary.totals.paymentCount + summary.totals.refundCount,
+            )}
+          />
+        </div>
+      )}
+      {section !== "overview" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card title="Cumulative collection">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Metric
+                label="Net collected to date"
+                value={money(summary.cumulative.netCollectedToDate)}
+              />
+              <Metric
+                label="Outstanding agreed refunds"
+                value={money(summary.cumulative.outstandingAgreedRefunds)}
+              />
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              As of {dateTime(summary.cumulative.asOf)}. Scope: all sources and
+              methods.
             </p>
-          )}
-        </Card>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <BreakdownCard
-          title="By source"
-          headers={["Source", "Received", "Refunds", "Net cash"]}
-          rows={summary.bySource.map((item) => [
-            sourceLabels[item.source],
-            money(item.moneyReceived),
-            money(item.refundsPaid),
-            money(item.netRevenue),
-          ])}
-        />
-        <BreakdownCard
-          title="By payment method"
-          headers={["Method", "Received", "Refunds", "Net cash"]}
-          rows={summary.byMethod.map((item) => [
-            methodLabels[item.method],
-            money(item.moneyReceived),
-            money(item.refundsPaid),
-            money(item.netRevenue),
-          ])}
-        />
-      </div>
-      <Card
-        title={`${trends.groupBy === "DAY" ? "Daily" : "Monthly"} cash trends`}
-      >
-        {trends.data.length ? (
-          <div className="max-h-[28rem] overflow-auto">
-            <Table
-              label="Revenue trends"
-              columns={[
-                { width: 150 },
-                { width: 150 },
-                { width: 150 },
-                { width: 150 },
-                { width: 160, fixed: true },
-              ]}
-            >
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Period</TableHead>
-                  <TableHead numeric>Received</TableHead>
-                  <TableHead numeric>Refunds</TableHead>
-                  <TableHead numeric>Net</TableHead>
-                  <TableHead numeric sticky>
-                    Transactions
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {trends.data.map((item) => (
-                  <TableRow key={item.bucket}>
-                    <TableCell>{item.bucket}</TableCell>
-                    <TableCell numeric>{money(item.moneyReceived)}</TableCell>
-                    <TableCell numeric>{money(item.refundsPaid)}</TableCell>
-                    <TableCell numeric>{money(item.netRevenue)}</TableCell>
-                    <TableCell numeric sticky>
-                      {item.paymentCount} receipts · {item.refundCount} refunds
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          </Card>
+          <Card title="Completed sales">
+            <p className="mb-4 text-xs text-muted-foreground">
+              Checkout-recognized sales for the selected dates; source and
+              payment-method filters do not apply.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Metric
+                label="Total completed sales"
+                value={money(sales.completedSales)}
+              />
+              <Metric
+                label="Completed stays"
+                value={String(sales.completedStayCount)}
+              />
+              <Metric label="Booking sales" value={money(sales.bookingSales)} />
+              <Metric label="Rental sales" value={money(sales.rentalSales)} />
+              <Metric
+                label="Retained cancellation fees"
+                value={money(sales.retainedCancellationFees)}
+              />
+              <Metric
+                label="Approved cancellations"
+                value={String(sales.cancellationCount)}
+              />
+            </div>
+            {sales.legacyCompletedStaysWithoutSnapshot > 0 && (
+              <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+                {sales.legacyCompletedStaysWithoutSnapshot} completed stay
+                {sales.legacyCompletedStaysWithoutSnapshot === 1
+                  ? " is"
+                  : "s are"}{" "}
+                missing an immutable sales snapshot and{" "}
+                {sales.legacyCompletedStaysWithoutSnapshot === 1 ? "is" : "are"}{" "}
+                excluded from totals.
+              </p>
+            )}
+          </Card>
+        </div>
+      )}
+      {section !== "sales" && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <BreakdownCard
+              title="By source"
+              headers={["Source", "Received", "Refunds", "Net cash"]}
+              rows={summary.bySource.map((item) => [
+                sourceLabels[item.source],
+                money(item.moneyReceived),
+                money(item.refundsPaid),
+                money(item.netRevenue),
+              ])}
+            />
+            <BreakdownCard
+              title="By payment method"
+              headers={["Method", "Received", "Refunds", "Net cash"]}
+              rows={summary.byMethod.map((item) => [
+                methodLabels[item.method],
+                money(item.moneyReceived),
+                money(item.refundsPaid),
+                money(item.netRevenue),
+              ])}
+            />
           </div>
-        ) : (
-          <p className="py-6 text-sm text-muted-foreground">
-            No trend data for the selected range.
-          </p>
-        )}
-      </Card>
+          <Card
+            title={`${trends.groupBy === "DAY" ? "Daily" : "Monthly"} cash trends`}
+          >
+            {trends.data.length ? (
+              <>
+                <CashTrendChart trends={trends} />
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-sm font-semibold text-primary">
+                    View exact trend values
+                  </summary>
+                  <div className="mt-3 max-h-[28rem] overflow-auto">
+                    <Table
+                      label="Revenue trends"
+                      columns={[
+                        { width: 150 },
+                        { width: 150 },
+                        { width: 150 },
+                        { width: 150 },
+                        { width: 160, fixed: true },
+                      ]}
+                    >
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Period</TableHead>
+                          <TableHead numeric>Received</TableHead>
+                          <TableHead numeric>Refunds</TableHead>
+                          <TableHead numeric>Net</TableHead>
+                          <TableHead numeric sticky>
+                            Transactions
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {trends.data.map((item) => (
+                          <TableRow key={item.bucket}>
+                            <TableCell>{item.bucket}</TableCell>
+                            <TableCell numeric>
+                              {money(item.moneyReceived)}
+                            </TableCell>
+                            <TableCell numeric>
+                              {money(item.refundsPaid)}
+                            </TableCell>
+                            <TableCell numeric>
+                              {money(item.netRevenue)}
+                            </TableCell>
+                            <TableCell numeric sticky>
+                              {item.paymentCount} receipts · {item.refundCount}{" "}
+                              refunds
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </details>
+              </>
+            ) : (
+              <p className="py-6 text-sm text-muted-foreground">
+                No trend data for the selected range.
+              </p>
+            )}
+          </Card>
+        </>
+      )}
     </>
   );
 }
@@ -521,5 +578,122 @@ function Metric({ label, value }: { label: string; value: string }) {
       <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <p className="mt-1 text-lg font-bold tabular-nums">{value}</p>
     </div>
+  );
+}
+
+function CashTrendChart({ trends }: { trends: RevenueTrendsResponse }) {
+  const series = [
+    {
+      key: "moneyReceived",
+      label: "Payments received",
+      color: "var(--color-primary)",
+    },
+    {
+      key: "refundsPaid",
+      label: "Refunds paid",
+      color: "var(--color-warning)",
+    },
+    { key: "netRevenue", label: "Net cash", color: "var(--color-foreground)" },
+  ] as const;
+  const values = trends.data.flatMap((item) =>
+    series.map((line) => Number(item[line.key])),
+  );
+  const low = Math.min(0, ...values);
+  const high = Math.max(1, ...values);
+  const y = (value: number) => 190 - ((value - low) / (high - low)) * 160;
+  const x = (index: number) =>
+    70 + (index * 600) / Math.max(1, trends.data.length - 1);
+  return (
+    <figure className="mt-2">
+      <figcaption className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
+        {series.map((line) => (
+          <span key={line.key} className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ background: line.color }}
+            />
+            {line.label}
+          </span>
+        ))}
+      </figcaption>
+      <div className="overflow-x-auto">
+        <svg
+          role="img"
+          aria-label={`${trends.groupBy === "DAY" ? "Daily" : "Monthly"} cash trends in Philippine pesos. Exact amounts are available in View exact trend values.`}
+          viewBox="0 0 720 240"
+          className="h-auto w-full min-w-[480px]"
+        >
+          {[low, (low + high) / 2, high].map((value) => (
+            <g key={value}>
+              <line
+                x1="70"
+                x2="680"
+                y1={y(value)}
+                y2={y(value)}
+                stroke="var(--color-border)"
+              />
+              <text
+                x="62"
+                y={y(value) + 4}
+                textAnchor="end"
+                fill="var(--color-muted-foreground)"
+                fontSize="11"
+              >
+                {new Intl.NumberFormat("en-PH", {
+                  notation: "compact",
+                  maximumFractionDigits: 1,
+                }).format(value)}
+              </text>
+            </g>
+          ))}
+          {series.map((line) => (
+            <g key={line.key}>
+              <polyline
+                fill="none"
+                stroke={line.color}
+                strokeWidth="2.5"
+                points={trends.data
+                  .map(
+                    (item, index) => `${x(index)},${y(Number(item[line.key]))}`,
+                  )
+                  .join(" ")}
+              />
+              {trends.data.map((item, index) => (
+                <circle
+                  key={item.bucket}
+                  cx={x(index)}
+                  cy={y(Number(item[line.key]))}
+                  r="3"
+                  fill={line.color}
+                >
+                  <title>
+                    {item.bucket}: {line.label} {money(item[line.key])}
+                  </title>
+                </circle>
+              ))}
+            </g>
+          ))}
+          <text
+            x="70"
+            y="222"
+            fill="var(--color-muted-foreground)"
+            fontSize="11"
+          >
+            {trends.data[0]?.bucket}
+          </text>
+          <text
+            x="680"
+            y="222"
+            textAnchor="end"
+            fill="var(--color-muted-foreground)"
+            fontSize="11"
+          >
+            {trends.data.length > 1
+              ? trends.data[trends.data.length - 1]?.bucket
+              : ""}
+          </text>
+        </svg>
+      </div>
+    </figure>
   );
 }

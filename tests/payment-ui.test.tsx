@@ -502,3 +502,20 @@ describe("Payments UI", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 });
+
+it("searches loaded transaction references without changing server pagination", async () => {
+  render(<PaymentLedgerView />);
+  await screen.findByText("MUNI-001");
+  fireEvent.change(
+    screen.getByRole("searchbox", { name: /Search this page/ }),
+    { target: { value: "MUNI-002" } },
+  );
+  expect(screen.queryByText("MUNI-001")).not.toBeInTheDocument();
+  expect(screen.getByText("MUNI-002")).toBeVisible();
+  expect(mocks.listRevenueTransactions).toHaveBeenCalledTimes(1);
+  fireEvent.change(
+    screen.getByRole("searchbox", { name: /Search this page/ }),
+    { target: { value: "" } },
+  );
+  expect(screen.getByText("MUNI-001")).toBeVisible();
+});

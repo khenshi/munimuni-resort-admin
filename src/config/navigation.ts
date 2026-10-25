@@ -109,7 +109,7 @@ export const navigation: NavigationGroup[] = [
     items: [
       {
         key: "payments",
-        label: "Payments",
+        label: "Financial Reports",
         href: "/payments",
         icon: CreditCard,
         anyOf: [permissions.revenueRead, permissions.paymentsRead],

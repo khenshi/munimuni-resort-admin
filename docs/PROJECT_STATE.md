@@ -554,3 +554,12 @@ The shared dashboard provider reads pending queue pagination totals for both
 subtab counts and their sidebar sum, refreshing after review decisions, on focus
 and every minute while visible. Failed counts display as unavailable. Legacy
 Payments review URLs redirect with their notification identifier preserved.
+
+
+Financial Reports (`/payments`) now separates Overview, Sales & Collections,
+and Transaction History. Existing report endpoints and financial definitions
+are unchanged. Report filters persist between summary tabs, and the transaction
+view stays mounted after first use to retain filters, pagination, and actions.
+The cash trend chart uses server values with an exact-value table. Text search
+is explicitly limited to the loaded transaction page; server filters retain
+their full-history scope. Sales snapshot warnings remain in Sales & Collections.

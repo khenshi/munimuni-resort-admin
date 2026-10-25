@@ -105,20 +105,68 @@ function errorMessage(error: unknown): string {
 }
 export function PaymentsView() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const canRead = hasPermission(user, permissions.revenueRead);
+  const historyRequested =
+    searchParams.get("view") === "ledger" ||
+    searchParams.get("action") === "record";
+  const [active, setActive] = useState("overview");
+  const [historyVisited, setHistoryVisited] = useState(historyRequested);
+  const [selectionMade, setSelectionMade] = useState(false);
+  const current = !canRead
+    ? "history"
+    : !selectionMade && historyRequested
+      ? "history"
+      : active;
+  const tabs = canRead
+    ? [
+        ["overview", "Overview"],
+        ["sales", "Sales & Collections"],
+        ["history", "Transaction History"],
+      ]
+    : [["history", "Transaction History"]];
   return (
     <div>
       <PageHeader
-        title="Revenue & collections"
-        description="Review revenue transactions and payment history."
+        title="Financial Reports"
+        description="Understand cash movement, completed sales, and recorded transactions."
       />
-      {canRead ? (
-        <>
-          <RevenueOverview />
-          <PaymentLedgerView />
-        </>
-      ) : (
-        <ReservationPaymentLedgerView />
+      <div
+        role="group"
+        aria-label="Financial report views"
+        className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
+      >
+        {tabs.map(([key, label]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={current === key}
+            onClick={() => {
+              setSelectionMade(true);
+              setActive(key);
+              if (key === "history") setHistoryVisited(true);
+            }}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {canRead && (
+        <div hidden={current === "history"}>
+          <RevenueOverview
+            section={current === "sales" ? "sales" : "overview"}
+          />
+        </div>
+      )}
+      {(historyVisited || current === "history") && (
+        <div hidden={current !== "history"}>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Browse recorded payments and refunds. Use filters to narrow the
+            history or open a transaction for details.
+          </p>
+          {canRead ? <PaymentLedgerView /> : <ReservationPaymentLedgerView />}
+        </div>
       )}
     </div>
   );

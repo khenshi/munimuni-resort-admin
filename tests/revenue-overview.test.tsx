@@ -131,3 +131,27 @@ describe("RevenueOverview", () => {
     await waitFor(() => expect(mocks.summary).toHaveBeenCalledTimes(calls));
   });
 });
+
+it("separates cash overview from sales warnings and preserves filters between sections", async () => {
+  const { rerender } = render(<RevenueOverview section="overview" />);
+  await screen.findByText("Payments received", { selector: "p" });
+  expect(screen.getByText("Total transactions")).toBeVisible();
+  expect(
+    screen.getByRole("img", { name: /Daily cash trends in Philippine pesos/ }),
+  ).toBeVisible();
+  expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/missing an immutable sales snapshot/),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-10-01" },
+  });
+  rerender(<RevenueOverview section="sales" />);
+  expect(screen.getByText("Cumulative collection")).toBeVisible();
+  expect(screen.getByText("Total completed sales")).toBeVisible();
+  expect(screen.getByText(/missing an immutable sales snapshot/)).toBeVisible();
+  expect(screen.getByLabelText("From")).toHaveValue("2026-10-01");
+  expect(screen.queryByLabelText("Method")).not.toBeInTheDocument();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(mocks.summary).toHaveBeenCalledTimes(1);
+});

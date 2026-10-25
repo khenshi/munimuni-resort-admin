@@ -241,3 +241,11 @@ four concurrent requests; failed reads report an error rather than a partial lis
 Abort signals and request identity prevent older results replacing current criteria.
 Only the selected package is quoted, and Continue waits for that exact quote.
 Back navigation and booking conflicts refresh availability.
+
+
+Payment Management (`/payment-management`) under Finance contains New booking
+review and Remaining balance review. Payments retains revenue and ledger views.
+The shared dashboard provider reads pending queue pagination totals for both
+subtab counts and their sidebar sum, refreshing after review decisions, on focus
+and every minute while visible. Failed counts display as unavailable. Legacy
+Payments review URLs redirect with their notification identifier preserved.

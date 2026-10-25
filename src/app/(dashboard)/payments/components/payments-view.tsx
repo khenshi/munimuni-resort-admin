@@ -53,6 +53,10 @@ import type { StaffReservation } from "@/lib/reservations/types";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-table";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
+import {
+  ReviewCount,
+  usePaymentReviewCounts,
+} from "@/components/layout/payment-review-counts";
 import { RevenueOverview } from "./revenue-overview";
 
 import {
@@ -101,84 +105,65 @@ function errorMessage(error: unknown): string {
 }
 export function PaymentsView() {
   const { user } = useAuth();
-  const searchParams = useSearchParams();
   const canRead = hasPermission(user, permissions.revenueRead);
-  const canReadPayments = hasPermission(user, permissions.paymentsRead);
-  const canReview = hasPermission(user, permissions.paymentsReview);
-  const canShowLedger = canRead || canReadPayments;
-  const requestedView = searchParams.get("view");
-  const notificationId = searchParams.get("notification");
-  const [active, setActive] = useState<
-    "ledger" | "proofs" | "booking-requests"
-  >(
-    requestedView === "ledger" && canShowLedger
-      ? "ledger"
-      : requestedView === "proofs" && canReview
-        ? "proofs"
-        : requestedView === "booking-requests" && canReview
-          ? "booking-requests"
-          : canReview
-            ? "booking-requests"
-            : "ledger",
-  );
-
   return (
     <div>
       <PageHeader
         title="Revenue & collections"
-        description="Review revenue transactions and customer payment proofs."
+        description="Review revenue transactions and payment history."
       />
-      {(canShowLedger || canReview) && (
-        <div
-          role="group"
-          aria-label="Payment views"
-          className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
-        >
-          {canShowLedger && (
-            <button
-              type="button"
-              aria-pressed={active === "ledger"}
-              className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "ledger" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setActive("ledger")}
-            >
-              {canRead ? "Payment ledger" : "Reservation history"}
-            </button>
-          )}
-          {canReview && (
-            <>
-              <button
-                type="button"
-                aria-pressed={active === "booking-requests"}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "booking-requests" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setActive("booking-requests")}
-              >
-                New booking review
-              </button>
-              <button
-                type="button"
-                aria-pressed={active === "proofs"}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "proofs" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setActive("proofs")}
-              >
-                Remaining balance review
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      {active === "ledger" && canRead ? (
+      {canRead ? (
         <>
           <RevenueOverview />
           <PaymentLedgerView />
         </>
-      ) : active === "ledger" && canReadPayments ? (
-        <ReservationPaymentLedgerView />
-      ) : active === "booking-requests" && canReview ? (
-        <BookingPaymentReviewView notificationId={notificationId} />
-      ) : !canRead && canReadPayments && !canReview ? (
-        <ReservationPaymentLedgerView />
       ) : (
+        <ReservationPaymentLedgerView />
+      )}
+    </div>
+  );
+}
+
+export function PaymentManagementView() {
+  const searchParams = useSearchParams();
+  const { booking, balance } = usePaymentReviewCounts();
+  const requested = searchParams.get("view");
+  const [selected, setSelected] = useState<string | null>(null);
+  const active =
+    selected ?? (requested === "proofs" ? "proofs" : "booking-requests");
+  const notificationId = searchParams.get("notification");
+  return (
+    <div>
+      <PageHeader
+        title="Payment Review"
+        description="Review customer payment receipts for new bookings and remaining balances."
+      />
+      <div
+        role="group"
+        aria-label="Payment review views"
+        className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
+      >
+        {(
+          [
+            ["booking-requests", "New booking review", booking],
+            ["proofs", "Remaining balance review", balance],
+          ] as const
+        ).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active === key}
+            onClick={() => setSelected(key)}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {label} <ReviewCount value={count} />
+          </button>
+        ))}
+      </div>
+      {active === "proofs" ? (
         <PaymentProofReviewView notificationId={notificationId} />
+      ) : (
+        <BookingPaymentReviewView notificationId={notificationId} />
       )}
     </div>
   );
@@ -472,6 +457,7 @@ export function ProofDialog({
     setError(null);
     try {
       await onReviewed(await task());
+      window.dispatchEvent(new Event("payment-reviews-changed"));
     } catch (caught) {
       setError(errorMessage(caught));
       if (caught instanceof ApiRequestError && caught.status === 409) {

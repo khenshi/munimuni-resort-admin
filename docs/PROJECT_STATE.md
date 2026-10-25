@@ -546,3 +546,11 @@ refund remains active. Live mutation verification remains manual.
   changed account, reference or proof is a new intent. Contact email can be
   absent for walk-ins and guest profiles.
 - Direct unpaid advance creation remains unsupported.
+
+
+Payment Management (`/payment-management`) under Finance contains New booking
+review and Remaining balance review. Payments retains revenue and ledger views.
+The shared dashboard provider reads pending queue pagination totals for both
+subtab counts and their sidebar sum, refreshing after review decisions, on focus
+and every minute while visible. Failed counts display as unavailable. Legacy
+Payments review URLs redirect with their notification identifier preserved.

@@ -12,7 +12,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccommodationSectionNav } from "@/app/(dashboard)/accommodations/components/accommodation-section-nav";
 import { EquipmentSectionNav } from "@/app/(dashboard)/equipment/components/equipment-section-nav";
-import { PaymentsView } from "@/app/(dashboard)/payments/components/payments-view";
+import {
+  PaymentsView,
+  PaymentManagementView,
+} from "@/app/(dashboard)/payments/components/payments-view";
 import { BookingsView } from "@/app/(dashboard)/bookings/components/bookings-view";
 
 const mocks = vi.hoisted(() => ({
@@ -173,9 +176,11 @@ describe("neutral page navigation", () => {
   });
 
   it("updates payment selection with white active styling", () => {
-    render(<PaymentsView />);
-    const review = screen.getByRole("button", { name: "New booking review" });
-    const ledger = screen.getByRole("button", { name: "Payment ledger" });
+    render(<PaymentManagementView />);
+    const review = screen.getByRole("button", { name: /New booking review/ });
+    const ledger = screen.getByRole("button", {
+      name: /Remaining balance review/,
+    });
     expect(review).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
     fireEvent.click(ledger);
     expect(ledger).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
@@ -196,9 +201,9 @@ describe("neutral page navigation", () => {
   it("keeps scoped history selectable for payment reviewers without revenue access", () => {
     mocks.permissions = ["payments:read", "payments:review"];
     render(<PaymentsView />);
-    const history = screen.getByRole("button", { name: "Reservation history" });
-    expect(history).toBeInTheDocument();
-    fireEvent.click(history);
+    expect(
+      screen.queryByRole("button", { name: /New booking review/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText("Reservation UUID")).toBeInTheDocument();
   });
 

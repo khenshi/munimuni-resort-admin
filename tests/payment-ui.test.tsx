@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentLedgerView } from "@/app/(dashboard)/payments/components/payment-ledger-table";
-import { PaymentsView } from "@/app/(dashboard)/payments/components/payments-view";
+import { PaymentManagementView } from "@/app/(dashboard)/payments/components/payments-view";
 import { PaymentFilters } from "@/app/(dashboard)/payments/components/payment-filters";
 import { BookingPaymentReviewView } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 import { PaymentRequestLookupView } from "@/app/catalog/payment-request/payment-request-lookup-view";
@@ -204,10 +204,12 @@ describe("Payments UI", () => {
           receivingAccountId: nextAccount.id,
           receivingAccountSnapshot: snapshot,
         });
-      render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
+      render(
+        booking ? <BookingPaymentReviewView /> : <PaymentManagementView />,
+      );
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Remaining balance review" }),
+          screen.getByRole("button", { name: /Remaining balance review/ }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -282,10 +284,12 @@ describe("Payments UI", () => {
         .mockRejectedValueOnce(new Error("Unavailable"))
         .mockResolvedValueOnce([])
         .mockResolvedValue([accountFixture]);
-      render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
+      render(
+        booking ? <BookingPaymentReviewView /> : <PaymentManagementView />,
+      );
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Remaining balance review" }),
+          screen.getByRole("button", { name: /Remaining balance review/ }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -431,7 +435,7 @@ describe("Payments UI", () => {
     ).not.toBeInTheDocument();
   });
   it("uses matching controls and server-side filters in both review tabs", async () => {
-    render(<PaymentsView />);
+    render(<PaymentManagementView />);
     await waitFor(() =>
       expect(mocks.listStaffBookingPaymentRequests).toHaveBeenCalled(),
     );
@@ -457,7 +461,7 @@ describe("Payments UI", () => {
       expect(query).not.toHaveProperty("method");
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Remaining balance review" }),
+      screen.getByRole("button", { name: /Remaining balance review/ }),
     );
     await waitFor(() =>
       expect(mocks.listPaymentSubmissions).toHaveBeenCalled(),

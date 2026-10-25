@@ -7,6 +7,9 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { SalesSummary } from "./sales-summary";
+import { OverviewDisplay, type TrendGrouping } from "./overview-display";
+import { overviewDateRange, type DatePreset } from "./overview-presentation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   Button,
@@ -113,13 +116,16 @@ export function RevenueOverview({
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.revenueRead);
   const [filters, setFilters] = useState<RevenueFilters>({
-    from: "",
-    to: "",
+    ...(section === "overview"
+      ? overviewDateRange("year")
+      : { from: "", to: "" }),
     source: "ALL",
     method: "",
   });
   const [draft, setDraft] = useState(filters);
-  const [groupBy, setGroupBy] = useState<"DAY" | "MONTH">("DAY");
+  const [groupBy, setGroupBy] = useState<TrendGrouping>(
+    section === "overview" ? "MONTH" : "DAY",
+  );
   const [snapshot, setSnapshot] = useState<RevenueSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +142,10 @@ export function RevenueOverview({
       const query = queryFor(filters);
       const [summary, trends, sales] = await Promise.all([
         getRevenueSummary(query),
-        getRevenueTrends({ ...query, groupBy }),
+        getRevenueTrends({
+          ...query,
+          groupBy: groupBy === "WEEK" ? "DAY" : groupBy,
+        }),
         getRevenueSales({
           ...(filters.from && { from: filters.from }),
           ...(filters.to && { to: filters.to }),
@@ -197,16 +206,57 @@ export function RevenueOverview({
     setFormError(null);
   }
 
+  if (section === "overview") {
+    function preset(value: Exclude<DatePreset, "custom">) {
+      const next = { ...draft, ...overviewDateRange(value) };
+      setDraft(next);
+      setFilters(next);
+      setFormError(null);
+    }
+    return (
+      <OverviewDisplay
+        draft={draft}
+        filters={filters}
+        onDraft={setDraft}
+        onPreset={preset}
+        onApply={apply}
+        onClear={() => {
+          const next = {
+            ...overviewDateRange("year"),
+            source: "ALL" as const,
+            method: "" as const,
+          };
+          setDraft(next);
+          setFilters(next);
+          setFormError(null);
+        }}
+        formError={formError}
+        loading={loading}
+        error={error}
+        retry={() => void load()}
+        summary={snapshot?.summary}
+        trends={snapshot?.trends}
+        grouping={groupBy}
+        onGrouping={(value) => {
+          setSnapshot(null);
+          setGroupBy(value);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <Card title="Report filters" className="mb-4">
+      <Card title={section === "sales" ? "Sales period" : "Report filters"}>
         <p className="mb-4 text-sm text-muted-foreground">
           {section === "sales"
-            ? "Completed sales use the selected dates. Cumulative collection covers all dates, sources, and payment methods."
+            ? "Dates apply to completed services and approved cancellation settlements. Source and payment-method filters do not apply."
             : "View cash received and refunded during the selected period. Net cash is payments received less refunds paid."}
         </p>
         <form onSubmit={apply} className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div
+            className={`grid items-end gap-3 sm:grid-cols-2 ${section === "sales" ? "lg:grid-cols-[1fr_1fr_auto]" : "xl:grid-cols-5"}`}
+          >
             <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
               Start date
               <Input
@@ -300,9 +350,23 @@ export function RevenueOverview({
             )}
             {snapshot && (
               <span className="text-xs text-muted-foreground">
-                {date(snapshot.summary.filters.from)} –{" "}
-                {date(snapshot.summary.filters.to)} · Generated{" "}
-                {dateTime(snapshot.summary.generatedAt)}
+                {date(
+                  section === "sales"
+                    ? snapshot.sales.filters.from
+                    : snapshot.summary.filters.from,
+                )}{" "}
+                –{" "}
+                {date(
+                  section === "sales"
+                    ? snapshot.sales.filters.to
+                    : snapshot.summary.filters.to,
+                )}{" "}
+                · Generated{" "}
+                {dateTime(
+                  section === "sales"
+                    ? snapshot.sales.generatedAt
+                    : snapshot.summary.generatedAt,
+                )}
               </span>
             )}
           </div>
@@ -368,63 +432,7 @@ function RevenueSnapshotView({
           />
         </div>
       )}
-      {section !== "overview" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Cumulative collection">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Metric
-                label="Net collected to date"
-                value={money(summary.cumulative.netCollectedToDate)}
-              />
-              <Metric
-                label="Outstanding agreed refunds"
-                value={money(summary.cumulative.outstandingAgreedRefunds)}
-              />
-            </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              As of {dateTime(summary.cumulative.asOf)}. Scope: all sources and
-              methods.
-            </p>
-          </Card>
-          <Card title="Completed sales">
-            <p className="mb-4 text-xs text-muted-foreground">
-              Checkout-recognized sales for the selected dates; source and
-              payment-method filters do not apply.
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Metric
-                label="Total completed sales"
-                value={money(sales.completedSales)}
-              />
-              <Metric
-                label="Completed stays"
-                value={String(sales.completedStayCount)}
-              />
-              <Metric label="Booking sales" value={money(sales.bookingSales)} />
-              <Metric label="Rental sales" value={money(sales.rentalSales)} />
-              <Metric
-                label="Retained cancellation fees"
-                value={money(sales.retainedCancellationFees)}
-              />
-              <Metric
-                label="Approved cancellations"
-                value={String(sales.cancellationCount)}
-              />
-            </div>
-            {sales.legacyCompletedStaysWithoutSnapshot > 0 && (
-              <p className="mt-4 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
-                {sales.legacyCompletedStaysWithoutSnapshot} completed stay
-                {sales.legacyCompletedStaysWithoutSnapshot === 1
-                  ? " is"
-                  : "s are"}{" "}
-                missing an immutable sales snapshot and{" "}
-                {sales.legacyCompletedStaysWithoutSnapshot === 1 ? "is" : "are"}{" "}
-                excluded from totals.
-              </p>
-            )}
-          </Card>
-        </div>
-      )}
+      {section !== "overview" && <SalesSummary sales={sales} />}
       {section !== "sales" && (
         <>
           <div className="grid gap-4 lg:grid-cols-2">

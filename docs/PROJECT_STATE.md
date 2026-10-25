@@ -556,10 +556,26 @@ and every minute while visible. Failed counts display as unavailable. Legacy
 Payments review URLs redirect with their notification identifier preserved.
 
 
-Financial Reports (`/payments`) now separates Overview, Sales & Collections,
+Financial Reports (`/payments`) now separates Overview, Sales Summary,
 and Transaction History. Existing report endpoints and financial definitions
 are unchanged. Report filters persist between summary tabs, and the transaction
 view stays mounted after first use to retain filters, pagination, and actions.
 The cash trend chart uses server values with an exact-value table. Text search
 is explicitly limited to the loaded transaction page; server filters retain
-their full-history scope. Sales snapshot warnings remain in Sales & Collections.
+their full-history scope. Sales snapshot warnings remain in Sales Summary.
+
+
+Financial Reports Overview now uses Manila-time date presets (year-to-date by
+default), compact collection metrics, and collection/refund bar charts with
+chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
+rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
+Breakdown bars scale visually while monetary labels retain server decimal strings.
+Transaction History keeps its existing UI and actions.
+
+
+Sales Summary now shows completed-service recognition and separate cancellation
+fees, with period-based dates and visible missing-snapshot warnings. The existing
+completedSales value excludes cancellation fees; no total is recalculated.
+Overview retains period Net Collections with a small all-time net-collected note
+and a separate cumulative unpaid-refund summary, clearly distinct from refunds
+paid in the selected period. The transaction workflow and backend are unchanged.

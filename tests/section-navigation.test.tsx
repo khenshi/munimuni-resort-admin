@@ -233,10 +233,11 @@ it("offers three financial report views and retains transaction history state", 
     "aria-pressed",
     "true",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Sales & Collections" }));
-  expect(
-    screen.getByRole("button", { name: "Sales & Collections" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Sales Summary" }));
+  expect(screen.getByRole("button", { name: "Sales Summary" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
   expect(
     screen.getByRole("button", { name: "Transaction History" }),

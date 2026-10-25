@@ -100,7 +100,7 @@ describe("RevenueOverview", () => {
     expect(screen.getByText("₱6,000.00")).toBeVisible();
     expect(
       screen.getByText(
-        "Checkout-recognized sales for the selected dates; source and payment-method filters do not apply.",
+        "Recognized sales reflect completed resort services. Collected payments may be received earlier or later. Retained cancellation fees are shown separately and are not included in the completed-service total.",
       ),
     ).toBeVisible();
     expect(
@@ -134,10 +134,12 @@ describe("RevenueOverview", () => {
 
 it("separates cash overview from sales warnings and preserves filters between sections", async () => {
   const { rerender } = render(<RevenueOverview section="overview" />);
-  await screen.findByText("Payments received", { selector: "p" });
-  expect(screen.getByText("Total transactions")).toBeVisible();
+  await screen.findByText("Total Collected");
+  expect(screen.getByText("Transactions", { selector: "p" })).toBeVisible();
   expect(
-    screen.getByRole("img", { name: /Daily cash trends in Philippine pesos/ }),
+    screen.getByRole("img", {
+      name: /Monthly collections and refunds in Philippine pesos/,
+    }),
   ).toBeVisible();
   expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
   expect(
@@ -147,11 +149,154 @@ it("separates cash overview from sales warnings and preserves filters between se
     target: { value: "2026-10-01" },
   });
   rerender(<RevenueOverview section="sales" />);
-  expect(screen.getByText("Cumulative collection")).toBeVisible();
-  expect(screen.getByText("Total completed sales")).toBeVisible();
+  expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
+  expect(screen.getByText("Total Recognized Sales")).toBeVisible();
   expect(screen.getByText(/missing an immutable sales snapshot/)).toBeVisible();
   expect(screen.getByLabelText("From")).toHaveValue("2026-10-01");
   expect(screen.queryByLabelText("Method")).not.toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(mocks.summary).toHaveBeenCalledTimes(1);
+});
+
+it("defaults Overview to this year and applies date presets with existing API filters", async () => {
+  render(<RevenueOverview section="overview" />);
+  await screen.findByText("Total Collected");
+  expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByLabelText("Trend grouping")).toHaveValue("MONTH");
+  expect(mocks.summary.mock.calls[0][0].from).toMatch(/-01-01$/);
+  expect(screen.queryByText(/Manila time/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Source")).toHaveValue("ALL");
+  expect(screen.getByLabelText("Method")).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await waitFor(() => {
+    const query = mocks.summary.mock.calls.at(-1)?.[0];
+    expect(query.from).toBe(query.to);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-10-01" },
+  });
+  fireEvent.change(screen.getByLabelText("To"), {
+    target: { value: "2026-10-05" },
+  });
+  fireEvent.change(screen.getByLabelText("Source"), {
+    target: { value: "BOOKING" },
+  });
+  fireEvent.change(screen.getByLabelText("Method"), {
+    target: { value: "CASH" },
+  });
+  await screen.findByRole("button", { name: "Apply" });
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+  await waitFor(() =>
+    expect(mocks.summary).toHaveBeenLastCalledWith({
+      from: "2026-10-01",
+      to: "2026-10-05",
+      source: "BOOKING",
+      method: "CASH",
+    }),
+  );
+});
+it("shows weekly bars from daily data without sending unsupported API grouping", async () => {
+  render(<RevenueOverview section="overview" />);
+  await screen.findByText("Total Collected");
+  fireEvent.change(screen.getByLabelText("Trend grouping"), {
+    target: { value: "WEEK" },
+  });
+  await screen.findByRole("img", { name: /Weekly collections and refunds/ });
+  expect(mocks.trends.mock.calls.at(-1)?.[0].groupBy).toBe("DAY");
+  fireEvent.click(screen.getByText("View exact trend values"));
+  expect(screen.getByText("Week of Sep 28, 2026")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Trend grouping"), {
+    target: { value: "MONTH" },
+  });
+  await waitFor(() =>
+    expect(mocks.trends.mock.calls.at(-1)?.[0].groupBy).toBe("MONTH"),
+  );
+});
+it("explains an empty reporting period without showing a misleading chart", async () => {
+  mocks.summary.mockResolvedValue({
+    ...summary,
+    totals: {
+      moneyReceived: "0.00",
+      refundsPaid: "0.00",
+      netRevenue: "0.00",
+      paymentCount: 0,
+      refundCount: 0,
+    },
+  });
+  mocks.trends.mockResolvedValue({ ...trends, data: [] });
+  render(<RevenueOverview section="overview" />);
+  await screen.findByText("No collections or refunds in this period");
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "No collections or refunds to chart. Try a different reporting period.",
+    ),
+  ).toBeVisible();
+});
+
+it("keeps cumulative refund obligations distinct from period refunds and net collections", async () => {
+  render(<RevenueOverview section="overview" />);
+  await screen.findByText("Outstanding Agreed Refunds");
+  expect(
+    screen.getByText("All-time net collected: \u20b112,000.00"),
+  ).toBeVisible();
+  expect(screen.getByText("\u20b1500.00")).toBeVisible();
+  expect(
+    screen.getByText(
+      "Agreed refunds not yet paid. Separate from Total Refunded above.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/All dates, sources, and payment methods. As of/),
+  ).toBeVisible();
+  expect(screen.getByText("Total Refunded")).toBeVisible();
+});
+it("preserves recognized service totals and separate cancellation fees in Sales Summary", async () => {
+  render(<RevenueOverview section="sales" />);
+  await screen.findByText("Total Recognized Sales");
+  expect(screen.getByText("\u20b16,000.00")).toBeVisible();
+  expect(screen.getByText("\u20b1500.00")).toBeVisible();
+  expect(screen.queryByText("\u20b16,500.00")).not.toBeInTheDocument();
+  expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Outstanding Agreed Refunds"),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText("Financial data notice")).toBeVisible();
+  expect(screen.getByText(/missing an immutable sales snapshot/)).toBeVisible();
+  expect(
+    screen.queryByText("No completed sales in this period"),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Method")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("From"), {
+    target: { value: "2026-10-01" },
+  });
+  fireEvent.change(screen.getByLabelText("To"), {
+    target: { value: "2026-10-05" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+  await waitFor(() =>
+    expect(mocks.sales).toHaveBeenLastCalledWith({
+      from: "2026-10-01",
+      to: "2026-10-05",
+    }),
+  );
+});
+it("shows an honest empty Sales Summary while preserving incomplete-data warnings", async () => {
+  mocks.sales.mockResolvedValue({
+    ...sales,
+    completedSales: "0.00",
+    bookingSales: "0.00",
+    rentalSales: "0.00",
+    retainedCancellationFees: "0.00",
+    completedStayCount: 0,
+    cancellationCount: 0,
+    legacyCompletedStaysWithoutSnapshot: 0,
+  });
+  render(<RevenueOverview section="sales" />);
+  await screen.findByText("No completed sales in this period");
+  expect(screen.queryByText("Financial data notice")).not.toBeInTheDocument();
 });

@@ -121,7 +121,7 @@ export function PaymentsView() {
   const tabs = canRead
     ? [
         ["overview", "Overview"],
-        ["sales", "Sales & Collections"],
+        ["sales", "Sales Summary"],
         ["history", "Transaction History"],
       ]
     : [["history", "Transaction History"]];

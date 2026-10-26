@@ -28,7 +28,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 
 import { ApiRequestError } from "@/lib/api";
@@ -50,9 +50,14 @@ import type {
 } from "@/lib/payments/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { RefundReviewView } from "./refund-review-view";
 import { BookingPaymentReviewView } from "./booking-payment-review-view";
 import { PaymentLedgerView } from "./payment-ledger-table";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
+import {
+  ReviewCount,
+  usePaymentReviewCounts,
+} from "@/components/layout/payment-review-counts";
 import { RevenueOverview } from "./revenue-overview";
 
 import {
@@ -103,82 +108,133 @@ export function PaymentsView() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const canRead = hasPermission(user, permissions.revenueRead);
-  const canReadPayments = hasPermission(user, permissions.paymentsRead);
-  const canReview = hasPermission(user, permissions.paymentsReview);
-  const canShowLedger = canRead || canReadPayments;
-  const requestedView = searchParams.get("view");
-  const notificationId = searchParams.get("notification");
-  const [active, setActive] = useState<
-    "ledger" | "proofs" | "booking-requests"
-  >(
-    requestedView === "ledger" && canShowLedger
-      ? "ledger"
-      : requestedView === "proofs" && canReview
-        ? "proofs"
-        : requestedView === "booking-requests" && canReview
-          ? "booking-requests"
-          : canReview
-            ? "booking-requests"
-            : "ledger",
-  );
-
+  const requestedReservationId = searchParams.get("reservationId");
+  const historyRequested =
+    searchParams.get("view") === "ledger" ||
+    searchParams.get("action") === "record";
+  const [active, setActive] = useState("overview");
+  const [historyVisited, setHistoryVisited] = useState(historyRequested);
+  const [selectionMade, setSelectionMade] = useState(false);
+  const current = !canRead
+    ? "history"
+    : !selectionMade && historyRequested
+      ? "history"
+      : active;
+  const tabs = canRead
+    ? [
+        ["overview", "Overview"],
+        ["sales", "Sales Summary"],
+        ["history", "Transaction History"],
+      ]
+    : [["history", "Transaction History"]];
   return (
     <div>
       <PageHeader
-        title="Revenue & collections"
-        description="Review revenue transactions and customer payment proofs."
+        title="Financial Reports"
+        description="Understand cash movement, completed sales, and recorded transactions."
       />
-      {(canShowLedger || canReview) && (
-        <div
-          role="group"
-          aria-label="Payment views"
-          className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
-        >
-          {canShowLedger && (
-            <button
-              type="button"
-              aria-pressed={active === "ledger"}
-              className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "ledger" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setActive("ledger")}
-            >
-              {canRead ? "Payment ledger" : "Reservation history"}
-            </button>
-          )}
-          {canReview && (
-            <>
-              <button
-                type="button"
-                aria-pressed={active === "booking-requests"}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "booking-requests" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setActive("booking-requests")}
-              >
-                New booking review
-              </button>
-              <button
-                type="button"
-                aria-pressed={active === "proofs"}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === "proofs" ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => setActive("proofs")}
-              >
-                Remaining balance review
-              </button>
-            </>
+      <div
+        role="group"
+        aria-label="Financial report views"
+        className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
+      >
+        {tabs.map(([key, label]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={current === key}
+            onClick={() => {
+              setSelectionMade(true);
+              setActive(key);
+              if (key === "history") setHistoryVisited(true);
+            }}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="mb-4 text-sm text-muted-foreground">
+        {current === "overview"
+          ? "Review collections, refunds, and net collections. Use filters to compare financial activity for a selected period."
+          : current === "sales"
+            ? "Review recognized sales from completed services and retained cancellation fees. Use date filters to select the reporting period."
+            : "Browse recorded payments and refunds. Use filters to narrow the history or open a transaction for details."}
+      </p>
+      {canRead && (
+        <div hidden={current === "history"}>
+          <RevenueOverview
+            section={current === "sales" ? "sales" : "overview"}
+          />
+        </div>
+      )}
+      {(historyVisited || current === "history") && (
+        <div hidden={current !== "history"}>
+          {canRead ? (
+            <PaymentLedgerView reservationId={requestedReservationId} />
+          ) : (
+            <ReservationPaymentLedgerView
+              reservationId={requestedReservationId || undefined}
+            />
           )}
         </div>
       )}
-      {active === "ledger" && canRead ? (
-        <>
-          <RevenueOverview />
-          <PaymentLedgerView />
-        </>
-      ) : active === "ledger" && canReadPayments ? (
-        <ReservationPaymentLedgerView />
-      ) : active === "booking-requests" && canReview ? (
-        <BookingPaymentReviewView notificationId={notificationId} />
-      ) : !canRead && canReadPayments && !canReview ? (
-        <ReservationPaymentLedgerView />
-      ) : (
+    </div>
+  );
+}
+
+export function PaymentManagementView() {
+  const searchParams = useSearchParams();
+  const { booking, balance } = usePaymentReviewCounts();
+  const router = useRouter();
+  const requested = searchParams.get("view");
+  const requestedView =
+    requested === "proofs" || requested === "refunds"
+      ? requested
+      : "booking-requests";
+  const [active, setActive] = useState(requestedView);
+  useEffect(() => {
+    setActive(requestedView);
+  }, [requestedView]);
+  const notificationId = searchParams.get("notification");
+  return (
+    <div>
+      <PageHeader
+        title="Payment Review"
+        description="Review new booking receipts, remaining balance receipts, and guest refund obligations."
+      />
+      <div
+        role="group"
+        aria-label="Payment review views"
+        className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
+      >
+        {(
+          [
+            ["booking-requests", "New booking review", booking],
+            ["proofs", "Remaining balance review", balance],
+            ["refunds", "Refund Review", null],
+          ] as const
+        ).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active === key}
+            onClick={() => {
+              setActive(key);
+              router.push(`/payment-management?view=${key}`);
+            }}
+            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {label} {count !== null && <ReviewCount value={count} />}
+          </button>
+        ))}
+      </div>
+      {active === "refunds" ? (
+        <RefundReviewView />
+      ) : active === "proofs" ? (
         <PaymentProofReviewView notificationId={notificationId} />
+      ) : (
+        <BookingPaymentReviewView notificationId={notificationId} />
       )}
     </div>
   );
@@ -472,6 +528,7 @@ export function ProofDialog({
     setError(null);
     try {
       await onReviewed(await task());
+      window.dispatchEvent(new Event("payment-reviews-changed"));
     } catch (caught) {
       setError(errorMessage(caught));
       if (caught instanceof ApiRequestError && caught.status === 409) {

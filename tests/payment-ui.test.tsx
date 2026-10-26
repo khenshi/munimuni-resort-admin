@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PaymentLedgerView } from "@/app/(dashboard)/payments/components/payment-ledger-table";
-import { PaymentsView } from "@/app/(dashboard)/payments/components/payments-view";
+import { PaymentManagementView } from "@/app/(dashboard)/payments/components/payments-view";
 import { PaymentFilters } from "@/app/(dashboard)/payments/components/payment-filters";
 import { BookingPaymentReviewView } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 import { PaymentRequestLookupView } from "@/app/catalog/payment-request/payment-request-lookup-view";
@@ -48,6 +48,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/revenue/revenue-api", async (original) => ({
   ...(await original<typeof import("@/lib/revenue/revenue-api")>()),
@@ -204,10 +205,12 @@ describe("Payments UI", () => {
           receivingAccountId: nextAccount.id,
           receivingAccountSnapshot: snapshot,
         });
-      render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
+      render(
+        booking ? <BookingPaymentReviewView /> : <PaymentManagementView />,
+      );
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Remaining balance review" }),
+          screen.getByRole("button", { name: /Remaining balance review/ }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -282,10 +285,12 @@ describe("Payments UI", () => {
         .mockRejectedValueOnce(new Error("Unavailable"))
         .mockResolvedValueOnce([])
         .mockResolvedValue([accountFixture]);
-      render(booking ? <BookingPaymentReviewView /> : <PaymentsView />);
+      render(
+        booking ? <BookingPaymentReviewView /> : <PaymentManagementView />,
+      );
       if (!booking)
         fireEvent.click(
-          screen.getByRole("button", { name: "Remaining balance review" }),
+          screen.getByRole("button", { name: /Remaining balance review/ }),
         );
       fireEvent.click(await screen.findByRole("button", { name: "Review" }));
       const dialog = await screen.findByRole("dialog");
@@ -397,7 +402,7 @@ describe("Payments UI", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Source" }), {
       target: { value: "BOOKING" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     await waitFor(() =>
       expect(mocks.listRevenueTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -409,7 +414,7 @@ describe("Payments UI", () => {
       ),
     );
     await screen.findByText("MUNI-001");
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() =>
       expect(mocks.listRevenueTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -431,7 +436,7 @@ describe("Payments UI", () => {
     ).not.toBeInTheDocument();
   });
   it("uses matching controls and server-side filters in both review tabs", async () => {
-    render(<PaymentsView />);
+    render(<PaymentManagementView />);
     await waitFor(() =>
       expect(mocks.listStaffBookingPaymentRequests).toHaveBeenCalled(),
     );
@@ -457,7 +462,7 @@ describe("Payments UI", () => {
       expect(query).not.toHaveProperty("method");
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "Remaining balance review" }),
+      screen.getByRole("button", { name: /Remaining balance review/ }),
     );
     await waitFor(() =>
       expect(mocks.listPaymentSubmissions).toHaveBeenCalled(),
@@ -496,5 +501,61 @@ describe("Payments UI", () => {
       "End date must be on or after start date.",
     );
     expect(onApply).not.toHaveBeenCalled();
+  });
+});
+
+it("searches loaded transaction references without changing server pagination", async () => {
+  render(<PaymentLedgerView />);
+  await screen.findByText("MUNI-001");
+  fireEvent.change(
+    screen.getByRole("searchbox", { name: /Search this page/ }),
+    { target: { value: "MUNI-002" } },
+  );
+  expect(screen.queryByText("MUNI-001")).not.toBeInTheDocument();
+  expect(screen.getByText("MUNI-002")).toBeVisible();
+  expect(mocks.listRevenueTransactions).toHaveBeenCalledTimes(1);
+  fireEvent.change(
+    screen.getByRole("searchbox", { name: /Search this page/ }),
+    { target: { value: "" } },
+  );
+  expect(screen.getByText("MUNI-001")).toBeVisible();
+});
+
+it("uses consistent transaction date presets while preserving status and type filters", async () => {
+  render(<PaymentLedgerView />);
+  await screen.findByText("MUNI-001");
+  expect(screen.getByRole("button", { name: "This Year" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(mocks.listRevenueTransactions.mock.calls[0][0].from).toMatch(
+    /-01-01$/,
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
+    target: { value: "VOIDED" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Transaction" }), {
+    target: { value: "REFUND" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  await waitFor(() => {
+    const query = mocks.listRevenueTransactions.mock.calls.at(-1)?.[0];
+    expect(query.from).toBe(query.to);
+    expect(query).toMatchObject({
+      page: 1,
+      status: "VOIDED",
+      direction: "OUT",
+    });
+  });
+  await screen.findByRole("button", { name: "Apply" });
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await waitFor(() => {
+    const query = mocks.listRevenueTransactions.mock.calls.at(-1)?.[0];
+    expect(query.from).toMatch(/-01-01$/);
+    expect(query).toMatchObject({
+      page: 1,
+      status: undefined,
+      direction: undefined,
+    });
   });
 });

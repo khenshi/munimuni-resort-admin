@@ -388,6 +388,7 @@ export function BookingPaymentReviewDialog({
     setError(null);
     try {
       onChanged(await task());
+      window.dispatchEvent(new Event("payment-reviews-changed"));
       setRejecting(false);
       onSuccess?.();
     } catch (caught) {

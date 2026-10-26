@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { pathToPage } from "@/config/navigation";
+import { PaymentReviewCountsProvider } from "./payment-review-counts";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
@@ -21,24 +22,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background font-body text-foreground">
-      <Sidebar
-        page={page}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((value) => !value)}
-        mobileOpen={mobileSidebarOpen}
-        onMobileClose={() => setMobileSidebarOpen(false)}
-      />
-
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Topbar
-          todayLabel={todayLabel}
-          onMenuClick={() => setMobileSidebarOpen(true)}
+    <PaymentReviewCountsProvider>
+      <div className="flex h-screen overflow-hidden bg-background font-body text-foreground">
+        <Sidebar
+          page={page}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed((value) => !value)}
+          mobileOpen={mobileSidebarOpen}
+          onMobileClose={() => setMobileSidebarOpen(false)}
         />
-        <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-7 sm:pt-6 sm:pb-10">
-          <div className="mx-auto max-w-360">{children}</div>
-        </div>
-      </main>
-    </div>
+
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <Topbar
+            todayLabel={todayLabel}
+            onMenuClick={() => setMobileSidebarOpen(true)}
+          />
+          <div className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-7 sm:pt-6 sm:pb-10">
+            <div className="mx-auto max-w-360">{children}</div>
+          </div>
+        </main>
+      </div>
+    </PaymentReviewCountsProvider>
   );
 }

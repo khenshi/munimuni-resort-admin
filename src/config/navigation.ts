@@ -28,6 +28,7 @@ export interface NavigationItem {
     | "front-desk"
     | "guests"
     | "payments"
+    | "payment-management"
     | "equipment"
     | "rentals"
     | "accommodations"
@@ -108,14 +109,17 @@ export const navigation: NavigationGroup[] = [
     items: [
       {
         key: "payments",
-        label: "Payments",
+        label: "Financial Reports",
         href: "/payments",
         icon: CreditCard,
-        anyOf: [
-          permissions.revenueRead,
-          permissions.paymentsRead,
-          permissions.paymentsReview,
-        ],
+        anyOf: [permissions.revenueRead, permissions.paymentsRead],
+      },
+      {
+        key: "payment-management",
+        label: "Payment Review",
+        href: "/payment-management",
+        icon: ClipboardCheck,
+        permission: permissions.paymentsReview,
       },
     ],
   },

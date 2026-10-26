@@ -1,5 +1,6 @@
 "use client";
 
+import { ReviewCount, usePaymentReviewCounts } from "./payment-review-counts";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -24,6 +25,7 @@ export function Sidebar({
   onMobileClose,
 }: SidebarProps) {
   const { user } = useAuth();
+  const counts = usePaymentReviewCounts();
   const isCollapsed = collapsed && !mobileOpen;
   const [hoveredItem, setHoveredItem] = useState<{
     label: string;
@@ -185,6 +187,9 @@ export function Sidebar({
                         }`}
                         strokeWidth={1.7}
                       />
+                      {item.key === "payment-management" && isCollapsed && (
+                        <ReviewCount value={counts.total} />
+                      )}
                       {!isCollapsed && (
                         <span
                           className={`whitespace-nowrap text-[13.5px] tracking-[-0.01em] ${
@@ -194,6 +199,11 @@ export function Sidebar({
                           }`}
                         >
                           {item.label}
+                        </span>
+                      )}
+                      {!isCollapsed && item.key === "payment-management" && (
+                        <span className="ml-auto shrink-0">
+                          <ReviewCount value={counts.total} />
                         </span>
                       )}
                     </Link>

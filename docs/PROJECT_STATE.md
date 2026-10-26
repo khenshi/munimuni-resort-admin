@@ -546,3 +546,72 @@ refund remains active. Live mutation verification remains manual.
   changed account, reference or proof is a new intent. Contact email can be
   absent for walk-ins and guest profiles.
 - Direct unpaid advance creation remains unsupported.
+
+
+Payment Management (`/payment-management`) under Finance contains New booking
+review and Remaining balance review. Payments retains revenue and ledger views.
+The shared dashboard provider reads pending queue pagination totals for both
+subtab counts and their sidebar sum, refreshing after review decisions, on focus
+and every minute while visible. Failed counts display as unavailable. Legacy
+Payments review URLs redirect with their notification identifier preserved.
+
+
+Financial Reports (`/payments`) now separates Overview, Sales Summary,
+and Transaction History. Existing report endpoints and financial definitions
+are unchanged. Report filters persist between summary tabs, and the transaction
+view stays mounted after first use to retain filters, pagination, and actions.
+The cash trend chart uses server values with an exact-value table. Text search
+is explicitly limited to the loaded transaction page; server filters retain
+their full-history scope. Sales snapshot warnings remain in Sales Summary.
+
+
+Financial Reports Overview now uses Manila-time date presets (year-to-date by
+default), compact collection metrics, and collection/refund bar charts with
+chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
+rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
+Breakdown bars scale visually while monetary labels retain server decimal strings.
+Transaction History keeps its existing UI and actions.
+
+
+Sales Summary now shows completed-service recognition and separate cancellation
+fees, with period-based dates and visible missing-snapshot warnings. The existing
+completedSales value excludes cancellation fees; no total is recalculated.
+Overview retains period Net Collections with a small all-time net-collected note
+and a separate cumulative unpaid-refund summary, clearly distinct from refunds
+paid in the selected period. The transaction workflow and backend are unchanged.
+
+
+Overview and Sales Summary reuse the date-preset filter component (Today, This
+Week, This Month, This Year, Custom), defaulting to year-to-date with Apply and
+Reset. Sales Summary exposes dates only because recognized-sales queries do not
+support collection source or payment-method filters. Existing date validation,
+shared report state, recognition values, and transaction actions are preserved.
+
+
+Transaction History now reuses the report preset filter layout, defaulting to
+year-to-date. Status and transaction-type filters remain available alongside
+source and payment method. Apply, presets, and Reset retain pagination reset
+behavior. The loaded-page search, transaction details, recording, and backend
+query contracts remain unchanged. Payment Review retains its existing filters.
+
+
+Refund Review is the third Payment Review subtab (`?view=refunds`). It reads
+existing approved booking-change settlements across all pages and uses the
+server-provided agreed, refunded, and remaining values without recomputing them.
+Guest names/references are resolved once per reservation with at most four
+concurrent reads. Failures remain unavailable; partial queue loads show an error.
+The existing payment-review route gate remains, and settlement access additionally
+requires booking-change review permission; booking metadata requires reservation
+read permission. No new permission or backend endpoint is introduced.
+Overview labels its unchanged outstanding total Pending Guest Refunds and links
+authorized staff directly to the queue. View Booking opens existing booking
+details; Reservation payments opens the existing permission-gated workflow via
+`/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
+ledger semantics, and receipt-only navigation badges are unchanged.
+
+
+The Pending Guest Refunds action card keeps the authoritative all-time amount
+next to Review Refunds, with a compact title badge, scope tooltip, and neutral
+zero state. Review Refunds uses normal client navigation to the refund queue;
+its existing payment-review permission gate and financial calculation remain
+unchanged.

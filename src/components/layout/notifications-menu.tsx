@@ -47,9 +47,9 @@ function notificationPath(item: NotificationItem): string {
     case "RESERVATION":
       return `/bookings?reservationId=${resourceId}`;
     case "PAYMENT_SUBMISSION":
-      return `/payments?view=proofs&notification=${resourceId}`;
+      return `/payment-management?view=proofs&notification=${resourceId}`;
     case "BOOKING_PAYMENT_REQUEST":
-      return `/payments?view=booking-requests&notification=${resourceId}`;
+      return `/payment-management?view=booking-requests&notification=${resourceId}`;
     case "EQUIPMENT_RENTAL":
       return `/equipment/rentals?notification=${resourceId}`;
     case "HOUSEKEEPING_TASK":

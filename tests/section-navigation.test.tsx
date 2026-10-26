@@ -12,10 +12,15 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccommodationSectionNav } from "@/app/(dashboard)/accommodations/components/accommodation-section-nav";
 import { EquipmentSectionNav } from "@/app/(dashboard)/equipment/components/equipment-section-nav";
-import { PaymentsView } from "@/app/(dashboard)/payments/components/payments-view";
+import {
+  PaymentsView,
+  PaymentManagementView,
+} from "@/app/(dashboard)/payments/components/payments-view";
 import { BookingsView } from "@/app/(dashboard)/bookings/components/bookings-view";
 
 const mocks = vi.hoisted(() => ({
+  query: "",
+  push: vi.fn(),
   permissions: [
     "equipment:read",
     "rentals:read",
@@ -30,14 +35,15 @@ vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ user: { id: "staff-1", permissions: mocks.permissions } }),
 }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.query),
+  useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock(
   "@/app/(dashboard)/payments/components/booking-payment-review-view",
   () => ({ BookingPaymentReviewView: () => null }),
 );
 vi.mock("@/app/(dashboard)/payments/components/payment-ledger-table", () => ({
-  PaymentLedgerView: () => null,
+  PaymentLedgerView: () => <input aria-label="History draft" />,
 }));
 vi.mock("@/lib/bookings/bookings-api", () => ({
   listBookings: mocks.listBookings,
@@ -52,7 +58,13 @@ vi.mock("@/lib/payments/payment-submissions-api", () => ({
   listPaymentSubmissions: mocks.listProofs,
 }));
 
+vi.mock("@/app/(dashboard)/payments/components/refund-review-view", () => ({
+  RefundReviewView: () => <p>Refund review queue</p>,
+}));
+
 beforeEach(() => {
+  mocks.query = "";
+  mocks.push.mockClear();
   mocks.permissions = [
     "equipment:read",
     "rentals:read",
@@ -173,9 +185,11 @@ describe("neutral page navigation", () => {
   });
 
   it("updates payment selection with white active styling", () => {
-    render(<PaymentsView />);
-    const review = screen.getByRole("button", { name: "New booking review" });
-    const ledger = screen.getByRole("button", { name: "Payment ledger" });
+    render(<PaymentManagementView />);
+    const review = screen.getByRole("button", { name: /New booking review/ });
+    const ledger = screen.getByRole("button", {
+      name: /Remaining balance review/,
+    });
     expect(review).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
     fireEvent.click(ledger);
     expect(ledger).toHaveClass("bg-surface", "text-foreground", "shadow-sm");
@@ -196,9 +210,9 @@ describe("neutral page navigation", () => {
   it("keeps scoped history selectable for payment reviewers without revenue access", () => {
     mocks.permissions = ["payments:read", "payments:review"];
     render(<PaymentsView />);
-    const history = screen.getByRole("button", { name: "Reservation history" });
-    expect(history).toBeInTheDocument();
-    fireEvent.click(history);
+    expect(
+      screen.queryByRole("button", { name: /New booking review/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText("Reservation UUID")).toBeInTheDocument();
   });
 
@@ -217,4 +231,55 @@ describe("neutral page navigation", () => {
     expect(calendar).toHaveAttribute("aria-pressed", "true");
     expect(list).not.toHaveClass("bg-surface");
   });
+});
+
+it("offers three financial report views and retains transaction history state", () => {
+  render(<PaymentsView />);
+  expect(
+    screen.getByRole("heading", { name: "Financial Reports" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Sales Summary" }));
+  expect(screen.getByRole("button", { name: "Sales Summary" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
+  expect(
+    screen.getByRole("button", { name: "Transaction History" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  fireEvent.change(screen.getByLabelText("History draft"), {
+    target: { value: "Saved history state" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  expect(screen.getByLabelText("History draft")).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Transaction History" }));
+  expect(screen.getByLabelText("History draft")).toHaveValue(
+    "Saved history state",
+  );
+});
+
+it("opens refund review from its URL and follows forward/back query changes", async () => {
+  mocks.query = "view=refunds";
+  const { rerender } = render(<PaymentManagementView />);
+  expect(screen.getByText("Refund review queue")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /New booking review/ }));
+  expect(mocks.push).toHaveBeenLastCalledWith(
+    "/payment-management?view=booking-requests",
+  );
+  mocks.query = "view=booking-requests";
+  rerender(<PaymentManagementView />);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /New booking review/ }),
+    ).toHaveAttribute("aria-pressed", "true"),
+  );
+  mocks.query = "view=refunds";
+  rerender(<PaymentManagementView />);
+  await waitFor(() =>
+    expect(screen.getByText("Refund review queue")).toBeVisible(),
+  );
 });

@@ -28,7 +28,10 @@ import type {
   RevenueTransactionsResponse,
 } from "@/lib/revenue/types";
 import type { PaymentMethod } from "@/lib/payments/types";
-import { PaymentFilters, emptyPaymentFilters } from "./payment-filters";
+import {
+  TransactionReportFilters,
+  initialTransactionFilters,
+} from "./transaction-report-filters";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 const statuses = { ACTIVE: "Recorded", VOIDED: "Voided" };
@@ -65,14 +68,17 @@ function accountLabel(entry: RevenueTransaction) {
   return snapshot ? `${snapshot.institution} · ${snapshot.accountName}` : "—";
 }
 
-export function PaymentLedgerView() {
+export function PaymentLedgerView({
+  reservationId,
+}: { reservationId?: string | null } = {}) {
   const { user } = useAuth();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
   const canReadReservationHistory = hasPermission(
     user,
     permissions.paymentsRead,
   );
-  const [filters, setFilters] = useState(emptyPaymentFilters);
+  const [filters, setFilters] = useState(initialTransactionFilters);
+  const [pageSearch, setPageSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [result, setResult] = useState<RevenueTransactionsResponse | null>(
@@ -82,6 +88,11 @@ export function PaymentLedgerView() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<RevenueTransaction | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
+  useEffect(() => {
+    if (reservationId && canReadReservationHistory)
+      setReservation({ id: reservationId });
+    else if (reservationId === null) setReservation(null);
+  }, [reservationId, canReadReservationHistory]);
   const sequence = useRef(0);
   const load = useCallback(async () => {
     const request = ++sequence.current;
@@ -133,6 +144,22 @@ export function PaymentLedgerView() {
     };
   }, [load]);
 
+  const term = pageSearch.trim().toLocaleLowerCase();
+  const visibleTransactions =
+    result?.data.filter(
+      (entry) =>
+        !term ||
+        [
+          entry.reference,
+          entry.paymentReference,
+          entry.bookingReference,
+          entry.rentalReference,
+          methods[entry.method],
+          statuses[entry.status],
+          entry.amount,
+        ].some((value) => value?.toLocaleLowerCase().includes(term)),
+    ) ?? [];
+
   if (reservation)
     return (
       <div className="space-y-4">
@@ -154,11 +181,11 @@ export function PaymentLedgerView() {
 
   return (
     <div>
-      <PaymentFilters
-        statuses={statuses}
-        transactions
-        showSearch={false}
-        disabled={loading}
+      <TransactionReportFilters
+        filters={filters}
+        loading={loading}
+        pageSearch={pageSearch}
+        onPageSearchChange={setPageSearch}
         onApply={(values) => {
           setPage(1);
           setFilters(values);
@@ -209,20 +236,22 @@ export function PaymentLedgerView() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading || error || !result?.data.length ? (
+            {loading || error || !visibleTransactions.length ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-muted-foreground">
                   {loading ? (
                     <span role="status">Loading transactions…</span>
                   ) : error ? (
                     "Transactions are unavailable."
+                  ) : term ? (
+                    "No transactions on this page match your search."
                   ) : (
                     "No transactions match these filters."
                   )}
                 </TableCell>
               </TableRow>
             ) : (
-              result.data.map((entry) => (
+              visibleTransactions.map((entry) => (
                 <TableRow key={entry.id}>
                   <TableCell>
                     {date.format(new Date(entry.movementAt))}

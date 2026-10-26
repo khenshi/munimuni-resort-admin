@@ -296,7 +296,7 @@ export function DashboardOverview() {
             ...(canReviewPayments
               ? [
                   {
-                    href: "/payments?view=proofs",
+                    href: "/payment-management?view=proofs",
                     icon: CreditCard,
                     label: "Review payment proof",
                   },
@@ -457,7 +457,7 @@ export function DashboardOverview() {
                 <div className="grid gap-2">
                   {canReviewPayments && (
                     <AttentionLink
-                      href="/payments"
+                      href="/payment-management?view=proofs"
                       icon={CreditCard}
                       count={paymentProofTotal}
                       label="Payment proofs"

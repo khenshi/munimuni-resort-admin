@@ -5,6 +5,7 @@ interface CardProps {
   title?: string;
   action?: ReactNode;
   className?: string;
+  bodyClassName?: string;
   tone?: "surface" | "transparent";
 }
 
@@ -13,6 +14,7 @@ export function Card({
   title,
   action,
   className = "",
+  bodyClassName = "",
   tone = "surface",
 }: CardProps) {
   const hasHeader = Boolean(title || action);
@@ -31,7 +33,9 @@ export function Card({
           {action}
         </header>
       )}
-      <div className={hasHeader ? "p-4" : "p-[18px]"}>{children}</div>
+      <div className={`${hasHeader ? "p-4" : "p-[18px]"} ${bodyClassName}`}>
+        {children}
+      </div>
     </section>
   );
 }

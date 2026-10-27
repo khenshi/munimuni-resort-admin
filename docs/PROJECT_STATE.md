@@ -10,6 +10,15 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 
 - Leave/Attendance filter styling (2026-10-27): match Payment Review's compact headerless filter card, responsive dropdown grid, primary Refresh action and ghost Clear filters action. Status selection now uses an accessible dropdown; existing Manila presets, custom ranges, department/status filtering and refresh/reset behavior are preserved.
 
+- HRIS configuration catalog management (2026-10-27): Departments, Job titles,
+  Leave types and Shift templates keep compact two-column cards with up to three
+  active previews. Each card exposes a total-count View all action that opens a
+  responsive management dialog with search, All/Active/Inactive filtering,
+  pagination and the existing permission-gated Add, Edit and Managers actions.
+  Inactive records stay out of the overview but remain discoverable and editable
+  through the dialog. Configuration cards stretch evenly within each grid row,
+  with their View all footer aligned at the bottom; no backend contracts changed.
+
 - Attendance time entry refinement (2026-10-27): initial recording uses the selected duty date as read-only context. Start/end use native time inputs with `step="any"`, allowing arbitrary minutes, seconds and existing precision. Correction dates remain editable for genuine date corrections. Overnight handling and server-compatible time/break validation remain in place.
 
 - Attendance history modal repair (2026-10-27): portal the overlay to the document body so sticky table cells cannot cover it; use compact history actions, a single initial snapshot and clearer correction comparisons. Saved revisions containing only an outcome show missing historical fields explicitly, preserving the difference between missing values, null times, and a zero-minute break. Actor names additionally resolve through the existing user-detail API only with `users:read`. Backend and stored history remain unchanged.

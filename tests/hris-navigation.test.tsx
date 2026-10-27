@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HrisView } from "@/app/(dashboard)/hris/components/hris-view";
 
@@ -10,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   createDepartment: vi.fn(),
   createShiftTemplate: vi.fn(),
   updateShiftTemplate: vi.fn(),
+  listDepartments: vi.fn(),
+  listJobTitles: vi.fn(),
+  listLeaveTypes: vi.fn(),
   listShiftTemplates: vi.fn(),
   listHrisUserOptions: vi.fn(),
 }));
@@ -19,9 +28,9 @@ vi.mock("@/components/auth/auth-provider", () => ({
   }),
 }));
 vi.mock("@/lib/hris", () => ({
-  listDepartments: vi.fn().mockResolvedValue([]),
-  listJobTitles: vi.fn().mockResolvedValue([]),
-  listLeaveTypes: vi.fn().mockResolvedValue([]),
+  listDepartments: mocks.listDepartments,
+  listJobTitles: mocks.listJobTitles,
+  listLeaveTypes: mocks.listLeaveTypes,
   listShiftTemplates: mocks.listShiftTemplates,
   createDepartment: mocks.createDepartment,
   createShiftTemplate: mocks.createShiftTemplate,
@@ -45,6 +54,9 @@ beforeEach(() => {
   mocks.role = "MANAGER";
   mocks.createShiftTemplate.mockReset().mockResolvedValue({});
   mocks.updateShiftTemplate.mockReset().mockResolvedValue({});
+  mocks.listDepartments.mockReset().mockResolvedValue([]);
+  mocks.listJobTitles.mockReset().mockResolvedValue([]);
+  mocks.listLeaveTypes.mockReset().mockResolvedValue([]);
   mocks.listShiftTemplates.mockResolvedValue([]);
   mocks.listHrisUserOptions.mockResolvedValue({ data: [] });
   mocks.createDepartment.mockResolvedValue({
@@ -117,6 +129,131 @@ describe("HRIS navigation", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText("Staff directory content"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps configuration cards compact and manages the complete lists", async () => {
+    mocks.role = "HR";
+    mocks.permissions = ["hris:read", "staff:manage"];
+    mocks.listDepartments.mockResolvedValue([
+      {
+        id: "department-1",
+        name: "Department 1",
+        active: true,
+        housekeepingEnabled: false,
+      },
+      {
+        id: "department-2",
+        name: "Department 2",
+        active: true,
+        housekeepingEnabled: true,
+      },
+      {
+        id: "department-3",
+        name: "Department 3",
+        active: true,
+        housekeepingEnabled: false,
+      },
+      {
+        id: "department-4",
+        name: "Department 4",
+        active: true,
+        housekeepingEnabled: true,
+      },
+      {
+        id: "department-inactive",
+        name: "Department inactive",
+        active: false,
+        housekeepingEnabled: false,
+      },
+      {
+        id: "department-inactive-2",
+        name: "Department inactive 2",
+        active: false,
+        housekeepingEnabled: false,
+      },
+    ]);
+    mocks.listJobTitles.mockResolvedValue(
+      Array.from({ length: 12 }, (_, index) => ({
+        id: `job-${index + 1}`,
+        name: `Job title ${index + 1}`,
+        active: true,
+      })),
+    );
+    mocks.listLeaveTypes.mockResolvedValue([
+      { id: "leave-1", name: "Vacation", active: true },
+    ]);
+
+    render(<HrisView initialTab="Configuration" />);
+    await screen.findByRole("heading", { name: "Departments" });
+
+    expect(screen.getByText("Department 1")).toBeInTheDocument();
+    expect(screen.getByText("Department 3")).toBeInTheDocument();
+    expect(screen.queryByText("Department 4")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "View all (6)" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View all (6)" }));
+    const departmentDialog = screen.getByRole("dialog", {
+      name: "Manage departments",
+    });
+    expect(
+      within(departmentDialog).getByText("Department 4"),
+    ).toBeInTheDocument();
+    expect(
+      within(departmentDialog).getByText("Department inactive"),
+    ).toBeInTheDocument();
+
+    fireEvent.change(
+      within(departmentDialog).getByRole("combobox", {
+        name: "Filter Departments by status",
+      }),
+      { target: { value: "inactive" } },
+    );
+    expect(
+      within(departmentDialog).getByText("Department inactive"),
+    ).toBeInTheDocument();
+    expect(
+      within(departmentDialog).queryByText("Department 1"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(
+      within(departmentDialog).getByRole("textbox", {
+        name: "Search Departments",
+      }),
+      { target: { value: "inactive 2" } },
+    );
+    fireEvent.click(
+      within(departmentDialog).getByRole("button", { name: "Search" }),
+    );
+    expect(
+      within(departmentDialog).getByText("Department inactive 2"),
+    ).toBeInTheDocument();
+    expect(
+      within(departmentDialog).queryByText("Department inactive"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(departmentDialog).getAllByRole("button", { name: "Close" })[1]!,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "View all (12)" }));
+    const jobTitleDialog = screen.getByRole("dialog", {
+      name: "Manage job titles",
+    });
+    expect(
+      within(jobTitleDialog).getByText("Job title 10"),
+    ).toBeInTheDocument();
+    const nextPage = within(jobTitleDialog).getByRole("button", {
+      name: "Next",
+    });
+    expect(nextPage).toBeEnabled();
+    fireEvent.click(nextPage);
+    expect(
+      within(jobTitleDialog).getByText("Job title 11"),
+    ).toBeInTheDocument();
+    expect(
+      within(jobTitleDialog).queryByText("Job title 1"),
     ).not.toBeInTheDocument();
   });
 
@@ -203,8 +340,16 @@ describe("HRIS navigation", () => {
       },
     ]);
     render(<HrisView initialTab="Configuration" />);
-    await screen.findByText("22:00–06:00 · Ends next day");
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "View all (1)" }),
+    );
+    const templateDialog = screen.getByRole("dialog", {
+      name: "Manage shift templates",
+    });
+    await within(templateDialog).findByText(/10:00 PM.*6:00 AM.*Ends next day/);
+    fireEvent.click(
+      within(templateDialog).getByRole("button", { name: "Edit" }),
+    );
     expect(
       screen.getByText("Ends next day (Manila time)."),
     ).toBeInTheDocument();

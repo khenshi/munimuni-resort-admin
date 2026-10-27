@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useNavigationGuard } from "@/components/layout/navigation-guard";
 import {
@@ -12,8 +19,11 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   StatusBadge,
+  TablePagination,
   Tabs,
+  DEFAULT_PAGE_SIZE,
 } from "@/components/ui";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { StaffProfilesPanel } from "./staff-profiles-panel";
@@ -121,8 +131,16 @@ export function HrisView({
   const [templateDialog, setTemplateDialog] = useState<
     HrisShiftTemplate | "new" | null
   >(null);
+  const [managementDialog, setManagementDialog] = useState<
+    "Departments" | "Job titles" | "Leave types" | "Shift templates" | null
+  >(null);
   const [managerDepartment, setManagerDepartment] =
     useState<HrisDepartment | null>(null);
+
+  const closeManagementDialog = useCallback(
+    () => setManagementDialog(null),
+    [],
+  );
 
   const load = useCallback(async () => {
     if (!canRead) {
@@ -243,7 +261,7 @@ export function HrisView({
         <div
           className={
             showingConfiguration
-              ? "grid items-start gap-5 xl:grid-cols-2"
+              ? "grid items-stretch gap-5 xl:grid-cols-2"
               : "min-w-0"
           }
         >
@@ -334,6 +352,7 @@ export function HrisView({
               <DepartmentPanel
                 departments={departments}
                 canConfigure={canConfigure}
+                onViewAll={() => setManagementDialog("Departments")}
                 onAdd={() => {
                   setDialogError(null);
                   setDialogFieldErrors({});
@@ -354,6 +373,7 @@ export function HrisView({
                 title="Job titles"
                 items={jobTitles}
                 canConfigure={canConfigure}
+                onViewAll={() => setManagementDialog("Job titles")}
                 onAdd={() => {
                   setDialogError(null);
                   setDialogFieldErrors({});
@@ -369,6 +389,7 @@ export function HrisView({
                 title="Leave types"
                 items={leaveTypes}
                 canConfigure={canConfigure}
+                onViewAll={() => setManagementDialog("Leave types")}
                 onAdd={() => {
                   setDialogError(null);
                   setDialogFieldErrors({});
@@ -383,6 +404,7 @@ export function HrisView({
               <TemplatePanel
                 items={shiftTemplates}
                 canConfigure={canConfigure}
+                onViewAll={() => setManagementDialog("Shift templates")}
                 onAdd={() => {
                   setDialogError(null);
                   setDialogFieldErrors({});
@@ -489,6 +511,77 @@ export function HrisView({
           }
         />
       )}
+      {managementDialog === "Departments" && (
+        <ConfigurationManagementDialog
+          title="Departments"
+          items={departments}
+          canConfigure={canConfigure}
+          onClose={closeManagementDialog}
+          onEdit={(item) => {
+            setManagementDialog(null);
+            setDialogError(null);
+            setDialogFieldErrors({});
+            setDepartmentDialog(item);
+          }}
+          onManagers={(item) => {
+            setManagementDialog(null);
+            setDialogError(null);
+            setDialogFieldErrors({});
+            setManagerDepartment(item);
+          }}
+          getDetails={(item) =>
+            `Housekeeping ${item.housekeepingEnabled ? "enabled" : "disabled"}`
+          }
+        />
+      )}
+      {managementDialog === "Job titles" && (
+        <ConfigurationManagementDialog
+          title="Job titles"
+          items={jobTitles}
+          canConfigure={canConfigure}
+          onClose={closeManagementDialog}
+          onEdit={(item) => {
+            setManagementDialog(null);
+            setDialogError(null);
+            setDialogFieldErrors({});
+            setCatalogDialog({ tab: "Job titles", item });
+          }}
+        />
+      )}
+      {managementDialog === "Leave types" && (
+        <ConfigurationManagementDialog
+          title="Leave types"
+          items={leaveTypes}
+          canConfigure={canConfigure}
+          onClose={closeManagementDialog}
+          onEdit={(item) => {
+            setManagementDialog(null);
+            setDialogError(null);
+            setDialogFieldErrors({});
+            setCatalogDialog({ tab: "Leave types", item });
+          }}
+        />
+      )}
+      {managementDialog === "Shift templates" && (
+        <ConfigurationManagementDialog
+          title="Shift templates"
+          items={shiftTemplates}
+          canConfigure={canConfigure}
+          onClose={closeManagementDialog}
+          onEdit={(item) => {
+            setManagementDialog(null);
+            setDialogError(null);
+            setDialogFieldErrors({});
+            setTemplateDialog(item);
+          }}
+          getDetails={(item) => (
+            <span className="tabular-nums">
+              {formatShiftTime(item.startTime)}–{formatShiftTime(item.endTime)}
+              {item.overnight ? " · Ends next day" : ""}
+            </span>
+          )}
+        />
+      )}
     </div>
   );
 }
@@ -526,53 +619,80 @@ function ConfigurationRow({
   );
 }
 
-function DepartmentPanel({
-  departments,
+type ConfigurationItem = {
+  id: string;
+  name: string;
+  active: boolean;
+};
+
+type ConfigurationStatusFilter = "all" | "active" | "inactive";
+
+function ConfigurationCard<T extends ConfigurationItem>({
+  title,
+  items,
   canConfigure,
+  addLabel,
+  emptyTitle,
+  emptyDescription,
+  onViewAll,
   onAdd,
   onEdit,
   onManagers,
+  getDetails,
 }: {
-  departments: HrisDepartment[];
+  title: string;
+  items: T[];
   canConfigure: boolean;
+  addLabel: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  onViewAll: () => void;
   onAdd: () => void;
-  onEdit: (item: HrisDepartment) => void;
-  onManagers: (item: HrisDepartment) => void;
+  onEdit: (item: T) => void;
+  onManagers?: (item: T) => void;
+  getDetails?: (item: T) => ReactNode;
 }) {
+  const activeItems = items.filter((item) => item.active);
+  const visibleItems = activeItems.slice(0, 3);
+
   return (
     <Card
-      title="Departments"
+      className="flex h-full flex-col"
+      bodyClassName="flex flex-1 flex-col"
+      title={title}
       action={
         canConfigure ? (
           <Button size="sm" onClick={onAdd}>
-            Add department
+            {addLabel}
           </Button>
         ) : undefined
       }
     >
-      {departments.length ? (
-        <ul aria-label="Departments" className="divide-y divide-border-soft">
-          {departments.map((department) => (
+      {visibleItems.length ? (
+        <ul aria-label={title} className="divide-y divide-border-soft">
+          {visibleItems.map((item) => (
             <ConfigurationRow
-              key={department.id}
-              name={department.name}
-              active={department.active}
-              details={`Housekeeping ${department.housekeepingEnabled ? "enabled" : "disabled"}`}
+              key={item.id}
+              name={item.name}
+              active={item.active}
+              details={getDetails?.(item)}
               actions={
                 canConfigure ? (
                   <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onManagers(department)}
-                    >
-                      Managers
-                    </Button>
+                    {onManagers && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onManagers(item)}
+                      >
+                        Managers
+                      </Button>
+                    )}
                     <ActionButton
                       action="edit"
                       iconOnly={false}
                       size="sm"
-                      onClick={() => onEdit(department)}
+                      onClick={() => onEdit(item)}
                     >
                       Edit
                     </ActionButton>
@@ -584,11 +704,65 @@ function DepartmentPanel({
         </ul>
       ) : (
         <EmptyState
-          title="No departments configured"
-          description="Create a department before creating staff profiles."
+          title={items.length ? `No active ${title.toLowerCase()}` : emptyTitle}
+          description={
+            items.length
+              ? "Inactive items are available in the management view."
+              : emptyDescription
+          }
         />
       )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
+        <p className="text-xs text-muted-foreground">
+          {activeItems.length > 3
+            ? `Showing 3 of ${activeItems.length} active items.`
+            : activeItems.length
+              ? `${activeItems.length} active ${
+                  activeItems.length === 1 ? "item" : "items"
+                } shown.`
+              : items.length
+                ? "No active items shown."
+                : "No items configured yet."}
+        </p>
+        <Button size="sm" variant="ghost" onClick={onViewAll}>
+          View all ({items.length})
+        </Button>
+      </div>
     </Card>
+  );
+}
+
+function DepartmentPanel({
+  departments,
+  canConfigure,
+  onViewAll,
+  onAdd,
+  onEdit,
+  onManagers,
+}: {
+  departments: HrisDepartment[];
+  canConfigure: boolean;
+  onViewAll: () => void;
+  onAdd: () => void;
+  onEdit: (item: HrisDepartment) => void;
+  onManagers: (item: HrisDepartment) => void;
+}) {
+  return (
+    <ConfigurationCard
+      title="Departments"
+      items={departments}
+      canConfigure={canConfigure}
+      addLabel="Add department"
+      emptyTitle="No departments configured"
+      emptyDescription="Create a department before creating staff profiles."
+      onViewAll={onViewAll}
+      onAdd={onAdd}
+      onEdit={onEdit}
+      onManagers={onManagers}
+      getDetails={(department) =>
+        `Housekeeping ${department.housekeepingEnabled ? "enabled" : "disabled"}`
+      }
+    />
   );
 }
 
@@ -596,119 +770,230 @@ function CatalogPanel({
   title,
   items,
   canConfigure,
+  onViewAll,
   onAdd,
   onEdit,
 }: {
   title: string;
   items: HrisCatalogItem[];
   canConfigure: boolean;
+  onViewAll: () => void;
   onAdd: () => void;
   onEdit: (item: HrisCatalogItem) => void;
 }) {
   return (
-    <Card
+    <ConfigurationCard
       title={title}
-      action={
-        canConfigure ? (
-          <Button size="sm" onClick={onAdd}>
-            Add {title.slice(0, -1).toLowerCase()}
-          </Button>
-        ) : undefined
-      }
-    >
-      {items.length ? (
-        <ul aria-label={title} className="divide-y divide-border-soft">
-          {items.map((item) => (
-            <ConfigurationRow
-              key={item.id}
-              name={item.name}
-              active={item.active}
-              actions={
-                canConfigure ? (
-                  <ActionButton
-                    action="edit"
-                    iconOnly={false}
-                    size="sm"
-                    onClick={() => onEdit(item)}
-                  >
-                    Edit
-                  </ActionButton>
-                ) : undefined
-              }
-            />
-          ))}
-        </ul>
-      ) : (
-        <EmptyState
-          title={`No ${title.toLowerCase()} configured`}
-          description="Add an entry to make it available for your team."
-        />
-      )}
-    </Card>
+      items={items}
+      canConfigure={canConfigure}
+      addLabel={`Add ${title.slice(0, -1).toLowerCase()}`}
+      emptyTitle={`No ${title.toLowerCase()} configured`}
+      emptyDescription="Add an entry to make it available for your team."
+      onViewAll={onViewAll}
+      onAdd={onAdd}
+      onEdit={onEdit}
+    />
   );
 }
 
 function TemplatePanel({
   items,
   canConfigure,
+  onViewAll,
   onAdd,
   onEdit,
 }: {
   items: HrisShiftTemplate[];
   canConfigure: boolean;
+  onViewAll: () => void;
   onAdd: () => void;
   onEdit: (item: HrisShiftTemplate) => void;
 }) {
   return (
-    <Card
+    <ConfigurationCard
       title="Shift templates"
-      action={
-        canConfigure ? (
-          <Button size="sm" onClick={onAdd}>
-            Add shift template
+      items={items}
+      canConfigure={canConfigure}
+      addLabel="Add shift template"
+      emptyTitle="No shift templates configured"
+      emptyDescription="Create a template before roster planning begins."
+      onViewAll={onViewAll}
+      onAdd={onAdd}
+      onEdit={onEdit}
+      getDetails={(item) => (
+        <span className="tabular-nums">
+          {formatShiftTime(item.startTime)}–{formatShiftTime(item.endTime)}
+          {item.overnight ? " · Ends next day" : ""}
+        </span>
+      )}
+    />
+  );
+}
+
+function ConfigurationManagementDialog<T extends ConfigurationItem>({
+  title,
+  items,
+  canConfigure,
+  onClose,
+  onEdit,
+  onManagers,
+  getDetails,
+}: {
+  title: string;
+  items: T[];
+  canConfigure: boolean;
+  onClose: () => void;
+  onEdit: (item: T) => void;
+  onManagers?: (item: T) => void;
+  getDetails?: (item: T) => ReactNode;
+}) {
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<ConfigurationStatusFilter>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+
+  const filteredItems = useMemo(() => {
+    const normalizedSearch = search.toLowerCase();
+    return items.filter((item) => {
+      const matchesSearch = item.name.toLowerCase().includes(normalizedSearch);
+      const matchesStatus =
+        status === "all" ||
+        (status === "active" && item.active) ||
+        (status === "inactive" && !item.active);
+      return matchesSearch && matchesStatus;
+    });
+  }, [items, search, status]);
+  const totalPages = Math.max(Math.ceil(filteredItems.length / pageSize), 1);
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = filteredItems.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearch(searchInput.trim());
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setSearchInput("");
+    setSearch("");
+    setStatus("all");
+    setPage(1);
+  }
+
+  return (
+    <Dialog
+      title={`Manage ${title.toLowerCase()}`}
+      description={`${items.length} total ${items.length === 1 ? "item" : "items"} · Search, filter, and update status as needed.`}
+      size="lg"
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
           </Button>
-        ) : undefined
+        </div>
       }
     >
-      {items.length ? (
-        <ul
-          aria-label="Shift templates"
-          className="divide-y divide-border-soft"
+      <form
+        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+        onSubmit={submitSearch}
+      >
+        <Input
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder={`Search ${title.toLowerCase()}`}
+          aria-label={`Search ${title}`}
+          maxLength={200}
+        />
+        <Select
+          value={status}
+          aria-label={`Filter ${title} by status`}
+          onChange={(event) => {
+            setStatus(event.target.value as ConfigurationStatusFilter);
+            setPage(1);
+          }}
+          className="sm:min-w-36"
         >
-          {items.map((item) => (
+          <option value="all">All</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </Select>
+        <Button type="submit">Search</Button>
+      </form>
+      {(search || status !== "all") && (
+        <div className="mt-3 flex justify-end">
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        </div>
+      )}
+
+      {pageItems.length ? (
+        <ul
+          aria-label={`${title} management list`}
+          className="mt-4 divide-y divide-border-soft"
+        >
+          {pageItems.map((item) => (
             <ConfigurationRow
               key={item.id}
               name={item.name}
               active={item.active}
-              details={
-                <span className="tabular-nums">
-                  {formatShiftTime(item.startTime)}–
-                  {formatShiftTime(item.endTime)}
-                  {item.overnight ? " · Ends next day" : ""}
-                </span>
-              }
+              details={getDetails?.(item)}
               actions={
                 canConfigure ? (
-                  <ActionButton
-                    action="edit"
-                    iconOnly={false}
-                    size="sm"
-                    onClick={() => onEdit(item)}
-                  >
-                    Edit
-                  </ActionButton>
+                  <>
+                    {onManagers && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onManagers(item)}
+                      >
+                        Managers
+                      </Button>
+                    )}
+                    <ActionButton
+                      action="edit"
+                      iconOnly={false}
+                      size="sm"
+                      onClick={() => onEdit(item)}
+                    >
+                      Edit
+                    </ActionButton>
+                  </>
                 ) : undefined
               }
             />
           ))}
         </ul>
       ) : (
-        <EmptyState
-          title="No shift templates configured"
-          description="Create a template before roster planning begins."
-        />
+        <div className="mt-4">
+          <EmptyState
+            title={`No ${status === "all" ? "matching" : status} ${title.toLowerCase()}`}
+            description={
+              search
+                ? "Try a different search term or clear the filters."
+                : "There are no items in this view yet."
+            }
+          />
+        </div>
       )}
-    </Card>
+      <TablePagination
+        page={currentPage}
+        totalPages={totalPages}
+        total={filteredItems.length}
+        count={pageItems.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPage(1);
+          setPageSize(size);
+        }}
+      />
+    </Dialog>
   );
 }
 

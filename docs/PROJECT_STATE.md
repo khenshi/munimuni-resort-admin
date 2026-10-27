@@ -117,6 +117,12 @@ checks use the shared preview. A live drag move and discard were verified locall
 the local Superadmin session also added Test 3’s October 12 duty, saved the
 draft, published it, and verified the resulting List view entry.
 
+The Rosters department filter now defaults to an explicit All departments value.
+It loads each authorized active department independently, follows staff-list
+pagination, and presents a read-only combined overview when more than one
+department is available. Department-specific selection retains the existing
+versioned save/publish workflow; no combined mutation payload is sent.
+
 My Schedule now defaults to the current Monday–Sunday week in Manila time,
 showing all seven dates even when no published duties exist. Week arrows and
 Today align beside the shared Week/List switch; the calendar uses desktop

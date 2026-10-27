@@ -21,6 +21,7 @@ export function RosterWeek({
   weekStart,
   entries,
   staff,
+  departmentNameByStaffId,
   onRemove,
   onEdit,
   onAdd,
@@ -29,6 +30,7 @@ export function RosterWeek({
   weekStart: string;
   entries: RosterEntry[];
   staff: StaffProfile[];
+  departmentNameByStaffId?: Record<string, string>;
   onRemove?: (index: number) => void;
   onEdit?: (index: number) => void;
   onAdd?: (staffId: string, date: string) => void;
@@ -71,8 +73,10 @@ export function RosterWeek({
         columns={[{ width: 190 }, {}, {}, {}, {}, {}, {}, {}]}
       >
         <caption className="sr-only">
-          Roster for the week of {weekStart}. Edit a duty to change its staff
-          member or date. Shifts can also be dragged into an empty day.
+          Roster for the week of {weekStart}.
+          {onEdit || onMove || onAdd
+            ? " Edit a duty to change its staff member or date. Shifts can also be dragged into an empty day."
+            : " This view is read-only."}
         </caption>
         <TableHeader>
           <TableRow>
@@ -96,6 +100,7 @@ export function RosterWeek({
               const name = person
                 ? `${person.firstName} ${person.lastName}`
                 : staffId;
+              const departmentName = departmentNameByStaffId?.[staffId];
               return (
                 <TableRow key={staffId}>
                   <TableHead
@@ -104,9 +109,15 @@ export function RosterWeek({
                     className="align-top font-medium"
                   >
                     <TruncatedText>{name}</TruncatedText>{" "}
-                    {person && (
+                    {(person || departmentName) && (
                       <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                        <TruncatedText>{person.employeeNumber}</TruncatedText>
+                        <TruncatedText>
+                          {person?.employeeNumber}
+                          {person?.employeeNumber && departmentName
+                            ? " · "
+                            : ""}
+                          {departmentName}
+                        </TruncatedText>
                       </span>
                     )}
                   </TableHead>

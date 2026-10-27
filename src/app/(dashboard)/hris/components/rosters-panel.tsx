@@ -1,5 +1,12 @@
 "use client";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import {
   ActionPill,
@@ -28,7 +35,6 @@ import {
   rosterAddDays as addDays,
   moveRosterEntry,
 } from "./roster-time";
-import { ApiRequestError } from "@/lib/api";
 import {
   useBeforeUnloadWarning,
   useNavigationGuard,
@@ -39,6 +45,10 @@ import {
   publishRoster,
   saveRoster,
 } from "@/lib/hris";
+import {
+  hrisErrorMessage,
+  isHrisConcurrencyConflict,
+} from "@/lib/hris/error-messages";
 import type {
   HrisDepartment,
   HrisRoster,
@@ -60,14 +70,8 @@ function today() {
     day: "2-digit",
   }).format(new Date());
 }
-function errorMessage(error: unknown) {
-  if (!(error instanceof ApiRequestError))
-    return "Roster could not be updated. Please try again.";
-  if (error.status === 403)
-    return "You do not have permission to manage this roster.";
-  if (error.status === 409)
-    return "The roster changed. Current values were reloaded; review them before trying again.";
-  return error.message;
+function errorMessage(error: unknown, fallback: string) {
+  return hrisErrorMessage(error, fallback, "roster");
 }
 type Editor = {
   index?: number;
@@ -75,6 +79,37 @@ type Editor = {
   staffId?: string;
   date?: string;
 };
+
+const ALL_DEPARTMENTS = "all";
+type DepartmentFilter = typeof ALL_DEPARTMENTS | string;
+
+type OverviewRoster = {
+  department: HrisDepartment;
+  roster: HrisRoster | null;
+  staff: StaffProfile[];
+};
+
+async function listAllStaffProfiles(departmentId: string) {
+  const first = await listStaffProfiles({
+    departmentId,
+    status: "ACTIVE",
+    page: 1,
+    limit: 100,
+  });
+  const totalPages = first.pagination?.totalPages ?? 1;
+  if (totalPages <= 1) return first.data;
+  const remaining = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) =>
+      listStaffProfiles({
+        departmentId,
+        status: "ACTIVE",
+        page: index + 2,
+        limit: first.pagination?.limit ?? 100,
+      }),
+    ),
+  );
+  return [first.data, ...remaining.map((page) => page.data)].flat();
+}
 
 export function RostersPanel({
   departments,
@@ -88,14 +123,17 @@ export function RostersPanel({
   const { registerNavigationGuard } = useNavigationGuard();
   const weekInputId = useId();
   const [view, setView] = useState("Week");
-  const [departmentId, setDepartmentId] = useState(
-    () => departments.find((item) => item.active)?.id ?? "",
-  );
+  const [departmentId, setDepartmentId] =
+    useState<DepartmentFilter>(ALL_DEPARTMENTS);
   const [weekStart, setWeekStart] = useState(() => monday(today()));
   const [roster, setRoster] = useState<HrisRoster | null>(null);
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
-  const [loading, setLoading] = useState(Boolean(departmentId));
+  const [overview, setOverview] = useState<OverviewRoster[]>([]);
+  const [knownRosters, setKnownRosters] = useState<Record<string, HrisRoster>>(
+    {},
+  );
+  const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
@@ -104,20 +142,53 @@ export function RostersPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pending, setPending] = useState<{
-    departmentId: string;
+    departmentId: DepartmentFilter;
     weekStart: string;
     refresh?: boolean;
   } | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
+  const activeDepartments = useMemo(
+    () => departments.filter((department) => department.active),
+    [departments],
+  );
+  const overviewReadOnly =
+    departmentId === ALL_DEPARTMENTS && activeDepartments.length !== 1;
+  const displayedOverview = overviewReadOnly;
+  const displayedEntries = displayedOverview
+    ? overview.flatMap((item) => item.roster?.draft ?? [])
+    : entries;
+  const displayedStaff = displayedOverview
+    ? overview.flatMap((item) => item.staff)
+    : staff;
+  const departmentNameByStaffId = displayedOverview
+    ? Object.fromEntries(
+        overview.flatMap((item) => [
+          ...item.staff.map((person) => [person.id, item.department.name]),
+          ...(item.roster?.draft.map((entry) => [
+            entry.staffId,
+            item.department.name,
+          ]) ?? []),
+        ]),
+      )
+    : undefined;
   const dirty = JSON.stringify(entries) !== JSON.stringify(roster?.draft ?? []);
-  const unpublished = Boolean(
-    roster && roster.publishedVersion !== roster.version,
+  const unpublished = Object.values(knownRosters).some(
+    (item) => item.publishedVersion !== item.version,
   );
   const hasOutstandingChanges = dirty || unpublished;
+  const effectiveDepartmentId =
+    departmentId === ALL_DEPARTMENTS && activeDepartments.length === 1
+      ? activeDepartments[0].id
+      : departmentId;
   const editable =
-    canManage && Boolean(departmentId) && !loading && !loadFailed && !saving;
+    canManage &&
+    !overviewReadOnly &&
+    Boolean(effectiveDepartmentId) &&
+    !loading &&
+    !loadFailed &&
+    !saving;
   const published = Boolean(
     roster && roster.publishedVersion === roster.version,
   );
@@ -140,57 +211,94 @@ export function RostersPanel({
   useBeforeUnloadWarning(saving || hasOutstandingChanges);
   const load = useCallback(async () => {
     const request = ++latest.current;
-    if (!departmentId) {
-      setRoster(null);
-      setEntries([]);
-      setStaff([]);
-      setLoading(false);
-      setLoadFailed(false);
-      setError(null);
-      setNotice(null);
-      return;
-    }
     setLoading(true);
     setLoadFailed(false);
     setError(null);
     setNotice(null);
     try {
-      const [found, people] = await Promise.all([
-        listRosters({
-          from: weekStart,
-          to: addDays(weekStart, 6),
-          departmentId,
-        }),
-        listStaffProfiles({
-          departmentId,
-          status: "ACTIVE",
-          page: 1,
-          limit: 100,
-        }),
-      ]);
-      if (request !== latest.current) return;
-      const current =
-        found.find(
-          (item) =>
-            item.departmentId === departmentId && item.weekStart === weekStart,
-        ) ?? null;
-      setRoster(current);
-      setEntries(current?.draft ?? []);
-      setStaff(people.data);
+      if (departmentId === ALL_DEPARTMENTS) {
+        const loaded = await Promise.all(
+          activeDepartments.map(async (department) => {
+            const [found, people] = await Promise.all([
+              listRosters({
+                from: weekStart,
+                to: addDays(weekStart, 6),
+                departmentId: department.id,
+              }),
+              listAllStaffProfiles(department.id),
+            ]);
+            return {
+              department,
+              roster:
+                found.find(
+                  (item) =>
+                    item.departmentId === department.id &&
+                    item.weekStart === weekStart,
+                ) ?? null,
+              staff: people,
+            } satisfies OverviewRoster;
+          }),
+        );
+        if (request !== latest.current) return;
+        setOverview(loaded);
+        setKnownRosters((current) => ({
+          ...current,
+          ...Object.fromEntries(
+            loaded.flatMap((item) =>
+              item.roster ? [[item.roster.id, item.roster]] : [],
+            ),
+          ),
+        }));
+        if (loaded.length === 1) {
+          setRoster(loaded[0].roster);
+          setEntries(loaded[0].roster?.draft ?? []);
+          setStaff(loaded[0].staff);
+        } else {
+          setRoster(null);
+          setEntries([]);
+          setStaff([]);
+        }
+      } else {
+        const [found, people] = await Promise.all([
+          listRosters({
+            from: weekStart,
+            to: addDays(weekStart, 6),
+            departmentId,
+          }),
+          listAllStaffProfiles(departmentId),
+        ]);
+        if (request !== latest.current) return;
+        const current =
+          found.find(
+            (item) =>
+              item.departmentId === departmentId &&
+              item.weekStart === weekStart,
+          ) ?? null;
+        setRoster(current);
+        setEntries(current?.draft ?? []);
+        setStaff(people);
+        if (current)
+          setKnownRosters((known) => ({ ...known, [current.id]: current }));
+      }
     } catch (caught) {
       if (request === latest.current) {
         setLoadFailed(true);
-        setError(errorMessage(caught));
+        setError(
+          errorMessage(
+            caught,
+            "The roster could not be loaded. Check the department and week, then try again.",
+          ),
+        );
       }
     } finally {
       if (request === latest.current) setLoading(false);
     }
-  }, [departmentId, weekStart]);
+  }, [activeDepartments, departmentId, weekStart]);
   useEffect(() => {
     void load();
   }, [load]);
   function navigate(next: {
-    departmentId: string;
+    departmentId: DepartmentFilter;
     weekStart: string;
     refresh?: boolean;
   }) {
@@ -208,7 +316,7 @@ export function RostersPanel({
     applyNavigation(next);
   }
   function applyNavigation(next: {
-    departmentId: string;
+    departmentId: DepartmentFilter;
     weekStart: string;
     refresh?: boolean;
   }) {
@@ -270,26 +378,72 @@ export function RostersPanel({
     try {
       let saved = roster;
       if (dirty || !saved) {
-        saved = await saveRoster({
-          departmentId,
+        const next = await saveRoster({
+          departmentId: effectiveDepartmentId,
           weekStart,
           version: roster?.version ?? 0,
           entries,
         });
+        saved = next;
         setRoster(saved);
         setEntries(saved.draft);
+        setKnownRosters((current) => ({ ...current, [next.id]: next }));
       }
       if (publish && saved) {
         const live = await publishRoster(saved.id, { version: saved.version });
         setRoster(live);
         setEntries(live.draft);
+        setKnownRosters((current) => ({ ...current, [live.id]: live }));
         setNotice("Published to staff.");
       } else setNotice("Draft saved.");
       return true;
     } catch (caught) {
-      if (caught instanceof ApiRequestError && caught.status === 409)
-        await load();
-      setError(errorMessage(caught));
+      if (isHrisConcurrencyConflict(caught)) await load();
+      setError(
+        errorMessage(
+          caught,
+          publish
+            ? "The roster could not be published. Review the entries and try again."
+            : "The roster draft could not be saved. Review the entries and try again.",
+        ),
+      );
+      return false;
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  async function publishKnownRosters(skipId?: string) {
+    if (busy.current) return false;
+    const pendingRosters = Object.values(knownRosters).filter(
+      (item) => item.id !== skipId && item.publishedVersion !== item.version,
+    );
+    if (!pendingRosters.length) return true;
+    busy.current = true;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      for (const item of pendingRosters) {
+        const live = await publishRoster(item.id, { version: item.version });
+        setKnownRosters((current) => ({ ...current, [live.id]: live }));
+        setOverview((current) =>
+          current.map((entry) =>
+            entry.roster?.id === live.id ? { ...entry, roster: live } : entry,
+          ),
+        );
+      }
+      setNotice("Published to staff.");
+      return true;
+    } catch (caught) {
+      if (isHrisConcurrencyConflict(caught)) await load();
+      setError(
+        errorMessage(
+          caught,
+          "The roster could not be published. Review the entries and try again.",
+        ),
+      );
+      return false;
     } finally {
       busy.current = false;
       setSaving(false);
@@ -298,7 +452,14 @@ export function RostersPanel({
   async function publishAndContinue() {
     if (leaving || !pendingLeave.current) return;
     setLeaving(true);
-    const publishedSuccessfully = await persist(true);
+    let publishedSuccessfully = true;
+    const currentNeedsPublication =
+      dirty || Boolean(roster && roster.publishedVersion !== roster.version);
+    if (currentNeedsPublication) publishedSuccessfully = await persist(true);
+    if (publishedSuccessfully)
+      publishedSuccessfully = await publishKnownRosters(
+        currentNeedsPublication ? roster?.id : undefined,
+      );
     if (publishedSuccessfully) {
       const continueNavigation = pendingLeave.current;
       pendingLeave.current = null;
@@ -318,7 +479,7 @@ export function RostersPanel({
         title="Weekly roster"
         className="[&>header]:flex-wrap"
         action={
-          canManage ? (
+          canManage && !overviewReadOnly ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
@@ -356,14 +517,12 @@ export function RostersPanel({
                   navigate({ departmentId: event.target.value, weekStart })
                 }
               >
-                <option value="">Select department</option>
-                {departments
-                  .filter((d) => d.active)
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
+                <option value={ALL_DEPARTMENTS}>All departments</option>
+                {activeDepartments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
               </Select>
             </Field>
             <div>
@@ -421,14 +580,14 @@ export function RostersPanel({
               variant="secondary"
               size="sm"
               className="h-9"
-              disabled={saving || !departmentId || loading}
+              disabled={saving || loading}
               onClick={() =>
                 navigate({ departmentId, weekStart, refresh: true })
               }
             >
               Refresh
             </Button>
-            {canManage && (
+            {canManage && !overviewReadOnly && (
               <Button
                 size="sm"
                 className="h-9"
@@ -455,18 +614,38 @@ export function RostersPanel({
             {notice}
           </p>
         )}
+        {overviewReadOnly && !loading && !loadFailed && (
+          <p className="mb-4 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm text-muted-foreground">
+            All departments is a read-only overview. Select a department to edit
+            or publish its roster.
+          </p>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <StatusBadge
-              tone={dirty ? "warning" : published ? "success" : "neutral"}
+              tone={
+                dirty
+                  ? "warning"
+                  : overviewReadOnly
+                    ? unpublished
+                      ? "warning"
+                      : "neutral"
+                    : published
+                      ? "success"
+                      : "neutral"
+              }
             >
-              {dirty
-                ? "Unsaved changes"
-                : published
-                  ? "Published"
-                  : roster?.publishedVersion
-                    ? "Unpublished changes"
-                    : "Draft"}
+              {overviewReadOnly
+                ? unpublished
+                  ? "Unpublished drafts"
+                  : "Overview"
+                : dirty
+                  ? "Unsaved changes"
+                  : published
+                    ? "Published"
+                    : roster?.publishedVersion
+                      ? "Unpublished changes"
+                      : "Draft"}
             </StatusBadge>
             <span className="text-xs text-muted-foreground">Manila time</span>
           </div>
@@ -494,8 +673,9 @@ export function RostersPanel({
         ) : view === "Week" ? (
           <RosterWeek
             weekStart={weekStart}
-            entries={entries}
-            staff={staff}
+            entries={displayedEntries}
+            staff={displayedStaff}
+            departmentNameByStaffId={departmentNameByStaffId}
             onRemove={editable ? remove : undefined}
             onEdit={
               editable
@@ -514,39 +694,51 @@ export function RostersPanel({
             label="Roster entries"
             columns={[
               { width: 230 },
+              ...(overviewReadOnly ? [{ width: 170 }] : []),
               { width: 140 },
               { width: 120 },
               { width: 170 },
-              ...(canManage ? [{ width: 104, fixed: true }] : []),
+              ...(canManage && !overviewReadOnly
+                ? [{ width: 104, fixed: true }]
+                : []),
             ]}
           >
             <TableHeader>
               <TableRow>
                 <TableHead>Staff</TableHead>
+                {overviewReadOnly && <TableHead>Department</TableHead>}
                 <TableHead>Date</TableHead>
                 <TableHead>Duty</TableHead>
                 <TableHead>Hours</TableHead>
-                {canManage && <TableHead sticky>Actions</TableHead>}
+                {canManage && !overviewReadOnly && (
+                  <TableHead sticky>Actions</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {entries.length ? (
-                entries.map((entry, index) => (
+              {displayedEntries.length ? (
+                displayedEntries.map((entry, index) => (
                   <TableRow key={`${entry.staffId}-${entry.date}-${index}`}>
                     <TableCell>
                       <TruncatedText>
-                        {staff.find((p) => p.id === entry.staffId)?.firstName ??
-                          entry.staffId}{" "}
-                        {staff.find((p) => p.id === entry.staffId)?.lastName ??
-                          ""}
+                        {displayedStaff.find((p) => p.id === entry.staffId)
+                          ?.firstName ?? entry.staffId}{" "}
+                        {displayedStaff.find((p) => p.id === entry.staffId)
+                          ?.lastName ?? ""}
                       </TruncatedText>
                     </TableCell>
+                    {overviewReadOnly && (
+                      <TableCell>
+                        {departmentNameByStaffId?.[entry.staffId] ??
+                          "Unknown department"}
+                      </TableCell>
+                    )}
                     <TableCell>{entry.date}</TableCell>
                     <TableCell>
                       {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
                     </TableCell>
                     <TableCell>{rosterHours(entry)}</TableCell>
-                    {canManage && (
+                    {canManage && !overviewReadOnly && (
                       <TableCell sticky>
                         <ActionPill>
                           <ActionButton
@@ -571,7 +763,10 @@ export function RostersPanel({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={canManage ? 5 : 4}
+                    colSpan={
+                      (canManage && !overviewReadOnly ? 5 : 4) +
+                      (overviewReadOnly ? 1 : 0)
+                    }
                     className="py-8 text-center text-muted-foreground"
                   >
                     No duties this week

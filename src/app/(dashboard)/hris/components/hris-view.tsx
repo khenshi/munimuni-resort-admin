@@ -285,6 +285,16 @@ export function HrisView({
                 canRecord={canAttendance}
                 canApprove={canApprove}
                 canReadStaff={canReadStaff}
+                canReadHistory={hasPermission(user, permissions.hrisRead)}
+                canReadActors={hasPermission(user, permissions.usersRead)}
+                currentActor={
+                  user
+                    ? {
+                        id: user.id,
+                        name: `${user.firstName} ${user.lastName}`,
+                      }
+                    : undefined
+                }
               />
             ) : (
               <Card>

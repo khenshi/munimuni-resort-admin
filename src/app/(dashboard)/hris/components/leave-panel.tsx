@@ -11,7 +11,6 @@ import {
   TruncatedText,
   Button,
   Card,
-  Field,
   Select,
   EmptyState,
 } from "@/components/ui";
@@ -150,7 +149,7 @@ export function LeavePanel({
   }
   return (
     <section className="space-y-4">
-      <Card title="Leave filters">
+      <Card>
         <HrisFilterControls
           datePreset={datePreset}
           from={from}
@@ -172,33 +171,31 @@ export function LeavePanel({
           ]}
           onStatusChange={setLeaveStatus}
           department={
-            <Field label="Department">
-              <Select
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-              >
-                <option value="">All departments</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <Select
+              aria-label="Department"
+              value={departmentId}
+              onChange={(e) => setDepartmentId(e.target.value)}
+            >
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
           }
           onClear={clearFilters}
           clearEnabled={clearEnabled}
           loading={loading}
         >
-          <div className="flex items-end">
-            <Button
-              variant="secondary"
-              onClick={() => void load()}
-              disabled={loading}
-            >
-              Refresh
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            className="justify-center"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
         </HrisFilterControls>
       </Card>
       {loadError && (

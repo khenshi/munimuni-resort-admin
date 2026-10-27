@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { createAttendanceCorrection, recordAttendance } from "@/lib/hris";
 import {
@@ -9,34 +9,21 @@ import {
   isHrisConcurrencyConflict,
 } from "@/lib/hris/error-messages";
 import type { AttendanceOutcome, HrisDuty } from "@/lib/hris";
-import { formatShiftTime } from "./shift-time";
+import {
+  addDays,
+  attendanceTimestamp,
+  manilaParts,
+  validAttendanceEnd,
+} from "./attendance-time";
 
-const TIME_STEP_MINUTES = 30;
-const STANDARD_TIMES = Array.from(
-  { length: (24 * 60) / TIME_STEP_MINUTES },
-  (_, index) => {
-    const totalMinutes = index * TIME_STEP_MINUTES;
-    return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(
-      totalMinutes % 60,
-    ).padStart(2, "0")}`;
-  },
-);
-
-function manilaParts(value: string | null | undefined) {
-  if (!value) return { date: "", time: "" };
-  const shifted = new Date(new Date(value).getTime() + 8 * 60 * 60 * 1000)
-    .toISOString();
-  return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
-}
-
-function nextDate(value: string) {
-  return new Date(Date.parse(`${value}T00:00:00Z`) + 86400000)
-    .toISOString()
-    .slice(0, 10);
-}
-
-function timeOptions(...values: string[]) {
-  return [...new Set([...STANDARD_TIMES, ...values.filter(Boolean)])].sort();
+// Retain original timestamp precision and offset when its controls are unchanged.
+function preserveTimestamp(
+  value: string | null,
+  original: string | null | undefined,
+) {
+  return value && original && Date.parse(value) === Date.parse(original)
+    ? original
+    : value;
 }
 
 export function AttendanceDialog({
@@ -53,16 +40,24 @@ export function AttendanceDialog({
   const attendance = duty.attendance;
   const initialStart = manilaParts(attendance?.actualStart);
   const initialEnd = manilaParts(attendance?.actualEnd);
-  const initialDate = initialStart.date || duty.date;
+  const initialDate = initialStart.date || initialEnd.date || duty.date;
   const [outcome, setOutcome] = useState<AttendanceOutcome>(
     attendance?.outcome ?? "PRESENT",
   );
   const [attendanceDate, setAttendanceDate] = useState(initialDate);
   const [start, setStart] = useState(initialStart.time);
   const [end, setEnd] = useState(initialEnd.time);
-  const [endsNextDay, setEndsNextDay] = useState(
-    Boolean(initialEnd.date && initialEnd.date > initialDate),
+  const [endDays, setEndDays] = useState(
+    initialEnd.date
+      ? Math.max(
+          0,
+          Math.round(
+            (Date.parse(initialEnd.date) - Date.parse(initialDate)) / 86400000,
+          ),
+        )
+      : 0,
   );
+  const [timeNotice, setTimeNotice] = useState<string | null>(null);
   const [breakMinutes, setBreakMinutes] = useState(
     String(attendance?.breakMinutes ?? 0),
   );
@@ -72,27 +67,34 @@ export function AttendanceDialog({
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const busy = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const close = useCallback(() => {
-    if (!busy.current) onClose();
-  }, [onClose]);
+    if (!busy.current) onCloseRef.current();
+  }, []);
 
-  const startParts = manilaParts(duty.startsAt);
-  const endParts = manilaParts(duty.endsAt);
-  const startOptions = useMemo(
-    () => timeOptions(startParts.time, initialStart.time),
-    [initialStart.time, startParts.time],
-  );
-  const endOptions = useMemo(() => {
-    const options = timeOptions(endParts.time, initialEnd.time, end);
-    return endsNextDay || !start
-      ? options
-      : options.filter((value) => value > start);
-  }, [end, endParts.time, endsNextDay, initialEnd.time, start]);
-  const resolvedEndDate = attendanceDate
-    ? endsNextDay
-      ? nextDate(attendanceDate)
-      : attendanceDate
-    : "";
+  const now = Date.now();
+  const today = manilaParts(new Date(now).toISOString()).date;
+  const resolvedEndDate = addDays(attendanceDate, endDays);
+  function changeTiming(date: string, nextStart: string, days: number) {
+    setAttendanceDate(date);
+    setStart(nextStart);
+    setEndDays(days);
+    setTimeNotice(null);
+    if (end && !validAttendanceEnd(date, nextStart, end, days, Date.now())) {
+      setEnd("");
+      setTimeNotice(
+        "End time cleared. Choose an end time after the start and no later than now.",
+      );
+    }
+    const startAt = attendanceTimestamp(date, nextStart);
+    if (nextStart && (!startAt || Date.parse(startAt) > Date.now())) {
+      setStart("");
+      setTimeNotice(
+        "Start time cleared. Choose a start time no later than now.",
+      );
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -105,11 +107,17 @@ export function AttendanceDialog({
     }
     const actualStart =
       outcome === "PRESENT" && start && attendanceDate
-        ? `${attendanceDate}T${start}:00+08:00`
+        ? preserveTimestamp(
+            attendanceTimestamp(attendanceDate, start),
+            attendance?.actualStart,
+          )
         : null;
     const actualEnd =
       outcome === "PRESENT" && end && resolvedEndDate
-        ? `${resolvedEndDate}T${end}:00+08:00`
+        ? preserveTimestamp(
+            attendanceTimestamp(resolvedEndDate, end),
+            attendance?.actualEnd,
+          )
         : null;
     const minutes = outcome === "PRESENT" ? Number(breakMinutes) : 0;
     const reasonValue = attendance
@@ -144,6 +152,14 @@ export function AttendanceDialog({
     }
     if (minutes && (!actualStart || !actualEnd)) {
       setError("Enter both actual times to record a break.");
+      return;
+    }
+    if (
+      actualStart &&
+      actualEnd &&
+      Date.parse(actualEnd) - Date.parse(actualStart) > 48 * 3600000
+    ) {
+      setError("Attendance duration cannot exceed 48 hours.");
       return;
     }
     if (
@@ -237,70 +253,75 @@ export function AttendanceDialog({
           </Field>
           {outcome === "PRESENT" && (
             <>
-              <Field
-                label="Attendance date (Manila)"
-                error={fieldErrors.actualStart}
-              >
-                <Input
-                  type="date"
-                  value={attendanceDate}
-                  onChange={(e) => setAttendanceDate(e.target.value)}
-                />
-              </Field>
+              {attendance ? (
+                <Field
+                  label="Attendance date (Manila)"
+                  error={fieldErrors.actualStart}
+                >
+                  <Input
+                    type="date"
+                    value={attendanceDate}
+                    max={today}
+                    onChange={(e) =>
+                      changeTiming(e.target.value, start, endDays)
+                    }
+                  />
+                </Field>
+              ) : (
+                <p className="text-sm text-foreground-soft">
+                  Attendance date:{" "}
+                  <span className="font-semibold">{duty.date}</span> (Manila)
+                </p>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Start time (Manila)"
                   error={fieldErrors.actualStart}
                 >
-                  <Select
+                  <Input
+                    type="time"
+                    step="any"
                     value={start}
                     onChange={(e) => {
-                      const value = e.target.value;
-                      setStart(value);
-                      if (!endsNextDay && value && end && end <= value)
-                        setEnd("");
+                      setStart(e.target.value);
+                      setTimeNotice(null);
                     }}
-                  >
-                    <option value="">Not recorded</option>
-                    {startOptions.map((value) => (
-                      <option key={value} value={value}>
-                        {formatShiftTime(value)}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 </Field>
-                <Field
-                  label="End time (Manila)"
-                  error={fieldErrors.actualEnd}
-                >
-                  <Select
+                <Field label="End time (Manila)" error={fieldErrors.actualEnd}>
+                  <Input
+                    type="time"
+                    step="any"
                     value={end}
                     onChange={(e) => setEnd(e.target.value)}
-                  >
-                    <option value="">Not recorded</option>
-                    {endOptions.map((value) => (
-                      <option key={value} value={value}>
-                        {formatShiftTime(value)}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 </Field>
               </div>
               <label className="flex items-center gap-2 text-sm text-foreground-soft">
                 <input
                   type="checkbox"
-                  checked={endsNextDay}
+                  checked={endDays > 0}
                   onChange={(e) => {
                     const checked = e.target.checked;
-                    setEndsNextDay(checked);
-                    if (!checked && start && end && end <= start) setEnd("");
+                    changeTiming(attendanceDate, start, checked ? 1 : 0);
                   }}
                 />
                 Ends next day
               </label>
-              {endsNextDay && resolvedEndDate && (
+              {endDays > 0 && resolvedEndDate && (
                 <p className="-mt-2 text-xs text-muted-foreground">
                   End date: {resolvedEndDate} (Manila)
+                </p>
+              )}
+              {endDays > 1 && (
+                <p className="text-xs text-muted-foreground">
+                  Existing record spans {endDays} calendar days. Its end date is
+                  preserved until you change the next-day option.
+                </p>
+              )}
+              {timeNotice && (
+                <p role="status" className="text-sm text-foreground-muted">
+                  {timeNotice}
                 </p>
               )}
               <Field label="Break (minutes)" error={fieldErrors.breakMinutes}>

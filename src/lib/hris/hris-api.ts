@@ -262,10 +262,12 @@ function parseCorrection(value: unknown): AttendanceCorrection {
 function parseAttendanceHistoryEntry(value: unknown): AttendanceHistoryEntry {
   if (
     !isRecord(value) ||
-    typeof value.version !== "number" ||
+    !Number.isInteger(value.version) ||
+    (value.version as number) < 1 ||
     typeof value.actorId !== "string" ||
     !(typeof value.reason === "string" || value.reason === null) ||
     typeof value.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(value.createdAt)) ||
     !isRecord(value.snapshot)
   )
     invalidResponse();

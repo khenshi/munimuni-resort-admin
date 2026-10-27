@@ -242,6 +242,18 @@ response schema is not published in the current integration guide or OpenAPI.
 
 ### HRIS attendance
 
+Attendance history uses the existing `GET /hris/attendance/:id/history` endpoint
+with `hris:read`. The frontend validates its version, actor ID, nullable reason,
+timestamp and snapshot record, then displays applied revisions separately from
+correction requests. Actor names use the authenticated user and already-authorized
+staff-profile reads; unavailable identities remain explicitly unavailable.
+With `users:read`, unknown history actors additionally resolve through the existing
+`GET /users/:id` API, deduplicated with up to four concurrent reads. Failed actor
+reads retain history with a name-unavailable label. Missing snapshot fields are
+distinct from explicitly null clock times and zero-minute breaks.
+There is no direct admin-correction endpoint in the inspected controller; all
+corrections retain the existing request/review workflow.
+
 | Method | API route                          | Frontend usage                                     |
 | ------ | ---------------------------------- | -------------------------------------------------- |
 | `GET`  | `/hris/duties`                     | List published duties and their attendance state   |

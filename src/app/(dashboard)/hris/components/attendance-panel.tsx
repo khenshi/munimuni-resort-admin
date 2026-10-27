@@ -61,11 +61,17 @@ export function AttendancePanel({
   canRecord,
   canApprove,
   canReadStaff = false,
+  canReadHistory = false,
+  currentActor,
+  canReadActors = false,
 }: {
   departments: HrisDepartment[];
   canRecord: boolean;
   canApprove: boolean;
   canReadStaff?: boolean;
+  canReadHistory?: boolean;
+  currentActor?: { id: string; name: string };
+  canReadActors?: boolean;
 }) {
   const initialDate = manilaToday();
   const initialRange = dateRangeForPreset("this-month", initialDate);
@@ -165,8 +171,8 @@ export function AttendancePanel({
     return s ? `${s.firstName} ${s.lastName}` : "Staff details unavailable";
   };
   const actorNames = useMemo(
-    () =>
-      Object.fromEntries(
+    () => ({
+      ...Object.fromEntries(
         staff
           .filter((profile) => profile.userId)
           .map((profile) => [
@@ -174,7 +180,9 @@ export function AttendancePanel({
             `${profile.firstName} ${profile.lastName}`,
           ]),
       ),
-    [staff],
+      ...(currentActor ? { [currentActor.id]: currentActor.name } : {}),
+    }),
+    [staff, currentActor],
   );
   const isOnLeave = (duty: HrisDuty) =>
     approvedLeaves.some(
@@ -270,7 +278,7 @@ export function AttendancePanel({
     customTo !== to;
   return (
     <section className="space-y-4">
-      <Card title="Attendance filters">
+      <Card>
         <HrisFilterControls
           datePreset={datePreset}
           from={from}
@@ -295,29 +303,29 @@ export function AttendancePanel({
             setPage(1);
           }}
           department={
-            <Field label="Department">
-              <Select
-                value={departmentId}
-                onChange={(e) => {
-                  setDepartmentId(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">All departments</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <Select
+              aria-label="Department"
+              value={departmentId}
+              onChange={(e) => {
+                setDepartmentId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All departments</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
           }
           onClear={clearFilters}
           clearEnabled={clearEnabled}
           loading={loading}
         >
           <Button
-            variant="secondary"
+            variant="primary"
+            className="justify-center"
             onClick={() => void load()}
             disabled={loading}
           >
@@ -350,7 +358,7 @@ export function AttendancePanel({
             { width: 190 },
             { width: 140 },
             { width: 140 },
-            { width: 60, fixed: true },
+            { width: 110, fixed: true },
           ]}
         >
           <TableHeader>
@@ -412,31 +420,37 @@ export function AttendancePanel({
                     )}
                   </TableCell>
                   <TableCell sticky>
-                    {canRecord && d.kind === "SHIFT" && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ActionPill name={`attendance for ${d.date}`}>
-                        <ActionButton
-                          action={d.attendance ? "correction" : "record"}
-                          size="sm"
-                          onClick={() => setSelected(d)}
-                          disabled={
-                            !d.startsAt || Date.parse(d.startsAt) > Date.now()
-                          }
-                        >
-                          {d.attendance ? "Request correction" : "Record"}
-                        </ActionButton>
-                        </ActionPill>
-                        {d.attendance && (
-                          <AttendanceHistoryDialog
-                            attendanceId={d.attendance.id}
-                            actorNames={actorNames}
-                            staffName={
-                              canReadStaff ? staffName(d.staffId) : undefined
-                            }
-                          />
-                        )}
-                      </div>
-                    )}
+                    {d.kind === "SHIFT" &&
+                      (canRecord || (canReadHistory && d.attendance)) && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canRecord && (
+                            <ActionPill name={`attendance for ${d.date}`}>
+                              <ActionButton
+                                action={d.attendance ? "correction" : "record"}
+                                size="sm"
+                                onClick={() => setSelected(d)}
+                                disabled={
+                                  !d.startsAt ||
+                                  Date.parse(d.startsAt) > Date.now()
+                                }
+                              >
+                                {d.attendance ? "Request correction" : "Record"}
+                              </ActionButton>
+                            </ActionPill>
+                          )}
+                          {canReadHistory && d.attendance && (
+                            <AttendanceHistoryDialog
+                              key={d.attendance.id}
+                              attendanceId={d.attendance.id}
+                              actorNames={actorNames}
+                              canReadActors={canReadActors}
+                              staffName={
+                                canReadStaff ? staffName(d.staffId) : undefined
+                              }
+                            />
+                          )}
+                        </div>
+                      )}
                   </TableCell>
                 </TableRow>
               ))

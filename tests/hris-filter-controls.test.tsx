@@ -124,19 +124,16 @@ describe("HRIS date and status filters", () => {
       />,
     );
 
-    await screen.findByText("Present");
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
     expect(screen.getByRole("combobox", { name: "Date range" })).toHaveValue(
       "this-month",
     );
-    const all = screen.getByRole("button", { name: "All" });
-    expect(all).toHaveAttribute("aria-pressed", "true");
+    const status = screen.getByRole("combobox", { name: "Attendance status" });
+    expect(status).toHaveValue("ALL");
 
-    fireEvent.click(screen.getByRole("button", { name: "Late" }));
+    fireEvent.change(status, { target: { value: "LATE" } });
     await waitFor(() => expect(mocks.listDuties).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("button", { name: "Late" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(status).toHaveValue("LATE");
     expect(screen.getAllByRole("row")).toHaveLength(2);
     expect(screen.getAllByText("Present").length).toBeGreaterThanOrEqual(1);
   });
@@ -169,7 +166,10 @@ describe("HRIS date and status filters", () => {
     await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
     expect(mocks.listLeaves).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "On Leave" }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Attendance status" }),
+      { target: { value: "ON_LEAVE" } },
+    );
     await waitFor(() => expect(mocks.listLeaves).toHaveBeenCalledTimes(1));
     expect(screen.getAllByRole("row")).toHaveLength(2);
   });
@@ -217,11 +217,12 @@ describe("HRIS date and status filters", () => {
         departmentId: undefined,
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Withdrawn" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Leave status" }), {
+      target: { value: "WITHDRAWN" },
+    });
     expect(screen.getAllByText("Withdrawn").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("button", { name: "Withdrawn" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expect(screen.getByRole("combobox", { name: "Leave status" })).toHaveValue(
+      "WITHDRAWN",
     );
   });
 });

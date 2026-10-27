@@ -111,38 +111,36 @@ export function HrisFilterControls({
     Boolean(customFrom && customTo) && customFrom > customTo;
   const customIncomplete = !customFrom || !customTo;
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-52 flex-1 sm:max-w-xs">
-          <Field label="Date range">
-            <Select
-              aria-label="Date range"
-              value={datePreset}
-              disabled={loading}
-              onChange={(event) =>
-                onDatePresetChange(event.target.value as DateRangePreset)
-              }
-            >
-              {dateRangePresets.map((preset) => (
-                <option key={preset.value} value={preset.value}>
-                  {preset.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <Select
+          aria-label="Date range"
+          value={datePreset}
+          disabled={loading}
+          onChange={(event) =>
+            onDatePresetChange(event.target.value as DateRangePreset)
+          }
+        >
+          {dateRangePresets.map((preset) => (
+            <option key={preset.value} value={preset.value}>
+              {preset.label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label={statusLabel}
+          value={status}
+          disabled={loading}
+          onChange={(event) => onStatusChange(event.target.value)}
+        >
+          {statusOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.value === "ALL" ? "All statuses" : option.label}
+            </option>
+          ))}
+        </Select>
         {department}
         {children}
-        {clearEnabled && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onClear}
-            disabled={loading}
-          >
-            Clear filters
-          </Button>
-        )}
       </div>
       {datePreset === "custom" && (
         <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -181,37 +179,19 @@ export function HrisFilterControls({
           </Button>
         </div>
       )}
-      <div>
-        <span className="mb-2 block text-[12.5px] font-semibold text-foreground-soft">
-          {statusLabel}
-        </span>
-        <div
-          role="group"
-          aria-label={`${statusLabel} filter`}
-          className="flex flex-wrap gap-1.5"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground" aria-live="polite">
+          Showing {from} to {to} in Manila time.
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onClear}
+          disabled={loading || !clearEnabled}
         >
-          {statusOptions.map((option) => {
-            const selected = status === option.value;
-            return (
-              <Button
-                key={option.value}
-                type="button"
-                size="sm"
-                variant={selected ? "soft-primary" : "action-segment"}
-                aria-pressed={selected}
-                disabled={loading}
-                onClick={() => onStatusChange(option.value)}
-                className="min-h-9"
-              >
-                {option.label}
-              </Button>
-            );
-          })}
-        </div>
+          Clear filters
+        </Button>
       </div>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        Showing {from} to {to} in Manila time.
-      </p>
     </div>
   );
 }

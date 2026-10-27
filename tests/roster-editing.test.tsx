@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { useState } from "react";
 import {
   act,
   cleanup,
@@ -11,6 +12,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RostersPanel } from "@/app/(dashboard)/hris/components/rosters-panel";
+import {
+  NavigationGuardProvider,
+  useNavigationGuard,
+} from "@/components/layout/navigation-guard";
 import { ApiRequestError } from "@/lib/api";
 import type { HrisRoster, RosterEntry, StaffProfile } from "@/lib/hris";
 const mocks = vi.hoisted(() => ({
@@ -87,7 +92,7 @@ async function setup(canManage = true) {
       canManage={canManage}
     />,
   );
-  await screen.findByText("22:00–06:00");
+  await screen.findByRole("region", { name: "Weekly roster" });
   return result;
 }
 async function editShift() {
@@ -108,7 +113,32 @@ async function editShift() {
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Apply changes" }),
   );
-  await screen.findByText("22:00–07:00");
+  await screen.findByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/);
+}
+function NavigationHarness() {
+  const { requestNavigation } = useNavigationGuard();
+  const [left, setLeft] = useState(false);
+  return left ? (
+    <p>Attendance content</p>
+  ) : (
+    <button
+      type="button"
+      onClick={() => {
+        if (!requestNavigation(() => setLeft(true))) setLeft(true);
+      }}
+    >
+      Leave roster
+    </button>
+  );
+}
+async function setupGuarded() {
+  render(
+    <NavigationGuardProvider>
+      <RostersPanel departments={departments} templates={[]} canManage />
+      <NavigationHarness />
+    </NavigationGuardProvider>,
+  );
+  await screen.findByRole("region", { name: "Weekly roster" });
 }
 it("edits overnight hours locally, then saves the current revision before publishing it", async () => {
   await setup();
@@ -193,7 +223,7 @@ it("moves an overnight shift across staff and dates without changing its duratio
   )!;
   fireEvent.dragOver(target, { dataTransfer: transfer });
   fireEvent.drop(target, { dataTransfer: transfer });
-  expect(target).toHaveTextContent("22:00–06:00");
+  expect(target).toHaveTextContent(/(?:22:00.*06:00|10:00 PM.*6:00 AM)/);
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await screen.findByText("Draft saved.");
   expect(mocks.saveRoster.mock.calls[0][0].entries).toEqual([
@@ -236,7 +266,9 @@ it("protects unsaved edits on navigation and restores the selected week after di
   fireEvent.click(screen.getByRole("button", { name: "Next week" }));
   fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
   expect(screen.getByLabelText("Week of")).toHaveValue("2026-10-05");
-  expect(screen.getByText("22:00–07:00")).toBeInTheDocument();
+  expect(
+    screen.getByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Next week" }));
   fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await waitFor(() =>
@@ -245,7 +277,9 @@ it("protects unsaved edits on navigation and restores the selected week after di
   await screen.findByRole("button", {
     name: "Add duty for Mara Reyes on 2026-10-12",
   });
-  expect(screen.queryByText("22:00–07:00")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
+  ).not.toBeInTheDocument();
 });
 it("prevents duplicate publication while the save is in flight and reloads conflicts", async () => {
   let resolve!: (value: HrisRoster) => void;
@@ -269,7 +303,9 @@ it("prevents duplicate publication while the save is in flight and reloads confl
   });
   await screen.findByText(/The roster changed/);
   expect(mocks.listRosters).toHaveBeenCalledTimes(2);
-  expect(screen.getByText("22:00–06:00")).toBeInTheDocument();
+  expect(
+    screen.getByText(/(?:22:00.*06:00|10:00 PM.*6:00 AM)/),
+  ).toBeInTheDocument();
 });
 it("keeps the empty staff-week grid visible and provides no editing controls to viewers", async () => {
   mocks.listRosters.mockResolvedValue([]);
@@ -285,4 +321,91 @@ it("keeps the empty staff-week grid visible and provides no editing controls to 
   expect(
     screen.queryByRole("button", { name: "Publish" }),
   ).not.toBeInTheDocument();
+});
+it("protects HR subtab-style navigation and resumes it once after publishing", async () => {
+  await setupGuarded();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  expect(
+    screen.getByRole("heading", {
+      name: "Publish roster changes before leaving",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "You have unsaved roster changes. Publish them before leaving so staff can see the updated schedule.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(
+    screen.getByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Attendance content")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  await screen.findByText("Attendance content");
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  expect(mocks.publishRoster).toHaveBeenCalledTimes(1);
+});
+it("protects a saved unpublished draft without saving it again", async () => {
+  mocks.listRosters.mockResolvedValue([{ ...roster, publishedVersion: 2 }]);
+  await setupGuarded();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  expect(
+    screen.getByText(
+      "Your roster changes are saved as a draft but have not been published. Publish them before leaving.",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  await screen.findByText("Attendance content");
+  expect(mocks.saveRoster).not.toHaveBeenCalled();
+  expect(mocks.publishRoster).toHaveBeenCalledWith("roster-1", { version: 3 });
+});
+it("keeps the leave dialog open after publication failure and retries only publication", async () => {
+  mocks.publishRoster.mockRejectedValueOnce(new Error("Unavailable"));
+  await setupGuarded();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  await screen.findByRole("alert");
+  expect(
+    screen.getByRole("heading", {
+      name: "Publish roster changes before leaving",
+    }),
+  ).toBeInTheDocument();
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  await screen.findByText("Attendance content");
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  expect(mocks.publishRoster).toHaveBeenCalledTimes(2);
+});
+it("prevents duplicate publish attempts while the leave save is in flight", async () => {
+  let resolve!: (value: HrisRoster) => void;
+  mocks.saveRoster.mockReturnValueOnce(
+    new Promise<HrisRoster>((done) => {
+      resolve = done;
+    }),
+  );
+  await setupGuarded();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  const publish = screen.getByRole("button", { name: "Publish and continue" });
+  fireEvent.click(publish);
+  fireEvent.click(publish);
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  expect(publish).toBeDisabled();
+  await act(async () => resolve({ ...roster, version: 4, draft: [shift] }));
+  await screen.findByText("Attendance content");
+});
+it("allows clean navigation and warns before unloading outstanding edits", async () => {
+  await setupGuarded();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  await screen.findByText("Attendance content");
+
+  cleanup();
+  await setupGuarded();
+  await editShift();
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
 });

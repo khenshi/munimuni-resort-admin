@@ -26,6 +26,13 @@ Browser UI -> /api/backend/* -> Next.js proxy -> backend /api/v1
 
 The UI is organized by domain. Pages compose route-local features; presentational components do not call the backend directly. Client components are limited to interactive boundaries, while server components remain the default.
 
+The dashboard shell provides a small navigation-guard context for workflows that
+must finish a local mutation before leaving. Rosters registers its outstanding
+draft state there; HRIS tab changes and sidebar `Link` navigation use the public
+Next.js `onNavigate` hook, while refresh and close use the browser's
+`beforeunload` event. App Router does not expose a public Back/Forward guard, so
+those history navigations remain browser-controlled.
+
 ## Data flow
 
 Domain request helpers call the proxy with `credentials: "include"` and validate unknown responses before UI code consumes them. Mutations invalidate or reload affected domain state using existing local patterns. API failures remain visible; integrations do not fall back to sample records.

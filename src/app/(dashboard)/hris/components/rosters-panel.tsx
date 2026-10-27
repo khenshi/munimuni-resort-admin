@@ -30,6 +30,10 @@ import {
 } from "./roster-time";
 import { ApiRequestError } from "@/lib/api";
 import {
+  useBeforeUnloadWarning,
+  useNavigationGuard,
+} from "@/components/layout/navigation-guard";
+import {
   listRosters,
   listStaffProfiles,
   publishRoster,
@@ -81,6 +85,7 @@ export function RostersPanel({
   templates: HrisShiftTemplate[];
   canManage: boolean;
 }) {
+  const { registerNavigationGuard } = useNavigationGuard();
   const weekInputId = useId();
   const [view, setView] = useState("Week");
   const [departmentId, setDepartmentId] = useState(
@@ -103,12 +108,36 @@ export function RostersPanel({
     weekStart: string;
     refresh?: boolean;
   } | null>(null);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const pendingLeave = useRef<(() => void) | null>(null);
   const dirty = JSON.stringify(entries) !== JSON.stringify(roster?.draft ?? []);
+  const unpublished = Boolean(
+    roster && roster.publishedVersion !== roster.version,
+  );
+  const hasOutstandingChanges = dirty || unpublished;
   const editable =
     canManage && Boolean(departmentId) && !loading && !loadFailed && !saving;
   const published = Boolean(
     roster && roster.publishedVersion === roster.version,
   );
+  const requestLeave = useCallback(
+    (continueNavigation: () => void) => {
+      if (saving || pendingLeave.current) return;
+      pendingLeave.current = continueNavigation;
+      setLeaveDialogOpen(true);
+    },
+    [saving],
+  );
+  useEffect(
+    () =>
+      registerNavigationGuard({
+        shouldBlock: () => saving || hasOutstandingChanges,
+        onNavigationAttempt: requestLeave,
+      }),
+    [hasOutstandingChanges, registerNavigationGuard, requestLeave, saving],
+  );
+  useBeforeUnloadWarning(saving || hasOutstandingChanges);
   const load = useCallback(async () => {
     const request = ++latest.current;
     if (!departmentId) {
@@ -233,7 +262,7 @@ export function RostersPanel({
     }
   }
   async function persist(publish: boolean) {
-    if (!editable || busy.current || (!roster && !entries.length)) return;
+    if (!editable || busy.current || (!roster && !entries.length)) return false;
     busy.current = true;
     setSaving(true);
     setError(null);
@@ -256,6 +285,7 @@ export function RostersPanel({
         setEntries(live.draft);
         setNotice("Published to staff.");
       } else setNotice("Draft saved.");
+      return true;
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409)
         await load();
@@ -264,6 +294,23 @@ export function RostersPanel({
       busy.current = false;
       setSaving(false);
     }
+  }
+  async function publishAndContinue() {
+    if (leaving || !pendingLeave.current) return;
+    setLeaving(true);
+    const publishedSuccessfully = await persist(true);
+    if (publishedSuccessfully) {
+      const continueNavigation = pendingLeave.current;
+      pendingLeave.current = null;
+      setLeaveDialogOpen(false);
+      continueNavigation?.();
+    }
+    setLeaving(false);
+  }
+  function keepEditing() {
+    if (leaving) return;
+    pendingLeave.current = null;
+    setLeaveDialogOpen(false);
   }
   return (
     <section>
@@ -562,6 +609,35 @@ export function RostersPanel({
         >
           <p className="text-sm text-muted-foreground">
             Your roster edits have not been saved.
+          </p>
+        </Dialog>
+      )}
+      {leaveDialogOpen && (
+        <Dialog
+          title="Publish roster changes before leaving"
+          onClose={keepEditing}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                disabled={leaving}
+                onClick={keepEditing}
+              >
+                Keep editing
+              </Button>
+              <Button
+                loading={leaving}
+                onClick={() => void publishAndContinue()}
+              >
+                Publish and continue
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-muted-foreground">
+            {dirty
+              ? "You have unsaved roster changes. Publish them before leaving so staff can see the updated schedule."
+              : "Your roster changes are saved as a draft but have not been published. Publish them before leaving."}
           </p>
         </Dialog>
       )}

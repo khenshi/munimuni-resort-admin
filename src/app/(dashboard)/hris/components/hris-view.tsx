@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useNavigationGuard } from "@/components/layout/navigation-guard";
 import {
   ActionButton,
   Button,
@@ -79,6 +80,7 @@ export function HrisView({
   initialTab?: (typeof workflowTabs)[number] | "Configuration";
 }) {
   const { user } = useAuth();
+  const { requestNavigation } = useNavigationGuard();
   const canRead =
     hasPermission(user, permissions.hrisRead) ||
     hasPermission(user, permissions.staffRead) ||
@@ -217,7 +219,12 @@ export function HrisView({
       <Tabs
         tabs={[...availableTabs]}
         active={activeTab}
-        onChange={(tab) => setSelectedTab(tab as typeof selectedTab)}
+        onChange={(tab) => {
+          const nextTab = tab as typeof selectedTab;
+          if (nextTab === activeTab) return;
+          if (requestNavigation(() => setSelectedTab(nextTab))) return;
+          setSelectedTab(nextTab);
+        }}
         ariaLabel="Human resources sections"
       />
       <div>

@@ -3,11 +3,13 @@
 import { ReviewCount, usePaymentReviewCounts } from "./payment-review-counts";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { navigation, type Page } from "@/config/navigation";
 import { canAccess, hasAnyPermission } from "@/lib/auth/permissions";
+import { useNavigationGuard } from "./navigation-guard";
 
 interface SidebarProps {
   page: Page;
@@ -25,6 +27,9 @@ export function Sidebar({
   onMobileClose,
 }: SidebarProps) {
   const { user } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { requestNavigation } = useNavigationGuard();
   const counts = usePaymentReviewCounts();
   const isCollapsed = collapsed && !mobileOpen;
   const [hoveredItem, setHoveredItem] = useState<{
@@ -150,6 +155,15 @@ export function Sidebar({
                       key={item.key}
                       href={item.href}
                       onClick={onMobileClose}
+                      onNavigate={(event) => {
+                        if (pathname === item.href) return;
+                        if (
+                          requestNavigation(() => {
+                            router.push(item.href);
+                          })
+                        )
+                          event.preventDefault();
+                      }}
                       aria-label={isCollapsed ? item.label : undefined}
                       aria-current={active ? "page" : undefined}
                       onMouseEnter={(event) => {

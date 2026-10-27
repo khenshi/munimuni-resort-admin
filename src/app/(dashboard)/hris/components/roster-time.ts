@@ -1,6 +1,12 @@
 import type { RosterEntry } from "@/lib/hris";
 
-const clock = new Intl.DateTimeFormat("en-GB", {
+const displayClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+const inputClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Manila",
   hour: "2-digit",
   minute: "2-digit",
@@ -15,7 +21,7 @@ const day = new Intl.DateTimeFormat("en-CA", {
 
 export function rosterHours(entry: RosterEntry) {
   return entry.kind === "SHIFT"
-    ? `${clock.format(new Date(entry.startsAt))}–${clock.format(new Date(entry.endsAt))}`
+    ? `${displayClock.format(new Date(entry.startsAt))}–${displayClock.format(new Date(entry.endsAt))}`
     : "—";
 }
 
@@ -27,7 +33,7 @@ export function rosterEndsNextDay(entry: RosterEntry) {
 }
 
 export function rosterClock(value: string) {
-  return clock.format(new Date(value));
+  return inputClock.format(new Date(value));
 }
 export function rosterAddDays(value: string, days: number) {
   const date = new Date(`${value}T00:00:00Z`);

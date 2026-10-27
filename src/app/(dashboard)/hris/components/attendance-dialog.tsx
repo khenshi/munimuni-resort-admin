@@ -1,17 +1,42 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
 import { createAttendanceCorrection, recordAttendance } from "@/lib/hris";
+import {
+  hrisErrorMessage,
+  hrisFieldErrors,
+  isHrisConcurrencyConflict,
+} from "@/lib/hris/error-messages";
 import type { AttendanceOutcome, HrisDuty } from "@/lib/hris";
+import { formatShiftTime } from "./shift-time";
 
-function localTime(value: string | null | undefined) {
-  return value
-    ? new Date(new Date(value).getTime() + 8 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 16)
-    : "";
+const TIME_STEP_MINUTES = 30;
+const STANDARD_TIMES = Array.from(
+  { length: (24 * 60) / TIME_STEP_MINUTES },
+  (_, index) => {
+    const totalMinutes = index * TIME_STEP_MINUTES;
+    return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(
+      totalMinutes % 60,
+    ).padStart(2, "0")}`;
+  },
+);
+
+function manilaParts(value: string | null | undefined) {
+  if (!value) return { date: "", time: "" };
+  const shifted = new Date(new Date(value).getTime() + 8 * 60 * 60 * 1000)
+    .toISOString();
+  return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
+}
+
+function nextDate(value: string) {
+  return new Date(Date.parse(`${value}T00:00:00Z`) + 86400000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function timeOptions(...values: string[]) {
+  return [...new Set([...STANDARD_TIMES, ...values.filter(Boolean)])].sort();
 }
 
 export function AttendanceDialog({
@@ -26,32 +51,71 @@ export function AttendanceDialog({
   onSaved: (message: string) => void;
 }) {
   const attendance = duty.attendance;
+  const initialStart = manilaParts(attendance?.actualStart);
+  const initialEnd = manilaParts(attendance?.actualEnd);
+  const initialDate = initialStart.date || duty.date;
   const [outcome, setOutcome] = useState<AttendanceOutcome>(
     attendance?.outcome ?? "PRESENT",
   );
-  const [start, setStart] = useState(localTime(attendance?.actualStart));
-  const [end, setEnd] = useState(localTime(attendance?.actualEnd));
+  const [attendanceDate, setAttendanceDate] = useState(initialDate);
+  const [start, setStart] = useState(initialStart.time);
+  const [end, setEnd] = useState(initialEnd.time);
+  const [endsNextDay, setEndsNextDay] = useState(
+    Boolean(initialEnd.date && initialEnd.date > initialDate),
+  );
   const [breakMinutes, setBreakMinutes] = useState(
     String(attendance?.breakMinutes ?? 0),
   );
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const busy = useRef(false);
-  const close = () => {
+  const close = useCallback(() => {
     if (!busy.current) onClose();
-  };
+  }, [onClose]);
+
+  const startParts = manilaParts(duty.startsAt);
+  const endParts = manilaParts(duty.endsAt);
+  const startOptions = useMemo(
+    () => timeOptions(startParts.time, initialStart.time),
+    [initialStart.time, startParts.time],
+  );
+  const endOptions = useMemo(() => {
+    const options = timeOptions(endParts.time, initialEnd.time, end);
+    return endsNextDay || !start
+      ? options
+      : options.filter((value) => value > start);
+  }, [end, endParts.time, endsNextDay, initialEnd.time, start]);
+  const resolvedEndDate = attendanceDate
+    ? endsNextDay
+      ? nextDate(attendanceDate)
+      : attendanceDate
+    : "";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy.current || stale) return;
     setError(null);
+    setFieldErrors({});
+    if (outcome === "PRESENT" && (start || end) && !attendanceDate) {
+      setError("Choose an attendance date.");
+      return;
+    }
     const actualStart =
-      outcome === "PRESENT" && start ? `${start}:00+08:00` : null;
-    const actualEnd = outcome === "PRESENT" && end ? `${end}:00+08:00` : null;
+      outcome === "PRESENT" && start && attendanceDate
+        ? `${attendanceDate}T${start}:00+08:00`
+        : null;
+    const actualEnd =
+      outcome === "PRESENT" && end && resolvedEndDate
+        ? `${resolvedEndDate}T${end}:00+08:00`
+        : null;
     const minutes = outcome === "PRESENT" ? Number(breakMinutes) : 0;
-    if (!reason.trim()) {
+    const reasonValue = attendance
+      ? reason.trim()
+      : "Initial attendance recorded";
+    if (attendance && !reasonValue) {
       setError("Enter a reason.");
       return;
     }
@@ -103,22 +167,23 @@ export function AttendanceDialog({
         await createAttendanceCorrection(attendance.id, {
           version: attendance.version,
           proposal,
-          reason: reason.trim(),
+          reason: reasonValue,
         });
       else
-        await recordAttendance(duty.id, { ...proposal, reason: reason.trim() });
+        await recordAttendance(duty.id, { ...proposal, reason: reasonValue });
       onSaved(
         attendance ? "Correction request submitted." : "Attendance recorded.",
       );
     } catch (e) {
-      const conflict = e instanceof ApiRequestError && e.status === 409;
+      const conflict = isHrisConcurrencyConflict(e);
       setStale(conflict);
+      setFieldErrors(hrisFieldErrors(e));
       setError(
-        conflict
-          ? "Attendance changed. Close and reopen this record."
-          : e instanceof ApiRequestError
-            ? e.message
-            : "Attendance could not be saved. Try again.",
+        hrisErrorMessage(
+          e,
+          "Attendance could not be saved. Check the details and try again.",
+          "attendance record",
+        ),
       );
     } finally {
       busy.current = false;
@@ -160,7 +225,7 @@ export function AttendanceDialog({
           </p>
         )}
         <fieldset disabled={saving} className="space-y-4">
-          <Field label="Outcome">
+          <Field label="Outcome" error={fieldErrors.outcome}>
             <Select
               value={outcome}
               onChange={(e) => setOutcome(e.target.value as AttendanceOutcome)}
@@ -172,23 +237,73 @@ export function AttendanceDialog({
           </Field>
           {outcome === "PRESENT" && (
             <>
+              <Field
+                label="Attendance date (Manila)"
+                error={fieldErrors.actualStart}
+              >
+                <Input
+                  type="date"
+                  value={attendanceDate}
+                  onChange={(e) => setAttendanceDate(e.target.value)}
+                />
+              </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Actual start (Manila)">
-                  <Input
-                    type="datetime-local"
+                <Field
+                  label="Start time (Manila)"
+                  error={fieldErrors.actualStart}
+                >
+                  <Select
                     value={start}
-                    onChange={(e) => setStart(e.target.value)}
-                  />
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setStart(value);
+                      if (!endsNextDay && value && end && end <= value)
+                        setEnd("");
+                    }}
+                  >
+                    <option value="">Not recorded</option>
+                    {startOptions.map((value) => (
+                      <option key={value} value={value}>
+                        {formatShiftTime(value)}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
-                <Field label="Actual end (Manila)">
-                  <Input
-                    type="datetime-local"
+                <Field
+                  label="End time (Manila)"
+                  error={fieldErrors.actualEnd}
+                >
+                  <Select
                     value={end}
                     onChange={(e) => setEnd(e.target.value)}
-                  />
+                  >
+                    <option value="">Not recorded</option>
+                    {endOptions.map((value) => (
+                      <option key={value} value={value}>
+                        {formatShiftTime(value)}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               </div>
-              <Field label="Break (minutes)">
+              <label className="flex items-center gap-2 text-sm text-foreground-soft">
+                <input
+                  type="checkbox"
+                  checked={endsNextDay}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setEndsNextDay(checked);
+                    if (!checked && start && end && end <= start) setEnd("");
+                  }}
+                />
+                Ends next day
+              </label>
+              {endsNextDay && resolvedEndDate && (
+                <p className="-mt-2 text-xs text-muted-foreground">
+                  End date: {resolvedEndDate} (Manila)
+                </p>
+              )}
+              <Field label="Break (minutes)" error={fieldErrors.breakMinutes}>
                 <Input
                   type="number"
                   min={0}
@@ -200,16 +315,18 @@ export function AttendanceDialog({
               </Field>
             </>
           )}
-          <Field label="Reason" required>
-            <textarea
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-              required
-              maxLength={500}
-              rows={3}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </Field>
+          {attendance && (
+            <Field label="Reason" required error={fieldErrors.reason}>
+              <textarea
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                required
+                maxLength={500}
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Field>
+          )}
         </fieldset>
       </form>
     </Dialog>

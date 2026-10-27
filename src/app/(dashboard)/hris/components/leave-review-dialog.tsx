@@ -5,6 +5,11 @@ import { Button, Dialog, Field } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { reviewLeave } from "@/lib/hris";
 import { listLeaveConflictingDuties } from "@/lib/hris/leave-review";
+import {
+  hrisErrorMessage,
+  hrisFieldErrors,
+  isHrisConcurrencyConflict,
+} from "@/lib/hris/error-messages";
 import type { HrisDuty, HrisLeave, StaffProfile } from "@/lib/hris";
 
 const dateTime = new Intl.DateTimeFormat("en-PH", {
@@ -14,8 +19,14 @@ const dateTime = new Intl.DateTimeFormat("en-PH", {
 });
 
 function failureMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof ApiRequestError)) return fallback;
-  return `${error.message}${error.requestId ? ` Request ID: ${error.requestId}` : ""}`;
+  return hrisErrorMessage(error, fallback, "leave request");
+}
+
+function shouldRefreshDuties(error: unknown): boolean {
+  return (
+    isHrisConcurrencyConflict(error) ||
+    (error instanceof ApiRequestError && error.status === 409)
+  );
 }
 
 export function LeaveReviewDialog({
@@ -41,6 +52,7 @@ export function LeaveReviewDialog({
   const [loading, setLoading] = useState(approving);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -93,6 +105,7 @@ export function LeaveReviewDialog({
     savingRef.current = true;
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
       await reviewLeave(leave.id, {
         decision,
@@ -102,13 +115,14 @@ export function LeaveReviewDialog({
       onReviewed();
       onClose();
     } catch (failure) {
+      setFieldErrors(hrisFieldErrors(failure));
       setError(
         failureMessage(
           failure,
           "The leave request could not be reviewed. Please try again.",
         ),
       );
-      if (failure instanceof ApiRequestError && failure.status === 409) {
+      if (shouldRefreshDuties(failure)) {
         setReleaseDuties(false);
         if (approving) setLoading(true);
         await onConflict();
@@ -223,6 +237,7 @@ export function LeaveReviewDialog({
         <Field
           label={approving ? "Approval reason" : "Rejection reason"}
           required
+          error={fieldErrors.reason}
         >
           <textarea
             required

@@ -349,6 +349,12 @@ whole-day leave requests, while authorized approvers can approve or reject them.
 Approval explicitly asks whether conflicting published duties must be released;
 pending and approved requests can be cancelled with an audit reason.
 
+Attendance and Leave now share Manila-time date presets, custom-range controls,
+department filtering, and status buttons with selected/hover feedback. Attendance
+status filtering derives Late, Present, Absent, and approved On Leave from the
+published duty and leave records; Leave status filtering remains local to the
+returned request set, including Withdrawn when the backend provides it.
+
 HRIS self-service Phase 7 is complete. Linked employees can view their own
 profile, published duties, and date-range attendance totals. The frontend uses
 the `/hris/me` scope only and does not allow an employee to select another

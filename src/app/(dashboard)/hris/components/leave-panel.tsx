@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   Field,
-  Input,
   Select,
   EmptyState,
 } from "@/components/ui";
@@ -20,23 +19,30 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { HrisStatus } from "./hris-status";
+import {
+  dateRangeForPreset,
+  HrisFilterControls,
+  manilaToday,
+  type DateRangePreset,
+} from "./hris-filter-controls";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
-import { ApiRequestError } from "@/lib/api";
 import { cancelLeave, listLeaves, listStaffProfiles } from "@/lib/hris";
+import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type {
   HrisCatalogItem,
   HrisDepartment,
   HrisLeave,
   StaffProfile,
 } from "@/lib/hris";
-const today = () => new Date().toISOString().slice(0, 10);
-const msg = (e: unknown) =>
-  e instanceof ApiRequestError
-    ? e.status === 409
-      ? "The leave request changed. Current data was reloaded."
-      : e.message
-    : "Leave requests could not be loaded.";
+const msg = (e: unknown, context: "leave requests" | "leave request") =>
+  hrisErrorMessage(
+    e,
+    context === "leave requests"
+      ? "Leave requests could not be loaded. Check your filters and try again."
+      : "The leave request could not be cancelled. Check its current status and try again.",
+    context,
+  );
 export function LeavePanel({
   departments,
   leaveTypes,
@@ -53,9 +59,15 @@ export function LeavePanel({
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
   const closeReview = useCallback(() => setReview(null), []);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const initialDate = manilaToday();
+  const initialRange = dateRangeForPreset("this-month", initialDate);
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("this-month");
+  const [from, setFrom] = useState(initialRange.from);
+  const [to, setTo] = useState(initialRange.to);
+  const [customFrom, setCustomFrom] = useState(initialRange.from);
+  const [customTo, setCustomTo] = useState(initialRange.to);
   const [departmentId, setDepartmentId] = useState("");
+  const [leaveStatus, setLeaveStatus] = useState("ALL");
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [leaves, setLeaves] = useState<HrisLeave[]>([]);
   const [requestOpen, setRequestOpen] = useState(false);
@@ -81,7 +93,7 @@ export function LeavePanel({
       setLeaves(l);
       setStaff(p.data);
     } catch (e) {
-      setLoadError(msg(e));
+      setLoadError(msg(e, "leave requests"));
     } finally {
       setLoading(false);
     }
@@ -89,6 +101,40 @@ export function LeavePanel({
   useEffect(() => {
     void load();
   }, [load]);
+  const changeDatePreset = (preset: DateRangePreset) => {
+    setDatePreset(preset);
+    if (preset === "custom") return;
+    const range = dateRangeForPreset(preset);
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomFrom(range.from);
+    setCustomTo(range.to);
+  };
+  const applyCustomRange = () => {
+    if (!customFrom || !customTo || customFrom > customTo) return;
+    setFrom(customFrom);
+    setTo(customTo);
+  };
+  const clearFilters = () => {
+    const current = manilaToday();
+    setDatePreset("today");
+    setFrom(current);
+    setTo(current);
+    setCustomFrom(current);
+    setCustomTo(current);
+    setDepartmentId("");
+    setLeaveStatus("ALL");
+  };
+  const clearEnabled =
+    datePreset !== "today" ||
+    leaveStatus !== "ALL" ||
+    Boolean(departmentId) ||
+    customFrom !== from ||
+    customTo !== to;
+  const visibleLeaves =
+    leaveStatus === "ALL"
+      ? leaves
+      : leaves.filter((item) => item.status === leaveStatus);
   async function cancel(item: HrisLeave) {
     const reason = window.prompt("Cancellation reason");
     if (!reason?.trim()) return;
@@ -99,40 +145,51 @@ export function LeavePanel({
       await load();
     } catch (e) {
       setNoticeIsError(true);
-      setNotice(msg(e));
+      setNotice(msg(e, "leave request"));
     }
   }
   return (
     <section className="space-y-4">
       <Card title="Leave filters">
-        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <Field label="From">
-            <Input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </Field>
-          <Field label="To">
-            <Input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </Field>
-          <Field label="Department">
-            <Select
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <HrisFilterControls
+          datePreset={datePreset}
+          from={from}
+          to={to}
+          customFrom={customFrom}
+          customTo={customTo}
+          onDatePresetChange={changeDatePreset}
+          onCustomFromChange={setCustomFrom}
+          onCustomToChange={setCustomTo}
+          onApplyCustomRange={applyCustomRange}
+          statusLabel="Leave status"
+          status={leaveStatus}
+          statusOptions={[
+            { value: "ALL", label: "All" },
+            { value: "PENDING", label: "Pending" },
+            { value: "APPROVED", label: "Approved" },
+            { value: "REJECTED", label: "Rejected" },
+            { value: "WITHDRAWN", label: "Withdrawn" },
+          ]}
+          onStatusChange={setLeaveStatus}
+          department={
+            <Field label="Department">
+              <Select
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          }
+          onClear={clearFilters}
+          clearEnabled={clearEnabled}
+          loading={loading}
+        >
           <div className="flex items-end">
             <Button
               variant="secondary"
@@ -142,7 +199,7 @@ export function LeavePanel({
               Refresh
             </Button>
           </div>
-        </div>
+        </HrisFilterControls>
       </Card>
       {loadError && (
         <div
@@ -188,7 +245,7 @@ export function LeavePanel({
             title="Leave requests could not be loaded"
             description="Try loading this date range again."
           />
-        ) : leaves.length ? (
+        ) : visibleLeaves.length ? (
           <div className="min-w-0">
             <Table
               label="Leave requests"
@@ -212,7 +269,7 @@ export function LeavePanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leaves.map((item) => (
+                {visibleLeaves.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <TruncatedText>
@@ -276,7 +333,7 @@ export function LeavePanel({
         ) : (
           <EmptyState
             title="No leave requests"
-            description="No requests match this department and date range."
+            description="No requests match the selected filters."
           />
         )}
       </Card>

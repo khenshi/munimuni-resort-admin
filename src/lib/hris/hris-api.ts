@@ -1,6 +1,7 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   AttendanceCorrection,
+  AttendanceHistoryEntry,
   AttendanceInput,
   AttendanceRecord,
   CatalogInput,
@@ -257,6 +258,18 @@ function parseCorrection(value: unknown): AttendanceCorrection {
   )
     invalidResponse();
   return value as unknown as AttendanceCorrection;
+}
+function parseAttendanceHistoryEntry(value: unknown): AttendanceHistoryEntry {
+  if (
+    !isRecord(value) ||
+    typeof value.version !== "number" ||
+    typeof value.actorId !== "string" ||
+    !(typeof value.reason === "string" || value.reason === null) ||
+    typeof value.createdAt !== "string" ||
+    !isRecord(value.snapshot)
+  )
+    invalidResponse();
+  return value as unknown as AttendanceHistoryEntry;
 }
 function parseLeave(value: unknown): HrisLeave {
   if (
@@ -597,6 +610,15 @@ export async function createAttendanceCorrection(
       { method: "POST", body: JSON.stringify(input) },
     ),
   );
+}
+export async function listAttendanceHistory(
+  attendanceId: string,
+): Promise<AttendanceHistoryEntry[]> {
+  const value = await apiRequest<unknown>(
+    `/hris/attendance/${encodeURIComponent(attendanceId)}/history`,
+  );
+  if (!Array.isArray(value)) invalidResponse();
+  return value.map(parseAttendanceHistoryEntry);
 }
 export async function listAttendanceCorrections(query: {
   from: string;

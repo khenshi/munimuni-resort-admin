@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import {
   ActionPill,
@@ -15,7 +15,20 @@ import {
   TruncatedText,
 } from "@/components/ui";
 import type { RosterEntry, StaffProfile } from "@/lib/hris";
-import { rosterHours, rosterEndsNextDay } from "./roster-time";
+import { rosterEndsNextDay, rosterHours } from "./roster-time";
+
+const HOLD_DELAY = 450;
+const MOVE_THRESHOLD = 8;
+
+type PointerPress = {
+  element: HTMLDivElement;
+  index: number;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  timer: number | null;
+  active: boolean;
+};
 
 export function RosterWeek({
   weekStart,
@@ -37,7 +50,64 @@ export function RosterWeek({
   onMove?: (index: number, staffId: string, date: string) => void;
 }) {
   const dragged = useRef<number | null>(null);
+  const press = useRef<PointerPress | null>(null);
+  const suppressClick = useRef(false);
   const [target, setTarget] = useState<string | null>(null);
+  const clearPointerPress = useCallback((shouldSuppressClick = false) => {
+    const current = press.current;
+    if (current?.timer !== null && current?.timer !== undefined)
+      window.clearTimeout(current.timer);
+    if (
+      current?.active &&
+      current.element.hasPointerCapture?.(current.pointerId)
+    )
+      current.element.releasePointerCapture(current.pointerId);
+    press.current = null;
+    setTarget(null);
+    if (shouldSuppressClick) {
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      });
+    }
+  }, []);
+  function findDropTarget(clientX: number, clientY: number) {
+    if (!onMove) return null;
+    const cell = document
+      .elementFromPoint?.(clientX, clientY)
+      ?.closest<HTMLElement>("[data-staff-id][data-date]");
+    const staffId = cell?.dataset.staffId;
+    const date = cell?.dataset.date;
+    if (!cell || !staffId || !date) return null;
+    if (
+      !staff.some((person) => person.id === staffId) ||
+      entries.some((entry) => entry.staffId === staffId && entry.date === date)
+    )
+      return null;
+    return { cellKey: `${staffId}:${date}`, staffId, date };
+  }
+  useEffect(() => {
+    function cancelUnactivatedPointer(event: PointerEvent) {
+      const current = press.current;
+      if (current?.pointerId !== event.pointerId || current.active) return;
+      clearPointerPress();
+    }
+    function cancelWithEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !press.current?.active) return;
+      event.preventDefault();
+      clearPointerPress(true);
+      dragged.current = null;
+    }
+    window.addEventListener("pointerup", cancelUnactivatedPointer);
+    window.addEventListener("pointercancel", cancelUnactivatedPointer);
+    window.addEventListener("keydown", cancelWithEscape);
+    return () => {
+      window.removeEventListener("pointerup", cancelUnactivatedPointer);
+      window.removeEventListener("pointercancel", cancelUnactivatedPointer);
+      window.removeEventListener("keydown", cancelWithEscape);
+      clearPointerPress();
+    };
+  }, [clearPointerPress]);
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${weekStart}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + index);
@@ -161,69 +231,191 @@ export function RosterWeek({
                       >
                         {duties.length ? (
                           <div className="grid gap-2">
-                            {duties.map(({ entry, index }) => (
-                              <div
-                                key={index}
-                                draggable={Boolean(onMove)}
-                                title={onMove ? "Drag to move" : undefined}
-                                onDragStart={(event) => {
-                                  if (!onMove) return;
-                                  dragged.current = index;
-                                  event.dataTransfer.effectAllowed = "move";
-                                  event.dataTransfer.setData(
-                                    "application/x-munimuni-roster-entry",
-                                    String(index),
-                                  );
-                                }}
-                                onDragEnd={() => {
-                                  dragged.current = null;
-                                  setTarget(null);
-                                }}
-                                className={`rounded-lg border border-border-soft bg-background p-2 ${onMove ? "cursor-grab active:cursor-grabbing" : ""}`}
-                              >
-                                <div className="flex items-start justify-between gap-1">
-                                  {entry.kind === "DAY_OFF" ? (
-                                    <StatusBadge>Day off</StatusBadge>
-                                  ) : (
-                                    <p className="whitespace-nowrap text-xs font-semibold tabular-nums">
-                                      {rosterHours(entry)}
+                            {duties.map(({ entry, index }) => {
+                              const label = `${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`;
+                              return (
+                                <div
+                                  key={index}
+                                  draggable={Boolean(onMove)}
+                                  role={onEdit ? "button" : undefined}
+                                  tabIndex={onEdit ? 0 : undefined}
+                                  aria-label={onEdit ? label : undefined}
+                                  title={onMove ? "Hold to move" : undefined}
+                                  onClick={(event) => {
+                                    if (suppressClick.current) {
+                                      suppressClick.current = false;
+                                      return;
+                                    }
+                                    if (
+                                      (event.target as HTMLElement).closest(
+                                        "button, a, [role='menu']",
+                                      )
+                                    )
+                                      return;
+                                    onEdit?.(index);
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (
+                                      event.target !== event.currentTarget ||
+                                      (event.key !== "Enter" &&
+                                        event.key !== " ")
+                                    )
+                                      return;
+                                    event.preventDefault();
+                                    onEdit?.(index);
+                                  }}
+                                  onPointerDown={(event) => {
+                                    if (
+                                      !onMove ||
+                                      event.pointerType === "mouse" ||
+                                      !event.isPrimary ||
+                                      event.button !== 0 ||
+                                      (event.target as HTMLElement).closest(
+                                        "button, a, [role='menu']",
+                                      )
+                                    )
+                                      return;
+                                    clearPointerPress();
+                                    const element = event.currentTarget;
+                                    const timer = window.setTimeout(() => {
+                                      const current = press.current;
+                                      if (
+                                        !current ||
+                                        current.pointerId !== event.pointerId
+                                      )
+                                        return;
+                                      current.active = true;
+                                      dragged.current = index;
+                                      element.setPointerCapture?.(
+                                        event.pointerId,
+                                      );
+                                    }, HOLD_DELAY);
+                                    press.current = {
+                                      element,
+                                      index,
+                                      pointerId: event.pointerId,
+                                      startX: event.clientX,
+                                      startY: event.clientY,
+                                      timer,
+                                      active: false,
+                                    };
+                                  }}
+                                  onPointerMove={(event) => {
+                                    const current = press.current;
+                                    if (
+                                      !current ||
+                                      current.pointerId !== event.pointerId
+                                    )
+                                      return;
+                                    if (!current.active) {
+                                      if (
+                                        Math.hypot(
+                                          event.clientX - current.startX,
+                                          event.clientY - current.startY,
+                                        ) > MOVE_THRESHOLD
+                                      ) {
+                                        clearPointerPress(true);
+                                      }
+                                      return;
+                                    }
+                                    event.preventDefault();
+                                    const drop = findDropTarget(
+                                      event.clientX,
+                                      event.clientY,
+                                    );
+                                    setTarget(drop?.cellKey ?? null);
+                                  }}
+                                  onPointerUp={(event) => {
+                                    const current = press.current;
+                                    if (
+                                      !current ||
+                                      current.pointerId !== event.pointerId
+                                    )
+                                      return;
+                                    if (!current.active) {
+                                      clearPointerPress();
+                                      return;
+                                    }
+                                    event.preventDefault();
+                                    const drop = findDropTarget(
+                                      event.clientX,
+                                      event.clientY,
+                                    );
+                                    clearPointerPress(true);
+                                    dragged.current = null;
+                                    if (drop)
+                                      onMove?.(index, drop.staffId, drop.date);
+                                  }}
+                                  onPointerCancel={() => {
+                                    const wasPointerMove = press.current?.active;
+                                    clearPointerPress(true);
+                                    if (wasPointerMove) dragged.current = null;
+                                  }}
+                                  onDragStart={(event) => {
+                                    if (
+                                      !onMove ||
+                                      (event.target as HTMLElement).closest(
+                                        "button, a, [role='menu']",
+                                      )
+                                    ) {
+                                      event.preventDefault();
+                                      return;
+                                    }
+                                    clearPointerPress(true);
+                                    dragged.current = index;
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData(
+                                      "application/x-munimuni-roster-entry",
+                                      String(index),
+                                    );
+                                  }}
+                                  onDragEnd={() => {
+                                    dragged.current = null;
+                                    clearPointerPress(true);
+                                  }}
+                                  className={`min-w-0 rounded-lg border border-border-soft bg-background p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${onMove ? "cursor-grab touch-auto select-none active:cursor-grabbing" : ""}`}
+                                >
+                                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
+                                    {entry.kind === "DAY_OFF" ? (
+                                      <StatusBadge>Day off</StatusBadge>
+                                    ) : (
+                                      <p className="min-w-0 break-words text-xs font-semibold leading-4 tabular-nums">
+                                        {rosterHours(entry)}
+                                      </p>
+                                    )}
+                                    {(onEdit || onRemove) && (
+                                      <div className="shrink-0 [&_button[aria-haspopup=menu]]:h-6 [&_button[aria-haspopup=menu]]:w-6 [&_button[aria-haspopup=menu]]:border-transparent [&_button[aria-haspopup=menu]]:bg-transparent">
+                                        <ActionPill menuOnly name={label}>
+                                          {onEdit && (
+                                            <ActionButton
+                                              action="edit"
+                                              aria-label={`Edit ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
+                                              onClick={() => onEdit(index)}
+                                            >
+                                              Edit
+                                            </ActionButton>
+                                          )}
+                                          {onRemove && (
+                                            <ActionButton
+                                              action="remove"
+                                              aria-label={`Delete ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
+                                              onClick={() => onRemove(index)}
+                                            >
+                                              Delete
+                                            </ActionButton>
+                                          )}
+                                        </ActionPill>
+                                      </div>
+                                    )}
+                                  </div>
+                                  {rosterEndsNextDay(entry) && (
+                                    <p className="mt-1 text-[11px] text-muted-foreground">
+                                      Ends next day
                                     </p>
                                   )}
-                                  {(onEdit || onRemove) && (
-                                    <div className="shrink-0 [&_button[aria-haspopup=menu]]:h-6 [&_button[aria-haspopup=menu]]:w-6 [&_button[aria-haspopup=menu]]:border-transparent [&_button[aria-haspopup=menu]]:bg-transparent">
-                                      <ActionPill
-                                        menuOnly
-                                        name={`${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
-                                      >
-                                        {onEdit && (
-                                          <ActionButton
-                                            action="edit"
-                                            aria-label={`Edit ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
-                                            onClick={() => onEdit(index)}
-                                          >
-                                            Edit
-                                          </ActionButton>
-                                        )}
-                                        {onRemove && (
-                                          <ActionButton
-                                            action="remove"
-                                            aria-label={`Delete ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
-                                            onClick={() => onRemove(index)}
-                                          >
-                                            Delete
-                                          </ActionButton>
-                                        )}
-                                      </ActionPill>
-                                    </div>
-                                  )}
                                 </div>
-                                {rosterEndsNextDay(entry) && (
-                                  <p className="mt-1 text-[11px] text-muted-foreground">
-                                    Ends next day
-                                  </p>
-                                )}
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         ) : onAdd && person ? (
                           <button

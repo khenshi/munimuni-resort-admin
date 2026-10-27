@@ -100,7 +100,7 @@ describe("HRIS polished workflows", () => {
     );
     fireEvent.click(screen.getByRole("tab", { name: "List" }));
     expect(screen.getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByText("08:00–17:00")).toBeInTheDocument();
+    expect(screen.getByText("8:00 AM–5:00 PM")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() =>
       expect(mocks.saveRoster).toHaveBeenCalledWith({
@@ -117,7 +117,9 @@ describe("HRIS polished workflows", () => {
     ).not.toBeInTheDocument();
   });
   it("disables roster mutations when a load fails and allows a refresh retry", async () => {
-    mocks.listRosters.mockRejectedValueOnce(new Error("Unavailable"));
+    mocks.listRosters
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("Unavailable"));
     render(<RostersPanel departments={departments} templates={[]} canManage />);
     fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
       target: { value: "dept-1" },
@@ -141,7 +143,9 @@ describe("HRIS polished workflows", () => {
     expect(screen.getByText("Loading published duties…")).toBeInTheDocument();
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     reject(new Error("Unavailable"));
-    await screen.findByText("Attendance could not be loaded.");
+    await screen.findByText(
+      "Attendance records could not be loaded. Check your filters and try again.",
+    );
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await screen.findByText("No duties for these filters.");

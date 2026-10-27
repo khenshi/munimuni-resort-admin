@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   createAttendanceCorrection: vi.fn(),
   listDuties: vi.fn(),
   listAttendanceCorrections: vi.fn(),
+  listAttendanceHistory: vi.fn(),
 }));
 vi.mock("@/lib/hris", async (original) => ({
   ...(await original<typeof import("@/lib/hris")>()),
@@ -40,6 +41,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.listDuties.mockResolvedValue([duty]);
   mocks.listAttendanceCorrections.mockResolvedValue([]);
+  mocks.listAttendanceHistory.mockResolvedValue([]);
 });
 describe("Attendance modal", () => {
   it("keeps the table visible, opens record in a dialog, and paginates ten duties", async () => {
@@ -56,9 +58,8 @@ describe("Attendance modal", () => {
     );
     expect(screen.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: "Record" })[0]);
-    expect(
-      within(screen.getByRole("dialog")).getByLabelText(/^Reason/),
-    ).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).queryByLabelText(/^Reason/))
+      .not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -75,14 +76,12 @@ describe("Attendance modal", () => {
     render(
       <AttendanceDialog duty={duty} onClose={vi.fn()} onSaved={onSaved} />,
     );
-    fireEvent.change(screen.getByLabelText("Actual start (Manila)"), {
-      target: { value: "2026-01-01T22:00" },
+    fireEvent.change(screen.getByLabelText("Start time (Manila)"), {
+      target: { value: "22:00" },
     });
-    fireEvent.change(screen.getByLabelText("Actual end (Manila)"), {
-      target: { value: "2026-01-02T06:00" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
-      target: { value: "Completed shift" },
+    fireEvent.click(screen.getByLabelText("Ends next day"));
+    fireEvent.change(screen.getByLabelText("End time (Manila)"), {
+      target: { value: "06:00" },
     });
     fireEvent.submit(document.getElementById("attendance-form")!);
     fireEvent.submit(document.getElementById("attendance-form")!);
@@ -92,7 +91,7 @@ describe("Attendance modal", () => {
       actualStart: "2026-01-01T22:00:00+08:00",
       actualEnd: "2026-01-02T06:00:00+08:00",
       breakMinutes: 0,
-      reason: "Completed shift",
+      reason: "Initial attendance recorded",
     });
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     resolve();
@@ -107,26 +106,26 @@ describe("Attendance modal", () => {
     render(
       <AttendanceDialog duty={duty} onClose={vi.fn()} onSaved={vi.fn()} />,
     );
-    fireEvent.change(screen.getByLabelText("Actual start (Manila)"), {
-      target: { value: "2026-01-02T06:00" },
+    fireEvent.change(screen.getByLabelText("Attendance date (Manila)"), {
+      target: { value: "2026-01-02" },
     });
-    fireEvent.change(screen.getByLabelText("Actual end (Manila)"), {
-      target: { value: "2026-01-01T22:00" },
+    fireEvent.change(screen.getByLabelText("Start time (Manila)"), {
+      target: { value: "06:00" },
     });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
-      target: { value: "Confirmed hours" },
+    fireEvent.change(screen.getByLabelText("End time (Manila)"), {
+      target: { value: "22:00" },
     });
     fireEvent.submit(document.getElementById("attendance-form")!);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Actual end must be after actual start.",
+    await screen.findByText(
+      "Team data is temporarily unavailable. Check your connection and try again shortly.",
     );
-    expect(mocks.recordAttendance).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Actual end (Manila)"), {
-      target: { value: "2026-01-02T09:00" },
+    expect(mocks.recordAttendance).toHaveBeenCalledWith("duty-1", {
+      outcome: "PRESENT",
+      actualStart: "2026-01-02T06:00:00+08:00",
+      actualEnd: "2026-01-02T22:00:00+08:00",
+      breakMinutes: 0,
+      reason: "Initial attendance recorded",
     });
-    fireEvent.submit(document.getElementById("attendance-form")!);
-    await screen.findByText("Temporarily unavailable. Try again shortly.");
-    expect(screen.getByLabelText(/^Reason/)).toHaveValue("Confirmed hours");
   });
   it("prefills corrections and clears time and break values for absent outcomes", async () => {
     const corrected = {
@@ -147,9 +146,12 @@ describe("Attendance modal", () => {
     render(
       <AttendanceDialog duty={corrected} onClose={vi.fn()} onSaved={vi.fn()} />,
     );
-    expect(screen.getByLabelText("Actual end (Manila)")).toHaveValue(
-      "2026-01-02T06:00",
+    expect(screen.getByLabelText("Attendance date (Manila)")).toHaveValue(
+      "2026-01-01",
     );
+    expect(screen.getByLabelText("Start time (Manila)")).toHaveValue("22:00");
+    expect(screen.getByLabelText("End time (Manila)")).toHaveValue("06:00");
+    expect(screen.getByLabelText("Ends next day")).toBeChecked();
     fireEvent.change(screen.getByLabelText("Outcome"), {
       target: { value: "ABSENT" },
     });

@@ -274,7 +274,7 @@ describe("all-departments roster overview", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("publishes each loaded department roster before continuing navigation", async () => {
+  it("leaves loaded unpublished department drafts without publishing", async () => {
     render(
       <NavigationGuardProvider>
         <RostersPanel departments={departments} templates={[]} canManage />
@@ -283,29 +283,16 @@ describe("all-departments roster overview", () => {
     );
     await screen.findByText("Unpublished drafts");
     fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
-    expect(
-      screen.getByRole("heading", {
-        name: "Publish roster changes before leaving",
-      }),
-    ).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Publish and continue" }),
-    );
-    await waitFor(() =>
-      expect(mocks.publishRoster).toHaveBeenCalledWith("roster-2", {
-        version: 8,
-      }),
-    );
-    expect(mocks.publishRoster).toHaveBeenCalledTimes(1);
+    expect(mocks.publishRoster).not.toHaveBeenCalled();
     expect(await screen.findByText("Destination")).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", {
-        name: "Publish roster changes before leaving",
+        name: "Unsaved roster changes",
       }),
     ).not.toBeInTheDocument();
   });
 
-  it("dismisses the leave dialog with Escape without losing the overview state", async () => {
+  it("does not open a leave dialog for saved overview drafts", async () => {
     render(
       <NavigationGuardProvider>
         <RostersPanel departments={departments} templates={[]} canManage />
@@ -317,7 +304,7 @@ describe("all-departments roster overview", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(
       screen.queryByRole("heading", {
-        name: "Publish roster changes before leaving",
+        name: "Unsaved roster changes",
       }),
     ).not.toBeInTheDocument();
     expect(screen.getByText("Unpublished drafts")).toBeInTheDocument();

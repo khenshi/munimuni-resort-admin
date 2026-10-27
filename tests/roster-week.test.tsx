@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -46,7 +47,12 @@ const entries: RosterEntry[] = [
     endsAt: "2026-10-05T17:00:00+08:00",
   },
 ];
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  Reflect.deleteProperty(document, "elementFromPoint");
+});
 describe("weekly roster presentation", () => {
   it("keeps multiple same-day duties and unknown staff visible without losing their source index", () => {
     const onRemove = vi.fn();
@@ -59,9 +65,9 @@ describe("weekly roster presentation", () => {
       />,
     );
     expect(screen.getAllByRole("columnheader")).toHaveLength(8);
-    expect(screen.getByText("22:00–06:00")).toBeInTheDocument();
+    expect(screen.getByText("10:00 PM–6:00 AM")).toBeInTheDocument();
     expect(screen.getByText("Ends next day")).toBeInTheDocument();
-    expect(screen.getByText("08:00–17:00")).toBeInTheDocument();
+    expect(screen.getByText("8:00 AM–5:00 PM")).toBeInTheDocument();
     expect(
       screen.getByRole("rowheader", { name: "unknown-staff" }),
     ).toBeInTheDocument();
@@ -99,5 +105,77 @@ describe("weekly roster presentation", () => {
     expect(
       screen.getByRole("region", { name: "Weekly roster" }),
     ).toHaveAttribute("tabindex", "0");
+  });
+  it("opens the selected schedule from the card and keyboard", () => {
+    const onEdit = vi.fn();
+    render(
+      <RosterWeek
+        weekStart="2026-10-05"
+        entries={entries}
+        staff={staff}
+        onEdit={onEdit}
+      />,
+    );
+    const card = screen.getAllByRole("button", {
+      name: "shift for Mara Reyes on 2026-10-05",
+    })[0];
+    fireEvent.click(card);
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(onEdit).toHaveBeenNthCalledWith(1, 1);
+    expect(onEdit).toHaveBeenNthCalledWith(2, 1);
+  });
+  it("moves a schedule after a hold without opening edit", () => {
+    vi.useFakeTimers();
+    const onEdit = vi.fn();
+    const onMove = vi.fn();
+    const secondStaff = {
+      ...staff[0],
+      id: "staff-2",
+      firstName: "Lina",
+      lastName: "Cruz",
+      employeeNumber: "EMP-002",
+    };
+    const { container } = render(
+      <RosterWeek
+        weekStart="2026-10-05"
+        entries={[entries[1]]}
+        staff={[staff[0], secondStaff]}
+        onEdit={onEdit}
+        onMove={onMove}
+      />,
+    );
+    const card = screen.getByRole("button", {
+      name: "shift for Mara Reyes on 2026-10-05",
+    });
+    const destination = container.querySelector(
+      '[data-staff-id="staff-2"][data-date="2026-10-06"]',
+    ) as HTMLElement;
+    Object.defineProperty(document, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => destination),
+    });
+    fireEvent.pointerDown(card, {
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    fireEvent.pointerMove(card, {
+      pointerId: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    expect(destination).toHaveClass("bg-primary-soft");
+    fireEvent.pointerUp(card, {
+      pointerId: 1,
+      clientX: 40,
+      clientY: 40,
+    });
+    expect(onMove).toHaveBeenCalledWith(0, "staff-2", "2026-10-06");
+    expect(onEdit).not.toHaveBeenCalled();
   });
 });

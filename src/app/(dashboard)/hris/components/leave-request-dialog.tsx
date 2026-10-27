@@ -2,8 +2,8 @@
 
 import { useCallback, useId, useRef, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
 import { createLeave } from "@/lib/hris";
+import { hrisErrorMessage, hrisFieldErrors } from "@/lib/hris/error-messages";
 import type { HrisCatalogItem, StaffProfile } from "@/lib/hris";
 
 const today = () =>
@@ -29,6 +29,7 @@ export function LeaveRequestDialog({
   const [to, setTo] = useState(today);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const close = useCallback(() => {
@@ -48,6 +49,7 @@ export function LeaveRequestDialog({
     savingRef.current = true;
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
       await createLeave({
         staffId,
@@ -59,10 +61,13 @@ export function LeaveRequestDialog({
       onSubmitted();
       onClose();
     } catch (failure) {
+      setFieldErrors(hrisFieldErrors(failure));
       setError(
-        failure instanceof ApiRequestError
-          ? `${failure.message}${failure.requestId ? ` Request ID: ${failure.requestId}` : ""}`
-          : "The leave request could not be submitted. Please try again.",
+        hrisErrorMessage(
+          failure,
+          "The leave request could not be submitted. Check the dates and details, then try again.",
+          "leave request",
+        ),
       );
     } finally {
       savingRef.current = false;
@@ -99,7 +104,7 @@ export function LeaveRequestDialog({
         }}
       >
         <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Staff" required>
+          <Field label="Staff" required error={fieldErrors.staffId}>
             <Select
               required
               value={staffId}
@@ -116,7 +121,7 @@ export function LeaveRequestDialog({
           </Field>
         </div>
         <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Leave type" required>
+          <Field label="Leave type" required error={fieldErrors.leaveTypeId}>
             <Select
               required
               value={typeId}
@@ -134,7 +139,7 @@ export function LeaveRequestDialog({
             </Select>
           </Field>
         </div>
-        <Field label="From" required>
+        <Field label="From" required error={fieldErrors.from}>
           <Input
             required
             type="date"
@@ -143,7 +148,7 @@ export function LeaveRequestDialog({
             onChange={(event) => setFrom(event.target.value)}
           />
         </Field>
-        <Field label="To" required>
+        <Field label="To" required error={fieldErrors.to}>
           <Input
             required
             type="date"
@@ -154,7 +159,7 @@ export function LeaveRequestDialog({
           />
         </Field>
         <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Reason" required>
+          <Field label="Reason" required error={fieldErrors.reason}>
             <textarea
               required
               maxLength={1000}

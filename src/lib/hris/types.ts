@@ -196,6 +196,13 @@ export interface AttendanceCorrection {
   reviewReason: string | null;
   createdAt: string;
 }
+export interface AttendanceHistoryEntry {
+  version: number;
+  actorId: string;
+  reason: string | null;
+  createdAt: string;
+  snapshot: Record<string, unknown>;
+}
 export interface HrisLeave {
   id: string;
   staffId: string;

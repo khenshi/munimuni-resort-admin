@@ -113,7 +113,7 @@ async function editShift() {
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Apply changes" }),
   );
-  await screen.findByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/);
+  await screen.findByText("10:00 PM–7:00 AM");
 }
 function NavigationHarness() {
   const { requestNavigation } = useNavigationGuard();
@@ -218,12 +218,17 @@ it("moves an overnight shift across staff and dates without changing its duratio
   fireEvent.dragStart(container.querySelector('[draggable="true"]')!, {
     dataTransfer: transfer,
   });
+  // Browsers cancel pointer events when native HTML dragging takes over.
+  fireEvent.pointerCancel(container.querySelector('[draggable="true"]')!, {
+    pointerId: 1,
+    pointerType: "mouse",
+  });
   const target = container.querySelector(
     '[data-staff-id="staff-2"][data-date="2026-10-11"]',
   )!;
   fireEvent.dragOver(target, { dataTransfer: transfer });
   fireEvent.drop(target, { dataTransfer: transfer });
-  expect(target).toHaveTextContent(/(?:22:00.*06:00|10:00 PM.*6:00 AM)/);
+  expect(target).toHaveTextContent("10:00 PM–6:00 AM");
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await screen.findByText("Draft saved.");
   expect(mocks.saveRoster.mock.calls[0][0].entries).toEqual([
@@ -266,9 +271,7 @@ it("protects unsaved edits on navigation and restores the selected week after di
   fireEvent.click(screen.getByRole("button", { name: "Next week" }));
   fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
   expect(screen.getByLabelText("Week of")).toHaveValue("2026-10-05");
-  expect(
-    screen.getByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
-  ).toBeInTheDocument();
+  expect(screen.getByText("10:00 PM–7:00 AM")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Next week" }));
   fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
   await waitFor(() =>
@@ -277,9 +280,7 @@ it("protects unsaved edits on navigation and restores the selected week after di
   await screen.findByRole("button", {
     name: "Add duty for Mara Reyes on 2026-10-12",
   });
-  expect(
-    screen.queryByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText("10:00 PM–7:00 AM")).not.toBeInTheDocument();
 });
 it("prevents duplicate publication while the save is in flight and reloads conflicts", async () => {
   let resolve!: (value: HrisRoster) => void;
@@ -303,9 +304,7 @@ it("prevents duplicate publication while the save is in flight and reloads confl
   });
   await screen.findByText(/The roster changed/);
   expect(mocks.listRosters).toHaveBeenCalledTimes(2);
-  expect(
-    screen.getByText(/(?:22:00.*06:00|10:00 PM.*6:00 AM)/),
-  ).toBeInTheDocument();
+  expect(screen.getByText("10:00 PM–6:00 AM")).toBeInTheDocument();
 });
 it("keeps the empty staff-week grid visible and provides no editing controls to viewers", async () => {
   mocks.listRosters.mockResolvedValue([]);
@@ -322,64 +321,58 @@ it("keeps the empty staff-week grid visible and provides no editing controls to 
     screen.queryByRole("button", { name: "Publish" }),
   ).not.toBeInTheDocument();
 });
-it("protects HR subtab-style navigation and resumes it once after publishing", async () => {
+it("saves a private draft before resuming subtab navigation", async () => {
   await setupGuarded();
   await editShift();
   fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
   expect(
     screen.getByRole("heading", {
-      name: "Publish roster changes before leaving",
+      name: "Unsaved roster changes",
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "You have unsaved roster changes. Publish them before leaving so staff can see the updated schedule.",
-    ),
+    screen.getByText(/Save a private draft, publish the schedule to staff/),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-  expect(
-    screen.getByText(/(?:22:00.*07:00|10:00 PM.*7:00 AM)/),
-  ).toBeInTheDocument();
+  expect(screen.getByText("10:00 PM–7:00 AM")).toBeInTheDocument();
   expect(screen.queryByText("Attendance content")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
-  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft and leave" }));
   await screen.findByText("Attendance content");
   expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
-  expect(mocks.publishRoster).toHaveBeenCalledTimes(1);
+  expect(mocks.publishRoster).not.toHaveBeenCalled();
 });
-it("protects a saved unpublished draft without saving it again", async () => {
+it("allows leaving a saved unpublished draft freely", async () => {
   mocks.listRosters.mockResolvedValue([{ ...roster, publishedVersion: 2 }]);
   await setupGuarded();
   fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
-  expect(
-    screen.getByText(
-      "Your roster changes are saved as a draft but have not been published. Publish them before leaving.",
-    ),
-  ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
   await screen.findByText("Attendance content");
   expect(mocks.saveRoster).not.toHaveBeenCalled();
-  expect(mocks.publishRoster).toHaveBeenCalledWith("roster-1", { version: 3 });
+  expect(mocks.publishRoster).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
 });
-it("keeps the leave dialog open after publication failure and retries only publication", async () => {
-  mocks.publishRoster.mockRejectedValueOnce(new Error("Unavailable"));
+it("keeps unsaved edits after a failed save and retries before leaving", async () => {
+  mocks.saveRoster.mockRejectedValueOnce(new Error("Unavailable"));
   await setupGuarded();
   await editShift();
   fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
-  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft and leave" }));
   await screen.findByRole("alert");
   expect(
     screen.getByRole("heading", {
-      name: "Publish roster changes before leaving",
+      name: "Unsaved roster changes",
     }),
   ).toBeInTheDocument();
   expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "Publish and continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft and leave" }));
   await screen.findByText("Attendance content");
-  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
-  expect(mocks.publishRoster).toHaveBeenCalledTimes(2);
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(2);
+  expect(mocks.publishRoster).not.toHaveBeenCalled();
 });
-it("prevents duplicate publish attempts while the leave save is in flight", async () => {
+it("prevents duplicate draft saves while the leave save is in flight", async () => {
   let resolve!: (value: HrisRoster) => void;
   mocks.saveRoster.mockReturnValueOnce(
     new Promise<HrisRoster>((done) => {
@@ -389,7 +382,7 @@ it("prevents duplicate publish attempts while the leave save is in flight", asyn
   await setupGuarded();
   await editShift();
   fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
-  const publish = screen.getByRole("button", { name: "Publish and continue" });
+  const publish = screen.getByRole("button", { name: "Save draft and leave" });
   fireEvent.click(publish);
   fireEvent.click(publish);
   expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
@@ -408,4 +401,37 @@ it("allows clean navigation and warns before unloading outstanding edits", async
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   expect(event.defaultPrevented).toBe(true);
+});
+
+it("saves a draft before switching weeks without publishing", async () => {
+  await setup();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save draft and leave" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Week of")).toHaveValue("2026-10-12"),
+  );
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  expect(mocks.publishRoster).not.toHaveBeenCalled();
+});
+
+it("discards unsaved changes before leaving without saving or publishing", async () => {
+  await setupGuarded();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+  await screen.findByText("Attendance content");
+  expect(mocks.saveRoster).not.toHaveBeenCalled();
+  expect(mocks.publishRoster).not.toHaveBeenCalled();
+  expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+});
+
+it("publishes the saved revision before leaving when explicitly chosen", async () => {
+  await setupGuarded();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Leave roster" }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish and leave" }));
+  await screen.findByText("Attendance content");
+  expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
+  expect(mocks.publishRoster).toHaveBeenCalledWith("roster-1", { version: 4 });
 });

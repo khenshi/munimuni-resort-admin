@@ -196,7 +196,7 @@ describe("Leave review", () => {
     );
     enterReason();
     fireEvent.click(screen.getByRole("button", { name: "Approve leave" }));
-    await screen.findByText(/Request ID: request-1/);
+    await screen.findByText(/share reference request-1/i);
     await waitFor(() =>
       expect(mocks.listLeaveConflictingDuties).toHaveBeenCalledTimes(2),
     );

@@ -15,12 +15,12 @@ import {
   StatusBadge,
   Tabs,
 } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { StaffProfilesPanel } from "./staff-profiles-panel";
 import { RostersPanel } from "./rosters-panel";
 import { AttendancePanel } from "./attendance-panel";
 import { LeavePanel } from "./leave-panel";
+import { formatShiftTime } from "./shift-time";
 import {
   createDepartment,
   createJobTitle,
@@ -46,6 +46,11 @@ import type {
   HrisUserOption,
   ShiftTemplateInput,
 } from "@/lib/hris";
+import {
+  hrisErrorMessage,
+  hrisFieldErrors,
+  type HrisErrorContext,
+} from "@/lib/hris/error-messages";
 
 const workflowTabs = [
   "Staff profiles",
@@ -53,22 +58,6 @@ const workflowTabs = [
   "Attendance",
   "Leave",
 ] as const;
-
-function errorMessage(error: unknown): string {
-  if (!(error instanceof ApiRequestError))
-    return "HRIS configuration could not be loaded. Please try again.";
-  if (error.status === 403)
-    return "You do not have permission to manage HRIS configuration.";
-  if (error.status === 409)
-    return "The configuration changed before your update completed. Reload and review the current values.";
-  if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
-  if (error.status === 503)
-    return "HRIS is temporarily unavailable. Please try again later.";
-  return error.requestId
-    ? `${error.message} Request ID: ${error.requestId}`
-    : error.message;
-}
 
 function isHrisAdministrator(role: string | undefined): boolean {
   return role === "SUPERADMIN" || role === "ADMIN" || role === "HR";
@@ -118,6 +107,10 @@ export function HrisView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [dialogFieldErrors, setDialogFieldErrors] = useState<
+    Record<string, string>
+  >({});
   const [departmentDialog, setDepartmentDialog] = useState<
     HrisDepartment | "new" | null
   >(null);
@@ -160,7 +153,13 @@ export function HrisView({
       setShiftTemplates(nextTemplates);
       setUsers(userOptions?.data ?? []);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(
+        hrisErrorMessage(
+          caught,
+          "Team settings could not be loaded. Check your connection and try again.",
+          "team configuration",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -170,16 +169,29 @@ export function HrisView({
     void load();
   }, [load]);
 
-  async function save(action: () => Promise<unknown>, message: string) {
+  async function save(
+    action: () => Promise<unknown>,
+    message: string,
+    context: HrisErrorContext,
+  ) {
     setError(null);
     setNotice(null);
+    setDialogError(null);
+    setDialogFieldErrors({});
     try {
       await action();
       setNotice(message);
       await load();
       return true;
     } catch (caught) {
-      setError(errorMessage(caught));
+      setDialogFieldErrors(hrisFieldErrors(caught));
+      setDialogError(
+        hrisErrorMessage(
+          caught,
+          `${context[0].toUpperCase()}${context.slice(1)} could not be saved. Check the details and try again.`,
+          context,
+        ),
+      );
       return false;
     }
   }
@@ -312,35 +324,65 @@ export function HrisView({
               <DepartmentPanel
                 departments={departments}
                 canConfigure={canConfigure}
-                onAdd={() => setDepartmentDialog("new")}
-                onEdit={setDepartmentDialog}
-                onManagers={setManagerDepartment}
+                onAdd={() => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setDepartmentDialog("new");
+                }}
+                onEdit={(item) => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setDepartmentDialog(item);
+                }}
+                onManagers={(item) => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setManagerDepartment(item);
+                }}
               />
               <CatalogPanel
                 title="Job titles"
                 items={jobTitles}
                 canConfigure={canConfigure}
-                onAdd={() =>
-                  setCatalogDialog({ tab: "Job titles", item: "new" })
-                }
-                onEdit={(item) => setCatalogDialog({ tab: "Job titles", item })}
+                onAdd={() => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setCatalogDialog({ tab: "Job titles", item: "new" });
+                }}
+                onEdit={(item) => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setCatalogDialog({ tab: "Job titles", item });
+                }}
               />
               <CatalogPanel
                 title="Leave types"
                 items={leaveTypes}
                 canConfigure={canConfigure}
-                onAdd={() =>
-                  setCatalogDialog({ tab: "Leave types", item: "new" })
-                }
-                onEdit={(item) =>
-                  setCatalogDialog({ tab: "Leave types", item })
-                }
+                onAdd={() => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setCatalogDialog({ tab: "Leave types", item: "new" });
+                }}
+                onEdit={(item) => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setCatalogDialog({ tab: "Leave types", item });
+                }}
               />
               <TemplatePanel
                 items={shiftTemplates}
                 canConfigure={canConfigure}
-                onAdd={() => setTemplateDialog("new")}
-                onEdit={setTemplateDialog}
+                onAdd={() => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setTemplateDialog("new");
+                }}
+                onEdit={(item) => {
+                  setDialogError(null);
+                  setDialogFieldErrors({});
+                  setTemplateDialog(item);
+                }}
               />
             </>
           )}
@@ -349,6 +391,8 @@ export function HrisView({
       {departmentDialog && (
         <DepartmentDialog
           item={departmentDialog}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setDepartmentDialog(null)}
           onSave={async (input) => {
             const saved = await save(
@@ -359,6 +403,7 @@ export function HrisView({
               departmentDialog === "new"
                 ? "Department created."
                 : "Department updated.",
+              "team configuration",
             );
             if (saved) setDepartmentDialog(null);
             return saved;
@@ -371,6 +416,8 @@ export function HrisView({
             catalogDialog.tab === "Job titles" ? "job title" : "leave type"
           }
           item={catalogDialog.item}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setCatalogDialog(null)}
           onSave={async (input) => {
             const jobTitle = catalogDialog.tab === "Job titles";
@@ -385,6 +432,7 @@ export function HrisView({
                   : updateLeaveType(catalogDialog.item.id, input);
               },
               `${catalogDialog.tab.slice(0, -1)} ${catalogDialog.item === "new" ? "created" : "updated"}.`,
+              "team configuration",
             );
             if (saved) setCatalogDialog(null);
             return saved;
@@ -394,6 +442,8 @@ export function HrisView({
       {templateDialog && (
         <ShiftTemplateDialog
           item={templateDialog}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setTemplateDialog(null)}
           onSave={async (input) => {
             const saved = await save(
@@ -404,6 +454,7 @@ export function HrisView({
               templateDialog === "new"
                 ? "Shift template created."
                 : "Shift template updated.",
+              "team configuration",
             );
             if (saved) setTemplateDialog(null);
             return saved;
@@ -414,6 +465,7 @@ export function HrisView({
         <DepartmentManagersDialog
           department={managerDepartment}
           users={users}
+          saveError={dialogError}
           onClose={() => setManagerDepartment(null)}
           onSave={(userId, assigned) =>
             save(
@@ -422,6 +474,7 @@ export function HrisView({
               assigned
                 ? "Department manager assigned."
                 : "Department manager removed.",
+              "department managers",
             )
           }
         />
@@ -619,7 +672,8 @@ function TemplatePanel({
               active={item.active}
               details={
                 <span className="tabular-nums">
-                  {item.startTime}–{item.endTime}
+                  {formatShiftTime(item.startTime)}–
+                  {formatShiftTime(item.endTime)}
                   {item.overnight ? " · Ends next day" : ""}
                 </span>
               }
@@ -650,10 +704,14 @@ function TemplatePanel({
 
 function DepartmentDialog({
   item,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   item: HrisDepartment | "new";
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (input: {
     name: string;
@@ -673,12 +731,13 @@ function DepartmentDialog({
     >
       <SimpleForm
         submitLabel={item === "new" ? "Create department" : "Save department"}
+        error={error}
         onClose={onClose}
         onSubmit={() =>
           onSave({ name: name.trim(), active, housekeepingEnabled })
         }
       >
-        <Field label="Name" required>
+        <Field label="Name" required error={fieldErrors?.name}>
           <Input
             autoFocus
             value={name}
@@ -707,11 +766,15 @@ function DepartmentDialog({
 function CatalogDialog({
   title,
   item,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   title: string;
   item: HrisCatalogItem | "new";
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (input: CatalogInput) => Promise<boolean>;
 }) {
@@ -724,10 +787,11 @@ function CatalogDialog({
     >
       <SimpleForm
         submitLabel={item === "new" ? `Create ${title}` : `Save ${title}`}
+        error={error}
         onClose={onClose}
         onSubmit={() => onSave({ name: name.trim(), active })}
       >
-        <Field label="Name" required>
+        <Field label="Name" required error={fieldErrors?.name}>
           <Input
             autoFocus
             value={name}
@@ -749,10 +813,14 @@ function CatalogDialog({
 
 function ShiftTemplateDialog({
   item,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   item: HrisShiftTemplate | "new";
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (input: ShiftTemplateInput) => Promise<boolean>;
 }) {
@@ -773,12 +841,13 @@ function ShiftTemplateDialog({
     >
       <SimpleForm
         submitLabel={item === "new" ? "Create template" : "Save template"}
+        error={error}
         onClose={onClose}
         onSubmit={() =>
           onSave({ name: name.trim(), startTime, endTime, overnight, active })
         }
       >
-        <Field label="Name" required>
+        <Field label="Name" required error={fieldErrors?.name}>
           <Input
             autoFocus
             value={name}
@@ -791,7 +860,7 @@ function ShiftTemplateDialog({
           Times use the Manila 24-hour clock.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Start time" required>
+          <Field label="Start time" required error={fieldErrors?.startTime}>
             <Input
               type="time"
               value={startTime}
@@ -799,7 +868,7 @@ function ShiftTemplateDialog({
               onChange={(event) => setStartTime(event.target.value)}
             />
           </Field>
-          <Field label="End time" required>
+          <Field label="End time" required error={fieldErrors?.endTime}>
             <Input
               type="time"
               value={endTime}
@@ -829,23 +898,35 @@ function ShiftTemplateDialog({
 function DepartmentManagersDialog({
   department,
   users,
+  saveError,
   onClose,
   onSave,
 }: {
   department: HrisDepartment;
   users: HrisUserOption[];
+  saveError?: string | null;
   onClose: () => void;
   onSave: (userId: string, assigned: boolean) => Promise<boolean>;
 }) {
   const [managerIds, setManagerIds] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    setManagerIds(null);
+    setError(null);
     void listDepartmentManagers(department.id).then(
       (items) => setManagerIds(items.map((item) => item.userId)),
-      (failure: unknown) => setError(errorMessage(failure)),
+      (failure: unknown) =>
+        setError(
+          hrisErrorMessage(
+            failure,
+            "Department managers could not be loaded. Refresh and try again.",
+            "department managers",
+          ),
+        ),
     );
-  }, [department.id]);
+  }, [department.id, retry]);
   const managers = users.filter(
     (user) => user.role === "MANAGER" && user.status === "ACTIVE",
   );
@@ -855,10 +936,19 @@ function DepartmentManagersDialog({
       description="Assign active manager accounts to scope their operational HRIS access."
       onClose={onClose}
     >
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+      {error || saveError ? (
+        <div role="alert" className="space-y-2 text-sm text-destructive">
+          <p>{error ?? saveError}</p>
+          {error && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              Retry managers
+            </Button>
+          )}
+        </div>
       ) : managerIds === null ? (
         <p role="status" className="text-sm text-muted-foreground">
           Loading department managers…
@@ -948,11 +1038,13 @@ function Toggle({
 
 function SimpleForm({
   submitLabel,
+  error,
   onClose,
   onSubmit,
   children,
 }: {
   submitLabel: string;
+  error?: string | null;
   onClose: () => void;
   onSubmit: () => Promise<boolean>;
   children: ReactNode;
@@ -971,6 +1063,14 @@ function SimpleForm({
         }
       }}
     >
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
       {children}
       <div className="flex justify-end gap-2 border-t border-border pt-5">
         <Button

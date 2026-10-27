@@ -177,7 +177,7 @@ export function RostersPanel({
   const unpublished = Object.values(knownRosters).some(
     (item) => item.publishedVersion !== item.version,
   );
-  const hasOutstandingChanges = dirty || unpublished;
+  const hasOutstandingChanges = dirty;
   const effectiveDepartmentId =
     departmentId === ALL_DEPARTMENTS && activeDepartments.length === 1
       ? activeDepartments[0].id
@@ -413,58 +413,15 @@ export function RostersPanel({
       setSaving(false);
     }
   }
-  async function publishKnownRosters(skipId?: string) {
-    if (busy.current) return false;
-    const pendingRosters = Object.values(knownRosters).filter(
-      (item) => item.id !== skipId && item.publishedVersion !== item.version,
-    );
-    if (!pendingRosters.length) return true;
-    busy.current = true;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      for (const item of pendingRosters) {
-        const live = await publishRoster(item.id, { version: item.version });
-        setKnownRosters((current) => ({ ...current, [live.id]: live }));
-        setOverview((current) =>
-          current.map((entry) =>
-            entry.roster?.id === live.id ? { ...entry, roster: live } : entry,
-          ),
-        );
-      }
-      setNotice("Published to staff.");
-      return true;
-    } catch (caught) {
-      if (isHrisConcurrencyConflict(caught)) await load();
-      setError(
-        errorMessage(
-          caught,
-          "The roster could not be published. Review the entries and try again.",
-        ),
-      );
-      return false;
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
-  }
-  async function publishAndContinue() {
-    if (leaving || !pendingLeave.current) return;
+  async function saveAndContinue(publish = false) {
+    if (leaving || (!pendingLeave.current && !pending)) return;
     setLeaving(true);
-    let publishedSuccessfully = true;
-    const currentNeedsPublication =
-      dirty || Boolean(roster && roster.publishedVersion !== roster.version);
-    if (currentNeedsPublication) publishedSuccessfully = await persist(true);
-    if (publishedSuccessfully)
-      publishedSuccessfully = await publishKnownRosters(
-        currentNeedsPublication ? roster?.id : undefined,
-      );
-    if (publishedSuccessfully) {
+    if (await persist(publish)) {
       const continueNavigation = pendingLeave.current;
       pendingLeave.current = null;
       setLeaveDialogOpen(false);
-      continueNavigation?.();
+      if (pending) applyNavigation(pending);
+      else continueNavigation?.();
     }
     setLeaving(false);
   }
@@ -789,30 +746,54 @@ export function RostersPanel({
       )}
       {pending && (
         <Dialog
-          title="Discard unsaved changes?"
-          onClose={() => setPending(null)}
+          title="Unsaved roster changes"
+          onClose={() => {
+            if (!leaving) setPending(null);
+          }}
           footer={
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setPending(null)}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                disabled={leaving}
+                variant="secondary"
+                onClick={() => setPending(null)}
+              >
                 Keep editing
               </Button>
-              <Button variant="danger" onClick={() => applyNavigation(pending)}>
+              <Button
+                disabled={leaving}
+                variant="danger"
+                onClick={() => applyNavigation(pending)}
+              >
                 Discard changes
+              </Button>
+              <Button
+                variant="secondary"
+                loading={leaving}
+                onClick={() => void saveAndContinue()}
+              >
+                Save draft and leave
+              </Button>
+              <Button
+                disabled={leaving}
+                onClick={() => void saveAndContinue(true)}
+              >
+                Publish and leave
               </Button>
             </div>
           }
         >
           <p className="text-sm text-muted-foreground">
-            Your roster edits have not been saved.
+            Save a private draft, publish the schedule to staff, or discard your
+            unsaved edits.
           </p>
         </Dialog>
       )}
       {leaveDialogOpen && (
         <Dialog
-          title="Publish roster changes before leaving"
+          title="Unsaved roster changes"
           onClose={keepEditing}
           footer={
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="secondary"
                 disabled={leaving}
@@ -821,18 +802,37 @@ export function RostersPanel({
                 Keep editing
               </Button>
               <Button
-                loading={leaving}
-                onClick={() => void publishAndContinue()}
+                variant="danger"
+                disabled={leaving}
+                onClick={() => {
+                  const continueNavigation = pendingLeave.current;
+                  pendingLeave.current = null;
+                  setEntries(roster?.draft ?? []);
+                  setLeaveDialogOpen(false);
+                  continueNavigation?.();
+                }}
               >
-                Publish and continue
+                Discard changes
+              </Button>
+              <Button
+                variant="secondary"
+                loading={leaving}
+                onClick={() => void saveAndContinue()}
+              >
+                Save draft and leave
+              </Button>
+              <Button
+                disabled={leaving}
+                onClick={() => void saveAndContinue(true)}
+              >
+                Publish and leave
               </Button>
             </div>
           }
         >
           <p className="text-sm text-muted-foreground">
-            {dirty
-              ? "You have unsaved roster changes. Publish them before leaving so staff can see the updated schedule."
-              : "Your roster changes are saved as a draft but have not been published. Publish them before leaving."}
+            Save a private draft, publish the schedule to staff, or discard your
+            unsaved edits.
           </p>
         </Dialog>
       )}

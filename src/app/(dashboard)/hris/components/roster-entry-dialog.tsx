@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import type { HrisShiftTemplate, RosterEntry, StaffProfile } from "@/lib/hris";
 import { rosterAddDays, rosterClock } from "./roster-time";
+import { formatShiftTime } from "./shift-time";
 
 export function RosterEntryDialog({
   staff,
@@ -155,7 +156,8 @@ export function RosterEntryDialog({
                     .filter((t) => t.active)
                     .map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.name} · {t.startTime}–{t.endTime}
+                        {t.name} · {formatShiftTime(t.startTime)}–
+                        {formatShiftTime(t.endTime)}
                       </option>
                     ))}
                 </Select>

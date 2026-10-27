@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionPill,
   ActionButton,
@@ -13,7 +13,6 @@ import {
   Button,
   Card,
   Field,
-  Input,
   Select,
   Dialog,
   TablePagination,
@@ -21,27 +20,29 @@ import {
 } from "@/components/ui";
 import { HrisStatus, hrisLabel } from "./hris-status";
 import { AttendanceDialog } from "./attendance-dialog";
-import { ApiRequestError } from "@/lib/api";
+import { AttendanceHistoryDialog } from "./attendance-history-dialog";
+import {
+  dateRangeForPreset,
+  HrisFilterControls,
+  manilaToday,
+  type DateRangePreset,
+} from "./hris-filter-controls";
 import {
   listAttendanceCorrections,
   listDuties,
+  listLeaves,
   listStaffProfiles,
   reviewAttendanceCorrection,
 } from "@/lib/hris";
+import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type { HrisDepartment, HrisDuty, StaffProfile } from "@/lib/hris";
 
-function today() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
 function error(e: unknown) {
-  return e instanceof ApiRequestError
-    ? e.message
-    : "Attendance could not be loaded.";
+  return hrisErrorMessage(
+    e,
+    "Attendance records could not be loaded. Check your filters and try again.",
+    "attendance records",
+  );
 }
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Manila",
@@ -66,10 +67,19 @@ export function AttendancePanel({
   canApprove: boolean;
   canReadStaff?: boolean;
 }) {
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const initialDate = manilaToday();
+  const initialRange = dateRangeForPreset("this-month", initialDate);
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("this-month");
+  const [from, setFrom] = useState(initialRange.from);
+  const [to, setTo] = useState(initialRange.to);
+  const [customFrom, setCustomFrom] = useState(initialRange.from);
+  const [customTo, setCustomTo] = useState(initialRange.to);
   const [departmentId, setDepartmentId] = useState("");
+  const [attendanceStatus, setAttendanceStatus] = useState("ALL");
   const [duties, setDuties] = useState<HrisDuty[]>([]);
+  const [approvedLeaves, setApprovedLeaves] = useState<
+    Awaited<ReturnType<typeof listLeaves>>
+  >([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [corrections, setCorrections] = useState<
     Awaited<ReturnType<typeof listAttendanceCorrections>>
@@ -105,20 +115,22 @@ export function AttendancePanel({
     }
     try {
       const q = { from, to, departmentId: departmentId || undefined };
-      const [d, c] = await Promise.all([
+      const [d, c, l] = await Promise.all([
         listDuties(q),
         listAttendanceCorrections(q),
+        attendanceStatus === "ON_LEAVE" ? listLeaves(q) : Promise.resolve([]),
       ]);
       if (request !== generation.current) return;
       setDuties(d);
       setCorrections(c);
+      setApprovedLeaves(l);
       setPage(1);
     } catch (e) {
       if (request === generation.current) setLoadError(error(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [from, to, departmentId]);
+  }, [from, to, departmentId, attendanceStatus]);
   useEffect(() => {
     const requestSequence = generation;
     void load();
@@ -152,11 +164,46 @@ export function AttendancePanel({
     const s = staff.find((s) => s.id === id);
     return s ? `${s.firstName} ${s.lastName}` : "Staff details unavailable";
   };
-  const visible = duties.filter((d) => !d.released);
-  const rows = visible.slice((page - 1) * pageSize, page * pageSize);
-  const closeReview = () => {
-    if (!busy.current) setReviewing(null);
+  const actorNames = useMemo(
+    () =>
+      Object.fromEntries(
+        staff
+          .filter((profile) => profile.userId)
+          .map((profile) => [
+            profile.userId as string,
+            `${profile.firstName} ${profile.lastName}`,
+          ]),
+      ),
+    [staff],
+  );
+  const isOnLeave = (duty: HrisDuty) =>
+    approvedLeaves.some(
+      (leave) =>
+        leave.status === "APPROVED" &&
+        leave.staffId === duty.staffId &&
+        leave.from <= duty.date &&
+        duty.date <= leave.to,
+    );
+  const matchesStatus = (duty: HrisDuty) => {
+    if (attendanceStatus === "ALL") return true;
+    if (attendanceStatus === "ON_LEAVE") return isOnLeave(duty);
+    if (attendanceStatus === "LATE")
+      return (duty.attendance?.lateMinutes ?? 0) > 0;
+    if (attendanceStatus === "PRESENT") {
+      return (
+        duty.attendance?.outcome === "PRESENT" &&
+        !((duty.attendance.lateMinutes ?? 0) > 0)
+      );
+    }
+    if (attendanceStatus === "ABSENT")
+      return duty.attendance?.outcome === "ABSENT";
+    return true;
   };
+  const visible = duties.filter((d) => !d.released && matchesStatus(d));
+  const rows = visible.slice((page - 1) * pageSize, page * pageSize);
+  const closeReview = useCallback(() => {
+    if (!busy.current) setReviewing(null);
+  }, []);
   async function review(event: React.FormEvent) {
     event.preventDefault();
     if (!reviewing || busy.current) return;
@@ -177,46 +224,98 @@ export function AttendancePanel({
       await load();
     } catch (e) {
       setReviewError(
-        e instanceof ApiRequestError
-          ? e.message
-          : "Correction could not be reviewed. Try again.",
+        hrisErrorMessage(
+          e,
+          "The correction could not be reviewed. Check the request and try again.",
+          "attendance correction",
+        ),
       );
     } finally {
       busy.current = false;
       setReviewBusy(false);
     }
   }
+  const changeDatePreset = (preset: DateRangePreset) => {
+    setDatePreset(preset);
+    if (preset === "custom") return;
+    const range = dateRangeForPreset(preset);
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomFrom(range.from);
+    setCustomTo(range.to);
+    setPage(1);
+  };
+  const applyCustomRange = () => {
+    if (!customFrom || !customTo || customFrom > customTo) return;
+    setFrom(customFrom);
+    setTo(customTo);
+    setPage(1);
+  };
+  const clearFilters = () => {
+    const current = manilaToday();
+    setDatePreset("today");
+    setFrom(current);
+    setTo(current);
+    setCustomFrom(current);
+    setCustomTo(current);
+    setDepartmentId("");
+    setAttendanceStatus("ALL");
+    setPage(1);
+  };
+  const clearEnabled =
+    datePreset !== "today" ||
+    attendanceStatus !== "ALL" ||
+    Boolean(departmentId) ||
+    customFrom !== from ||
+    customTo !== to;
   return (
     <section className="space-y-4">
-      <Card>
-        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
-          <Field label="From">
-            <Input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </Field>
-          <Field label="To">
-            <Input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </Field>
-          <Field label="Department">
-            <Select
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+      <Card title="Attendance filters">
+        <HrisFilterControls
+          datePreset={datePreset}
+          from={from}
+          to={to}
+          customFrom={customFrom}
+          customTo={customTo}
+          onDatePresetChange={changeDatePreset}
+          onCustomFromChange={setCustomFrom}
+          onCustomToChange={setCustomTo}
+          onApplyCustomRange={applyCustomRange}
+          statusLabel="Attendance status"
+          status={attendanceStatus}
+          statusOptions={[
+            { value: "ALL", label: "All" },
+            { value: "PRESENT", label: "Present" },
+            { value: "LATE", label: "Late" },
+            { value: "ABSENT", label: "Absent" },
+            { value: "ON_LEAVE", label: "On Leave" },
+          ]}
+          onStatusChange={(value) => {
+            setAttendanceStatus(value);
+            setPage(1);
+          }}
+          department={
+            <Field label="Department">
+              <Select
+                value={departmentId}
+                onChange={(e) => {
+                  setDepartmentId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          }
+          onClear={clearFilters}
+          clearEnabled={clearEnabled}
+          loading={loading}
+        >
           <Button
             variant="secondary"
             onClick={() => void load()}
@@ -224,7 +323,7 @@ export function AttendancePanel({
           >
             Refresh
           </Button>
-        </div>
+        </HrisFilterControls>
       </Card>
       {loadError && (
         <div
@@ -314,7 +413,8 @@ export function AttendancePanel({
                   </TableCell>
                   <TableCell sticky>
                     {canRecord && d.kind === "SHIFT" && (
-                      <ActionPill>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ActionPill name={`attendance for ${d.date}`}>
                         <ActionButton
                           action={d.attendance ? "correction" : "record"}
                           size="sm"
@@ -325,7 +425,17 @@ export function AttendancePanel({
                         >
                           {d.attendance ? "Request correction" : "Record"}
                         </ActionButton>
-                      </ActionPill>
+                        </ActionPill>
+                        {d.attendance && (
+                          <AttendanceHistoryDialog
+                            attendanceId={d.attendance.id}
+                            actorNames={actorNames}
+                            staffName={
+                              canReadStaff ? staffName(d.staffId) : undefined
+                            }
+                          />
+                        )}
+                      </div>
                     )}
                   </TableCell>
                 </TableRow>
@@ -374,8 +484,19 @@ export function AttendancePanel({
                   <div className="min-w-0 flex-1">
                     <HrisStatus value={c.status} />
                     <p className="mt-2 wrap-anywhere text-foreground-soft">
+                      <span className="font-semibold">Requested reason:</span>{" "}
                       {c.reason}
                     </p>
+                    {c.reviewReason && (
+                      <p className="mt-1 wrap-anywhere text-foreground-soft">
+                        <span className="font-semibold">
+                          {c.status === "REJECTED"
+                            ? "Rejection reason:"
+                            : "Review reason:"}
+                        </span>{" "}
+                        {c.reviewReason}
+                      </p>
+                    )}
                   </div>
                   {canApprove && c.status === "PENDING" && (
                     <span className="flex gap-2">

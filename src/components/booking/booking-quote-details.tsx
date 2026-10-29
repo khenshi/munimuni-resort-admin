@@ -1,4 +1,5 @@
 import type { PublicReservationQuote } from "@/lib/catalog/types";
+import { PricingBreakdownList } from "./pricing-breakdown";
 
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
@@ -53,6 +54,7 @@ export function BookingQuoteDetails({
           value={`${dateLabel(quote.stay.endDate)} at ${quote.schedule.checkOutTime}`}
         />
       </dl>
+      <PricingBreakdownList breakdown={quote.pricing.breakdown} />
       <div className="mt-4 border-t border-border-soft pt-4">
         <p className="text-xs font-semibold text-muted-foreground">
           Selected extras

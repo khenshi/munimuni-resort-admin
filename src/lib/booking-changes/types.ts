@@ -1,5 +1,6 @@
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
+import type { PricingBreakdown } from "@/lib/pricing/types";
 
 export type BookingChangeKind = "AMENDMENT" | "CANCELLATION" | "REVISION_HOLD";
 export type BookingChangeStatus =
@@ -55,6 +56,7 @@ export interface BookingChangeProposal {
   specialRequests: string | null;
   extras: BookingExtraSnapshot[];
   pricing: {
+    breakdown?: PricingBreakdown;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;

@@ -24,6 +24,7 @@ import {
   MediaImageView,
   PageHeader,
   StatusBadge,
+  Tabs,
   type InitialImageUpload,
 } from "@/components/ui";
 
@@ -58,6 +59,7 @@ import type {
 } from "@/lib/packages/types";
 import { selectPackageCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
+import { SeasonalPricingView } from "./seasonal-pricing-view";
 
 type DialogState =
   | { type: "create" }
@@ -130,6 +132,7 @@ export function PackagesView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [activeTab, setActiveTab] = useState("Packages");
   const canCreate = hasPermission(user, permissions.packagesCreate);
   const canUpdate = hasPermission(user, permissions.packagesUpdate);
 
@@ -212,12 +215,18 @@ export function PackagesView() {
         title="Package administration"
         description="Manage customer-facing day-tour and overnight offers. Reservations and date availability are not part of this workflow."
       >
-        {canCreate && (
+        {activeTab === "Packages" && canCreate && (
           <Button onClick={() => setDialog({ type: "create" })}>
             Add package
           </Button>
         )}
       </PageHeader>
+      <Tabs
+        tabs={["Packages", "Seasonal pricing"]}
+        active={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Package administration sections"
+      />
       {dialog?.type === "edit-loading" && (
         <Dialog title="Edit package" onClose={() => setDialog(null)} size="xl">
           <p
@@ -228,181 +237,195 @@ export function PackagesView() {
           </p>
         </Dialog>
       )}
-      {notice && (
-        <p
-          role="status"
-          className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
-        >
-          {notice}
-        </p>
-      )}
-      {typeOptionsError && (
-        <p
-          role="alert"
-          className="mb-4 rounded-lg border border-destructive/20 px-4 py-3 text-sm text-destructive"
-        >
-          Accommodation choices could not be loaded: {typeOptionsError}
-        </p>
-      )}
-      <Card className="mb-4">
-        <form
-          onSubmit={applySearch}
-          className="grid gap-3 lg:grid-cols-[minmax(200px,1fr)_180px_180px_auto]"
-        >
-          <Input
-            aria-label="Search packages"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            maxLength={150}
-            placeholder="Search name or package code"
-          />
-          <select
-            aria-label="Filter package type"
-            value={packageType}
-            onChange={(event) => {
-              setPage(1);
-              setPackageType(event.target.value as PackageType | "");
-            }}
-            className={selectClasses}
-          >
-            <option value="">All types</option>
-            <option value="DAY_TOUR">Day tour</option>
-            <option value="OVERNIGHT">Overnight</option>
-          </select>
-          <select
-            aria-label="Filter package status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as PackageStatus | "");
-            }}
-            className={selectClasses}
-          >
-            <option value="">All statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-          <Button type="submit" variant="primary">
-            Search
-          </Button>
-        </form>
-      </Card>
-      <Card>
-        {error ? (
-          <ErrorState message={error} onRetry={() => void loadPackages()} />
-        ) : isLoading ? (
-          <p
-            role="status"
-            className="py-20 text-center text-sm text-muted-foreground"
-          >
-            Loading packages…
-          </p>
-        ) : packages.length === 0 ? (
-          <EmptyState
-            title="No packages found"
-            description={
-              search || packageType || status
-                ? "No packages match the current filters."
-                : "Create a draft package to begin configuring an offer."
-            }
-          />
-        ) : (
-          <>
-            <div className="min-w-0">
-              <Table
-                label="Packages"
-                columns={[
-                  { width: 310 },
-                  { width: 110 },
-                  { width: 220 },
-                  { width: 120 },
-                  {
-                    width: canUpdate ? 148 : 60,
-                    mobileWidth: canUpdate ? 148 : 60,
-                    fixed: true,
-                  },
-                ]}
+      {activeTab === "Seasonal pricing" ? (
+        <SeasonalPricingView canUpdate={canUpdate} />
+      ) : (
+        <>
+          {notice && (
+            <p
+              role="status"
+              className="mb-4 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+            >
+              {notice}
+            </p>
+          )}
+          {typeOptionsError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-lg border border-destructive/20 px-4 py-3 text-sm text-destructive"
+            >
+              Accommodation choices could not be loaded: {typeOptionsError}
+            </p>
+          )}
+          <Card className="mb-4">
+            <form
+              onSubmit={applySearch}
+              className="grid gap-3 lg:grid-cols-[minmax(200px,1fr)_180px_180px_auto]"
+            >
+              <Input
+                aria-label="Search packages"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                maxLength={150}
+                placeholder="Search name or package code"
+              />
+              <select
+                aria-label="Filter package type"
+                value={packageType}
+                onChange={(event) => {
+                  setPage(1);
+                  setPackageType(event.target.value as PackageType | "");
+                }}
+                className={selectClasses}
               >
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Package</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead numeric>Price</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead sticky className="whitespace-nowrap">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {packages.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <MediaImageView
-                            image={selectPackageCoverImage(
-                              item.images,
-                              item.requirements,
-                            )}
-                            fallbackLabel={item.name}
-                            fallbackSrc="/images/accommodation-placeholder.svg"
-                            className="h-12 w-16 shrink-0 rounded-lg"
-                          />
-                          <div>
-                            <p className="font-semibold">
-                              <TruncatedText>{item.name}</TruncatedText>
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-foreground-muted">
-                        {item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
-                      </TableCell>
-                      <TableCell numeric wrap className="text-foreground-muted">
-                        {formatPackagePricing(item)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          tone={
-                            item.status === "ACTIVE" ? "success" : "neutral"
-                          }
-                        >
-                          {statusLabels[item.status]}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell sticky>
-                        <RecordActions
-                          name={item.name}
-                          canUpdate={canUpdate}
-                          onDetails={() => void openDetails(item)}
-                          onEdit={() => void openEdit(item)}
-                          onStatus={() => setDialog({ type: "status", item })}
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </>
-        )}
-        {!isLoading && !error && (
-          <TablePagination
-            pageSize={pageSize}
-            onPageSizeChange={(size) => {
-              setPage(1);
-              setPageSize(size);
-            }}
-            page={page}
-            totalPages={totalPages}
-            total={total}
-            count={packages.length}
-            disabled={isLoading}
-            onPageChange={setPage}
-          />
-        )}
-      </Card>
+                <option value="">All types</option>
+                <option value="DAY_TOUR">Day tour</option>
+                <option value="OVERNIGHT">Overnight</option>
+              </select>
+              <select
+                aria-label="Filter package status"
+                value={status}
+                onChange={(event) => {
+                  setPage(1);
+                  setStatus(event.target.value as PackageStatus | "");
+                }}
+                className={selectClasses}
+              >
+                <option value="">All statuses</option>
+                <option value="DRAFT">Draft</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+              <Button type="submit" variant="primary">
+                Search
+              </Button>
+            </form>
+          </Card>
+          <Card>
+            {error ? (
+              <ErrorState message={error} onRetry={() => void loadPackages()} />
+            ) : isLoading ? (
+              <p
+                role="status"
+                className="py-20 text-center text-sm text-muted-foreground"
+              >
+                Loading packages…
+              </p>
+            ) : packages.length === 0 ? (
+              <EmptyState
+                title="No packages found"
+                description={
+                  search || packageType || status
+                    ? "No packages match the current filters."
+                    : "Create a draft package to begin configuring an offer."
+                }
+              />
+            ) : (
+              <>
+                <div className="min-w-0">
+                  <Table
+                    label="Packages"
+                    columns={[
+                      { width: 310 },
+                      { width: 110 },
+                      { width: 220 },
+                      { width: 120 },
+                      {
+                        width: canUpdate ? 148 : 60,
+                        mobileWidth: canUpdate ? 148 : 60,
+                        fixed: true,
+                      },
+                    ]}
+                  >
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Package</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead numeric>Price</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead sticky className="whitespace-nowrap">
+                          Actions
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {packages.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <MediaImageView
+                                image={selectPackageCoverImage(
+                                  item.images,
+                                  item.requirements,
+                                )}
+                                fallbackLabel={item.name}
+                                fallbackSrc="/images/accommodation-placeholder.svg"
+                                className="h-12 w-16 shrink-0 rounded-lg"
+                              />
+                              <div>
+                                <p className="font-semibold">
+                                  <TruncatedText>{item.name}</TruncatedText>
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-foreground-muted">
+                            {item.type === "DAY_TOUR"
+                              ? "Day tour"
+                              : "Overnight"}
+                          </TableCell>
+                          <TableCell
+                            numeric
+                            wrap
+                            className="text-foreground-muted"
+                          >
+                            {formatPackagePricing(item)}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              tone={
+                                item.status === "ACTIVE" ? "success" : "neutral"
+                              }
+                            >
+                              {statusLabels[item.status]}
+                            </StatusBadge>
+                          </TableCell>
+                          <TableCell sticky>
+                            <RecordActions
+                              name={item.name}
+                              canUpdate={canUpdate}
+                              onDetails={() => void openDetails(item)}
+                              onEdit={() => void openEdit(item)}
+                              onStatus={() =>
+                                setDialog({ type: "status", item })
+                              }
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
+            {!isLoading && !error && (
+              <TablePagination
+                pageSize={pageSize}
+                onPageSizeChange={(size) => {
+                  setPage(1);
+                  setPageSize(size);
+                }}
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                count={packages.length}
+                disabled={isLoading}
+                onPageChange={setPage}
+              />
+            )}
+          </Card>
+        </>
+      )}
       {dialog?.type === "create" && (
         <PackageFormDialog
           title="Add package"
@@ -627,31 +650,10 @@ export function PackageFormDialog({
       inclusions,
     };
     const basePrice = String(data.get("basePrice") || "").trim();
-    const weekdayPricePerGuest = String(
-      data.get("weekdayPricePerGuest") || "",
-    ).trim();
-    const weekendPricePerGuest = String(
-      data.get("weekendPricePerGuest") || "",
-    ).trim();
-    const pricingField =
-      pricingMode === "FIXED" ? "basePrice" : "weekdayPricePerGuest";
-    const pricingValues = [
-      [
-        pricingField,
-        pricingField === "basePrice" ? basePrice : weekdayPricePerGuest,
-      ],
-      ...(pricingMode === "PER_PERSON"
-        ? [["weekendPricePerGuest", weekendPricePerGuest]]
-        : []),
-    ] as const;
-    const invalidPricing = pricingValues.find(
-      ([, value]) => !moneyPattern.test(value),
-    );
-    if (invalidPricing) {
-      const [field, value] = invalidPricing;
+    if (!moneyPattern.test(basePrice) || Number(basePrice) <= 0) {
       setFieldErrors({
-        [field]: value
-          ? "Enter a valid non-negative amount with up to 2 decimal places."
+        basePrice: basePrice
+          ? "Enter a positive amount with up to 2 decimal places."
           : "Enter a price.",
       });
       return;
@@ -659,11 +661,7 @@ export function PackageFormDialog({
     const input: CreatePackageInput | UpdatePackageInput = item
       ? {
           ...common,
-          basePrice: pricingMode === "FIXED" ? basePrice : null,
-          weekdayPricePerGuest:
-            pricingMode === "PER_PERSON" ? weekdayPricePerGuest : null,
-          weekendPricePerGuest:
-            pricingMode === "PER_PERSON" ? weekendPricePerGuest : null,
+          basePrice,
           includedGuests:
             type === "DAY_TOUR" && pricingMode === "FIXED"
               ? Number(data.get("includedGuests"))
@@ -673,9 +671,7 @@ export function PackageFormDialog({
         }
       : {
           ...common,
-          ...(pricingMode === "FIXED"
-            ? { basePrice }
-            : { weekdayPricePerGuest, weekendPricePerGuest }),
+          basePrice,
           ...(type === "DAY_TOUR" &&
             pricingMode === "FIXED" && {
               includedGuests: Number(data.get("includedGuests")),
@@ -820,59 +816,29 @@ export function PackageFormDialog({
                   </select>
                 </Field>
               </div>
-              {pricingMode === "PER_PERSON" ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Weekday price per guest" required>
-                    <Input
-                      name="weekdayPricePerGuest"
-                      defaultValue={item?.weekdayPricePerGuest ?? ""}
-                      inputMode="decimal"
-                      pattern={moneyPattern.source}
-                      placeholder="0.00"
-                      required
-                      onChange={(event) => {
-                        event.currentTarget.value = sanitizeMoneyInput(
-                          event.currentTarget.value,
-                        );
-                      }}
-                    />
-                    <FieldError message={fieldErrors.weekdayPricePerGuest} />
-                  </Field>
-                  <Field label="Weekend price per guest" required>
-                    <Input
-                      name="weekendPricePerGuest"
-                      defaultValue={item?.weekendPricePerGuest ?? ""}
-                      inputMode="decimal"
-                      pattern={moneyPattern.source}
-                      placeholder="0.00"
-                      required
-                      onChange={(event) => {
-                        event.currentTarget.value = sanitizeMoneyInput(
-                          event.currentTarget.value,
-                        );
-                      }}
-                    />
-                    <FieldError message={fieldErrors.weekendPricePerGuest} />
-                  </Field>
-                </div>
-              ) : (
-                <Field label="Base price" required>
-                  <Input
-                    name="basePrice"
-                    defaultValue={item?.basePrice ?? ""}
-                    inputMode="decimal"
-                    pattern={moneyPattern.source}
-                    placeholder="0.00"
-                    required
-                    onChange={(event) => {
-                      event.currentTarget.value = sanitizeMoneyInput(
-                        event.currentTarget.value,
-                      );
-                    }}
-                  />
-                  <FieldError message={fieldErrors.basePrice} />
-                </Field>
-              )}
+              <Field
+                label={
+                  pricingMode === "PER_PERSON"
+                    ? "Base price per guest"
+                    : "Base price per package"
+                }
+                required
+              >
+                <Input
+                  name="basePrice"
+                  defaultValue={item?.basePrice ?? ""}
+                  inputMode="decimal"
+                  pattern={moneyPattern.source}
+                  placeholder="0.00"
+                  required
+                  onChange={(event) => {
+                    event.currentTarget.value = sanitizeMoneyInput(
+                      event.currentTarget.value,
+                    );
+                  }}
+                />
+                <FieldError message={fieldErrors.basePrice} />
+              </Field>
               {type === "OVERNIGHT" && (
                 <Field label="Maximum guests" required>
                   <Input

@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type {
   BookingChangeFeeQuote,
   BookingChangePreviewInput,
@@ -176,6 +177,7 @@ function isProposal(value: unknown): value is BookingManagementProposal {
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
     isNonNegativeInteger(pricing.chargedEntranceGuestCount) &&
+    (pricing.breakdown === undefined || isPricingBreakdown(pricing.breakdown)) &&
     isMoney(pricing.packageSubtotal) &&
     isMoney(pricing.entranceSubtotal) &&
     isMoney(pricing.extrasSubtotal) &&
@@ -296,6 +298,9 @@ function projectProposal(
       }),
     ),
     pricing: {
+      ...(value.pricing.breakdown !== undefined
+        ? { breakdown: value.pricing.breakdown }
+        : {}),
       chargedEntranceGuestCount: value.pricing.chargedEntranceGuestCount,
       packageSubtotal: value.pricing.packageSubtotal,
       entranceSubtotal: value.pricing.entranceSubtotal,

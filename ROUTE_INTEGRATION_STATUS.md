@@ -3,6 +3,13 @@
 Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
+Seasonal package pricing reconciliation: October 29, 2026. The frontend now
+uses the current backend package catalog contract (`basePrice` as the regular
+fallback), manages package price rules through the nested rule routes, and
+renders server-returned dated pricing breakdowns for quotes, holds, saved
+reservations, and amendment previews. Client code does not calculate payable
+totals from catalog prices.
+
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
 frontend code calls it and exposes an honest user workflow. Route visibility
@@ -145,6 +152,9 @@ transaction report is connected below.
 | `PUT`    | `/packages/:id/images/order`    | Replace the complete gallery order       |
 | `PATCH`  | `/packages/:id/images/:imageId` | Edit alt text or select a cover          |
 | `DELETE` | `/packages/:id/images/:imageId` | Delete an image with confirmation        |
+| `GET`    | `/packages/:id/price-rules`          | List seasonal rules in package details (`packages:read`)                  |
+| `POST`   | `/packages/:id/price-rules`          | Create a seasonal rule (`packages:update`)                                 |
+| `PATCH`  | `/packages/:id/price-rules/:ruleId`  | Edit, deactivate, or reactivate a rule; rules are never deleted             |
 
 ### Booking Extras administration
 

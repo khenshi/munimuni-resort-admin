@@ -25,6 +25,7 @@ import {
   verifyBookingManagementOtp,
   withdrawGuestBookingChange,
 } from "@/lib/booking-management/booking-management-api";
+import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 import type {
   BookingFeePolicy,
   BookingManagementPreview,
@@ -1254,6 +1255,9 @@ function ProposalSummary({
         {proposal.contact.firstName} {proposal.contact.lastName} ·{" "}
         {proposal.contact.email ?? "No email recorded"}
       </p>
+      <p className="mt-1">
+        Proposed total: <span className="font-semibold">{money(proposal.pricing.totalAmount)}</span>
+      </p>
       {proposal.extras.length > 0 && (
         <p className="mt-1">
           Extras:{" "}
@@ -1262,6 +1266,10 @@ function ProposalSummary({
             .join(", ")}
         </p>
       )}
+      <PricingBreakdownList
+        breakdown={proposal.pricing.breakdown}
+        title="Proposed server pricing breakdown"
+      />
     </div>
   );
 }

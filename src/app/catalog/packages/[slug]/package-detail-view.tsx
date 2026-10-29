@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
 import { BookingQuoteDetails } from "@/components/booking/booking-quote-details";
+import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import {
   Button,
@@ -1067,6 +1068,7 @@ function CheckoutHoldSummary({
           value={hold.inventoryHeld ? "Yes" : "No"}
         />
       </dl>
+      <PricingBreakdownList breakdown={hold.booking.pricing?.breakdown} title="Saved server pricing breakdown" />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={onRefresh} disabled={!usable}>
           Refresh payment window

@@ -1,4 +1,5 @@
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   ApproveBookingChangeInput,
@@ -124,6 +125,7 @@ function isProposal(value: unknown): value is BookingChangeProposal {
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
     typeof pricing.chargedEntranceGuestCount === "number" &&
+    (pricing.breakdown === undefined || isPricingBreakdown(pricing.breakdown)) &&
     isMoney(pricing.packageSubtotal) &&
     isMoney(pricing.entranceSubtotal) &&
     isMoney(pricing.extrasSubtotal) &&

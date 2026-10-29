@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { CheckoutHold, StartCheckoutHoldInput } from "./types";
 
@@ -163,6 +164,7 @@ function parseHold(value: unknown, referencePattern: RegExp): CheckoutHold {
     !Array.isArray(booking.extras) ||
     !booking.extras.every(isExtraSnapshot) ||
     !isNonNegativeInteger(pricing.chargedEntranceGuestCount) ||
+    !(pricing.breakdown === undefined || isPricingBreakdown(pricing.breakdown)) ||
     !isMoney(pricing.packageSubtotal) ||
     !isMoney(pricing.entranceSubtotal) ||
     !isMoney(pricing.extrasSubtotal) ||

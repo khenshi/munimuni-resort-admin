@@ -60,6 +60,7 @@ import { ReservationPaymentProofs } from "./reservation-payment-proofs";
 import { usePendingPaymentReceipts } from "./use-pending-payment-receipts";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
 import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
+import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 
 type StatusFilter = "" | UnifiedBookingStatus;
 type TypeFilter = "" | ReservationType;
@@ -1285,6 +1286,10 @@ export function ReservationDialog({
             reservationId={reservation.id}
             onUpdated={handleUpdated}
             onBusyChange={setReviewingPayment}
+          />
+          <PricingBreakdownList
+            breakdown={reservation.pricing.breakdown}
+            title="Saved server pricing breakdown"
           />
           {reservation.bookingType === "WALK_IN" && (
             <WalkInPaymentEvidence reservationId={reservation.id} />

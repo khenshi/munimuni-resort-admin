@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
+import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 import { usePublicBookingExtras } from "@/components/booking/use-public-booking-extras";
 import { Button, Dialog, Field, Input } from "@/components/ui";
 import {
@@ -519,6 +520,10 @@ export function ReservationAmendmentDialog({
                   </dd>
                 </div>
               </dl>
+              <PricingBreakdownList
+                breakdown={preview.proposal.pricing.breakdown}
+                title="Proposed server pricing breakdown"
+              />
             </section>
           )}
           <form className="space-y-3" onSubmit={submitAmendment}>

@@ -3,6 +3,7 @@ import type {
   BookingExtraSelection,
   BookingExtraSnapshot,
 } from "@/lib/booking-extras";
+import type { PricingBreakdown } from "@/lib/pricing/types";
 
 export type PackageType = "DAY_TOUR" | "OVERNIGHT";
 export type PackagePricingMode = "PER_PERSON" | "FIXED";
@@ -42,9 +43,7 @@ export interface PublicPackage {
   description: string | null;
   type: PackageType;
   pricingMode: PackagePricingMode;
-  basePrice: string | null;
-  weekdayPricePerGuest: string | null;
-  weekendPricePerGuest: string | null;
+  basePrice: string;
   includedGuests: number | null;
   maxGuests: number | null;
   requirements: PublicPackageRequirement[];
@@ -120,6 +119,7 @@ export interface PublicReservationQuote {
   >;
   pricing: {
     basePricePerNight: string | null;
+    breakdown: PricingBreakdown;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;

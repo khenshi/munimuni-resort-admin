@@ -1,10 +1,23 @@
 # Project State
 
-Last updated: 2026-10-24
+Last updated: 2026-10-29
 
 ## Current status
 
 The dashboard is an actively integrated admin frontend, not a data-free prototype. Core administration, catalog, reservation, guest, and payment workflows use the backend through the same-origin proxy. Route-level coverage is tracked in `ROUTE_INTEGRATION_STATUS.md`.
+
+- Seasonal pricing integration (2026-10-29): package administration now uses
+  the current backend catalog contract with a regular decimal-string
+  `basePrice`, exposes permission-gated seasonal price-rule management in the
+  package details workflow, and supports create/edit/deactivate/reactivate
+  without deleting rules. Public quotes, checkout holds, saved reservations,
+  staff and guest amendment previews, and change-request review preserve and
+  display the backend's dated pricing breakdown. All payable totals and
+  balance-due values remain server-provided; the frontend does not calculate
+  them from catalog prices. Historical reservations without saved breakdown
+  evidence remain supported. Focused quote, hold, package, and amendment tests,
+  TypeScript, and lint pass; live authenticated mutation/browser proof remains
+  unverified.
 
 ## Completed milestones
 

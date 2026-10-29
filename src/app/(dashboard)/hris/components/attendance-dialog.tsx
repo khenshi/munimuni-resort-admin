@@ -29,11 +29,13 @@ function preserveTimestamp(
 export function AttendanceDialog({
   duty,
   staffName,
+  selfService = false,
   onClose,
   onSaved,
 }: {
   duty: HrisDuty;
   staffName?: string;
+  selfService?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -120,11 +122,13 @@ export function AttendanceDialog({
           )
         : null;
     const minutes = outcome === "PRESENT" ? Number(breakMinutes) : 0;
-    const reasonValue = attendance
-      ? reason.trim()
-      : "Initial attendance recorded";
+    const reasonValue = reason.trim();
     if (attendance && !reasonValue) {
       setError("Enter a reason.");
+      return;
+    }
+    if (!attendance && selfService) {
+      setError("You can only request a correction for recorded attendance.");
       return;
     }
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
@@ -180,13 +184,24 @@ export function AttendanceDialog({
         breakMinutes: minutes,
       };
       if (attendance)
-        await createAttendanceCorrection(attendance.id, {
-          version: attendance.version,
-          proposal,
-          reason: reasonValue,
-        });
-      else
-        await recordAttendance(duty.id, { ...proposal, reason: reasonValue });
+        if (selfService) {
+          await createAttendanceCorrection(
+            attendance.id,
+            {
+              version: attendance.version,
+              proposal,
+              reason: reasonValue,
+            },
+            "me",
+          );
+        } else {
+          await createAttendanceCorrection(attendance.id, {
+            version: attendance.version,
+            proposal,
+            reason: reasonValue,
+          });
+        }
+      else await recordAttendance(duty.id, proposal);
       onSaved(
         attendance ? "Correction request submitted." : "Attendance recorded.",
       );
@@ -209,7 +224,11 @@ export function AttendanceDialog({
 
   return (
     <Dialog
-      title={attendance ? "Request attendance correction" : "Record attendance"}
+      title={
+        attendance || selfService
+          ? "Request attendance correction"
+          : "Record attendance"
+      }
       description={[staffName, duty.date].filter(Boolean).join(" · ")}
       onClose={close}
       footer={

@@ -31,12 +31,7 @@ const staff = [
 ];
 function view(canManage = true) {
   return render(
-    <LeavePanel
-      departments={[]}
-      leaveTypes={[{ id: "type-1", name: "Vacation", active: true }]}
-      canManage={canManage}
-      canApprove={false}
-    />,
+    <LeavePanel departments={[]} canManage={canManage} canApprove={false} />,
   );
 }
 async function open() {
@@ -49,9 +44,6 @@ function fill(dialog: HTMLElement) {
   const scope = within(dialog);
   fireEvent.change(scope.getByLabelText(/^Staff\*/), {
     target: { value: "staff-1" },
-  });
-  fireEvent.change(scope.getByLabelText(/^Leave type\*/), {
-    target: { value: "type-1" },
   });
   fireEvent.change(scope.getByLabelText(/^From\*/), {
     target: { value: "2026-10-10" },
@@ -107,7 +99,6 @@ it("submits once, blocks dismissal while saving and reloads the table after succ
   expect(mocks.createLeave).toHaveBeenCalledTimes(1);
   expect(mocks.createLeave).toHaveBeenCalledWith({
     staffId: "staff-1",
-    leaveTypeId: "type-1",
     from: "2026-10-10",
     to: "2026-10-12",
     reason: "Family trip",

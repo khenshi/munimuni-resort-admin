@@ -144,8 +144,6 @@ describe("HRIS date and status filters", () => {
       {
         id: "leave-1",
         staffId: "staff-1",
-        leaveTypeId: "vacation",
-        leaveTypeName: "Vacation",
         from: "2026-10-27",
         to: "2026-10-27",
         reason: "Rest",
@@ -179,8 +177,6 @@ describe("HRIS date and status filters", () => {
       {
         id: "leave-withdrawn",
         staffId: "staff-1",
-        leaveTypeId: "vacation",
-        leaveTypeName: "Vacation",
         from: "2026-10-01",
         to: "2026-10-03",
         reason: "Rest",
@@ -194,12 +190,11 @@ describe("HRIS date and status filters", () => {
     render(
       <LeavePanel
         departments={departments}
-        leaveTypes={[]}
         canManage={false}
         canApprove={false}
       />,
     );
-    await screen.findByText("Vacation");
+    await screen.findByText("Rest");
     fireEvent.change(screen.getByRole("combobox", { name: "Date range" }), {
       target: { value: "custom" },
     });

@@ -113,12 +113,7 @@ describe("HRIS navigation", () => {
       screen.getByRole("heading", { name: "Human resources" }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    for (const name of [
-      "Departments",
-      "Job titles",
-      "Leave types",
-      "Shift templates",
-    ]) {
+    for (const name of ["Departments", "Job titles", "Shift templates"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
     expect(
@@ -388,9 +383,6 @@ describe("HRIS navigation", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Departments" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Leave types" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Shift templates" }),

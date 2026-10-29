@@ -182,14 +182,13 @@ export interface AttendanceInput {
   actualStart: string | null;
   actualEnd: string | null;
   breakMinutes: number;
-  reason: string;
 }
 export interface AttendanceCorrection {
   id: string;
   attendanceId: string;
   baseVersion: number;
   requestedBy: string;
-  proposal: Omit<AttendanceInput, "reason">;
+  proposal: AttendanceInput;
   reason: string;
   status: string;
   reviewedBy: string | null;
@@ -213,8 +212,6 @@ export interface StaffHistoryEntry {
 export interface HrisLeave {
   id: string;
   staffId: string;
-  leaveTypeId: string;
-  leaveTypeName: string;
   from: string;
   to: string;
   reason: string;

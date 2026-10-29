@@ -26,14 +26,15 @@ import {
 } from "./hris-filter-controls";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
-import { cancelLeave, listLeaves, listStaffProfiles } from "@/lib/hris";
-import { hrisErrorMessage } from "@/lib/hris/error-messages";
-import type {
-  HrisCatalogItem,
-  HrisDepartment,
-  HrisLeave,
-  StaffProfile,
+import {
+  cancelLeave,
+  listLeaves,
+  listMyLeaves,
+  listStaffProfiles,
+  withdrawMyLeave,
 } from "@/lib/hris";
+import { hrisErrorMessage } from "@/lib/hris/error-messages";
+import type { HrisDepartment, HrisLeave, StaffProfile } from "@/lib/hris";
 const msg = (e: unknown, context: "leave requests" | "leave request") =>
   hrisErrorMessage(
     e,
@@ -44,14 +45,14 @@ const msg = (e: unknown, context: "leave requests" | "leave request") =>
   );
 export function LeavePanel({
   departments,
-  leaveTypes,
   canManage,
   canApprove,
+  selfService = false,
 }: {
   departments: HrisDepartment[];
-  leaveTypes: HrisCatalogItem[];
   canManage: boolean;
   canApprove: boolean;
+  selfService?: boolean;
 }) {
   const [review, setReview] = useState<{
     item: HrisLeave;
@@ -80,15 +81,17 @@ export function LeavePanel({
     setLoadError(null);
     try {
       const q = { from, to, departmentId: departmentId || undefined };
-      const [l, p] = await Promise.all([
-        listLeaves(q),
-        listStaffProfiles({
-          departmentId: departmentId || undefined,
-          status: "ACTIVE",
-          page: 1,
-          limit: 100,
-        }),
-      ]);
+      const [l, p] = selfService
+        ? [await listMyLeaves({ from, to }), { data: [] as StaffProfile[] }]
+        : await Promise.all([
+            listLeaves(q),
+            listStaffProfiles({
+              departmentId: departmentId || undefined,
+              status: "ACTIVE",
+              page: 1,
+              limit: 100,
+            }),
+          ]);
       setLeaves(l);
       setStaff(p.data);
     } catch (e) {
@@ -96,7 +99,7 @@ export function LeavePanel({
     } finally {
       setLoading(false);
     }
-  }, [from, to, departmentId]);
+  }, [from, to, departmentId, selfService]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -135,12 +138,24 @@ export function LeavePanel({
       ? leaves
       : leaves.filter((item) => item.status === leaveStatus);
   async function cancel(item: HrisLeave) {
-    const reason = window.prompt("Cancellation reason");
-    if (!reason?.trim()) return;
+    const reason = selfService
+      ? window.prompt("Optional withdrawal reason")
+      : window.prompt("Cancellation reason");
+    if (!selfService && !reason?.trim()) return;
     try {
-      await cancelLeave(item.id, { reason: reason.trim() });
+      if (selfService) {
+        await withdrawMyLeave(
+          item.id,
+          reason?.trim() ? { reason: reason.trim() } : undefined,
+        );
+      } else {
+        if (!reason?.trim()) return;
+        await cancelLeave(item.id, { reason: reason.trim() });
+      }
       setNoticeIsError(false);
-      setNotice("Leave request cancelled.");
+      setNotice(
+        selfService ? "Leave request withdrawn." : "Leave request cancelled.",
+      );
       await load();
     } catch (e) {
       setNoticeIsError(true);
@@ -171,18 +186,20 @@ export function LeavePanel({
           ]}
           onStatusChange={setLeaveStatus}
           department={
-            <Select
-              aria-label="Department"
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
+            selfService ? undefined : (
+              <Select
+                aria-label="Department"
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            )
           }
           onClear={clearFilters}
           clearEnabled={clearEnabled}
@@ -257,7 +274,7 @@ export function LeavePanel({
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Staff</TableHead>
-                  <TableHead scope="col">Leave</TableHead>
+                  <TableHead scope="col">Reason</TableHead>
                   <TableHead scope="col">Dates</TableHead>
                   <TableHead scope="col">Status</TableHead>
                   <TableHead sticky scope="col">
@@ -277,7 +294,7 @@ export function LeavePanel({
                       </TruncatedText>
                     </TableCell>
                     <TableCell>
-                      <TruncatedText>{item.leaveTypeName}</TruncatedText>
+                      <TruncatedText>{item.reason}</TruncatedText>
                     </TableCell>
                     <TableCell>
                       {item.from}–{item.to}
@@ -309,17 +326,28 @@ export function LeavePanel({
                             </ActionButton>
                           </>
                         )}
-                        {(item.status === "PENDING" ||
-                          item.status === "APPROVED") &&
-                          canManage && (
-                            <ActionButton
-                              action="cancel"
-                              size="sm"
-                              onClick={() => void cancel(item)}
-                            >
-                              Cancel
-                            </ActionButton>
-                          )}
+                        {selfService &&
+                        item.status === "PENDING" &&
+                        canManage ? (
+                          <ActionButton
+                            action="cancel"
+                            size="sm"
+                            onClick={() => void cancel(item)}
+                          >
+                            Withdraw
+                          </ActionButton>
+                        ) : !selfService &&
+                          (item.status === "PENDING" ||
+                            item.status === "APPROVED") &&
+                          canManage ? (
+                          <ActionButton
+                            action="cancel"
+                            size="sm"
+                            onClick={() => void cancel(item)}
+                          >
+                            Cancel
+                          </ActionButton>
+                        ) : null}
                       </ActionPill>
                     </TableCell>
                   </TableRow>
@@ -337,7 +365,7 @@ export function LeavePanel({
       {requestOpen && canManage && (
         <LeaveRequestDialog
           staff={staff}
-          leaveTypes={leaveTypes}
+          selfService={selfService}
           onClose={closeRequest}
           onSubmitted={() => {
             setNoticeIsError(false);

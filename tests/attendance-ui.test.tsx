@@ -267,7 +267,6 @@ describe("Attendance modal", () => {
       actualStart: "2026-01-01T22:00:00+08:00",
       actualEnd: "2026-01-02T06:00:00+08:00",
       breakMinutes: 0,
-      reason: "Initial attendance recorded",
     });
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     resolve();
@@ -301,7 +300,6 @@ describe("Attendance modal", () => {
       actualStart: "2026-01-02T06:00:00+08:00",
       actualEnd: "2026-01-02T22:00:00+08:00",
       breakMinutes: 0,
-      reason: "Initial attendance recorded",
     });
   });
   it("prefills corrections and clears time and break values for absent outcomes", async () => {

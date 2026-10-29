@@ -255,7 +255,17 @@ function parseCorrection(value: unknown): AttendanceCorrection {
     typeof value.baseVersion !== "number" ||
     !(typeof value.reviewedBy === "string" || value.reviewedBy === null) ||
     !(typeof value.reviewReason === "string" || value.reviewReason === null) ||
-    !isRecord(value.proposal)
+    !isRecord(value.proposal) ||
+    !["PRESENT", "ABSENT", "EXCUSED"].includes(
+      String(value.proposal.outcome),
+    ) ||
+    !Number.isInteger(value.proposal.breakMinutes) ||
+    (value.proposal.breakMinutes as number) < 0 ||
+    ![value.proposal.actualStart, value.proposal.actualEnd].every(
+      (time) =>
+        time === null ||
+        (typeof time === "string" && Number.isFinite(Date.parse(time))),
+    )
   )
     invalidResponse();
   return value as unknown as AttendanceCorrection;
@@ -294,8 +304,6 @@ function parseLeave(value: unknown): HrisLeave {
     ![
       "id",
       "staffId",
-      "leaveTypeId",
-      "leaveTypeName",
       "from",
       "to",
       "reason",
@@ -307,7 +315,31 @@ function parseLeave(value: unknown): HrisLeave {
     !(typeof value.reviewReason === "string" || value.reviewReason === null)
   )
     invalidResponse();
-  return value as unknown as HrisLeave;
+  if (
+    !(value.reason as string).trim() ||
+    ![value.from, value.to].every(
+      (date) =>
+        typeof date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(Date.parse(date)) &&
+        new Date(date).toISOString().slice(0, 10) === date,
+    ) ||
+    (value.to as string) < (value.from as string) ||
+    !Number.isFinite(Date.parse(value.createdAt as string))
+  )
+    invalidResponse();
+  return {
+    id: value.id as string,
+    staffId: value.staffId as string,
+    from: value.from as string,
+    to: value.to as string,
+    reason: value.reason as string,
+    requestedBy: value.requestedBy as string,
+    status: value.status as string,
+    reviewedBy: value.reviewedBy as string | null,
+    reviewReason: value.reviewReason as string | null,
+    createdAt: value.createdAt as string,
+  };
 }
 function parseSummary(value: unknown): HrisSummary {
   if (
@@ -619,7 +651,7 @@ export async function recordAttendance(
   return parseAttendance(
     await apiRequest<unknown>(
       `/hris/duties/${encodeURIComponent(dutyId)}/attendance`,
-      { method: "POST", body: JSON.stringify(input) },
+      { method: "POST", body: JSON.stringify(attendancePayload(input)) },
     ),
   );
 }
@@ -627,14 +659,22 @@ export async function createAttendanceCorrection(
   attendanceId: string,
   input: {
     version: number;
-    proposal: Omit<AttendanceInput, "reason">;
+    proposal: AttendanceInput;
     reason: string;
   },
+  scope: "admin" | "me" = "admin",
 ): Promise<AttendanceCorrection> {
   return parseCorrection(
     await apiRequest<unknown>(
-      `/hris/attendance/${encodeURIComponent(attendanceId)}/corrections`,
-      { method: "POST", body: JSON.stringify(input) },
+      `/hris/${scope === "me" ? "me/" : ""}attendance/${encodeURIComponent(attendanceId)}/corrections`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          version: input.version,
+          proposal: attendancePayload(input.proposal),
+          reason: input.reason,
+        }),
+      },
     ),
   );
 }
@@ -688,8 +728,7 @@ export async function listLeaves(query: {
   return value.map(parseLeave);
 }
 export async function createLeave(input: {
-  staffId: string;
-  leaveTypeId: string;
+  staffId?: string;
   from: string;
   to: string;
   reason: string;
@@ -697,22 +736,25 @@ export async function createLeave(input: {
   return parseLeave(
     await apiRequest<unknown>("/hris/leaves", {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        staffId: input.staffId,
+        from: input.from,
+        to: input.to,
+        reason: input.reason,
+      }),
     }),
   );
 }
 export async function reviewLeave(
   id: string,
-  input: {
-    decision: "APPROVED" | "REJECTED";
-    reason: string;
-    releaseDuties?: boolean;
-  },
+  input:
+    | { decision: "APPROVED"; reason?: string }
+    | { decision: "REJECTED"; reason: string },
 ): Promise<HrisLeave> {
   return parseLeave(
     await apiRequest<unknown>(`/hris/leaves/${encodeURIComponent(id)}/review`, {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({ decision: input.decision, reason: input.reason }),
     }),
   );
 }
@@ -745,4 +787,55 @@ export async function listMyDuties(query: {
   const value = await apiRequest<unknown>(`/hris/me/duties?${p}`);
   if (!Array.isArray(value)) invalidResponse();
   return value.map(parseDuty);
+}
+
+function attendancePayload(input: AttendanceInput): AttendanceInput {
+  return {
+    outcome: input.outcome,
+    actualStart: input.actualStart,
+    actualEnd: input.actualEnd,
+    breakMinutes: input.breakMinutes,
+  };
+}
+
+export async function listMyLeaves(query: {
+  from: string;
+  to: string;
+}): Promise<HrisLeave[]> {
+  const params = new URLSearchParams({ from: query.from, to: query.to });
+  const value = await apiRequest<unknown>(`/hris/me/leaves?${params}`);
+  if (!Array.isArray(value)) invalidResponse();
+  return value.map(parseLeave);
+}
+
+export async function createMyLeave(input: {
+  from: string;
+  to: string;
+  reason: string;
+}): Promise<HrisLeave> {
+  return parseLeave(
+    await apiRequest<unknown>("/hris/me/leaves", {
+      method: "POST",
+      body: JSON.stringify({
+        from: input.from,
+        to: input.to,
+        reason: input.reason,
+      }),
+    }),
+  );
+}
+
+export async function withdrawMyLeave(
+  id: string,
+  input?: { reason?: string },
+): Promise<HrisLeave> {
+  return parseLeave(
+    await apiRequest<unknown>(
+      `/hris/me/leaves/${encodeURIComponent(id)}/withdraw`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: input?.reason }),
+      },
+    ),
+  );
 }

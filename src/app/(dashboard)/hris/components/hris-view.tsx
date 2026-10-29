@@ -34,18 +34,15 @@ import { formatShiftTime } from "./shift-time";
 import {
   createDepartment,
   createJobTitle,
-  createLeaveType,
   createShiftTemplate,
   listDepartments,
   listDepartmentManagers,
   listHrisUserOptions,
   listJobTitles,
-  listLeaveTypes,
   listShiftTemplates,
   updateDepartment,
   updateDepartmentManager,
   updateJobTitle,
-  updateLeaveType,
   updateShiftTemplate,
 } from "@/lib/hris";
 import type {
@@ -111,7 +108,6 @@ export function HrisView({
   const active = activeTab;
   const [departments, setDepartments] = useState<HrisDepartment[]>([]);
   const [jobTitles, setJobTitles] = useState<HrisCatalogItem[]>([]);
-  const [leaveTypes, setLeaveTypes] = useState<HrisCatalogItem[]>([]);
   const [shiftTemplates, setShiftTemplates] = useState<HrisShiftTemplate[]>([]);
   const [users, setUsers] = useState<HrisUserOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,14 +121,14 @@ export function HrisView({
     HrisDepartment | "new" | null
   >(null);
   const [catalogDialog, setCatalogDialog] = useState<{
-    tab: "Job titles" | "Leave types";
+    tab: "Job titles";
     item: HrisCatalogItem | "new";
   } | null>(null);
   const [templateDialog, setTemplateDialog] = useState<
     HrisShiftTemplate | "new" | null
   >(null);
   const [managementDialog, setManagementDialog] = useState<
-    "Departments" | "Job titles" | "Leave types" | "Shift templates" | null
+    "Departments" | "Job titles" | "Shift templates" | null
   >(null);
   const [managerDepartment, setManagerDepartment] =
     useState<HrisDepartment | null>(null);
@@ -150,24 +146,17 @@ export function HrisView({
     setLoading(true);
     setError(null);
     try {
-      const [
-        nextDepartments,
-        nextJobTitles,
-        nextLeaveTypes,
-        nextTemplates,
-        userOptions,
-      ] = await Promise.all([
-        listDepartments(),
-        listJobTitles(),
-        listLeaveTypes(),
-        listShiftTemplates(),
-        canConfigure
-          ? listHrisUserOptions({ page: 1, limit: 100 })
-          : Promise.resolve(null),
-      ]);
+      const [nextDepartments, nextJobTitles, nextTemplates, userOptions] =
+        await Promise.all([
+          listDepartments(),
+          listJobTitles(),
+          listShiftTemplates(),
+          canConfigure
+            ? listHrisUserOptions({ page: 1, limit: 100 })
+            : Promise.resolve(null),
+        ]);
       setDepartments(nextDepartments);
       setJobTitles(nextJobTitles);
-      setLeaveTypes(nextLeaveTypes);
       setShiftTemplates(nextTemplates);
       setUsers(userOptions?.data ?? []);
     } catch (caught) {
@@ -326,7 +315,6 @@ export function HrisView({
             canLeave ? (
               <LeavePanel
                 departments={departments}
-                leaveTypes={leaveTypes}
                 canManage={canLeave}
                 canApprove={canApprove}
               />
@@ -385,22 +373,6 @@ export function HrisView({
                   setCatalogDialog({ tab: "Job titles", item });
                 }}
               />
-              <CatalogPanel
-                title="Leave types"
-                items={leaveTypes}
-                canConfigure={canConfigure}
-                onViewAll={() => setManagementDialog("Leave types")}
-                onAdd={() => {
-                  setDialogError(null);
-                  setDialogFieldErrors({});
-                  setCatalogDialog({ tab: "Leave types", item: "new" });
-                }}
-                onEdit={(item) => {
-                  setDialogError(null);
-                  setDialogFieldErrors({});
-                  setCatalogDialog({ tab: "Leave types", item });
-                }}
-              />
               <TemplatePanel
                 items={shiftTemplates}
                 canConfigure={canConfigure}
@@ -444,24 +416,16 @@ export function HrisView({
       )}
       {catalogDialog && (
         <CatalogDialog
-          title={
-            catalogDialog.tab === "Job titles" ? "job title" : "leave type"
-          }
+          title={"job title"}
           item={catalogDialog.item}
           error={dialogError}
           fieldErrors={dialogFieldErrors}
           onClose={() => setCatalogDialog(null)}
           onSave={async (input) => {
-            const jobTitle = catalogDialog.tab === "Job titles";
             const saved = await save(
               () => {
-                if (catalogDialog.item === "new")
-                  return jobTitle
-                    ? createJobTitle(input)
-                    : createLeaveType(input);
-                return jobTitle
-                  ? updateJobTitle(catalogDialog.item.id, input)
-                  : updateLeaveType(catalogDialog.item.id, input);
+                if (catalogDialog.item === "new") return createJobTitle(input);
+                return updateJobTitle(catalogDialog.item.id, input);
               },
               `${catalogDialog.tab.slice(0, -1)} ${catalogDialog.item === "new" ? "created" : "updated"}.`,
               "team configuration",
@@ -545,20 +509,6 @@ export function HrisView({
             setDialogError(null);
             setDialogFieldErrors({});
             setCatalogDialog({ tab: "Job titles", item });
-          }}
-        />
-      )}
-      {managementDialog === "Leave types" && (
-        <ConfigurationManagementDialog
-          title="Leave types"
-          items={leaveTypes}
-          canConfigure={canConfigure}
-          onClose={closeManagementDialog}
-          onEdit={(item) => {
-            setManagementDialog(null);
-            setDialogError(null);
-            setDialogFieldErrors({});
-            setCatalogDialog({ tab: "Leave types", item });
           }}
         />
       )}

@@ -47,7 +47,6 @@ export function LeaveReviewDialog({
   const approving = decision === "APPROVED";
   const formId = useId();
   const [reason, setReason] = useState("");
-  const [releaseDuties, setReleaseDuties] = useState(false);
   const [duties, setDuties] = useState<HrisDuty[]>([]);
   const [loading, setLoading] = useState(approving);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,7 +64,6 @@ export function LeaveReviewDialog({
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
-    setReleaseDuties(false);
     void listLeaveConflictingDuties(leave).then(
       (result) => {
         if (cancelled) return;
@@ -93,12 +91,8 @@ export function LeaveReviewDialog({
   );
   const disabled =
     saving ||
-    !reason.trim() ||
-    (approving &&
-      (loading ||
-        Boolean(loadError) ||
-        attendanceBlocked ||
-        (duties.length > 0 && !releaseDuties)));
+    (decision === "REJECTED" && !reason.trim()) ||
+    (approving && (loading || Boolean(loadError) || attendanceBlocked));
 
   async function submit() {
     if (savingRef.current || disabled) return;
@@ -107,11 +101,14 @@ export function LeaveReviewDialog({
     setError(null);
     setFieldErrors({});
     try {
-      await reviewLeave(leave.id, {
-        decision,
-        reason: reason.trim(),
-        ...(approving ? { releaseDuties } : {}),
-      });
+      if (approving) {
+        await reviewLeave(leave.id, { decision: "APPROVED" });
+      } else {
+        await reviewLeave(leave.id, {
+          decision: "REJECTED",
+          reason: reason.trim(),
+        });
+      }
       onReviewed();
       onClose();
     } catch (failure) {
@@ -123,7 +120,6 @@ export function LeaveReviewDialog({
         ),
       );
       if (shouldRefreshDuties(failure)) {
-        setReleaseDuties(false);
         if (approving) setLoading(true);
         await onConflict();
         setRetry((value) => value + 1);
@@ -169,7 +165,7 @@ export function LeaveReviewDialog({
               : leave.staffId}
           </p>
           <p className="mt-1 text-foreground-soft">
-            {leave.leaveTypeName} · {leave.from} – {leave.to}
+            {leave.from} – {leave.to}
           </p>
           <p className="mt-2 whitespace-pre-wrap break-words text-foreground-soft">
             {leave.reason}
@@ -177,7 +173,7 @@ export function LeaveReviewDialog({
         </div>
         {approving && (
           <section
-            aria-label="Conflicting published duties"
+            aria-label="Overlapping published duties"
             className="space-y-3"
           >
             {loading ? (
@@ -197,7 +193,12 @@ export function LeaveReviewDialog({
               </div>
             ) : duties.length ? (
               <>
-                <h3 className="text-sm font-semibold">Published shifts</h3>
+                <h3 className="text-sm font-semibold">
+                  {duties.length}{" "}
+                  {duties.length === 1
+                    ? "overlapping unreleased duty"
+                    : "overlapping unreleased duties"}
+                </h3>
                 <ul className="divide-y divide-border-soft">
                   {duties.map((duty) => (
                     <li key={duty.id} className="py-2 text-sm">
@@ -214,41 +215,32 @@ export function LeaveReviewDialog({
                     </li>
                   ))}
                 </ul>
-                <label className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={releaseDuties}
-                    disabled={saving || attendanceBlocked}
-                    onChange={(event) => setReleaseDuties(event.target.checked)}
-                    className="mt-1 focus-visible:ring-3 focus-visible:ring-primary/30"
-                  />
-                  <span className="font-medium">
-                    Release conflicting published duties
-                  </span>
-                </label>
+                <p className="text-xs text-muted-foreground">
+                  Approval will release these duties automatically. The server
+                  rechecks overlap, attendance, and concurrency before it
+                  applies the decision.
+                </p>
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No overlapping shifts.
+                No overlapping unreleased duties.
               </p>
             )}
           </section>
         )}
-        <Field
-          label={approving ? "Approval reason" : "Rejection reason"}
-          required
-          error={fieldErrors.reason}
-        >
-          <textarea
-            required
-            maxLength={1000}
-            value={reason}
-            disabled={saving}
-            onChange={(event) => setReason(event.target.value)}
-            rows={3}
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 disabled:opacity-60"
-          />
-        </Field>
+        {!approving && (
+          <Field label="Rejection reason" required error={fieldErrors.reason}>
+            <textarea
+              required
+              maxLength={1000}
+              value={reason}
+              disabled={saving}
+              onChange={(event) => setReason(event.target.value)}
+              rows={3}
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 disabled:opacity-60"
+            />
+          </Field>
+        )}
         {error && (
           <p
             role="alert"

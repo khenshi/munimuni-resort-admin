@@ -45,14 +45,14 @@ export function HrisDialog({
             <Field label="Employee" required>
               <Input placeholder="Search employee" />
             </Field>
-            <Field label="Leave type" required>
-              <Input placeholder="Enter leave type" />
-            </Field>
             <Field label="Start date" required>
               <Input type="date" />
             </Field>
             <Field label="End date" required>
               <Input type="date" />
+            </Field>
+            <Field label="Reason" required>
+              <Input placeholder="Explain the leave request" />
             </Field>
           </>
         )}

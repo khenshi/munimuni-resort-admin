@@ -119,11 +119,6 @@ const friendlyErrors: FriendlyError[] = [
       "Leave must fall within the staff member's active employment dates.",
   },
   {
-    pattern: /leave type is inactive/i,
-    message:
-      "This leave type is no longer available. Refresh and choose another type.",
-  },
-  {
     pattern: /request has already been decided/i,
     message:
       "This request has already been reviewed. Refresh the list to see its current status.",
@@ -142,11 +137,6 @@ const friendlyErrors: FriendlyError[] = [
     pattern: /correct existing attendance to EXCUSED/i,
     message:
       "Attendance on an affected shift must be marked Excused before this leave can be approved.",
-  },
-  {
-    pattern: /approval requires explicit releaseDuties confirmation/i,
-    message:
-      "This leave overlaps published duties. Select the option to release those duties before approving.",
   },
   {
     pattern: /employees can withdraw pending requests only/i,

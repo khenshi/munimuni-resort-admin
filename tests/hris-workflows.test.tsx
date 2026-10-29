@@ -156,7 +156,6 @@ describe("HRIS polished workflows", () => {
     render(
       <LeavePanel
         departments={departments}
-        leaveTypes={[]}
         canManage={false}
         canApprove={false}
       />,

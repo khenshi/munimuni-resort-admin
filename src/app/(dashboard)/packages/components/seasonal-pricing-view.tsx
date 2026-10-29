@@ -97,7 +97,8 @@ function unitLabel(unit: PackagePriceRuleUnit): string {
 
 function formatMoney(amount: string): string {
   const [whole, fraction = ""] = amount.split(".");
-  return `₱${whole || "0"}.${fraction.padEnd(2, "0").slice(0, 2)}`;
+  const formattedWhole = (whole || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `₱${formattedWhole}.${fraction.padEnd(2, "0").slice(0, 2)}`;
 }
 
 function sanitizeMoneyInput(value: string): string {
@@ -437,6 +438,15 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
         const entryByPackage = new Map(
           packageEntries.map((entry) => [entry.package!.id, entry]),
         );
+        for (const packageGroup of editor.packages) {
+          if (entryByPackage.has(packageGroup.package.id)) continue;
+          for (const rule of packageGroup.rules) {
+            await updatePackagePriceRule(packageGroup.package.id, rule.id, {
+              status: "INACTIVE",
+              reason: "Removed from seasonal pricing management.",
+            });
+          }
+        }
         if (form.status === "INACTIVE") {
           for (const rule of editor.rules) {
             const entry = entryByPackage.get(rule.packageId);
@@ -713,7 +723,7 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
                         <Select
                           value={entry.packageId}
                           required
-                          disabled={saving || editor !== "create"}
+                          disabled={saving}
                           onChange={(event) =>
                             setPackagePrice(
                               index,
@@ -784,7 +794,7 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
                         </div>
                       </div>
                     )}
-                    {editor === "create" && form.packagePrices.length > 1 && (
+                    {form.packagePrices.length > 1 && (
                       <div className="flex justify-end">
                         <Button
                           type="button"
@@ -800,7 +810,7 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
                   </div>
                 );
               })}
-              {editor === "create" && (
+              {editor && (
                 <Button
                   type="button"
                   variant="secondary"

@@ -89,6 +89,9 @@ desktops and one column on smaller screens, with natural card heights and no
 nested navigation. A route-local row
 component shares name/status/details/action layout; existing catalog dialogs
 and permission gates remain unchanged.
+The staff details dialog keeps the privacy-scoped profile summary available to
+readers and loads versioned personnel history with expandable snapshots only
+for users with `staff:manage`.
 The template form derives `overnight` from valid Manila clock values using
 `endTime <= startTime`, matching the backend template schema. Equal times
 represent a 24-hour shift and are explicitly labeled in the form. List timing
@@ -96,11 +99,9 @@ uses plain Ends next day text, distinct from lifecycle status badges.
 `/hris/configuration` composes the same view with Configuration initially selected
 as a compatibility entry. The weekly view consumes the same draft entries
 as the list and passes original indexes for editing, removal and drag moves.
-Weekly duty cards use a compact ellipsis menu for Edit/Delete, with no visible
-drag grip or inline action pill. The cards themselves remain draggable. Shared
-`ActionPill` accepts an optional menu-only mode; other tables retain their
-existing action-count behavior.
-`RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
+Weekly duty cards open their edit dialog when pressed, with no inline ellipsis
+menu. The edit dialog includes Delete duty for existing entries. The cards
+themselves remain draggable. `RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
 end times at or before the start automatically end next day. Moving a duty
 preserves its duration and template while changing its staff/date. Empty staff
 cells open the prefilled dialog; keyboard/touch users can move duties by editing

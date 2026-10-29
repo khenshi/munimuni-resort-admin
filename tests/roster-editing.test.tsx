@@ -92,18 +92,13 @@ async function setup(canManage = true) {
       canManage={canManage}
     />,
   );
-  await screen.findByRole("region", { name: "Weekly roster" });
+  await screen.findByRole("region", { name: "Weekly schedule" });
   return result;
 }
 async function editShift() {
   fireEvent.click(
     screen.getByRole("button", {
-      name: "More actions for shift for Mara Reyes on 2026-10-05",
-    }),
-  );
-  fireEvent.click(
-    screen.getByRole("menuitem", {
-      name: "Edit shift for Mara Reyes on 2026-10-05",
+      name: "shift for Mara Reyes on 2026-10-05",
     }),
   );
   const dialog = screen.getByRole("dialog", { name: "Edit duty" });
@@ -138,7 +133,7 @@ async function setupGuarded() {
       <NavigationHarness />
     </NavigationGuardProvider>,
   );
-  await screen.findByRole("region", { name: "Weekly roster" });
+  await screen.findByRole("region", { name: "Weekly schedule" });
 }
 it("edits overnight hours locally, then saves the current revision before publishing it", async () => {
   await setup();
@@ -161,6 +156,26 @@ it("edits overnight hours locally, then saves the current revision before publis
   });
   expect(mocks.publishRoster).toHaveBeenCalledWith("roster-1", { version: 4 });
   expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+});
+it("deletes a duty from its edit dialog while keeping the draft local", async () => {
+  await setup();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "shift for Mara Reyes on 2026-10-05",
+    }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Edit duty" });
+  expect(
+    within(dialog).getByRole("button", { name: "Delete duty" }),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Delete duty" }),
+  );
+  expect(
+    screen.queryByRole("dialog", { name: "Edit duty" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("8:00 AM–5:00 PM")).not.toBeInTheDocument();
+  expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
 });
 it("keeps save private and retries only publication after a partial success", async () => {
   mocks.publishRoster.mockRejectedValueOnce(new Error("Unavailable"));
@@ -311,7 +326,7 @@ it("keeps the empty staff-week grid visible and provides no editing controls to 
   render(
     <RostersPanel departments={departments} templates={[]} canManage={false} />,
   );
-  const grid = await screen.findByRole("region", { name: "Weekly roster" });
+  const grid = await screen.findByRole("region", { name: "Weekly schedule" });
   expect(within(grid).getAllByRole("columnheader")).toHaveLength(8);
   expect(screen.getAllByLabelText("No draft entry")).toHaveLength(14);
   expect(

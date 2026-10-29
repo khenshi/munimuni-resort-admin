@@ -64,7 +64,7 @@ import {
 
 const workflowTabs = [
   "Staff profiles",
-  "Rosters",
+  "Weekly schedule",
   "Attendance",
   "Leave",
 ] as const;
@@ -99,7 +99,7 @@ export function HrisView({
   >(initialTab);
   const accessibleWorkflows = workflowTabs.filter((tab) => {
     if (tab === "Staff profiles") return canReadStaff;
-    if (tab === "Rosters") return canSchedule;
+    if (tab === "Weekly schedule") return canSchedule;
     if (tab === "Attendance") return canAttendance;
     return canLeave;
   });
@@ -281,7 +281,7 @@ export function HrisView({
                 />
               </Card>
             )
-          ) : active === "Rosters" ? (
+          ) : active === "Weekly schedule" ? (
             canSchedule ? (
               <RostersPanel
                 departments={departments}

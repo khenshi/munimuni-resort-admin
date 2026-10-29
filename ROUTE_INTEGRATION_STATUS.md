@@ -224,10 +224,11 @@ backend calls and mutation permissions are unchanged.
 | `PATCH` | `/staff/:id`            | Edit a profile with its current `version` and an audit `reason`              |
 | `PATCH` | `/staff/:id/user`       | Link or unlink an existing login account with version and reason             |
 | `POST`  | `/staff/:id/employment` | End employment or rehire with version, reason, and end date when applicable  |
+| `GET`   | `/staff/:id/history`    | Load immutable personnel history for users with `staff:manage`              |
 
-`GET /staff/:id/history` remains deliberately uncalled. The current integration
-guide describes its purpose but neither it nor live OpenAPI defines a response
-shape, so the frontend does not guess at immutable revision records.
+The frontend validates the versioned history response and loads it from the
+staff details dialog only for users with `staff:manage`. Read-only staff viewers
+can still see the privacy-scoped profile summary without requesting this route.
 
 ### HRIS roster planning
 

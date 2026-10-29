@@ -236,6 +236,9 @@ HRIS forms reuse shared Select controls; employment, catalog, attendance, and
 leave states use the existing semantic badges. Attendance and leave distinguish
 loading, failed requests with retry, and empty results. Roster load failures
 hide stale draft controls and prevent saving or publishing unavailable data.
+The All departments roster view now supports the same add, edit, remove, move,
+save-draft, and publish workflow as a department-specific view, routing each
+mutation to the owning department roster and preserving per-department versions.
 Focused UI regressions cover navigation permissions and keyboard access,
 week/list edit consistency, versioned roster save payloads, source-index
 removal, unknown staff records, and load retries. The responsive Configuration
@@ -379,9 +382,9 @@ staff profile.
 
 HRIS Phase 8 regression reconciliation is complete. Focused API tests verify
 staff profile privacy, versioned personnel/roster writes, and self-service
-requests that cannot include another employee's staff identifier. The route
-status document now distinguishes connected workflows from history endpoints
-whose response schemas have not been published.
+requests that cannot include another employee's staff identifier. Staff details
+now load the backend's manager-only versioned personnel history contract, while
+read-only viewers retain the privacy-scoped profile summary.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses and schedule/lifecycle snapshots while

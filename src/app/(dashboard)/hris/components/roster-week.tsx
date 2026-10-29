@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import {
-  ActionPill,
-  ActionButton,
   StatusBadge,
   Table,
   TableHeader,
@@ -35,19 +33,19 @@ export function RosterWeek({
   entries,
   staff,
   departmentNameByStaffId,
-  onRemove,
   onEdit,
   onAdd,
   onMove,
+  canMoveTo,
 }: {
   weekStart: string;
   entries: RosterEntry[];
   staff: StaffProfile[];
   departmentNameByStaffId?: Record<string, string>;
-  onRemove?: (index: number) => void;
   onEdit?: (index: number) => void;
   onAdd?: (staffId: string, date: string) => void;
   onMove?: (index: number, staffId: string, date: string) => void;
+  canMoveTo?: (index: number, staffId: string) => boolean;
 }) {
   const dragged = useRef<number | null>(null);
   const press = useRef<PointerPress | null>(null);
@@ -81,7 +79,10 @@ export function RosterWeek({
     if (!cell || !staffId || !date) return null;
     if (
       !staff.some((person) => person.id === staffId) ||
-      entries.some((entry) => entry.staffId === staffId && entry.date === date)
+      entries.some((entry) => entry.staffId === staffId && entry.date === date) ||
+      (dragged.current !== null &&
+        canMoveTo &&
+        !canMoveTo(dragged.current, staffId))
     )
       return null;
     return { cellKey: `${staffId}:${date}`, staffId, date };
@@ -134,11 +135,11 @@ export function RosterWeek({
     <div
       className="min-w-0 rounded-lg border border-border focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
       role="region"
-      aria-label="Weekly roster"
+      aria-label="Weekly schedule"
       tabIndex={0}
     >
       <Table
-        label="Weekly roster"
+        label="Weekly schedule"
         minWidth={1120}
         columns={[{ width: 190 }, {}, {}, {}, {}, {}, {}, {}]}
       >
@@ -198,7 +199,15 @@ export function RosterWeek({
                         : [],
                     );
                     const cellKey = `${staffId}:${day.date}`;
-                    const canDrop = Boolean(onMove && person && !duties.length);
+                    const canDrop = () =>
+                      Boolean(
+                        onMove &&
+                          person &&
+                          !duties.length &&
+                          (dragged.current === null ||
+                            !canMoveTo ||
+                            canMoveTo(dragged.current, staffId)),
+                      );
                     return (
                       <TableCell
                         key={day.date}
@@ -206,7 +215,7 @@ export function RosterWeek({
                         data-date={day.date}
                         className={`border-l align-top ${target === cellKey ? "bg-primary-soft ring-2 ring-primary/30 ring-inset" : ""}`}
                         onDragOver={(event) => {
-                          if (canDrop && dragged.current !== null) {
+                          if (canDrop() && dragged.current !== null) {
                             event.preventDefault();
                             event.dataTransfer.dropEffect = "move";
                             setTarget(cellKey);
@@ -222,15 +231,16 @@ export function RosterWeek({
                         }}
                         onDrop={(event) => {
                           event.preventDefault();
+                          const allowed = canDrop();
                           const index = dragged.current;
                           dragged.current = null;
                           setTarget(null);
-                          if (canDrop && index !== null)
+                          if (allowed && index !== null)
                             onMove?.(index, staffId, day.date);
                         }}
                       >
                         {duties.length ? (
-                          <div className="grid gap-2">
+                          <div className="grid justify-items-center gap-2">
                             {duties.map(({ entry, index }) => {
                               const label = `${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`;
                               return (
@@ -373,39 +383,15 @@ export function RosterWeek({
                                     dragged.current = null;
                                     clearPointerPress(true);
                                   }}
-                                  className={`min-w-0 rounded-lg border border-border-soft bg-background p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${onMove ? "cursor-grab touch-auto select-none active:cursor-grabbing" : ""}`}
+                                  className={`w-max rounded-lg border border-border-soft bg-background p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${onMove ? "cursor-grab touch-auto select-none active:cursor-grabbing" : ""}`}
                                 >
-                                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
+                                  <div className="flex w-max items-start">
                                     {entry.kind === "DAY_OFF" ? (
                                       <StatusBadge>Day off</StatusBadge>
                                     ) : (
-                                      <p className="min-w-0 break-words text-xs font-semibold leading-4 tabular-nums">
+                                      <p className="w-max whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">
                                         {rosterHours(entry)}
                                       </p>
-                                    )}
-                                    {(onEdit || onRemove) && (
-                                      <div className="shrink-0 [&_button[aria-haspopup=menu]]:h-6 [&_button[aria-haspopup=menu]]:w-6 [&_button[aria-haspopup=menu]]:border-transparent [&_button[aria-haspopup=menu]]:bg-transparent">
-                                        <ActionPill menuOnly name={label}>
-                                          {onEdit && (
-                                            <ActionButton
-                                              action="edit"
-                                              aria-label={`Edit ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
-                                              onClick={() => onEdit(index)}
-                                            >
-                                              Edit
-                                            </ActionButton>
-                                          )}
-                                          {onRemove && (
-                                            <ActionButton
-                                              action="remove"
-                                              aria-label={`Delete ${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`}
-                                              onClick={() => onRemove(index)}
-                                            >
-                                              Delete
-                                            </ActionButton>
-                                          )}
-                                        </ActionPill>
-                                      </div>
                                     )}
                                   </div>
                                   {rosterEndsNextDay(entry) && (

@@ -27,6 +27,7 @@ import { ApiRequestError } from "@/lib/api";
 import {
   createStaffProfile,
   getStaffProfile,
+  listStaffHistory,
   listStaffProfiles,
   updateStaffAccountLink,
   updateStaffEmployment,
@@ -39,6 +40,7 @@ import type {
   EmploymentType,
   HrisCatalogItem,
   HrisDepartment,
+  StaffHistoryEntry,
   HrisUserOption,
   StaffProfile,
 } from "@/lib/hris";
@@ -51,15 +53,24 @@ const employmentTypes: EmploymentType[] = [
   "PART_TIME",
 ];
 
-type UnavailableHistoryEntry = {
-  id: string;
-  action: string;
-  reason?: string | null;
-  createdAt: string;
-};
-
 function labelFor(items: HrisCatalogItem[] | HrisDepartment[], id: string) {
   return items.find((item) => item.id === id)?.name ?? "Unavailable";
+}
+
+function historyTime(value: string) {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function snapshotValue(value: unknown) {
+  if (value === null) return "Not set";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
+  return JSON.stringify(value);
 }
 
 export function StaffProfilesPanel({
@@ -501,6 +512,7 @@ export function StaffProfilesPanel({
           profile={dialog.profile}
           departments={departments}
           jobTitles={jobTitles}
+          canViewHistory={canManage}
           onClose={() => setDialog(null)}
         />
       )}
@@ -942,17 +954,51 @@ function HistoryDialog({
   profile,
   departments,
   jobTitles,
+  canViewHistory,
   onClose,
 }: {
   profile: StaffProfile;
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
+  canViewHistory: boolean;
   onClose: () => void;
 }) {
-  // The current guide names the history endpoint but does not publish its
-  // response schema, so this dialog intentionally does not request it yet.
-  const history: UnavailableHistoryEntry[] = [];
-  const error: string | null = null;
+  const [history, setHistory] = useState<StaffHistoryEntry[] | null>(
+    canViewHistory ? null : [],
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!canViewHistory) {
+      setHistory([]);
+      setError(null);
+      return () => {
+        active = false;
+      };
+    }
+    setHistory(null);
+    setError(null);
+    void listStaffHistory(profile.id)
+      .then((entries) => {
+        if (active) setHistory(entries);
+      })
+      .catch((caught) => {
+        if (!active) return;
+        setHistory([]);
+        setError(
+          hrisErrorMessage(
+            caught,
+            "Personnel history could not be loaded. Try again.",
+            "staff history",
+          ),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [canViewHistory, profile.id]);
+
   return (
     <Dialog
       title={`${profile.firstName} ${profile.lastName}`}
@@ -971,7 +1017,11 @@ function HistoryDialog({
             <p>Phone: {profile.phone || "Not provided"}</p>
           )}
         </div>
-        {error ? (
+        {!canViewHistory ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Personnel history is available to staff managers.
+          </p>
+        ) : error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
@@ -980,19 +1030,47 @@ function HistoryDialog({
             Loading audit history…
           </p>
         ) : history.length ? (
-          <ul className="divide-y divide-border-soft">
+          <ol className="divide-y divide-border-soft">
             {history.map((item) => (
-              <li key={item.id} className="py-3 first:pt-0">
-                <p className="font-medium">{item.action}</p>
-                {item.reason && (
-                  <p className="text-sm text-muted-foreground">{item.reason}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {new Date(item.createdAt).toLocaleString()}
+              <li key={`${item.version}-${item.createdAt}`} className="py-3 first:pt-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-medium">Version {item.version}</p>
+                  <time
+                    dateTime={item.createdAt}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {historyTime(item.createdAt)}
+                  </time>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {item.reason ?? "No reason provided"}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Actor ID: {item.actorId}
+                </p>
+                <details className="mt-2 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm">
+                  <summary className="cursor-pointer font-medium">
+                    View snapshot
+                  </summary>
+                  <dl className="mt-2 space-y-1 border-t border-border-soft pt-2">
+                    {Object.entries(item.snapshot).map(([key, value]) => (
+                      <div
+                        key={key}
+                        className="grid gap-1 sm:grid-cols-[minmax(120px,0.4fr)_minmax(0,1fr)]"
+                      >
+                        <dt className="text-xs font-semibold text-muted-foreground">
+                          {key}
+                        </dt>
+                        <dd className="m-0 break-words text-xs text-foreground">
+                          {snapshotValue(value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
               </li>
             ))}
-          </ul>
+          </ol>
         ) : (
           <EmptyState
             title="No history available"

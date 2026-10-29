@@ -115,7 +115,7 @@ describe("HRIS date and status filters", () => {
     });
   });
 
-  it("uses the current Manila month by default and filters attendance status with feedback", async () => {
+  it("uses today in Manila by default and filters attendance status with feedback", async () => {
     render(
       <AttendancePanel
         departments={departments}
@@ -126,7 +126,7 @@ describe("HRIS date and status filters", () => {
 
     await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
     expect(screen.getByRole("combobox", { name: "Date range" })).toHaveValue(
-      "this-month",
+      "today",
     );
     const status = screen.getByRole("combobox", { name: "Attendance status" });
     expect(status).toHaveValue("ALL");

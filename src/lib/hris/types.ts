@@ -203,6 +203,13 @@ export interface AttendanceHistoryEntry {
   createdAt: string;
   snapshot: Record<string, unknown>;
 }
+export interface StaffHistoryEntry {
+  version: number;
+  actorId: string;
+  reason: string | null;
+  createdAt: string;
+  snapshot: Record<string, unknown>;
+}
 export interface HrisLeave {
   id: string;
   staffId: string;

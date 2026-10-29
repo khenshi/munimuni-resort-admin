@@ -4,6 +4,7 @@ import {
   getMyProfile,
   getMySummary,
   listMyDuties,
+  listStaffHistory,
   listStaffProfiles,
   updateStaffAccountLink,
   updateStaffEmployment,
@@ -120,6 +121,45 @@ describe("HRIS staff profile API", () => {
       endDate: "2026-10-02",
       version: 1,
       reason: "Contract ended",
+    });
+  });
+
+  it("loads and validates versioned staff history", async () => {
+    const history = [
+      {
+        version: 1,
+        actorId: "actor-1",
+        reason: "Profile created",
+        createdAt: "2026-10-01T00:00:00Z",
+        snapshot: { status: "ACTIVE", employeeNumber: "EMP-001" },
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse(history));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listStaffHistory("staff/id")).resolves.toEqual(history);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/staff/staff%2Fid/history",
+      expect.anything(),
+    );
+  });
+
+  it("rejects malformed staff history responses", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse([
+        {
+          version: 1,
+          actorId: "actor-1",
+          reason: "Profile created",
+          createdAt: "not-a-date",
+          snapshot: {},
+        },
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listStaffHistory("staff-1")).rejects.toMatchObject({
+      status: 502,
     });
   });
 });

@@ -4,6 +4,7 @@ export type HrisErrorContext =
   | "team configuration"
   | "staff profiles"
   | "staff profile"
+  | "staff history"
   | "linked account"
   | "employment"
   | "roster"
@@ -182,6 +183,7 @@ function conflictFallback(context: HrisErrorContext): string {
   switch (context) {
     case "staff profiles":
     case "staff profile":
+    case "staff history":
     case "linked account":
     case "employment":
       return "This staff profile changed while you were working on it. Refresh the latest details before saving again.";
@@ -223,7 +225,9 @@ function statusFallback(
     case 401:
       return "Your session expired. Sign in again to continue.";
     case 403:
-      return "You do not have permission to perform this team action.";
+      return context === "staff history"
+        ? "You do not have permission to view personnel history."
+        : "You do not have permission to perform this team action.";
     case 404:
       return "This team record is no longer available. Refresh the list and try again.";
     case 409:

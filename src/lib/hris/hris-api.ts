@@ -20,6 +20,7 @@ import type {
   CreateStaffProfileInput,
   StaffAccountLinkInput,
   StaffEmploymentInput,
+  StaffHistoryEntry,
   StaffProfile,
   StaffProfileList,
   RosterEntry,
@@ -273,6 +274,20 @@ function parseAttendanceHistoryEntry(value: unknown): AttendanceHistoryEntry {
     invalidResponse();
   return value as unknown as AttendanceHistoryEntry;
 }
+function parseStaffHistoryEntry(value: unknown): StaffHistoryEntry {
+  if (
+    !isRecord(value) ||
+    !Number.isInteger(value.version) ||
+    (value.version as number) < 1 ||
+    typeof value.actorId !== "string" ||
+    !(typeof value.reason === "string" || value.reason === null) ||
+    typeof value.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(value.createdAt)) ||
+    !isRecord(value.snapshot)
+  )
+    invalidResponse();
+  return value as unknown as StaffHistoryEntry;
+}
 function parseLeave(value: unknown): HrisLeave {
   if (
     !isRecord(value) ||
@@ -483,6 +498,16 @@ export async function getStaffProfile(id: string): Promise<StaffProfile> {
   return parseStaffProfile(
     await apiRequest<unknown>(`/staff/${encodeURIComponent(id)}`),
   );
+}
+
+export async function listStaffHistory(
+  id: string,
+): Promise<StaffHistoryEntry[]> {
+  const value = await apiRequest<unknown>(
+    `/staff/${encodeURIComponent(id)}/history`,
+  );
+  if (!Array.isArray(value)) invalidResponse();
+  return value.map(parseStaffHistoryEntry);
 }
 
 export async function createStaffProfile(

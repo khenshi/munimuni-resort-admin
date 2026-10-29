@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RostersPanel } from "@/app/(dashboard)/hris/components/rosters-panel";
@@ -152,6 +153,20 @@ beforeEach(() => {
       };
     },
   );
+  mocks.saveRoster.mockImplementation(async (input) => {
+    const current = rosters[input.departmentId];
+    return {
+      ...(current ?? {
+        id: `roster-${input.departmentId}`,
+        departmentId: input.departmentId,
+        weekStart: input.weekStart,
+        version: 0,
+        publishedVersion: 0,
+      }),
+      version: (current?.version ?? 0) + 1,
+      draft: input.entries,
+    } as HrisRoster;
+  });
   mocks.publishRoster.mockImplementation(async (id: string) => {
     const current = Object.values(rosters).find((item) => item.id === id)!;
     return { ...current, publishedVersion: current.version };
@@ -190,9 +205,47 @@ describe("all-departments roster overview", () => {
       ),
     ).toBe(true);
     expect(
-      screen.queryByRole("button", { name: "Add duty" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(/read-only overview/)).toBeInTheDocument();
+      screen.getByRole("button", { name: "Add duty" }),
+    ).toBeEnabled();
+    expect(screen.getByText(/saved and published separately/)).toBeInTheDocument();
+  });
+
+  it("edits and saves the owning department while All departments remains selected", async () => {
+    render(<RostersPanel departments={departments} templates={[]} canManage />);
+    await screen.findByRole("rowheader", { name: /Mara Staff/ });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Add duty for Mara Staff on 2026-10-06",
+      }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Add duty" });
+    fireEvent.change(within(dialog).getByLabelText("Duty"), {
+      target: { value: "DAY_OFF" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Add to roster" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Draft saved.");
+    expect(mocks.saveRoster).toHaveBeenCalledWith({
+      departmentId: "dept-1",
+      weekStart: "2026-10-05",
+      version: 3,
+      entries: [
+        rosters["dept-1"].draft[0],
+        { staffId: "staff-1", date: "2026-10-06", kind: "DAY_OFF" },
+      ],
+    });
+  });
+
+  it("publishes saved drafts for each department from the combined view", async () => {
+    render(<RostersPanel departments={departments} templates={[]} canManage />);
+    await screen.findByRole("rowheader", { name: /Mara Staff/ });
+    fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await screen.findByText("Published to staff.");
+    expect(mocks.publishRoster).toHaveBeenCalledWith("roster-2", {
+      version: 8,
+    });
   });
 
   it("keeps department-specific filtering and mutation payloads isolated", async () => {
@@ -223,9 +276,7 @@ describe("all-departments roster overview", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText("Housekeeping").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Front desk").length).toBeGreaterThan(0);
-    expect(
-      screen.queryByRole("button", { name: "Edit" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(2);
   });
 
   it("reloads every department when the selected week changes", async () => {
@@ -259,7 +310,7 @@ describe("all-departments roster overview", () => {
         canManage={false}
       />,
     );
-    await screen.findByRole("region", { name: "Weekly roster" });
+    await screen.findByRole("region", { name: "Weekly schedule" });
     expect(screen.getByText("Overview")).toBeInTheDocument();
     expect(screen.queryByText("Unpublished drafts")).not.toBeInTheDocument();
   });
@@ -269,9 +320,7 @@ describe("all-departments roster overview", () => {
     render(<RostersPanel departments={departments} templates={[]} canManage />);
     expect(await screen.findByText("Roster unavailable")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
-    expect(
-      screen.queryByRole("button", { name: "Add duty" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add duty" })).toBeDisabled();
   });
 
   it("leaves loaded unpublished department drafts without publishing", async () => {

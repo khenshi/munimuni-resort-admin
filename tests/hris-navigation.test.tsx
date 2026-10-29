@@ -84,9 +84,9 @@ describe("HRIS navigation", () => {
     expect(
       screen.queryByRole("combobox", { name: "Section" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Rosters" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Weekly schedule" }));
     expect(screen.getByText("Roster content")).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Rosters" }), {
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Weekly schedule" }), {
       key: "ArrowRight",
     });
     expect(screen.getByRole("tab", { name: "Attendance" })).toHaveFocus();
@@ -377,7 +377,7 @@ describe("HRIS navigation", () => {
     render(<HrisView />);
     fireEvent.click(screen.getByRole("tab", { name: "Configuration" }));
     await screen.findByRole("heading", { name: "Departments" });
-    fireEvent.click(screen.getByRole("tab", { name: "Rosters" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Weekly schedule" }));
     expect(screen.getByText("Roster content")).toBeInTheDocument();
     expect(
       screen.queryByRole("combobox", { name: "Section" }),

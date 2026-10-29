@@ -74,8 +74,8 @@ export function AttendancePanel({
   canReadActors?: boolean;
 }) {
   const initialDate = manilaToday();
-  const initialRange = dateRangeForPreset("this-month", initialDate);
-  const [datePreset, setDatePreset] = useState<DateRangePreset>("this-month");
+  const initialRange = dateRangeForPreset("today", initialDate);
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("today");
   const [from, setFrom] = useState(initialRange.from);
   const [to, setTo] = useState(initialRange.to);
   const [customFrom, setCustomFrom] = useState(initialRange.from);

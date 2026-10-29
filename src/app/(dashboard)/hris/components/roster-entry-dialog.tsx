@@ -13,6 +13,7 @@ export function RosterEntryDialog({
   initial,
   onClose,
   onApply,
+  onDelete,
 }: {
   staff: StaffProfile[];
   templates: HrisShiftTemplate[];
@@ -20,6 +21,7 @@ export function RosterEntryDialog({
   initial: { entry?: RosterEntry; staffId?: string; date?: string };
   onClose: () => void;
   onApply: (entry: RosterEntry) => string | null;
+  onDelete?: () => void;
 }) {
   const formId = useId();
   const entry = initial.entry;
@@ -69,13 +71,22 @@ export function RosterEntryDialog({
       title={entry ? "Edit duty" : "Add duty"}
       onClose={onClose}
       footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button form={formId} type="submit" disabled={disabled}>
-            {entry ? "Apply changes" : "Add to roster"}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {entry && onDelete ? (
+            <Button variant="danger" onClick={onDelete}>
+              Delete duty
+            </Button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button form={formId} type="submit" disabled={disabled}>
+              {entry ? "Apply changes" : "Add to roster"}
+            </Button>
+          </div>
         </div>
       }
     >

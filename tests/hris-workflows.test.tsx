@@ -86,17 +86,18 @@ describe("HRIS polished workflows", () => {
       target: { value: "dept-1" },
     });
     await screen.findByRole("button", {
-      name: "More actions for day off for Mara Reyes on 2026-10-06",
+      name: "day off for Mara Reyes on 2026-10-06",
     });
     fireEvent.click(
       screen.getByRole("button", {
-        name: "More actions for day off for Mara Reyes on 2026-10-06",
+        name: "day off for Mara Reyes on 2026-10-06",
       }),
     );
     fireEvent.click(
-      screen.getByRole("menuitem", {
-        name: "Delete day off for Mara Reyes on 2026-10-06",
-      }),
+      within(screen.getByRole("dialog", { name: "Edit duty" })).getByRole(
+        "button",
+        { name: "Delete duty" },
+      ),
     );
     fireEvent.click(screen.getByRole("tab", { name: "List" }));
     expect(screen.getAllByRole("row")).toHaveLength(2);
@@ -129,7 +130,7 @@ describe("HRIS polished workflows", () => {
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
     expect(screen.queryByText("No duties this week")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await screen.findByRole("region", { name: "Weekly roster" });
+    await screen.findByRole("region", { name: "Weekly schedule" });
     expect(screen.getByRole("button", { name: "Add duty" })).toBeEnabled();
   });
   it("distinguishes an attendance loading failure from an empty queue and retries", async () => {

@@ -55,13 +55,13 @@ afterEach(() => {
 });
 describe("weekly roster presentation", () => {
   it("keeps multiple same-day duties and unknown staff visible without losing their source index", () => {
-    const onRemove = vi.fn();
+    const onEdit = vi.fn();
     render(
       <RosterWeek
         weekStart="2026-10-05"
         entries={entries}
         staff={staff}
-        onRemove={onRemove}
+        onEdit={onEdit}
       />,
     );
     expect(screen.getAllByRole("columnheader")).toHaveLength(8);
@@ -72,28 +72,21 @@ describe("weekly roster presentation", () => {
       screen.getByRole("rowheader", { name: "unknown-staff" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /More actions/ }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole("button", {
-        name: "More actions for shift for Mara Reyes on 2026-10-05",
+        name: "shift for Mara Reyes on 2026-10-05",
       })[1],
     );
-    fireEvent.click(
-      screen.getByRole("menuitem", {
-        name: "Delete shift for Mara Reyes on 2026-10-05",
-      }),
-    );
-    expect(onRemove).toHaveBeenCalledWith(2);
+    expect(onEdit).toHaveBeenCalledWith(2);
     fireEvent.click(
       screen.getByRole("button", {
-        name: "More actions for day off for unknown-staff on 2026-10-06",
+        name: "day off for unknown-staff on 2026-10-06",
       }),
     );
-    fireEvent.click(
-      screen.getByRole("menuitem", {
-        name: "Delete day off for unknown-staff on 2026-10-06",
-      }),
-    );
-    expect(onRemove).toHaveBeenLastCalledWith(0);
+    expect(onEdit).toHaveBeenLastCalledWith(0);
   });
   it("shows blank draft days honestly and has no mutation controls for read-only viewers", () => {
     render(<RosterWeek weekStart="2026-10-05" entries={[]} staff={staff} />);
@@ -103,7 +96,7 @@ describe("weekly roster presentation", () => {
     expect(within(row).getAllByLabelText("No draft entry")).toHaveLength(7);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "Weekly roster" }),
+      screen.getByRole("region", { name: "Weekly schedule" }),
     ).toHaveAttribute("tabindex", "0");
   });
   it("opens the selected schedule from the card and keyboard", () => {

@@ -78,6 +78,7 @@ type Editor = {
   entry?: RosterEntry;
   staffId?: string;
   date?: string;
+  departmentId?: string;
 };
 
 const ALL_DEPARTMENTS = "all";
@@ -87,6 +88,13 @@ type OverviewRoster = {
   department: HrisDepartment;
   roster: HrisRoster | null;
   staff: StaffProfile[];
+  entries: RosterEntry[];
+};
+
+type DisplayedEntry = {
+  entry: RosterEntry;
+  departmentId: string;
+  index: number;
 };
 
 async function listAllStaffProfiles(departmentId: string) {
@@ -130,9 +138,6 @@ export function RostersPanel({
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [overview, setOverview] = useState<OverviewRoster[]>([]);
-  const [knownRosters, setKnownRosters] = useState<Record<string, HrisRoster>>(
-    {},
-  );
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -153,12 +158,29 @@ export function RostersPanel({
     () => departments.filter((department) => department.active),
     [departments],
   );
-  const overviewReadOnly =
+  const overviewMode =
     departmentId === ALL_DEPARTMENTS && activeDepartments.length !== 1;
-  const displayedOverview = overviewReadOnly;
-  const displayedEntries = displayedOverview
-    ? overview.flatMap((item) => item.roster?.draft ?? [])
-    : entries;
+  const displayedOverview = overviewMode;
+  const effectiveDepartmentId =
+    departmentId === ALL_DEPARTMENTS && activeDepartments.length === 1
+      ? activeDepartments[0].id
+      : departmentId === ALL_DEPARTMENTS
+        ? null
+        : departmentId;
+  const displayedEntryRecords: DisplayedEntry[] = displayedOverview
+    ? overview.flatMap((item) =>
+        item.entries.map((entry, index) => ({
+          entry,
+          departmentId: item.department.id,
+          index,
+        })),
+      )
+    : entries.map((entry, index) => ({
+        entry,
+        departmentId: effectiveDepartmentId ?? "",
+        index,
+      }));
+  const displayedEntries = displayedEntryRecords.map((item) => item.entry);
   const displayedStaff = displayedOverview
     ? overview.flatMap((item) => item.staff)
     : staff;
@@ -173,25 +195,52 @@ export function RostersPanel({
         ]),
       )
     : undefined;
-  const dirty = JSON.stringify(entries) !== JSON.stringify(roster?.draft ?? []);
-  const unpublished = Object.values(knownRosters).some(
-    (item) => item.publishedVersion !== item.version,
+  const departmentIdByStaffId = displayedOverview
+    ? Object.fromEntries(
+        overview.flatMap((item) => [
+          ...item.staff.map((person) => [person.id, item.department.id]),
+          ...item.entries.map((entry) => [entry.staffId, item.department.id]),
+        ]),
+      )
+    : undefined;
+  const overviewDirty = overview.some(
+    (item) =>
+      JSON.stringify(item.entries) !==
+      JSON.stringify(item.roster?.draft ?? []),
   );
+  const dirty = displayedOverview
+    ? overviewDirty
+    : JSON.stringify(entries) !== JSON.stringify(roster?.draft ?? []);
+  const unpublished = displayedOverview
+    ? overview.some(
+        (item) =>
+          item.roster && item.roster.publishedVersion !== item.roster.version,
+      )
+    : Boolean(roster && roster.publishedVersion !== roster.version);
   const hasOutstandingChanges = dirty;
-  const effectiveDepartmentId =
-    departmentId === ALL_DEPARTMENTS && activeDepartments.length === 1
-      ? activeDepartments[0].id
-      : departmentId;
   const editable =
     canManage &&
-    !overviewReadOnly &&
-    Boolean(effectiveDepartmentId) &&
+    Boolean(
+      (displayedOverview && activeDepartments.length > 0) ||
+        effectiveDepartmentId,
+    ) &&
     !loading &&
     !loadFailed &&
     !saving;
   const published = Boolean(
     roster && roster.publishedVersion === roster.version,
   );
+  const canPublish = displayedOverview
+    ? overview.some(
+        (item) =>
+          Boolean(item.roster) || item.entries.length > 0,
+      )
+    : Boolean(roster || entries.length);
+  const editorStaff =
+    displayedOverview && editor?.departmentId
+      ? overview.find((item) => item.department.id === editor.departmentId)
+          ?.staff ?? []
+      : displayedStaff;
   const requestLeave = useCallback(
     (continueNavigation: () => void) => {
       if (saving || pendingLeave.current) return;
@@ -236,23 +285,20 @@ export function RostersPanel({
                     item.weekStart === weekStart,
                 ) ?? null,
               staff: people,
+              entries: [],
             } satisfies OverviewRoster;
           }),
         );
         if (request !== latest.current) return;
-        setOverview(loaded);
-        setKnownRosters((current) => ({
-          ...current,
-          ...Object.fromEntries(
-            loaded.flatMap((item) =>
-              item.roster ? [[item.roster.id, item.roster]] : [],
-            ),
-          ),
+        const withEntries = loaded.map((item) => ({
+          ...item,
+          entries: item.roster?.draft ?? [],
         }));
-        if (loaded.length === 1) {
-          setRoster(loaded[0].roster);
-          setEntries(loaded[0].roster?.draft ?? []);
-          setStaff(loaded[0].staff);
+        setOverview(withEntries);
+        if (withEntries.length === 1) {
+          setRoster(withEntries[0].roster);
+          setEntries(withEntries[0].entries);
+          setStaff(withEntries[0].staff);
         } else {
           setRoster(null);
           setEntries([]);
@@ -277,8 +323,6 @@ export function RostersPanel({
         setRoster(current);
         setEntries(current?.draft ?? []);
         setStaff(people);
-        if (current)
-          setKnownRosters((known) => ({ ...known, [current.id]: current }));
       }
     } catch (caught) {
       if (request === latest.current) {
@@ -328,10 +372,26 @@ export function RostersPanel({
       setWeekStart(next.weekStart);
     }
   }
-  function applyEntry(entry: RosterEntry, index?: number) {
+  function departmentForStaff(staffId: string) {
+    return displayedOverview
+      ? departmentIdByStaffId?.[staffId]
+      : (effectiveDepartmentId ?? undefined);
+  }
+  function applyEntry(
+    entry: RosterEntry,
+    index?: number,
+    targetDepartmentId?: string,
+  ) {
     if (!editable) return "This roster is unavailable for editing.";
+    const targetDepartment =
+      targetDepartmentId ?? departmentForStaff(entry.staffId);
+    if (!targetDepartment) return "The staff member's department is unavailable.";
+    const currentEntries = displayedOverview
+      ? overview.find((item) => item.department.id === targetDepartment)
+          ?.entries ?? []
+      : entries;
     if (
-      entries.some(
+      currentEntries.some(
         (existing, i) =>
           i !== index &&
           existing.staffId === entry.staffId &&
@@ -339,47 +399,162 @@ export function RostersPanel({
       )
     )
       return "This staff member already has a duty on that date. Edit it or choose another day.";
-    setEntries((current) =>
+    const nextEntries =
       index === undefined
-        ? [...current, entry]
-        : current.map((item, i) => (i === index ? entry : item)),
-    );
+        ? [...currentEntries, entry]
+        : currentEntries.map((item, i) => (i === index ? entry : item));
+    if (displayedOverview)
+      setOverview((current) =>
+        current.map((item) =>
+          item.department.id === targetDepartment
+            ? { ...item, entries: nextEntries }
+            : item,
+        ),
+      );
+    else setEntries(nextEntries);
     setError(null);
     setNotice(null);
     return null;
   }
   function move(index: number, staffId: string, date: string) {
+    const record = displayedEntryRecords[index];
+    const targetDepartment = departmentForStaff(staffId);
+    const targetStaff = displayedOverview
+      ? overview.find((item) => item.department.id === targetDepartment)?.staff
+      : staff;
     if (
       !editable ||
-      !entries[index] ||
-      !staff.some((person) => person.id === staffId)
+      !record ||
+      !targetDepartment ||
+      targetDepartment !== record.departmentId ||
+      !targetStaff?.some((person) => person.id === staffId)
     )
       return;
     if (date < weekStart || date > addDays(weekStart, 6)) return;
     const failure = applyEntry(
-      moveRosterEntry(entries[index], staffId, date),
-      index,
+      moveRosterEntry(record.entry, staffId, date),
+      record.index,
+      record.departmentId,
     );
     if (failure) setError(failure);
   }
   function remove(index: number) {
-    if (editable) {
-      setEntries((current) => current.filter((_, i) => i !== index));
-      setNotice(null);
-      setError(null);
-    }
+    if (!editable) return;
+    const record = displayedEntryRecords[index];
+    if (!record) return;
+    if (displayedOverview)
+      setOverview((current) =>
+        current.map((item) =>
+          item.department.id === record.departmentId
+            ? {
+                ...item,
+                entries: item.entries.filter((_, i) => i !== record.index),
+              }
+            : item,
+        ),
+      );
+    else setEntries((current) => current.filter((_, i) => i !== record.index));
+    setNotice(null);
+    setError(null);
+  }
+  function editDisplayed(index: number) {
+    const record = displayedEntryRecords[index];
+    if (!record) return;
+    setEditor({
+      index: record.index,
+      entry: record.entry,
+      departmentId: record.departmentId,
+    });
+  }
+  function removeEditorEntry() {
+    if (
+      !editable ||
+      !editor?.entry ||
+      editor.index === undefined ||
+      !editor.departmentId
+    )
+      return;
+    if (displayedOverview)
+      setOverview((current) =>
+        current.map((item) =>
+          item.department.id === editor.departmentId
+            ? {
+                ...item,
+                entries: item.entries.filter((_, i) => i !== editor.index),
+              }
+            : item,
+        ),
+      );
+    else setEntries((current) => current.filter((_, i) => i !== editor.index));
+    setEditor(null);
+    setNotice(null);
+    setError(null);
+  }
+  function addDisplayed(staffId: string, date: string) {
+    const targetDepartment = departmentForStaff(staffId);
+    if (targetDepartment)
+      setEditor({ staffId, date, departmentId: targetDepartment });
   }
   async function persist(publish: boolean) {
-    if (!editable || busy.current || (!roster && !entries.length)) return false;
+    if (!editable || busy.current) return false;
+    if (!displayedOverview && !roster && !entries.length) return false;
+    if (displayedOverview && !dirty && !publish) return false;
     busy.current = true;
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
+      if (displayedOverview) {
+        const working = new Map(
+          overview.map((item) => [item.department.id, item]),
+        );
+        for (const item of overview) {
+          const current = working.get(item.department.id) ?? item;
+          if (
+            JSON.stringify(current.entries) ===
+            JSON.stringify(current.roster?.draft ?? [])
+          )
+            continue;
+          const saved = await saveRoster({
+            departmentId: current.department.id,
+            weekStart,
+            version: current.roster?.version ?? 0,
+            entries: current.entries,
+          });
+          const updated = { ...current, roster: saved, entries: saved.draft };
+          working.set(current.department.id, updated);
+          setOverview((loaded) =>
+            loaded.map((entry) =>
+              entry.department.id === current.department.id ? updated : entry,
+            ),
+          );
+        }
+        if (publish) {
+          for (const item of working.values()) {
+            if (
+              !item.roster ||
+              item.roster.publishedVersion === item.roster.version
+            )
+              continue;
+            const live = await publishRoster(item.roster.id, {
+              version: item.roster.version,
+            });
+            const updated = { ...item, roster: live, entries: live.draft };
+            working.set(item.department.id, updated);
+            setOverview((loaded) =>
+              loaded.map((entry) =>
+                entry.department.id === item.department.id ? updated : entry,
+              ),
+            );
+          }
+        }
+        setNotice(publish ? "Published to staff." : "Draft saved.");
+        return true;
+      }
       let saved = roster;
       if (dirty || !saved) {
         const next = await saveRoster({
-          departmentId: effectiveDepartmentId,
+          departmentId: effectiveDepartmentId!,
           weekStart,
           version: roster?.version ?? 0,
           entries,
@@ -387,13 +562,11 @@ export function RostersPanel({
         saved = next;
         setRoster(saved);
         setEntries(saved.draft);
-        setKnownRosters((current) => ({ ...current, [next.id]: next }));
       }
       if (publish && saved) {
         const live = await publishRoster(saved.id, { version: saved.version });
         setRoster(live);
         setEntries(live.draft);
-        setKnownRosters((current) => ({ ...current, [live.id]: live }));
         setNotice("Published to staff.");
       } else setNotice("Draft saved.");
       return true;
@@ -430,13 +603,25 @@ export function RostersPanel({
     pendingLeave.current = null;
     setLeaveDialogOpen(false);
   }
+  function discardChanges() {
+    if (displayedOverview)
+      setOverview((current) =>
+        current.map((item) => ({
+          ...item,
+          entries: item.roster?.draft ?? [],
+        })),
+      );
+    else setEntries(roster?.draft ?? []);
+    setError(null);
+    setNotice(null);
+  }
   return (
     <section>
       <Card
-        title="Weekly roster"
+        title="Weekly schedule"
         className="[&>header]:flex-wrap"
         action={
-          canManage && !overviewReadOnly ? (
+          canManage ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
@@ -451,8 +636,8 @@ export function RostersPanel({
                 size="sm"
                 disabled={
                   !editable ||
-                  (!roster && !entries.length) ||
-                  (published && !dirty)
+                  !canPublish ||
+                  (!dirty && !unpublished)
                 }
                 loading={saving}
                 title="Save current changes and publish them to staff"
@@ -544,12 +729,12 @@ export function RostersPanel({
             >
               Refresh
             </Button>
-            {canManage && !overviewReadOnly && (
+            {canManage && (
               <Button
                 size="sm"
                 className="h-9"
                 variant="secondary"
-                disabled={!editable || !staff.length}
+                disabled={!editable || !displayedStaff.length}
                 onClick={() => setEditor({})}
               >
                 <Plus size={14} aria-hidden="true" />
@@ -571,10 +756,10 @@ export function RostersPanel({
             {notice}
           </p>
         )}
-        {overviewReadOnly && !loading && !loadFailed && (
+        {overviewMode && !loading && !loadFailed && (
           <p className="mb-4 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm text-muted-foreground">
-            All departments is a read-only overview. Select a department to edit
-            or publish its roster.
+            Changes made here are saved and published separately for each
+            department.
           </p>
         )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -583,7 +768,7 @@ export function RostersPanel({
               tone={
                 dirty
                   ? "warning"
-                  : overviewReadOnly
+                  : overviewMode
                     ? unpublished
                       ? "warning"
                       : "neutral"
@@ -592,7 +777,7 @@ export function RostersPanel({
                       : "neutral"
               }
             >
-              {overviewReadOnly
+              {overviewMode
                 ? unpublished
                   ? "Unpublished drafts"
                   : "Overview"
@@ -633,29 +818,40 @@ export function RostersPanel({
             entries={displayedEntries}
             staff={displayedStaff}
             departmentNameByStaffId={departmentNameByStaffId}
-            onRemove={editable ? remove : undefined}
             onEdit={
               editable
-                ? (index) => setEditor({ index, entry: entries[index] })
+                ? editDisplayed
                 : undefined
             }
             onAdd={
               editable
-                ? (staffId, date) => setEditor({ staffId, date })
+                ? addDisplayed
                 : undefined
             }
             onMove={editable ? move : undefined}
+            canMoveTo={
+              editable && displayedOverview
+                ? (index, targetStaffId) => {
+                    const source = displayedEntryRecords[index];
+                    return Boolean(
+                      source &&
+                        departmentIdByStaffId?.[targetStaffId] ===
+                          source.departmentId,
+                    );
+                  }
+                : undefined
+            }
           />
         ) : (
           <Table
             label="Roster entries"
             columns={[
               { width: 230 },
-              ...(overviewReadOnly ? [{ width: 170 }] : []),
+              ...(overviewMode ? [{ width: 170 }] : []),
               { width: 140 },
               { width: 120 },
               { width: 170 },
-              ...(canManage && !overviewReadOnly
+              ...(canManage
                 ? [{ width: 104, fixed: true }]
                 : []),
             ]}
@@ -663,11 +859,11 @@ export function RostersPanel({
             <TableHeader>
               <TableRow>
                 <TableHead>Staff</TableHead>
-                {overviewReadOnly && <TableHead>Department</TableHead>}
+                {overviewMode && <TableHead>Department</TableHead>}
                 <TableHead>Date</TableHead>
                 <TableHead>Duty</TableHead>
                 <TableHead>Hours</TableHead>
-                {canManage && !overviewReadOnly && (
+                {canManage && (
                   <TableHead sticky>Actions</TableHead>
                 )}
               </TableRow>
@@ -684,7 +880,7 @@ export function RostersPanel({
                           ?.lastName ?? ""}
                       </TruncatedText>
                     </TableCell>
-                    {overviewReadOnly && (
+                    {overviewMode && (
                       <TableCell>
                         {departmentNameByStaffId?.[entry.staffId] ??
                           "Unknown department"}
@@ -695,13 +891,13 @@ export function RostersPanel({
                       {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
                     </TableCell>
                     <TableCell>{rosterHours(entry)}</TableCell>
-                    {canManage && !overviewReadOnly && (
+                    {canManage && (
                       <TableCell sticky>
                         <ActionPill>
                           <ActionButton
                             action="edit"
                             disabled={!editable}
-                            onClick={() => setEditor({ index, entry })}
+                            onClick={() => editDisplayed(index)}
                           >
                             Edit
                           </ActionButton>
@@ -721,8 +917,7 @@ export function RostersPanel({
                 <TableRow>
                   <TableCell
                     colSpan={
-                      (canManage && !overviewReadOnly ? 5 : 4) +
-                      (overviewReadOnly ? 1 : 0)
+                      (canManage ? 5 : 4) + (overviewMode ? 1 : 0)
                     }
                     className="py-8 text-center text-muted-foreground"
                   >
@@ -736,12 +931,15 @@ export function RostersPanel({
       </Card>
       {editor && (
         <RosterEntryDialog
-          staff={staff}
+          staff={editorStaff}
           templates={templates}
           weekStart={weekStart}
           initial={editor}
           onClose={() => setEditor(null)}
-          onApply={(entry) => applyEntry(entry, editor.index)}
+          onApply={(entry) =>
+            applyEntry(entry, editor.index, editor.departmentId)
+          }
+          onDelete={removeEditorEntry}
         />
       )}
       {pending && (
@@ -807,7 +1005,7 @@ export function RostersPanel({
                 onClick={() => {
                   const continueNavigation = pendingLeave.current;
                   pendingLeave.current = null;
-                  setEntries(roster?.draft ?? []);
+                  discardChanges();
                   setLeaveDialogOpen(false);
                   continueNavigation?.();
                 }}

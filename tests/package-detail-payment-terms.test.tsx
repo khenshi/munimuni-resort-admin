@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PackageDetailView } from "@/app/catalog/packages/[slug]/package-detail-view";
 
@@ -16,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   extras: vi.fn(),
   accounts: vi.fn(),
   createHold: vi.fn(),
+  getHold: vi.fn(),
+  proof: vi.fn(),
 }));
 
 vi.mock("@/lib/catalog/public-catalog-api", async (original) => ({
@@ -35,10 +32,19 @@ vi.mock("@/lib/payment-accounts/payment-accounts-api", async (original) => ({
   listActivePaymentAccounts: mocks.accounts,
 }));
 vi.mock("@/lib/checkout-holds/checkout-holds-api", async (original) => ({
-  ...(await original<typeof import("@/lib/checkout-holds/checkout-holds-api")>()),
+  ...(await original<
+    typeof import("@/lib/checkout-holds/checkout-holds-api")
+  >()),
   createCheckoutHold: mocks.createHold,
+  getCheckoutHold: mocks.getHold,
 }));
 
+vi.mock("@/lib/booking-payments/booking-payments-api", async (original) => ({
+  ...(await original<
+    typeof import("@/lib/booking-payments/booking-payments-api")
+  >()),
+  submitBookingPaymentRequest: mocks.proof,
+}));
 const packageItem = {
   id: "package-1",
   name: "Day tour",
@@ -100,6 +106,7 @@ const quote = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sessionStorage.clear();
   mocks.getPackage.mockResolvedValue(packageItem);
   mocks.availability.mockResolvedValue({
     ...quote.availability,
@@ -141,6 +148,71 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("public package payment terms", () => {
+  it.each(["AMOUNT_MISMATCH", "PAYMENT_WINDOW_EXPIRED"])(
+    "requires a fresh quote after %s without retrying the proof",
+    async (code) => {
+      mocks.getHold.mockImplementation(
+        () => mocks.createHold.mock.results[0].value,
+      );
+      mocks.proof.mockResolvedValue({
+        reference: "PAYREQ-0123456789ABCDEF",
+        status: "REJECTED",
+        inventoryHeld: false,
+        rejectionCode: code,
+        amount: "600.00",
+        requiredInitialAmount: "600.00",
+        totalAmount: "1200.00",
+        paymentOption: "DOWNPAYMENT",
+        downpaymentPercentage: 50,
+      });
+      render(<PackageDetailView slug={packageItem.slug} />);
+      await screen.findByRole("heading", { name: packageItem.name });
+      fireEvent.change(screen.getByLabelText(/^Arrival date/), {
+        target: { value: quote.stay.startDate },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Check availability and price" }),
+      );
+      await screen.findByText("Start your payment window");
+      for (const [label, value] of [
+        [/First name/, "Maria"],
+        [/Last name/, "Santos"],
+        [/Email/, "maria@example.com"],
+        [/Phone/, "+639171234567"],
+      ] as const)
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Start payment window" }),
+      );
+      await screen.findByText("Payment window active");
+      fireEvent.change(screen.getByLabelText(/^Payment reference/), {
+        target: { value: "REF123" },
+      });
+      fireEvent.change(screen.getByLabelText(/^Private payment proof/), {
+        target: {
+          files: [new File(["proof"], "proof.png", { type: "image/png" })],
+        },
+      });
+      fireEvent.submit(
+        screen
+          .getByRole("button", { name: "Submit for payment review" })
+          .closest("form")!,
+      );
+      await screen.findByText("Payment request rejected");
+      expect(mocks.proof).toHaveBeenCalledTimes(1);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Request a fresh quote" }),
+      );
+      expect(
+        screen.queryByText("Start your payment window"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Submit for payment review" }),
+      ).not.toBeInTheDocument();
+      expect(mocks.proof).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("offers server-priced full and downpayment options", async () => {
     render(<PackageDetailView slug={packageItem.slug} />);
     await screen.findByRole("heading", { name: packageItem.name });

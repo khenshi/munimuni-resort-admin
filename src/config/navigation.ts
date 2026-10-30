@@ -33,6 +33,7 @@ export interface NavigationItem {
     | "rentals"
     | "accommodations"
     | "packages"
+    | "vouchers"
     | "booking-extras"
     | "inventory"
     | "housekeeping"
@@ -139,6 +140,13 @@ export const navigation: NavigationGroup[] = [
         href: "/packages",
         icon: Tags,
         permission: permissions.packagesRead,
+      },
+      {
+        key: "vouchers",
+        label: "Vouchers",
+        href: "/vouchers",
+        icon: Tags,
+        permission: permissions.vouchersRead,
       },
       {
         key: "booking-extras",

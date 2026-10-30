@@ -1,3 +1,4 @@
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import type { ReactNode } from "react";
 import { CalendarDays, Users, Package, ReceiptText } from "lucide-react";
 import type { StaffBookingChange } from "@/lib/booking-changes/types";
@@ -110,6 +111,7 @@ export function BookingChangeSummary({
                     {money(proposal.pricing.totalAmount)}
                   </Row>
                 </dl>
+                <VoucherPricingEvidence pricing={proposal.pricing} />
                 <PricingBreakdownList
                   breakdown={proposal.pricing.breakdown}
                   title="Saved server pricing breakdown"

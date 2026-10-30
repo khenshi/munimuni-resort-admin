@@ -1,3 +1,4 @@
+import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
 import type {
   BookingExtraSelection,
   BookingExtraSnapshot,
@@ -9,6 +10,7 @@ export type CheckoutHoldStatus = "ACTIVE" | "EXPIRED" | "CONVERTED";
 export type CheckoutPaymentOption = "FULL" | "DOWNPAYMENT";
 
 export interface StartCheckoutHoldInput {
+  voucherCode?: string | null;
   packageId: string;
   startDate: string;
   endDate?: string;
@@ -54,7 +56,7 @@ export interface CheckoutHoldBooking {
   };
   specialRequests: string | null;
   extras: BookingExtraSnapshot[];
-  pricing: {
+  pricing: VoucherPricing & {
     breakdown?: PricingBreakdown;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;

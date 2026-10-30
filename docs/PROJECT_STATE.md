@@ -1,8 +1,20 @@
 # Project State
 
-Last updated: 2026-10-29
+Last updated: 2026-10-30
 
 ## Current status
+
+- Voucher integration (2026-10-30): `/vouchers` uses the verified staff catalog
+  contract with independent read/create/update permissions, immutable uppercase
+  codes, reason-required mutations, package-ID/type targeting and server redemption
+  state. Staff creation and amendment previews send voucher codes and invalidate
+  stale pricing. Saved discounts and line/legacy aggregate allocations render in
+  quote, hold, reservation, change and payment-review views. Sales Summary reads
+  gross, discount and net booking sales directly. Existing public catalog flows
+  support voucher input and fresh-quote recovery after immediate proof rejection.
+  Contract read from the running local OpenAPI and updated backend source; no live
+  financial mutations were used. See `docs/VOUCHER_VERIFICATION.md` for checks,
+  manual release steps and external customer-frontend handoff.
 
 - Recorded-shift publishing and department outcomes (2026-10-30): roster loads
   include published duties to identify attendance-backed schedule changes.

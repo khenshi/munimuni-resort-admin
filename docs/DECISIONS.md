@@ -74,3 +74,10 @@ per-package GET availability reads discover eligible packages; only the chosen
 package uses POST quote, avoiding catalog-wide calls to the rate-limited quote
 route. Cached discovery is short-lived and local to the modal. The selected quote
 and final backend submission remain authoritative; no backend routes are added.
+
+Voucher pricing is immutable server evidence, separate from the editable catalog.
+Boundary validation accepts absent historical fields and legacy aggregate rows,
+but validates present discount evidence. Customer conflicts remain generic;
+staff diagnostics stay in staff forms. Changing or deliberately clearing a code
+invalidates the quote/preview and follows the existing payload-bound idempotency
+lifecycle; the frontend never calculates a replacement discount or redemption.

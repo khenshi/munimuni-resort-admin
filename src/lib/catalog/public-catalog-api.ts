@@ -1,3 +1,4 @@
+import { hasValidVoucherPricing } from "@/lib/pricing/voucher-evidence";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
@@ -227,6 +228,7 @@ function parseQuote(value: unknown): PublicReservationQuote {
     !isRecord(value.stay) ||
     !isRecord(value.availability) ||
     !isRecord(value.pricing) ||
+    !hasValidVoucherPricing(value.pricing) ||
     !isRecord(value.schedule) ||
     !isRecord(value.payment) ||
     typeof value.package.id !== "string" ||
@@ -241,7 +243,10 @@ function parseQuote(value: unknown): PublicReservationQuote {
       typeof value.pricing.basePricePerNight === "string" ||
       value.pricing.basePricePerNight === null
     ) ||
-    !(value.pricing.breakdown === undefined || isPricingBreakdown(value.pricing.breakdown)) ||
+    !(
+      value.pricing.breakdown === undefined ||
+      isPricingBreakdown(value.pricing.breakdown)
+    ) ||
     typeof value.pricing.chargedEntranceGuestCount !== "number" ||
     typeof value.pricing.packageSubtotal !== "string" ||
     typeof value.pricing.entranceSubtotal !== "string" ||
@@ -387,11 +392,7 @@ export function formatPackagePrice(
 }
 
 export function formatPackagePricing(
-  item: Pick<
-    PublicPackage,
-    | "pricingMode"
-    | "basePrice"
-  >,
+  item: Pick<PublicPackage, "pricingMode" | "basePrice">,
 ): string {
   return formatPackagePrice(item.basePrice, item.pricingMode);
 }

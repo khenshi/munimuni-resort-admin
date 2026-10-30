@@ -169,10 +169,21 @@ export function RosterWeek({
                 aria-current={day.date === today ? "date" : undefined}
                 className={`border-l ${day.date === today ? "bg-primary-soft!" : ""}`}
               >
-                <span className="block font-semibold text-foreground-soft">
-                  {day.label}
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`font-semibold ${day.date === today ? "text-primary" : "text-foreground-soft"}`}
+                  >
+                    {day.label}
+                  </span>
+                  {day.date === today && (
+                    <span className="rounded-full border border-primary/15 bg-surface px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      Today
+                    </span>
+                  )}
+                </div>
+                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                  {day.day}
                 </span>
-                <span className="mt-0.5 block font-normal">{day.day}</span>
               </TableHead>
             ))}
           </TableRow>
@@ -226,7 +237,7 @@ export function RosterWeek({
                         key={day.date}
                         data-staff-id={staffId}
                         data-date={day.date}
-                        className={`border-l align-top ${target === cellKey ? "bg-primary-soft ring-2 ring-primary/30 ring-inset" : day.date === today ? "bg-primary-soft" : ""}`}
+                        className={`h-24 border-l align-top ${target === cellKey ? "bg-primary-soft ring-2 ring-primary/30 ring-inset" : day.date === today ? "bg-primary-soft" : ""}`}
                         onDragOver={(event) => {
                           if (canDrop() && dragged.current !== null) {
                             event.preventDefault();
@@ -253,7 +264,7 @@ export function RosterWeek({
                         }}
                       >
                         {duties.length ? (
-                          <div className="grid justify-items-center gap-2">
+                          <div className="grid gap-2">
                             {duties.map(({ entry, index }) => {
                               const label = `${entry.kind === "DAY_OFF" ? "day off" : "shift"} for ${name} on ${day.date}`;
                               return (
@@ -397,15 +408,20 @@ export function RosterWeek({
                                     dragged.current = null;
                                     clearPointerPress(true);
                                   }}
-                                  className={`w-max rounded-lg border border-border-soft bg-background p-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${onMove ? "cursor-grab touch-auto select-none active:cursor-grabbing" : ""}`}
+                                  className={`w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${entry.kind === "SHIFT" ? "border-l-2 border-l-primary/50" : ""} ${onEdit ? "transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-sm motion-reduce:transition-none" : ""} ${onMove ? "cursor-grab touch-auto select-none active:cursor-grabbing" : ""}`}
                                 >
-                                  <div className="flex w-max items-start">
+                                  <div className="min-w-0">
                                     {entry.kind === "DAY_OFF" ? (
                                       <StatusBadge>Day off</StatusBadge>
                                     ) : (
-                                      <p className="w-max whitespace-nowrap text-xs font-semibold leading-4 tabular-nums">
-                                        {rosterHours(entry)}
-                                      </p>
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                          Shift
+                                        </p>
+                                        <p className="whitespace-nowrap text-xs font-semibold leading-4 tabular-nums text-foreground">
+                                          {rosterHours(entry)}
+                                        </p>
+                                      </div>
                                     )}
                                   </div>
                                   {rosterEndsNextDay(entry) && (
@@ -422,7 +438,7 @@ export function RosterWeek({
                             type="button"
                             onClick={() => onAdd(staffId, day.date)}
                             aria-label={`Add duty for ${name} on ${day.date}`}
-                            className="flex min-h-14 w-full cursor-pointer items-center justify-center rounded-lg text-muted-foreground/60 transition-[background,color] duration-150 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+                            className="flex min-h-16 w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-transparent text-muted-foreground/50 transition-[background,border-color,color] duration-150 hover:border-primary/25 hover:bg-surface/70 hover:text-primary focus-visible:border-primary/25 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 motion-reduce:transition-none"
                           >
                             <Plus size={14} aria-hidden="true" />
                           </button>

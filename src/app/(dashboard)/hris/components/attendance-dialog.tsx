@@ -183,28 +183,24 @@ export function AttendanceDialog({
         actualEnd,
         breakMinutes: minutes,
       };
-      if (attendance)
-        if (selfService) {
-          await createAttendanceCorrection(
-            attendance.id,
-            {
-              version: attendance.version,
-              proposal,
-              reason: reasonValue,
-            },
-            "me",
-          );
-        } else {
-          await createAttendanceCorrection(attendance.id, {
-            version: attendance.version,
-            proposal,
-            reason: reasonValue,
-          });
-        }
-      else await recordAttendance(duty.id, proposal);
-      onSaved(
-        attendance ? "Correction request submitted." : "Attendance recorded.",
-      );
+      if (attendance) {
+        const input = {
+          version: attendance.version,
+          proposal,
+          reason: reasonValue,
+        };
+        const result = selfService
+          ? await createAttendanceCorrection(attendance.id, input, "me")
+          : await createAttendanceCorrection(attendance.id, input);
+        onSaved(
+          result.status === "APPROVED"
+            ? "Correction approved."
+            : "Correction request submitted for review.",
+        );
+      } else {
+        await recordAttendance(duty.id, proposal);
+        onSaved("Attendance recorded.");
+      }
     } catch (e) {
       const conflict = isHrisConcurrencyConflict(e);
       setStale(conflict);

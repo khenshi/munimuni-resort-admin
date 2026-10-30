@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { isOwnStaffProfile, isSelfReview } from "@/lib/hris/ownership";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionPill,
@@ -100,6 +102,8 @@ export function AttendancePanel({
     id: string;
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
+  const [correctionsOpen, setCorrectionsOpen] = useState(false);
+  const closeCorrections = useCallback(() => setCorrectionsOpen(false), []);
   const [reviewReason, setReviewReason] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -170,6 +174,19 @@ export function AttendancePanel({
     const s = staff.find((s) => s.id === id);
     return s ? `${s.firstName} ${s.lastName}` : "Staff details unavailable";
   };
+  const profilesById = useMemo(
+    () => new Map(staff.map((person) => [person.id, person])),
+    [staff],
+  );
+  const profilesByAttendanceId = useMemo(
+    () =>
+      new Map(
+        duties
+          .filter((duty) => duty.attendance)
+          .map((duty) => [duty.attendance!.id, profilesById.get(duty.staffId)]),
+      ),
+    [duties, profilesById],
+  );
   const actorNames = useMemo(
     () => ({
       ...Object.fromEntries(
@@ -215,7 +232,7 @@ export function AttendancePanel({
   async function review(event: React.FormEvent) {
     event.preventDefault();
     if (!reviewing || busy.current) return;
-    if (!reviewReason.trim()) {
+    if (reviewing.decision === "REJECTED" && !reviewReason.trim()) {
       setReviewError("Enter a reason.");
       return;
     }
@@ -225,7 +242,7 @@ export function AttendancePanel({
     try {
       await reviewAttendanceCorrection(reviewing.id, {
         decision: reviewing.decision,
-        reason: reviewReason.trim(),
+        ...(reviewReason.trim() ? { reason: reviewReason.trim() } : {}),
       });
       setReviewing(null);
       setMessage("Correction reviewed.");
@@ -349,7 +366,19 @@ export function AttendancePanel({
           {message}
         </p>
       )}
-      <Card title="Attendance">
+      <Card
+        title="Attendance"
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setCorrectionsOpen(true)}
+          >
+            Correction requests (
+            {loading || loadError ? "—" : corrections.length})
+          </Button>
+        }
+      >
         <Table
           label="Attendance"
           columns={[
@@ -472,15 +501,21 @@ export function AttendancePanel({
           />
         )}
       </Card>
-      <details className="rounded-xl border border-border bg-surface">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">
-          Correction requests{" "}
-          <span className="ml-1 font-normal text-muted-foreground">
-            ({loading || loadError ? "—" : corrections.length})
-          </span>
-        </summary>
-        <div className="px-4 pb-4">
-          <div className="space-y-2">
+      {correctionsOpen && !reviewing && (
+        <Dialog
+          title="Correction requests"
+          description={`Attendance dates ${from} – ${to} · ${loading || loadError ? "—" : corrections.length} requests`}
+          size="lg"
+          onClose={closeCorrections}
+          footer={
+            <div className="flex justify-end">
+              <Button variant="secondary" onClick={closeCorrections}>
+                Close
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
             {loading ? (
               <p className="py-4 text-sm text-muted-foreground">
                 Loading correction requests…
@@ -490,60 +525,112 @@ export function AttendancePanel({
                 Correction requests are unavailable.
               </p>
             ) : corrections.length ? (
-              corrections.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-border-soft py-3 text-sm last:border-0"
-                >
-                  <div className="min-w-0 flex-1">
-                    <HrisStatus value={c.status} />
-                    <p className="mt-2 wrap-anywhere text-foreground-soft">
-                      <span className="font-semibold">Requested reason:</span>{" "}
-                      {c.reason}
-                    </p>
-                    {c.reviewReason && (
-                      <p className="mt-1 wrap-anywhere text-foreground-soft">
-                        <span className="font-semibold">
-                          {c.status === "REJECTED"
-                            ? "Rejection reason:"
-                            : "Review reason:"}
-                        </span>{" "}
-                        {c.reviewReason}
-                      </p>
-                    )}
-                  </div>
-                  {canApprove && c.status === "PENDING" && (
-                    <span className="flex gap-2">
-                      {(["APPROVED", "REJECTED"] as const).map((decision) => (
-                        <Button
-                          key={decision}
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setReviewing({ id: c.id, decision });
-                            setReviewReason("");
-                            setReviewError(null);
-                          }}
-                        >
-                          {decision === "APPROVED" ? "Approve" : "Reject"}
-                        </Button>
-                      ))}
-                    </span>
-                  )}
-                </div>
-              ))
+              corrections.map((c) => {
+                const profile = profilesByAttendanceId.get(c.attendanceId);
+                const duty = duties.find(
+                  (item) => item.attendance?.id === c.attendanceId,
+                );
+                const selfReview = isSelfReview(
+                  c.requestedBy,
+                  profile,
+                  currentActor?.id,
+                );
+                return (
+                  <details
+                    key={c.id}
+                    open
+                    className="group overflow-hidden rounded-lg border border-border-soft bg-surface text-sm"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-3 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/30 [&::-webkit-details-marker]:hidden">
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-foreground">
+                          {profile
+                            ? `${profile.firstName} ${profile.lastName}`
+                            : "Attendance correction"}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {duty
+                            ? `Attendance date · ${duty.date}`
+                            : "Attendance details unavailable"}
+                        </p>
+                      </div>
+                      <HrisStatus value={c.status} />
+                    </summary>
+                    <div className="space-y-3 border-t border-border-soft p-3">
+                      <dl className="space-y-3">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            Requested reason:
+                          </dt>
+                          <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground-soft">
+                            {c.reason}
+                          </dd>
+                        </div>
+                        {c.reviewReason && (
+                          <div>
+                            <dt className="text-xs text-muted-foreground">
+                              {c.status === "REJECTED"
+                                ? "Rejection reason:"
+                                : "Review reason:"}
+                            </dt>
+                            <dd className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground-soft">
+                              {c.reviewReason}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                      {c.status === "PENDING" && selfReview && (
+                        <p className="rounded-lg bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">
+                          This request needs a different authorized reviewer
+                          because you submitted it or it concerns your own
+                          attendance.
+                        </p>
+                      )}
+                      {canApprove && c.status === "PENDING" && !selfReview && (
+                        <div className="flex justify-end gap-2">
+                          {(["APPROVED", "REJECTED"] as const).map(
+                            (decision) => (
+                              <Button
+                                key={decision}
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setReviewing({ id: c.id, decision });
+                                  setReviewReason("");
+                                  setReviewError(null);
+                                }}
+                              >
+                                {decision === "APPROVED" ? "Approve" : "Reject"}
+                              </Button>
+                            ),
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                );
+              })
             ) : (
               <p className="py-4 text-sm text-muted-foreground">
                 No correction requests.
               </p>
             )}
           </div>
-        </div>
-      </details>
+        </Dialog>
+      )}
       {selected && (
         <AttendanceDialog
           duty={selected}
           staffName={canReadStaff ? staffName(selected.staffId) : undefined}
+          selfService={isOwnStaffProfile(
+            profilesById.get(selected.staffId),
+            currentActor?.id,
+          )}
           onClose={() => setSelected(null)}
           onSaved={(text) => {
             setSelected(null);
@@ -589,10 +676,17 @@ export function AttendancePanel({
                 {reviewError}
               </p>
             )}
-            <Field label="Reason" required>
+            <Field
+              label={
+                reviewing.decision === "REJECTED"
+                  ? "Rejection reason"
+                  : "Approval reason (optional)"
+              }
+              required={reviewing.decision === "REJECTED"}
+            >
               <textarea
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                required
+                required={reviewing.decision === "REJECTED"}
                 rows={3}
                 maxLength={500}
                 value={reviewReason}

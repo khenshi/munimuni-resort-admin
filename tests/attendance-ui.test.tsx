@@ -20,7 +20,9 @@ vi.mock("@/lib/staff/staff-api", () => actorMocks);
 const mocks = vi.hoisted(() => ({
   recordAttendance: vi.fn(),
   createAttendanceCorrection: vi.fn(),
+  reviewAttendanceCorrection: vi.fn(),
   listDuties: vi.fn(),
+  listStaffProfiles: vi.fn(),
   listAttendanceCorrections: vi.fn(),
   listAttendanceHistory: vi.fn(),
 }));
@@ -43,6 +45,7 @@ const duty: HrisDuty = {
 afterEach(cleanup);
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.createAttendanceCorrection.mockResolvedValue({ status: "PENDING" });
   mocks.listDuties.mockResolvedValue([duty]);
   mocks.listAttendanceCorrections.mockResolvedValue([]);
   mocks.listAttendanceHistory.mockResolvedValue([]);
@@ -538,8 +541,17 @@ describe("Attendance modal", () => {
       within(dialog).queryByText("Requested hours"),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText("Evidence missing", { exact: false }),
-    ).toBeInTheDocument();
+      within(dialog).getByText("Attendance corrected").closest("details"),
+    ).toHaveAttribute("open");
+    fireEvent.click(
+      within(dialog).getAllByRole("button", { name: "Close" })[0]!,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Correction requests/ }),
+    );
+    expect(
+      screen.getByText("Evidence missing", { exact: false }).closest("details"),
+    ).toHaveAttribute("open");
   });
   it("hides history without its read permission", async () => {
     mocks.listDuties.mockResolvedValue([recordedDuty()]);
@@ -550,3 +562,218 @@ describe("Attendance modal", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+it.each(["APPROVED", "PENDING"])(
+  "reports the returned correction status %s for self-service",
+  async (status) => {
+    mocks.createAttendanceCorrection.mockResolvedValue({ status });
+    const onSaved = vi.fn();
+    render(
+      <AttendanceDialog
+        duty={recordedDuty()}
+        selfService
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
+      target: { value: "Verified hours" },
+    });
+    fireEvent.submit(document.getElementById("attendance-form")!);
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith(
+        status === "APPROVED"
+          ? "Correction approved."
+          : "Correction request submitted for review.",
+      ),
+    );
+    expect(mocks.createAttendanceCorrection).toHaveBeenCalledWith(
+      "attendance-1",
+      expect.objectContaining({ reason: "Verified hours" }),
+      "me",
+    );
+  },
+);
+
+it("allows correction approval without a reason but requires one for rejection", async () => {
+  mocks.listDuties.mockResolvedValue([recordedDuty()]);
+  mocks.listAttendanceCorrections.mockResolvedValue([
+    {
+      id: "request-1",
+      attendanceId: "attendance-1",
+      requestedBy: "other-user",
+      status: "PENDING",
+      reason: "Verified hours",
+      reviewReason: null,
+    },
+  ]);
+  render(
+    <AttendancePanel
+      departments={[]}
+      canRecord
+      canApprove
+      currentActor={{ id: "reviewer", name: "Reviewer" }}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Correction requests/ }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  let dialog = screen.getByRole("dialog", { name: "Reject correction" });
+  expect(within(dialog).getByRole("textbox")).toBeRequired();
+  fireEvent.submit(dialog.querySelector("form")!);
+  expect(mocks.reviewAttendanceCorrection).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  dialog = screen.getByRole("dialog", { name: "Approve correction" });
+  expect(within(dialog).getByRole("textbox")).not.toBeRequired();
+  fireEvent.submit(dialog.querySelector("form")!);
+  await waitFor(() =>
+    expect(mocks.reviewAttendanceCorrection).toHaveBeenCalledExactlyOnceWith(
+      "request-1",
+      { decision: "APPROVED" },
+    ),
+  );
+});
+
+it("hides review actions for corrections submitted by the current reviewer", async () => {
+  mocks.listAttendanceCorrections.mockResolvedValue([
+    {
+      id: "request-1",
+      attendanceId: "attendance-1",
+      requestedBy: "current-user",
+      status: "PENDING",
+      reason: "Own submitted request",
+      reviewReason: null,
+    },
+  ]);
+  render(
+    <AttendancePanel
+      departments={[]}
+      canRecord
+      canApprove
+      currentActor={{ id: "current-user", name: "Reviewer" }}
+    />,
+  );
+  expect(
+    screen.queryByRole("dialog", { name: "Correction requests" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText("Own submitted request")).not.toBeInTheDocument();
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Correction requests/ }),
+  );
+  await screen.findByText("Own submitted request");
+  expect(
+    screen.queryByRole("button", { name: "Approve" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Reject" }),
+  ).not.toBeInTheDocument();
+});
+
+it("routes a correction for the current user's linked profile through /me from the team page", async () => {
+  mocks.listDuties.mockResolvedValue([recordedDuty()]);
+  mocks.listStaffProfiles.mockResolvedValue({
+    data: [
+      {
+        id: "staff-1",
+        userId: "current-user",
+        firstName: "Own",
+        lastName: "Profile",
+      },
+    ],
+    pagination: { totalPages: 1 },
+  });
+  mocks.createAttendanceCorrection.mockResolvedValue({ status: "APPROVED" });
+  render(
+    <AttendancePanel
+      departments={[]}
+      canRecord
+      canApprove
+      canReadStaff
+      currentActor={{ id: "current-user", name: "Own Profile" }}
+    />,
+  );
+  await screen.findByText("Own Profile");
+  fireEvent.click(screen.getByRole("button", { name: "Request correction" }));
+  fireEvent.change(screen.getByLabelText(/^Reason/), {
+    target: { value: "Verified hours" },
+  });
+  fireEvent.submit(document.getElementById("attendance-form")!);
+  await screen.findByText("Correction approved.");
+  expect(mocks.createAttendanceCorrection).toHaveBeenCalledWith(
+    "attendance-1",
+    expect.objectContaining({ reason: "Verified hours" }),
+    "me",
+  );
+});
+
+it.each(["APPROVED", "PENDING"])(
+  "routes another employee's correction operationally and displays returned %s status",
+  async (status) => {
+    mocks.listDuties.mockResolvedValue([recordedDuty()]);
+    mocks.listStaffProfiles.mockResolvedValue({
+      data: [
+        {
+          id: "staff-1",
+          userId: "other-user",
+          firstName: "Other",
+          lastName: "Employee",
+        },
+      ],
+      pagination: { totalPages: 1 },
+    });
+    mocks.createAttendanceCorrection.mockResolvedValue({ status });
+    mocks.listAttendanceCorrections
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([
+        {
+          id: "delegated-correction",
+          attendanceId: "attendance-1",
+          requestedBy: "current-user",
+          status,
+          reason: "Verified delegated hours",
+          reviewReason: null,
+        },
+      ]);
+    render(
+      <AttendancePanel
+        departments={[]}
+        canRecord
+        canApprove
+        canReadStaff
+        currentActor={{ id: "current-user", name: "Administrator" }}
+      />,
+    );
+    await screen.findByText("Other Employee");
+    fireEvent.click(screen.getByRole("button", { name: "Request correction" }));
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
+      target: { value: "Verified delegated hours" },
+    });
+    fireEvent.submit(document.getElementById("attendance-form")!);
+    await screen.findByText(
+      status === "APPROVED"
+        ? "Correction approved."
+        : "Correction request submitted for review.",
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Correction requests/ }),
+    );
+    await screen.findByText(status === "APPROVED" ? "Approved" : "Pending");
+    expect(mocks.createAttendanceCorrection).toHaveBeenCalledExactlyOnceWith(
+      "attendance-1",
+      expect.objectContaining({ reason: "Verified delegated hours" }),
+    );
+    expect(mocks.reviewAttendanceCorrection).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Correction requests" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Approve" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reject" }),
+    ).not.toBeInTheDocument();
+  },
+);

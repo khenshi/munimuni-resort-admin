@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ActionButton, Button, Dialog, EmptyState } from "@/components/ui";
 import { getStaff } from "@/lib/staff/staff-api";
@@ -181,7 +182,7 @@ export function AttendanceHistoryDialog({
         createPortal(
           <Dialog
             title="Attendance history"
-            description={[staffName, "Applied changes · Manila time"]
+            description={[staffName, "Applied attendance changes"]
               .filter(Boolean)
               .join(" · ")}
             size="lg"
@@ -233,66 +234,80 @@ export function AttendanceHistoryDialog({
                 {items.map((item, index) => (
                   <li
                     key={`${item.version}-${item.createdAt}`}
-                    className="overflow-hidden rounded-xl border border-border bg-surface p-4 text-sm sm:p-5"
+                    className="overflow-hidden rounded-xl border border-border bg-surface text-sm"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">
-                          {item.version === 1
-                            ? "Attendance recorded"
-                            : "Attendance corrected"}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Revision {item.version}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          By{" "}
-                          {actorNames[item.actorId] ||
-                            resolvedActors[item.actorId] ||
-                            "Name unavailable"}
-                        </p>
-                      </div>
-                      <time className="text-xs text-muted-foreground">
-                        {dateTime(item.createdAt)}
-                      </time>
-                    </div>
-                    <div className="mt-4 rounded-lg bg-background px-3 py-3">
-                      <p className="text-xs font-semibold text-muted-foreground">
-                        Reason
-                      </p>
-                      <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground-soft">
-                        {item.reason?.trim() || "No reason recorded"}
-                      </p>
-                    </div>
-                    {[
-                      "outcome",
-                      "actualStart",
-                      "actualEnd",
-                      "breakMinutes",
-                    ].some((key) => !Object.hasOwn(item.snapshot, key)) && (
-                      <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                        This older history entry only includes some attendance
-                        details.
-                      </p>
-                    )}
-                    <div
-                      className={`mt-4 grid gap-3 ${index > 0 ? "md:grid-cols-2" : ""}`}
-                    >
-                      {index > 0 && (
-                        <SnapshotValues
-                          title="Before"
-                          snapshot={items[index - 1].snapshot}
+                    <details open className="group">
+                      <summary className="flex cursor-pointer list-none items-start gap-3 p-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-primary/30 sm:p-5 [&::-webkit-details-marker]:hidden">
+                        <ChevronDown
+                          aria-hidden="true"
+                          size={16}
+                          className="mt-0.5 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
                         />
-                      )}
-                      <SnapshotValues
-                        title={
-                          item.version === 1
-                            ? "Recorded attendance"
-                            : "After correction"
-                        }
-                        snapshot={item.snapshot}
-                      />
-                    </div>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">
+                              {item.version === 1
+                                ? "Attendance recorded"
+                                : "Attendance corrected"}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Revision {item.version}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              By{" "}
+                              {actorNames[item.actorId] ||
+                                resolvedActors[item.actorId] ||
+                                "Name unavailable"}
+                            </p>
+                          </div>
+                          <time
+                            dateTime={item.createdAt}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {dateTime(item.createdAt)}
+                          </time>
+                        </div>
+                      </summary>
+                      <div className="border-t border-border-soft p-4 sm:p-5">
+                        <div className="rounded-lg bg-background px-3 py-3">
+                          <p className="text-xs font-semibold text-muted-foreground">
+                            Reason
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground-soft">
+                            {item.reason?.trim() || "No reason recorded"}
+                          </p>
+                        </div>
+                        {[
+                          "outcome",
+                          "actualStart",
+                          "actualEnd",
+                          "breakMinutes",
+                        ].some((key) => !Object.hasOwn(item.snapshot, key)) && (
+                          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                            This older history entry only includes some
+                            attendance details.
+                          </p>
+                        )}
+                        <div
+                          className={`mt-4 grid gap-3 ${index > 0 ? "md:grid-cols-2" : ""}`}
+                        >
+                          {index > 0 && (
+                            <SnapshotValues
+                              title="Before"
+                              snapshot={items[index - 1].snapshot}
+                            />
+                          )}
+                          <SnapshotValues
+                            title={
+                              item.version === 1
+                                ? "Recorded attendance"
+                                : "After correction"
+                            }
+                            snapshot={item.snapshot}
+                          />
+                        </div>
+                      </div>
+                    </details>
                   </li>
                 ))}
               </ol>

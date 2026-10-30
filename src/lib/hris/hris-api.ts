@@ -704,7 +704,7 @@ export async function listAttendanceCorrections(query: {
 }
 export async function reviewAttendanceCorrection(
   id: string,
-  input: { decision: "APPROVED" | "REJECTED"; reason: string },
+  input: { decision: "APPROVED" | "REJECTED"; reason?: string },
 ): Promise<AttendanceCorrection> {
   return parseCorrection(
     await apiRequest<unknown>(

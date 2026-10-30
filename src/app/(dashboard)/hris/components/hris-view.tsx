@@ -316,6 +316,7 @@ export function HrisView({
               <LeavePanel
                 departments={departments}
                 canManage={canLeave}
+                currentActorId={user?.id}
                 canApprove={canApprove}
               />
             ) : (

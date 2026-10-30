@@ -188,3 +188,38 @@ describe("Leave review", () => {
     ).toBeDisabled();
   });
 });
+
+it.each([
+  { requestedBy: "current-user", userId: "other-user" },
+  { requestedBy: "other-user", userId: "current-user" },
+])(
+  "hides leave review actions for self-review: %j",
+  async ({ requestedBy, userId }) => {
+    mocks.listLeaves.mockResolvedValue([{ ...leave, requestedBy }]);
+    mocks.listStaffProfiles.mockResolvedValue({
+      data: [
+        {
+          id: leave.staffId,
+          userId,
+          firstName: "Target",
+          lastName: "Employee",
+        },
+      ],
+    });
+    render(
+      <LeavePanel
+        departments={[]}
+        canManage
+        canApprove
+        currentActorId="current-user"
+      />,
+    );
+    await screen.findByText(leave.reason);
+    expect(
+      screen.queryByRole("button", { name: "Approve" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reject" }),
+    ).not.toBeInTheDocument();
+  },
+);

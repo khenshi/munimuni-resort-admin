@@ -15,11 +15,13 @@ import {
   EmptyState,
 } from "@/components/ui";
 
+import { X } from "lucide-react";
+import { leaveDatePresets, leaveDateRangeForPreset } from "./leave-filters";
+import { isSelfReview } from "@/lib/hris/ownership";
 import { useCallback, useEffect, useState } from "react";
 
 import { HrisStatus } from "./hris-status";
 import {
-  dateRangeForPreset,
   HrisFilterControls,
   manilaToday,
   type DateRangePreset,
@@ -43,11 +45,13 @@ export function LeavePanel({
   canManage,
   canApprove,
   selfService = false,
+  currentActorId,
 }: {
   departments: HrisDepartment[];
   canManage: boolean;
   canApprove: boolean;
   selfService?: boolean;
+  currentActorId?: string;
 }) {
   const [cancelling, setCancelling] = useState<HrisLeave | null>(null);
   const closeCancellation = useCallback(() => setCancelling(null), []);
@@ -57,8 +61,8 @@ export function LeavePanel({
   } | null>(null);
   const closeReview = useCallback(() => setReview(null), []);
   const initialDate = manilaToday();
-  const initialRange = dateRangeForPreset("this-month", initialDate);
-  const [datePreset, setDatePreset] = useState<DateRangePreset>("this-month");
+  const initialRange = leaveDateRangeForPreset("next-90-days", initialDate);
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("next-90-days");
   const [from, setFrom] = useState(initialRange.from);
   const [to, setTo] = useState(initialRange.to);
   const [customFrom, setCustomFrom] = useState(initialRange.from);
@@ -71,8 +75,26 @@ export function LeavePanel({
   const closeRequest = useCallback(() => setRequestOpen(false), []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [noticeIsError, setNoticeIsError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeDetail, setNoticeDetail] = useState<string | null>(null);
+  const [noticeSequence, setNoticeSequence] = useState(0);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      setNotice(null);
+      setNoticeDetail(null);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice, noticeSequence]);
+  useEffect(() => {
+    setNotice(null);
+    setNoticeDetail(null);
+  }, [from, to, departmentId, leaveStatus]);
+  const showNotice = (message: string, detail: string | null = null) => {
+    setNotice(message);
+    setNoticeDetail(detail);
+    setNoticeSequence((value) => value + 1);
+  };
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -103,29 +125,36 @@ export function LeavePanel({
   const changeDatePreset = (preset: DateRangePreset) => {
     setDatePreset(preset);
     if (preset === "custom") return;
-    const range = dateRangeForPreset(preset);
+    const range = leaveDateRangeForPreset(preset);
     setFrom(range.from);
     setTo(range.to);
     setCustomFrom(range.from);
     setCustomTo(range.to);
   };
   const applyCustomRange = () => {
-    if (!customFrom || !customTo || customFrom > customTo) return;
+    if (
+      !customFrom ||
+      !customTo ||
+      customFrom > customTo ||
+      (Date.parse(customTo) - Date.parse(customFrom)) / 86400000 > 92
+    )
+      return;
     setFrom(customFrom);
     setTo(customTo);
   };
   const clearFilters = () => {
     const current = manilaToday();
-    setDatePreset("today");
-    setFrom(current);
-    setTo(current);
-    setCustomFrom(current);
-    setCustomTo(current);
+    const range = leaveDateRangeForPreset("next-90-days", current);
+    setDatePreset("next-90-days");
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomFrom(range.from);
+    setCustomTo(range.to);
     setDepartmentId("");
     setLeaveStatus("ALL");
   };
   const clearEnabled =
-    datePreset !== "today" ||
+    datePreset !== "next-90-days" ||
     leaveStatus !== "ALL" ||
     Boolean(departmentId) ||
     customFrom !== from ||
@@ -139,6 +168,8 @@ export function LeavePanel({
       <Card>
         <HrisFilterControls
           datePreset={datePreset}
+          presets={leaveDatePresets}
+          rangeDescription={`Leave dates overlapping ${from} – ${to}. These are leave dates, not submission dates.`}
           from={from}
           to={to}
           customFrom={customFrom}
@@ -155,6 +186,7 @@ export function LeavePanel({
             { value: "APPROVED", label: "Approved" },
             { value: "REJECTED", label: "Rejected" },
             { value: "WITHDRAWN", label: "Withdrawn" },
+            { value: "CANCELLED", label: "Cancelled" },
           ]}
           onStatusChange={setLeaveStatus}
           department={
@@ -180,7 +212,11 @@ export function LeavePanel({
           <Button
             variant="primary"
             className="justify-center"
-            onClick={() => void load()}
+            onClick={() => {
+              setNotice(null);
+              setNoticeDetail(null);
+              void load();
+            }}
             disabled={loading}
           >
             Refresh
@@ -199,12 +235,30 @@ export function LeavePanel({
         </div>
       )}
       {notice && (
-        <p
-          role={noticeIsError ? "alert" : "status"}
-          className={`rounded-lg border px-4 py-3 text-sm ${noticeIsError ? "border-destructive-border bg-destructive-soft text-destructive" : "border-primary/20 bg-primary-soft"}`}
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
         >
-          {notice}
-        </p>
+          <div>
+            <p>{notice}</p>
+            {noticeDetail && (
+              <p className="mt-1 text-xs leading-5 text-foreground-soft">
+                {noticeDetail}
+              </p>
+            )}
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Dismiss notification"
+            onClick={() => {
+              setNotice(null);
+              setNoticeDetail(null);
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </Button>
+        </div>
       )}
       <Card
         title="Requests in range"
@@ -276,26 +330,32 @@ export function LeavePanel({
                     </TableCell>
                     <TableCell sticky>
                       <ActionPill>
-                        {item.status === "PENDING" && canApprove && (
-                          <>
-                            <ActionButton
-                              action="approve"
-                              iconOnly
-                              size="sm"
-                              onClick={() =>
-                                setReview({ item, decision: "APPROVED" })
-                              }
-                            />
-                            <ActionButton
-                              action="reject"
-                              iconOnly
-                              size="sm"
-                              onClick={() =>
-                                setReview({ item, decision: "REJECTED" })
-                              }
-                            />
-                          </>
-                        )}
+                        {item.status === "PENDING" &&
+                          canApprove &&
+                          !isSelfReview(
+                            item.requestedBy,
+                            staff.find((person) => person.id === item.staffId),
+                            currentActorId,
+                          ) && (
+                            <>
+                              <ActionButton
+                                action="approve"
+                                iconOnly
+                                size="sm"
+                                onClick={() =>
+                                  setReview({ item, decision: "APPROVED" })
+                                }
+                              />
+                              <ActionButton
+                                action="reject"
+                                iconOnly
+                                size="sm"
+                                onClick={() =>
+                                  setReview({ item, decision: "REJECTED" })
+                                }
+                              />
+                            </>
+                          )}
                         {selfService &&
                         item.status === "PENDING" &&
                         canManage ? (
@@ -335,10 +395,19 @@ export function LeavePanel({
         <LeaveRequestDialog
           staff={staff}
           selfService={selfService}
+          currentActorId={currentActorId}
           onClose={closeRequest}
-          onSubmitted={() => {
-            setNoticeIsError(false);
-            setNotice("Leave request submitted.");
+          onSubmitted={(status, dates) => {
+            showNotice(
+              status === "APPROVED"
+                ? "Leave approved."
+                : "Leave request submitted for review.",
+              dates.to < from ||
+                dates.from > to ||
+                (leaveStatus !== "ALL" && leaveStatus !== status)
+                ? "This request is outside the current date or status filters. Update the filters to view it."
+                : null,
+            );
             void load();
           }}
         />
@@ -349,8 +418,7 @@ export function LeavePanel({
           selfService={selfService}
           onClose={closeCancellation}
           onCancelled={() => {
-            setNoticeIsError(false);
-            setNotice(
+            showNotice(
               selfService
                 ? "Leave request withdrawn."
                 : "Leave request cancelled.",
@@ -367,8 +435,7 @@ export function LeavePanel({
           onClose={closeReview}
           onConflict={load}
           onReviewed={() => {
-            setNoticeIsError(false);
-            setNotice("Leave request reviewed.");
+            showNotice("Leave request reviewed.");
             void load();
           }}
         />

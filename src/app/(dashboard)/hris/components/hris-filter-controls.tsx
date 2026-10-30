@@ -12,6 +12,10 @@ export type DateRangePreset =
   | "last-90-days"
   | "this-month"
   | "last-month"
+  | "next-7-days"
+  | "next-30-days"
+  | "next-90-days"
+  | "next-month"
   | "custom";
 
 export const dateRangePresets: ReadonlyArray<{
@@ -64,6 +68,17 @@ export function dateRangeForPreset(
       to: lastMonthEnd,
     };
   }
+  if (preset === "next-month") {
+    const date = new Date(`${reference.slice(0, 7)}-01T00:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() + 1);
+    const from = date.toISOString().slice(0, 10);
+    date.setUTCMonth(date.getUTCMonth() + 1);
+    return { from, to: shiftDays(date.toISOString().slice(0, 10), -1) };
+  }
+  if (preset.startsWith("next-")) {
+    const days = Number(preset.slice(5, -5));
+    return { from: reference, to: shiftDays(reference, days - 1) };
+  }
   const days = Number(preset.slice(5, -5));
   return { from: shiftDays(reference, -(days - 1)), to: reference };
 }
@@ -87,6 +102,8 @@ export function HrisFilterControls({
   clearEnabled,
   loading,
   children,
+  presets = dateRangePresets,
+  rangeDescription,
 }: {
   datePreset: DateRangePreset;
   from: string;
@@ -106,10 +123,15 @@ export function HrisFilterControls({
   clearEnabled: boolean;
   loading?: boolean;
   children?: ReactNode;
+  presets?: ReadonlyArray<{ value: DateRangePreset; label: string }>;
+  rangeDescription?: string;
 }) {
   const customInvalid =
     Boolean(customFrom && customTo) && customFrom > customTo;
   const customIncomplete = !customFrom || !customTo;
+  const customTooLong =
+    Boolean(customFrom && customTo) &&
+    (Date.parse(customTo) - Date.parse(customFrom)) / 86400000 > 92;
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -121,7 +143,7 @@ export function HrisFilterControls({
             onDatePresetChange(event.target.value as DateRangePreset)
           }
         >
-          {dateRangePresets.map((preset) => (
+          {presets.map((preset) => (
             <option key={preset.value} value={preset.value}>
               {preset.label}
             </option>
@@ -158,7 +180,9 @@ export function HrisFilterControls({
             error={
               customInvalid
                 ? "End date must be on or after start date."
-                : undefined
+                : customTooLong
+                  ? "Choose a date range of up to 93 days."
+                  : undefined
             }
           >
             <Input
@@ -173,7 +197,9 @@ export function HrisFilterControls({
           <Button
             type="button"
             onClick={onApplyCustomRange}
-            disabled={loading || customIncomplete || customInvalid}
+            disabled={
+              loading || customIncomplete || customInvalid || customTooLong
+            }
           >
             Apply range
           </Button>
@@ -181,7 +207,7 @@ export function HrisFilterControls({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          Showing {from} to {to} in Manila time.
+          {rangeDescription ?? `Showing ${from} to ${to} in Manila time.`}
         </p>
         <Button
           type="button"

@@ -1,5 +1,6 @@
 "use client";
 
+import { isOwnStaffProfile } from "@/lib/hris/ownership";
 import { useCallback, useId, useRef, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
 import { createLeave, createMyLeave } from "@/lib/hris";
@@ -14,13 +15,15 @@ const today = () =>
 export function LeaveRequestDialog({
   staff,
   selfService = false,
+  currentActorId,
   onClose,
   onSubmitted,
 }: {
   staff: StaffProfile[];
   selfService?: boolean;
+  currentActorId?: string;
   onClose: () => void;
-  onSubmitted: () => void;
+  onSubmitted: (status: string, dates: { from: string; to: string }) => void;
 }) {
   const formId = useId();
   const [staffId, setStaffId] = useState("");
@@ -49,12 +52,16 @@ export function LeaveRequestDialog({
     setError(null);
     setFieldErrors({});
     try {
-      if (selfService) {
-        await createMyLeave({ from, to, reason: reason.trim() });
-      } else {
-        await createLeave({ staffId, from, to, reason: reason.trim() });
-      }
-      onSubmitted();
+      const ownRequest =
+        selfService ||
+        isOwnStaffProfile(
+          staff.find((person) => person.id === staffId),
+          currentActorId,
+        );
+      const result = ownRequest
+        ? await createMyLeave({ from, to, reason: reason.trim() })
+        : await createLeave({ staffId, from, to, reason: reason.trim() });
+      onSubmitted(result.status, { from, to });
       onClose();
     } catch (failure) {
       setFieldErrors(hrisFieldErrors(failure));

@@ -221,3 +221,62 @@ describe("HRIS date and status filters", () => {
     );
   });
 });
+
+it("defaults Leave to upcoming dates, includes Cancelled, and resets consistently", async () => {
+  render(
+    <LeavePanel
+      departments={departments}
+      canManage={false}
+      canApprove={false}
+    />,
+  );
+  await screen.findByText("No leave requests");
+  const date = screen.getByRole("combobox", { name: "Date range" });
+  expect(date).toHaveValue("next-90-days");
+  const initialQuery = mocks.listLeaves.mock.calls[0][0];
+  fireEvent.change(date, { target: { value: "last-90-days" } });
+  await waitFor(() => expect(date).toBeEnabled());
+  fireEvent.change(screen.getByRole("combobox", { name: "Leave status" }), {
+    target: { value: "CANCELLED" },
+  });
+  expect(screen.getByRole("combobox", { name: "Leave status" })).toHaveValue(
+    "CANCELLED",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  await waitFor(() =>
+    expect(mocks.listLeaves).toHaveBeenLastCalledWith(initialQuery),
+  );
+  expect(date).toHaveValue("next-90-days");
+  expect(screen.getByRole("combobox", { name: "Leave status" })).toHaveValue(
+    "ALL",
+  );
+});
+
+it("blocks custom leave filters over 93 days before sending a request", async () => {
+  render(
+    <LeavePanel
+      departments={departments}
+      canManage={false}
+      canApprove={false}
+    />,
+  );
+  await screen.findByText("No leave requests");
+  fireEvent.change(screen.getByRole("combobox", { name: "Date range" }), {
+    target: { value: "custom" },
+  });
+  fireEvent.change(screen.getByLabelText("Custom start date"), {
+    target: { value: "2026-01-01" },
+  });
+  fireEvent.change(screen.getByLabelText("Custom end date"), {
+    target: { value: "2026-04-04" },
+  });
+  expect(
+    screen.getByText("Choose a date range of up to 93 days."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Apply range" })).toBeDisabled();
+  expect(mocks.listLeaves).toHaveBeenCalledTimes(1);
+  fireEvent.change(screen.getByLabelText("Custom end date"), {
+    target: { value: "2026-04-03" },
+  });
+  expect(screen.getByRole("button", { name: "Apply range" })).toBeEnabled();
+});

@@ -11,6 +11,7 @@ export type HrisErrorContext =
   | "attendance records"
   | "attendance record"
   | "attendance correction"
+  | "attendance correction review"
   | "leave requests"
   | "leave request"
   | "department managers";
@@ -21,6 +22,41 @@ type FriendlyError = {
 };
 
 const friendlyErrors: FriendlyError[] = [
+  {
+    pattern: /attendance already has a pending correction/i,
+    message:
+      "A correction request for this attendance is already awaiting review. Wait for it to be approved or rejected before submitting another.",
+  },
+  {
+    pattern: /you cannot approve or reject your own request/i,
+    message:
+      "You cannot approve or reject a request you submitted or one for your own attendance or leave. Ask another authorized reviewer to review it.",
+  },
+  {
+    pattern: /managers cannot record their own attendance/i,
+    message:
+      "You cannot record your own attendance. Ask another authorized staff member to record it.",
+  },
+  {
+    pattern: /cannot request leave for another employee/i,
+    message: "You can only request leave for yourself from this page.",
+  },
+  {
+    pattern: /only superadmin can link a superadmin/i,
+    message: "Only a superadmin can link a superadmin sign-in account.",
+  },
+  {
+    pattern: /only superadmin can unlink a superadmin/i,
+    message: "Only a superadmin can unlink a superadmin sign-in account.",
+  },
+  {
+    pattern: /only superadmin can terminate a superadmin/i,
+    message: "Only a superadmin can end another superadmin's employment.",
+  },
+  {
+    pattern: /password change is required/i,
+    message: "Change your password before continuing with this action.",
+  },
   {
     pattern: /duplicate or conflicting HRIS operation/i,
     message:
@@ -182,7 +218,9 @@ function conflictFallback(context: HrisErrorContext): string {
     case "attendance records":
     case "attendance record":
     case "attendance correction":
-      return "This attendance record changed while you were working on it. Close and reopen it before trying again.";
+      return "Attendance could not be saved. Refresh the attendance list and check the latest details and pending correction requests before trying again.";
+    case "attendance correction review":
+      return "This correction could not be reviewed. Refresh the correction requests and attendance details to check their current status before trying again.";
     case "leave requests":
     case "leave request":
       return "This leave request changed while you were working on it. Refresh the list before trying again.";
@@ -243,6 +281,16 @@ export function hrisErrorMessage(
   if (!(error instanceof ApiRequestError)) return fallback;
 
   const source = sourceText(error);
+  if (
+    error.status === 409 &&
+    context === "attendance correction review" &&
+    /stale revision|reload the record/i.test(source)
+  ) {
+    return withReference(
+      error,
+      "Attendance was updated after this correction was requested, so this request can no longer be approved. Check the latest attendance details. Reject this outdated request before submitting a new correction if changes are still needed.",
+    );
+  }
   const match = friendlyErrors.find((item) => item.pattern.test(source));
   return withReference(
     error,

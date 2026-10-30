@@ -235,7 +235,7 @@ export function AttendancePanel({
         hrisErrorMessage(
           e,
           "The correction could not be reviewed. Check the request and try again.",
-          "attendance correction",
+          "attendance correction review",
         ),
       );
     } finally {

@@ -4,6 +4,46 @@ Last updated: 2026-10-29
 
 ## Current status
 
+- Recorded-shift publishing and department outcomes (2026-10-30): roster loads
+  include published duties to identify attendance-backed schedule changes.
+  Publishing changed hours requires a reason; removal, reassignment, date changes
+  and conversion to Day off are blocked for unreleased recorded shifts.
+  Save-draft remains available without a reason. Batch saves/publishes report
+  each attempted department, continue independent departments after failures,
+  retain failed edits and skip completed work on retry. Conflict handling no
+  longer silently reloads away drafts. Backend authorization remains unchanged.
+
+- Weekly schedule cell polish (2026-10-30): full-width surface cards distinguish
+  shifts from empty cells, with a subtle blue edge, clearer time hierarchy and
+  a Today marker on the highlighted column. Empty-cell add targets use larger
+  hover/focus areas. Scheduling mutations are unchanged.
+
+- Leave planning filters and feedback (2026-10-30): default and Clear filters
+  both use today plus 89 days. The Leave date dropdown offers Today, Upcoming
+  90 days, Past 90 days and Custom range; Attendance retains historical ranges.
+  Cancelled requests are filterable; custom ranges enforce the 93-day read
+  limit. Success notices can be dismissed, expire after eight seconds and
+  clear on filter changes or Refresh. Submitted requests outside the active
+  date/status filters receive an explanation. Dates filter leave duration,
+  not request submission time.
+
+- Attendance disclosure layout (2026-10-30): a compact Correction requests
+  button with a count opens the request list in a modal. Review dialogs replace
+  the list temporarily and return to it afterward. Requests and applied
+  attendance revisions use independently collapsible cards, expanded by default. Correction headers identify the employee, duty date and status;
+  pending self-review restrictions have a plain-language explanation.
+  History summaries retain revision, actor and time when collapsed.
+
+- HRIS ownership handoff alignment (2026-10-30): requests for the current
+  account's linked staff profile use the self-service routes from Team as well
+  as My HRIS. Submission notices distinguish returned Approved and Pending
+  outcomes. Review actions exclude the requester and the staff member concerned.
+  Correction approval reasons are optional; rejection reasons remain required.
+  Delegated requests also display Approved immediately when the backend
+  auto-approves an Admin/Superadmin submission; other returned Pending requests
+  remain awaiting another reviewer. The frontend never predicts approval from
+  the user's role. Backend authorization remains authoritative.
+
 - Leave cancellation/withdrawal confirmation (2026-10-30): replaced browser
   prompts with a shared in-app dialog showing request dates and reason.
   Dismissal never submits; submission locks dismissal and duplicate actions.

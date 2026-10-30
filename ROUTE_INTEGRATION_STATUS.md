@@ -242,6 +242,12 @@ can still see the privacy-scoped profile summary without requesting this route.
 
 ### HRIS roster planning
 
+The schedule reads published duties for the selected week to detect changes to
+recorded shifts. Publishing adjusted hours includes `correctionReason`; recorded
+duties cannot be removed or reassigned in the frontend. All-department saves and
+publishes remain separate backend operations with per-department results.
+Successful departments stay completed when others fail; failed edits are retained.
+
 | Method | API route                   | Frontend usage                                                |
 | ------ | --------------------------- | ------------------------------------------------------------- |
 | `GET`  | `/hris/rosters`             | Load an accessible department's Monday-to-Sunday roster draft |
@@ -252,6 +258,13 @@ can still see the privacy-scoped profile summary without requesting this route.
 response schema is not published in the current integration guide or OpenAPI.
 
 ### HRIS attendance
+
+Team routes self-corrections through `/hris/me/attendance/:id/corrections`
+when the selected staff profile is linked to the current account. Other staff
+use the operational route. Returned status determines the submission notice, including auto-approved
+Admin/Superadmin requests on behalf of another employee. Approved requests
+display their final status and do not open a review step.
+Review controls exclude both the requester and the employee concerned.
 
 Attendance history uses the existing `GET /hris/attendance/:id/history` endpoint
 with `hris:read`. The frontend validates its version, actor ID, nullable reason,
@@ -271,9 +284,15 @@ corrections retain the existing request/review workflow.
 | `POST` | `/hris/duties/:id/attendance`      | Record first attendance                            |
 | `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal             |
 | `GET`  | `/hris/corrections`                | List correction requests for the selected range    |
-| `POST` | `/hris/corrections/:id/review`     | Approve or reject a pending correction with reason |
+| `POST` | `/hris/corrections/:id/review`     | Approve with optional reason; reject with required reason |
 
 ### HRIS leave
+
+Selecting the current account's linked staff profile uses `/hris/me/leaves`;
+other staff requests use `/hris/leaves`. Admin/Superadmin delegated requests
+may return Approved immediately; notices and refreshed rows reflect that result.
+For other requests, notices reflect the returned status,
+and self-review actions are excluded.
 
 | Method | API route                 | Frontend usage                                                                |
 | ------ | ------------------------- | ----------------------------------------------------------------------------- |

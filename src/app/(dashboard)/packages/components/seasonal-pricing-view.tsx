@@ -33,6 +33,7 @@ import { listPackages } from "@/lib/packages/packages-api";
 import type { StaffPackage } from "@/lib/packages/types";
 
 const moneyPattern = /^\d{1,10}(?:\.\d{1,2})?$/;
+const decimalInputPattern = /^\d{1,10}(?:\.\d{1,2})?$/;
 const weekdays: PackagePriceRuleWeekday[] = [
   "SUNDAY",
   "MONDAY",
@@ -82,6 +83,32 @@ type SeasonalPricingGroup = {
   status: PackagePriceRule["status"];
 };
 
+type QuickAdjustmentMode = "flat" | "percentage";
+
+type SeasonalPackageEntry = {
+  packageId: string;
+  amount: string;
+  package: StaffPackage;
+};
+
+type SeasonalSavePayload = {
+  name: string;
+  packageEntries: SeasonalPackageEntry[];
+  editor: "create" | SeasonalPricingGroup;
+};
+
+type SeasonalOverlapConflict = {
+  packageId: string;
+  packageName: string;
+  ruleId: string;
+  ruleName: string;
+  weekday: PackagePriceRuleWeekday;
+  existingAmount: string;
+  existingStartDate: string | null;
+  existingEndDate: string | null;
+  proposedAmount: string;
+};
+
 function compatibleUnit(item: StaffPackage): PackagePriceRuleUnit {
   if (item.type === "OVERNIGHT") return "PER_NIGHT";
   return item.pricingMode === "PER_PERSON" ? "PER_GUEST" : "PER_PACKAGE";
@@ -113,6 +140,42 @@ function sanitizeMoneyInput(value: string): string {
     .replace(/\D/g, "")
     .slice(0, 2);
   return `${integerPart}.${fractionPart}`;
+}
+
+function parseScaledDecimal(value: string, scale: number): bigint | null {
+  const normalized = value.trim();
+  if (!decimalInputPattern.test(normalized)) return null;
+  const [whole, fraction = ""] = normalized.split(".");
+  return (
+    BigInt(whole) * BigInt(10 ** scale) +
+    BigInt(fraction.padEnd(scale, "0").slice(0, scale) || "0")
+  );
+}
+
+function formatCents(cents: bigint): string | null {
+  if (cents < BigInt(0)) return null;
+  const whole = cents / BigInt(100);
+  const fraction = (cents % BigInt(100)).toString().padStart(2, "0");
+  const result = `${whole.toString()}.${fraction}`;
+  return moneyPattern.test(result) ? result : null;
+}
+
+export function calculateAdjustedSeasonalPrice(
+  originalPrice: string,
+  mode: QuickAdjustmentMode,
+  adjustmentAmount: string,
+): string | null {
+  const originalCents = parseScaledDecimal(originalPrice, 2);
+  const adjustment = parseScaledDecimal(adjustmentAmount, 2);
+  if (originalCents === null || adjustment === null) return null;
+
+  if (mode === "flat") return formatCents(originalCents + adjustment);
+
+  const percentageScale = BigInt(10000);
+  const adjustedCents =
+    (originalCents * (percentageScale + adjustment) + BigInt(5000)) /
+    percentageScale;
+  return formatCents(adjustedCents);
 }
 
 function shiftIsoDate(value: string, days: number): string {
@@ -251,8 +314,19 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
   );
   const [form, setForm] = useState<SeasonalFormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [adjustmentMode, setAdjustmentMode] =
+    useState<QuickAdjustmentMode>("flat");
+  const [adjustmentAmount, setAdjustmentAmount] = useState("");
+  const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
+  const [overlapConfirmation, setOverlapConfirmation] = useState<{
+    conflicts: SeasonalOverlapConflict[];
+    payload: SeasonalSavePayload;
+  } | null>(null);
   const closeEditor = useCallback(() => {
-    if (!saving) setEditor(null);
+    if (!saving) {
+      setEditor(null);
+      setOverlapConfirmation(null);
+    }
   }, [saving]);
 
   const loadData = useCallback(async () => {
@@ -292,6 +366,9 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
     setError(null);
     setNotice(null);
     setForm(emptyForm());
+    setAdjustmentMode("flat");
+    setAdjustmentAmount("");
+    setAdjustmentError(null);
     setEditor("create");
   }
 
@@ -300,6 +377,9 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
     setError(null);
     setNotice(null);
     setForm(formFromGroup(group));
+    setAdjustmentMode("flat");
+    setAdjustmentAmount("");
+    setAdjustmentError(null);
     setEditor(group);
   }
 
@@ -348,6 +428,248 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
     }));
   }
 
+  function applyAdjustment() {
+    const amount = adjustmentAmount.trim();
+    if (!decimalInputPattern.test(amount)) {
+      setAdjustmentError("Enter a valid non-negative adjustment amount.");
+      return;
+    }
+
+    const selectedEntries = form.packagePrices.filter(
+      (entry) => entry.packageId,
+    );
+    if (selectedEntries.length === 0) {
+      setAdjustmentError(
+        "Choose at least one package before applying an adjustment.",
+      );
+      return;
+    }
+
+    let invalidCalculation = false;
+    const nextPackagePrices = form.packagePrices.map((entry) => {
+      if (!entry.packageId) return entry;
+      const selectedPackage = packages.find(
+        (item) => item.id === entry.packageId,
+      );
+      const nextAmount = selectedPackage
+        ? calculateAdjustedSeasonalPrice(
+            selectedPackage.basePrice,
+            adjustmentMode,
+            amount,
+          )
+        : null;
+      if (!nextAmount) {
+        invalidCalculation = true;
+        return entry;
+      }
+      return { ...entry, amount: nextAmount };
+    });
+
+    if (invalidCalculation) {
+      setAdjustmentError(
+        "The adjustment would create an invalid seasonal price. Use a smaller amount.",
+      );
+      return;
+    }
+
+    setForm((current) => ({ ...current, packagePrices: nextPackagePrices }));
+    setAdjustmentError(null);
+  }
+
+  function findOverlapConflicts(
+    packageEntries: SeasonalPackageEntry[],
+    selectedWeekdays: PackagePriceRuleWeekday[],
+    currentEditor: "create" | SeasonalPricingGroup,
+    startDate: string,
+    endDateExclusive: string,
+  ): SeasonalOverlapConflict[] {
+    const ignoredRuleIds = new Set(
+      currentEditor === "create"
+        ? []
+        : currentEditor.rules.map((rule) => rule.id),
+    );
+    const rules = groups.flatMap((group) => group.rules);
+
+    return packageEntries.flatMap((entry) =>
+      selectedWeekdays.flatMap((weekday) =>
+        rules
+          .filter(
+            (rule) =>
+              rule.status === "ACTIVE" &&
+              !ignoredRuleIds.has(rule.id) &&
+              rule.packageId === entry.packageId &&
+              rule.unit === compatibleUnit(entry.package) &&
+              rule.kind === "WEEKDAY" &&
+              rule.dayOfWeek === weekday &&
+              (!rule.endDate ||
+                rule.startDate === null ||
+                rule.startDate < endDateExclusive) &&
+              (!rule.endDate || startDate < rule.endDate),
+          )
+          .map((rule) => ({
+            packageId: entry.packageId,
+            packageName: entry.package.name,
+            ruleId: rule.id,
+            ruleName: rule.name,
+            weekday,
+            existingAmount: rule.amount,
+            existingStartDate: rule.startDate,
+            existingEndDate: rule.endDate,
+            proposedAmount: entry.amount,
+          })),
+      ),
+    );
+  }
+
+  async function saveSeasonalPricing(
+    payload: SeasonalSavePayload,
+    conflictsToReplace: SeasonalOverlapConflict[] = [],
+  ) {
+    setSaving(true);
+    setError(null);
+    try {
+      const replacementRules = new Map(
+        conflictsToReplace.map((conflict) => [conflict.ruleId, conflict]),
+      );
+      for (const conflict of replacementRules.values()) {
+        await updatePackagePriceRule(conflict.packageId, conflict.ruleId, {
+          status: "INACTIVE",
+          reason: "Replaced by confirmed seasonal pricing.",
+        });
+      }
+
+      if (payload.editor === "create") {
+        const created: Array<{ packageId: string; rule: PackagePriceRule }> =
+          [];
+        try {
+          for (const entry of payload.packageEntries) {
+            for (const weekday of form.weekdays) {
+              created.push({
+                packageId: entry.package.id,
+                rule: await createPackagePriceRule(entry.package.id, {
+                  name: payload.name,
+                  unit: compatibleUnit(entry.package),
+                  amount: entry.amount,
+                  kind: "WEEKDAY",
+                  startDate: form.startDate,
+                  endDate: shiftIsoDate(form.endDate, 1),
+                  dayOfWeek: weekday,
+                  status: "ACTIVE",
+                }),
+              });
+            }
+          }
+        } catch (caught: unknown) {
+          await Promise.allSettled(
+            created.map(({ packageId, rule }) =>
+              updatePackagePriceRule(packageId, rule.id, {
+                status: "INACTIVE",
+                reason:
+                  "Seasonal pricing creation was rolled back after a failed rule.",
+              }),
+            ),
+          );
+          throw caught;
+        }
+        setNotice("Seasonal pricing added successfully.");
+      } else {
+        const entryByPackage = new Map(
+          payload.packageEntries.map((entry) => [entry.package.id, entry]),
+        );
+        for (const packageGroup of payload.editor.packages) {
+          if (entryByPackage.has(packageGroup.package.id)) continue;
+          for (const rule of packageGroup.rules) {
+            await updatePackagePriceRule(packageGroup.package.id, rule.id, {
+              status: "INACTIVE",
+              reason: "Removed from seasonal pricing management.",
+            });
+          }
+        }
+        if (form.status === "INACTIVE") {
+          for (const rule of payload.editor.rules) {
+            const entry = entryByPackage.get(rule.packageId);
+            if (!entry) continue;
+            await updatePackagePriceRule(entry.package.id, rule.id, {
+              name: payload.name,
+              unit: compatibleUnit(entry.package),
+              amount: entry.amount,
+              kind: "WEEKDAY",
+              startDate: form.startDate,
+              endDate: shiftIsoDate(form.endDate, 1),
+              dayOfWeek: rule.dayOfWeek,
+              status: "INACTIVE",
+              reason: "Deactivated from seasonal pricing management.",
+            });
+          }
+          setNotice("Seasonal pricing deactivated successfully.");
+          setEditor(null);
+          await loadData();
+          return;
+        }
+        const selectedDays = new Set(form.weekdays);
+
+        for (const entry of payload.packageEntries) {
+          const packageRules = payload.editor.rules.filter(
+            (rule) => rule.packageId === entry.package.id,
+          );
+          const existingByDay = new Map(
+            packageRules
+              .filter((rule) => rule.dayOfWeek)
+              .map((rule) => [rule.dayOfWeek as PackagePriceRuleWeekday, rule]),
+          );
+
+          for (const rule of packageRules) {
+            if (rule.dayOfWeek && !selectedDays.has(rule.dayOfWeek)) {
+              await updatePackagePriceRule(entry.package.id, rule.id, {
+                status: "INACTIVE",
+                reason: "Removed from the seasonal pricing affected days.",
+              });
+            }
+          }
+          for (const weekday of form.weekdays) {
+            const existing = existingByDay.get(weekday);
+            const input = {
+              name: payload.name,
+              unit: compatibleUnit(entry.package),
+              amount: entry.amount,
+              kind: "WEEKDAY" as const,
+              startDate: form.startDate,
+              endDate: shiftIsoDate(form.endDate, 1),
+              dayOfWeek: weekday,
+              status: form.status,
+            };
+            if (existing) {
+              await updatePackagePriceRule(
+                entry.package.id,
+                existing.id,
+                input,
+              );
+            } else {
+              await createPackagePriceRule(entry.package.id, {
+                ...input,
+                status: "ACTIVE",
+              });
+            }
+          }
+        }
+        setNotice("Seasonal pricing updated successfully.");
+      }
+      setEditor(null);
+      await loadData();
+    } catch (caught: unknown) {
+      setError(errorMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmOverlapReplacement() {
+    if (!overlapConfirmation) return;
+    const pending = overlapConfirmation;
+    setOverlapConfirmation(null);
+    await saveSeasonalPricing(pending.payload, pending.conflicts);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = form.name.trim();
@@ -394,121 +716,24 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
       setError("One of the selected packages is no longer available.");
       return;
     }
-    const sharedFor = (entry: (typeof packageEntries)[number]) => ({
+    if (!editor) return;
+    const payload: SeasonalSavePayload = {
       name,
-      unit: compatibleUnit(entry.package!),
-      amount: entry.amount,
-      kind: "WEEKDAY" as const,
-      startDate: form.startDate,
-      endDate: shiftIsoDate(form.endDate, 1),
-    });
-    setSaving(true);
-    setError(null);
-    try {
-      if (editor === "create") {
-        const created: Array<{ packageId: string; rule: PackagePriceRule }> =
-          [];
-        try {
-          for (const entry of packageEntries) {
-            for (const weekday of form.weekdays) {
-              created.push({
-                packageId: entry.package!.id,
-                rule: await createPackagePriceRule(entry.package!.id, {
-                  ...sharedFor(entry),
-                  dayOfWeek: weekday,
-                  status: "ACTIVE",
-                }),
-              });
-            }
-          }
-        } catch (caught: unknown) {
-          await Promise.allSettled(
-            created.map(({ packageId, rule }) =>
-              updatePackagePriceRule(packageId, rule.id, {
-                status: "INACTIVE",
-                reason:
-                  "Seasonal pricing creation was rolled back after a failed rule.",
-              }),
-            ),
-          );
-          throw caught;
-        }
-        setNotice("Seasonal pricing added successfully.");
-      } else if (editor) {
-        const entryByPackage = new Map(
-          packageEntries.map((entry) => [entry.package!.id, entry]),
-        );
-        for (const packageGroup of editor.packages) {
-          if (entryByPackage.has(packageGroup.package.id)) continue;
-          for (const rule of packageGroup.rules) {
-            await updatePackagePriceRule(packageGroup.package.id, rule.id, {
-              status: "INACTIVE",
-              reason: "Removed from seasonal pricing management.",
-            });
-          }
-        }
-        if (form.status === "INACTIVE") {
-          for (const rule of editor.rules) {
-            const entry = entryByPackage.get(rule.packageId);
-            if (!entry) continue;
-            await updatePackagePriceRule(entry.package!.id, rule.id, {
-              ...sharedFor(entry),
-              dayOfWeek: rule.dayOfWeek,
-              status: "INACTIVE",
-              reason: "Deactivated from seasonal pricing management.",
-            });
-          }
-          setNotice("Seasonal pricing deactivated successfully.");
-          setEditor(null);
-          await loadData();
-          return;
-        }
-        const selectedDays = new Set(form.weekdays);
-
-        for (const entry of packageEntries) {
-          const packageRules = editor.rules.filter(
-            (rule) => rule.packageId === entry.package!.id,
-          );
-          const existingByDay = new Map(
-            packageRules
-              .filter((rule) => rule.dayOfWeek)
-              .map((rule) => [rule.dayOfWeek as PackagePriceRuleWeekday, rule]),
-          );
-
-          for (const rule of packageRules) {
-            if (rule.dayOfWeek && !selectedDays.has(rule.dayOfWeek)) {
-              await updatePackagePriceRule(entry.package!.id, rule.id, {
-                status: "INACTIVE",
-                reason: "Removed from the seasonal pricing affected days.",
-              });
-            }
-          }
-          for (const weekday of form.weekdays) {
-            const existing = existingByDay.get(weekday);
-            if (existing) {
-              await updatePackagePriceRule(entry.package!.id, existing.id, {
-                ...sharedFor(entry),
-                dayOfWeek: weekday,
-                status: form.status,
-              });
-            } else {
-              await createPackagePriceRule(entry.package!.id, {
-                ...sharedFor(entry),
-                dayOfWeek: weekday,
-                status: "ACTIVE",
-              });
-            }
-          }
-        }
-        setNotice("Seasonal pricing updated successfully.");
-      }
-      setEditor(null);
-      await loadData();
-    } catch (caught: unknown) {
-      setError(errorMessage(caught));
-    } finally {
-      setSaving(false);
+      packageEntries: packageEntries as SeasonalPackageEntry[],
+      editor,
+    };
+    const conflicts = findOverlapConflicts(
+      payload.packageEntries,
+      form.weekdays,
+      editor,
+      form.startDate,
+      shiftIsoDate(form.endDate, 1),
+    );
+    if (conflicts.length > 0) {
+      setOverlapConfirmation({ conflicts, payload });
+      return;
     }
+    await saveSeasonalPricing(payload);
   }
 
   return (
@@ -701,6 +926,111 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
               )}
             </fieldset>
 
+            <section className="rounded-xl border border-border-soft bg-surface p-3 sm:p-4">
+              <div>
+                <h3 className="text-sm font-semibold">
+                  Quick Price Adjustment
+                </h3>
+                <p
+                  id="seasonal-adjustment-help"
+                  className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground"
+                >
+                  Uses each package&apos;s original regular price. Applying an
+                  adjustment only fills the package price fields; the final Save
+                  action persists seasonal pricing.
+                </p>
+              </div>
+              <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-end">
+                <fieldset
+                  disabled={saving}
+                  className="min-w-0 lg:w-72 lg:shrink-0"
+                >
+                  <legend className="mb-1.5 text-xs font-medium text-foreground-soft">
+                    Adjustment type
+                  </legend>
+                  <div className="grid h-10 grid-cols-2 gap-1 rounded-lg border border-border-soft bg-background p-1">
+                    <label
+                      className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${adjustmentMode === "flat" ? "bg-primary-soft text-primary" : "text-foreground-muted hover:text-foreground"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="seasonal-adjustment-mode"
+                        value="flat"
+                        checked={adjustmentMode === "flat"}
+                        onChange={() => {
+                          setAdjustmentMode("flat");
+                          setAdjustmentError(null);
+                        }}
+                        className="sr-only"
+                      />
+                      Flat (₱)
+                    </label>
+                    <label
+                      className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${adjustmentMode === "percentage" ? "bg-primary-soft text-primary" : "text-foreground-muted hover:text-foreground"}`}
+                    >
+                      <input
+                        type="radio"
+                        name="seasonal-adjustment-mode"
+                        value="percentage"
+                        checked={adjustmentMode === "percentage"}
+                        onChange={() => {
+                          setAdjustmentMode("percentage");
+                          setAdjustmentError(null);
+                        }}
+                        className="sr-only"
+                      />
+                      Percentage (%)
+                    </label>
+                  </div>
+                </fieldset>
+                <div className="min-w-0 lg:w-52 lg:shrink-0">
+                  <Field
+                    label={
+                      adjustmentMode === "flat"
+                        ? "Increase amount (₱)"
+                        : "Increase percentage (%)"
+                    }
+                  >
+                    <Input
+                      className="h-10"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={adjustmentAmount}
+                      placeholder={
+                        adjustmentMode === "flat" ? "e.g. 25.00" : "e.g. 10"
+                      }
+                      aria-describedby="seasonal-adjustment-help"
+                      onChange={(event) => {
+                        setAdjustmentAmount(
+                          sanitizeMoneyInput(event.target.value),
+                        );
+                        setAdjustmentError(null);
+                      }}
+                    />
+                  </Field>
+                </div>
+                <Button
+                  className="h-10 shrink-0"
+                  type="button"
+                  variant="secondary"
+                  onClick={applyAdjustment}
+                  disabled={saving || !adjustmentAmount.trim()}
+                >
+                  Apply Adjustment
+                </Button>
+              </div>
+              {adjustmentError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {adjustmentError}
+                </p>
+              )}
+            </section>
+
             <section className="space-y-3 rounded-xl border border-border-soft bg-background p-4">
               <div>
                 <h3 className="text-sm font-semibold">Package prices</h3>
@@ -722,6 +1052,7 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
                       <Field label={`Package ${index + 1}`} required>
                         <Select
                           value={entry.packageId}
+                          aria-label={`Package ${index + 1}`}
                           required
                           disabled={saving}
                           onChange={(event) =>
@@ -751,6 +1082,7 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
                       <Field label="New seasonal price" required>
                         <Input
                           value={entry.amount}
+                          aria-label="New seasonal price"
                           inputMode="decimal"
                           pattern={moneyPattern.source}
                           placeholder="0.00"
@@ -858,6 +1190,81 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
               </Button>
             </div>
           </form>
+        </Dialog>
+      )}
+      {overlapConfirmation && (
+        <Dialog
+          title="Confirm seasonal price replacement"
+          description="The current backend does not allow overlapping active rules."
+          onClose={() => setOverlapConfirmation(null)}
+          size="md"
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-6 text-foreground-muted">
+              One or more selected packages already have seasonal pricing for
+              overlapping dates. Continue to deactivate the existing rules and
+              save the proposed prices using the existing supported operations?
+            </p>
+            <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-border-soft bg-background p-3">
+              {overlapConfirmation.conflicts.map((conflict) => (
+                <div
+                  key={conflict.ruleId}
+                  className="rounded-lg border border-border-soft bg-surface p-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">
+                      {conflict.packageName}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {weekdayLabels[conflict.weekday]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {conflict.ruleName} · {conflict.existingStartDate ?? "Open"}{" "}
+                    to{" "}
+                    {conflict.existingEndDate
+                      ? shiftIsoDate(conflict.existingEndDate, -1)
+                      : "Open"}
+                  </p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">
+                        Existing price
+                      </span>
+                      <p className="font-semibold tabular-nums">
+                        {formatMoney(conflict.existingAmount)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">
+                        Proposed price
+                      </span>
+                      <p className="font-semibold tabular-nums">
+                        {formatMoney(conflict.proposedAmount)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border-soft pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setOverlapConfirmation(null)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void confirmOverlapReplacement()}
+                loading={saving}
+              >
+                Replace and continue
+              </Button>
+            </div>
+          </div>
         </Dialog>
       )}
     </>

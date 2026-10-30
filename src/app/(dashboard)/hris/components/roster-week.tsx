@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import type { RosterEntry, StaffProfile } from "@/lib/hris";
 import { rosterEndsNextDay, rosterHours } from "./roster-time";
+import { manilaToday } from "./hris-filter-controls";
 
 const HOLD_DELAY = 450;
 const MOVE_THRESHOLD = 8;
@@ -47,6 +48,11 @@ export function RosterWeek({
   onMove?: (index: number, staffId: string, date: string) => void;
   canMoveTo?: (index: number, staffId: string) => boolean;
 }) {
+  const [today, setToday] = useState(manilaToday);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(manilaToday()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const dragged = useRef<number | null>(null);
   const press = useRef<PointerPress | null>(null);
   const suppressClick = useRef(false);
@@ -79,7 +85,9 @@ export function RosterWeek({
     if (!cell || !staffId || !date) return null;
     if (
       !staff.some((person) => person.id === staffId) ||
-      entries.some((entry) => entry.staffId === staffId && entry.date === date) ||
+      entries.some(
+        (entry) => entry.staffId === staffId && entry.date === date,
+      ) ||
       (dragged.current !== null &&
         canMoveTo &&
         !canMoveTo(dragged.current, staffId))
@@ -155,7 +163,12 @@ export function RosterWeek({
               Staff
             </TableHead>
             {days.map((day) => (
-              <TableHead key={day.date} scope="col" className="border-l">
+              <TableHead
+                key={day.date}
+                scope="col"
+                aria-current={day.date === today ? "date" : undefined}
+                className={`border-l ${day.date === today ? "bg-primary-soft!" : ""}`}
+              >
                 <span className="block font-semibold text-foreground-soft">
                   {day.label}
                 </span>
@@ -202,18 +215,18 @@ export function RosterWeek({
                     const canDrop = () =>
                       Boolean(
                         onMove &&
-                          person &&
-                          !duties.length &&
-                          (dragged.current === null ||
-                            !canMoveTo ||
-                            canMoveTo(dragged.current, staffId)),
+                        person &&
+                        !duties.length &&
+                        (dragged.current === null ||
+                          !canMoveTo ||
+                          canMoveTo(dragged.current, staffId)),
                       );
                     return (
                       <TableCell
                         key={day.date}
                         data-staff-id={staffId}
                         data-date={day.date}
-                        className={`border-l align-top ${target === cellKey ? "bg-primary-soft ring-2 ring-primary/30 ring-inset" : ""}`}
+                        className={`border-l align-top ${target === cellKey ? "bg-primary-soft ring-2 ring-primary/30 ring-inset" : day.date === today ? "bg-primary-soft" : ""}`}
                         onDragOver={(event) => {
                           if (canDrop() && dragged.current !== null) {
                             event.preventDefault();
@@ -357,7 +370,8 @@ export function RosterWeek({
                                       onMove?.(index, drop.staffId, drop.date);
                                   }}
                                   onPointerCancel={() => {
-                                    const wasPointerMove = press.current?.active;
+                                    const wasPointerMove =
+                                      press.current?.active;
                                     clearPointerPress(true);
                                     if (wasPointerMove) dragged.current = null;
                                   }}

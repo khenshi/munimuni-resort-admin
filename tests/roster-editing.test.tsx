@@ -20,6 +20,7 @@ import { ApiRequestError } from "@/lib/api";
 import type { HrisRoster, RosterEntry, StaffProfile } from "@/lib/hris";
 const mocks = vi.hoisted(() => ({
   listRosters: vi.fn(),
+  listDuties: vi.fn(),
   listStaffProfiles: vi.fn(),
   saveRoster: vi.fn(),
   publishRoster: vi.fn(),
@@ -66,6 +67,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-08T18:00:00Z"));
   vi.resetAllMocks();
+  mocks.listDuties.mockResolvedValue([]);
   mocks.listRosters.mockResolvedValue([roster]);
   mocks.listStaffProfiles.mockResolvedValue({ data: people });
   mocks.saveRoster.mockImplementation(async (input) => ({
@@ -168,9 +170,7 @@ it("deletes a duty from its edit dialog while keeping the draft local", async ()
   expect(
     within(dialog).getByRole("button", { name: "Delete duty" }),
   ).toBeInTheDocument();
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: "Delete duty" }),
-  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete duty" }));
   expect(
     screen.queryByRole("dialog", { name: "Edit duty" }),
   ).not.toBeInTheDocument();
@@ -297,7 +297,7 @@ it("protects unsaved edits on navigation and restores the selected week after di
   });
   expect(screen.queryByText("10:00 PM–7:00 AM")).not.toBeInTheDocument();
 });
-it("prevents duplicate publication while the save is in flight and reloads conflicts", async () => {
+it("prevents duplicate publication and preserves the saved draft after a conflict", async () => {
   let resolve!: (value: HrisRoster) => void;
   mocks.saveRoster.mockReturnValueOnce(
     new Promise<HrisRoster>((done) => {
@@ -315,11 +315,15 @@ it("prevents duplicate publication while the save is in flight and reloads confl
     new ApiRequestError({ status: 409, message: "Changed" }),
   );
   await act(async () => {
-    resolve({ ...roster, version: 4 });
+    resolve({
+      ...roster,
+      version: 4,
+      draft: mocks.saveRoster.mock.calls[0][0].entries,
+    });
   });
   await screen.findByText(/The roster changed/);
-  expect(mocks.listRosters).toHaveBeenCalledTimes(2);
-  expect(screen.getByText("10:00 PM–6:00 AM")).toBeInTheDocument();
+  expect(mocks.listRosters).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("10:00 PM–7:00 AM")).toBeInTheDocument();
 });
 it("keeps the empty staff-week grid visible and provides no editing controls to viewers", async () => {
   mocks.listRosters.mockResolvedValue([]);
@@ -449,4 +453,81 @@ it("publishes the saved revision before leaving when explicitly chosen", async (
   await screen.findByText("Attendance content");
   expect(mocks.saveRoster).toHaveBeenCalledTimes(1);
   expect(mocks.publishRoster).toHaveBeenCalledWith("roster-1", { version: 4 });
+});
+
+function publishedDutyWithAttendance() {
+  return {
+    id: "duty-1",
+    rosterId: roster.id,
+    staffId: shift.staffId,
+    date: shift.date,
+    kind: "SHIFT",
+    startsAt: shift.kind === "SHIFT" ? shift.startsAt : null,
+    endsAt: shift.kind === "SHIFT" ? shift.endsAt : null,
+    released: false,
+    attendanceState: "RECORDED",
+    attendance: { id: "attendance-1", version: 1, outcome: "PRESENT" },
+  };
+}
+
+it("requires a reason to publish changed scheduled hours with attendance", async () => {
+  mocks.listDuties.mockResolvedValue([publishedDutyWithAttendance()]);
+  await setup();
+  await editShift();
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Enter a schedule correction reason",
+  );
+  expect(mocks.saveRoster).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText(/^Schedule correction reason/), {
+    target: { value: "  Correct scheduled end  " },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  await waitFor(() =>
+    expect(mocks.publishRoster).toHaveBeenCalledExactlyOnceWith("roster-1", {
+      version: 4,
+      correctionReason: "Correct scheduled end",
+    }),
+  );
+  expect(
+    screen.queryByLabelText(/^Schedule correction reason/),
+  ).not.toBeInTheDocument();
+});
+
+it("prevents removing a shift that already has attendance", async () => {
+  mocks.listDuties.mockResolvedValue([publishedDutyWithAttendance()]);
+  await setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "shift for Mara Reyes on 2026-10-05" }),
+  );
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Edit duty" })).getByRole(
+      "button",
+      { name: "Delete duty" },
+    ),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "already has attendance and cannot be removed",
+  );
+  expect(
+    screen.getByRole("button", { name: "shift for Mara Reyes on 2026-10-05" }),
+  ).toBeInTheDocument();
+});
+
+it("prevents turning recorded shifts into days off", async () => {
+  mocks.listDuties.mockResolvedValue([publishedDutyWithAttendance()]);
+  await setup();
+  fireEvent.click(
+    screen.getByRole("button", { name: "shift for Mara Reyes on 2026-10-05" }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Edit duty" });
+  fireEvent.change(within(dialog).getByLabelText("Duty"), {
+    target: { value: "DAY_OFF" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Apply changes" }),
+  );
+  expect(within(dialog).getByRole("alert")).toHaveTextContent(
+    "already has attendance",
+  );
 });

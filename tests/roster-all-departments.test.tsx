@@ -19,6 +19,7 @@ import type { HrisRoster, StaffProfile } from "@/lib/hris";
 
 const mocks = vi.hoisted(() => ({
   listRosters: vi.fn(),
+  listDuties: vi.fn(),
   listStaffProfiles: vi.fn(),
   saveRoster: vi.fn(),
   publishRoster: vi.fn(),
@@ -134,6 +135,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-08T18:00:00Z"));
   vi.resetAllMocks();
+  mocks.listDuties.mockResolvedValue([]);
   mocks.listRosters.mockImplementation(async ({ departmentId }) =>
     departmentId && rosters[departmentId] ? [rosters[departmentId]] : [],
   );
@@ -204,10 +206,10 @@ describe("all-departments roster overview", () => {
         ([query]) => query.departmentId === "dept-1" && query.page === 2,
       ),
     ).toBe(true);
+    expect(screen.getByRole("button", { name: "Add duty" })).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Add duty" }),
-    ).toBeEnabled();
-    expect(screen.getByText(/saved and published separately/)).toBeInTheDocument();
+      screen.getByText(/saved and published separately/),
+    ).toBeInTheDocument();
   });
 
   it("edits and saves the owning department while All departments remains selected", async () => {
@@ -226,7 +228,7 @@ describe("all-departments roster overview", () => {
       within(dialog).getByRole("button", { name: "Add to roster" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    await screen.findByText("Draft saved.");
+    await screen.findAllByText("Draft saved.");
     expect(mocks.saveRoster).toHaveBeenCalledWith({
       departmentId: "dept-1",
       weekStart: "2026-10-05",
@@ -242,7 +244,7 @@ describe("all-departments roster overview", () => {
     render(<RostersPanel departments={departments} templates={[]} canManage />);
     await screen.findByRole("rowheader", { name: /Mara Staff/ });
     fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-    await screen.findByText("Published to staff.");
+    await screen.findAllByText("Published to staff.");
     expect(mocks.publishRoster).toHaveBeenCalledWith("roster-2", {
       version: 8,
     });
@@ -358,5 +360,76 @@ describe("all-departments roster overview", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("Unpublished drafts")).toBeInTheDocument();
     expect(mocks.publishRoster).not.toHaveBeenCalled();
+  });
+});
+
+it("reports partial publication and retries only the failed department", async () => {
+  mocks.listRosters.mockImplementation(async ({ departmentId }) =>
+    departmentId && rosters[departmentId]
+      ? [{ ...rosters[departmentId], publishedVersion: 0 }]
+      : [],
+  );
+  let failFrontDesk = true;
+  mocks.publishRoster.mockImplementation(async (id, input) => {
+    if (id === "roster-2" && failFrontDesk) throw new Error("Unavailable");
+    const current = Object.values(rosters).find((item) => item.id === id)!;
+    return {
+      ...current,
+      version: input.version,
+      publishedVersion: input.version,
+    };
+  });
+  render(<RostersPanel departments={departments} templates={[]} canManage />);
+  await screen.findByRole("rowheader", { name: /Mara Staff/ });
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  const results = await screen.findByRole("list", {
+    name: "Department save and publish results",
+  });
+  expect(
+    within(results).getByText("Housekeeping:").parentElement,
+  ).toHaveTextContent("Published to staff.");
+  expect(
+    within(results).getByText("Front desk:").parentElement,
+  ).toHaveTextContent("Could not publish");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Successful changes remain saved or published",
+  );
+  failFrontDesk = false;
+  mocks.publishRoster.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  await waitFor(() =>
+    expect(mocks.publishRoster).toHaveBeenCalledExactlyOnceWith("roster-2", {
+      version: 8,
+    }),
+  );
+});
+
+it("continues other departments after a draft save fails and keeps the unsaved edits", async () => {
+  mocks.saveRoster.mockRejectedValueOnce(new Error("Unavailable"));
+  render(<RostersPanel departments={departments} templates={[]} canManage />);
+  await screen.findByRole("rowheader", { name: /Mara Staff/ });
+  fireEvent.click(
+    screen.getByRole("button", { name: "shift for Mara Staff on 2026-10-05" }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Edit duty" });
+  fireEvent.change(within(dialog).getByLabelText(/^End/), {
+    target: { value: "18:00" },
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Apply changes" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+  const results = await screen.findByRole("list", {
+    name: "Department save and publish results",
+  });
+  expect(
+    within(results).getByText("Housekeeping:").parentElement,
+  ).toHaveTextContent("Your edits are kept");
+  expect(
+    within(results).getByText("Front desk:").parentElement,
+  ).toHaveTextContent("Published to staff.");
+  expect(screen.getByText("8:00 AM–6:00 PM")).toBeInTheDocument();
+  expect(mocks.publishRoster).toHaveBeenCalledExactlyOnceWith("roster-2", {
+    version: 8,
   });
 });

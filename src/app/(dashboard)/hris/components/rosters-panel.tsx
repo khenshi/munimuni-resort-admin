@@ -41,21 +41,22 @@ import {
 } from "@/components/layout/navigation-guard";
 import {
   listRosters,
+  listDuties,
   listStaffProfiles,
   publishRoster,
   saveRoster,
 } from "@/lib/hris";
-import {
-  hrisErrorMessage,
-  isHrisConcurrencyConflict,
-} from "@/lib/hris/error-messages";
+import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type {
   HrisDepartment,
+  HrisDuty,
   HrisRoster,
   HrisShiftTemplate,
   RosterEntry,
   StaffProfile,
 } from "@/lib/hris";
+
+import { attendanceAffectedByRoster } from "@/lib/hris/roster-publication";
 
 function monday(value: string) {
   const date = new Date(`${value}T00:00:00Z`);
@@ -137,6 +138,11 @@ export function RostersPanel({
   const [roster, setRoster] = useState<HrisRoster | null>(null);
   const [entries, setEntries] = useState<RosterEntry[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
+  const [publishedDuties, setPublishedDuties] = useState<HrisDuty[]>([]);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [publicationResults, setPublicationResults] = useState<
+    Array<{ name: string; message: string; failed: boolean }>
+  >([]);
   const [overview, setOverview] = useState<OverviewRoster[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -205,8 +211,7 @@ export function RostersPanel({
     : undefined;
   const overviewDirty = overview.some(
     (item) =>
-      JSON.stringify(item.entries) !==
-      JSON.stringify(item.roster?.draft ?? []),
+      JSON.stringify(item.entries) !== JSON.stringify(item.roster?.draft ?? []),
   );
   const dirty = displayedOverview
     ? overviewDirty
@@ -222,7 +227,7 @@ export function RostersPanel({
     canManage &&
     Boolean(
       (displayedOverview && activeDepartments.length > 0) ||
-        effectiveDepartmentId,
+      effectiveDepartmentId,
     ) &&
     !loading &&
     !loadFailed &&
@@ -231,15 +236,12 @@ export function RostersPanel({
     roster && roster.publishedVersion === roster.version,
   );
   const canPublish = displayedOverview
-    ? overview.some(
-        (item) =>
-          Boolean(item.roster) || item.entries.length > 0,
-      )
+    ? overview.some((item) => Boolean(item.roster) || item.entries.length > 0)
     : Boolean(roster || entries.length);
   const editorStaff =
     displayedOverview && editor?.departmentId
-      ? overview.find((item) => item.department.id === editor.departmentId)
-          ?.staff ?? []
+      ? (overview.find((item) => item.department.id === editor.departmentId)
+          ?.staff ?? [])
       : displayedStaff;
   const requestLeave = useCallback(
     (continueNavigation: () => void) => {
@@ -264,32 +266,38 @@ export function RostersPanel({
     setLoadFailed(false);
     setError(null);
     setNotice(null);
+    setPublicationResults([]);
     try {
       if (departmentId === ALL_DEPARTMENTS) {
-        const loaded = await Promise.all(
-          activeDepartments.map(async (department) => {
-            const [found, people] = await Promise.all([
-              listRosters({
-                from: weekStart,
-                to: addDays(weekStart, 6),
-                departmentId: department.id,
-              }),
-              listAllStaffProfiles(department.id),
-            ]);
-            return {
-              department,
-              roster:
-                found.find(
-                  (item) =>
-                    item.departmentId === department.id &&
-                    item.weekStart === weekStart,
-                ) ?? null,
-              staff: people,
-              entries: [],
-            } satisfies OverviewRoster;
-          }),
-        );
+        const [loaded, duties] = await Promise.all([
+          Promise.all(
+            activeDepartments.map(async (department) => {
+              const [found, people] = await Promise.all([
+                listRosters({
+                  from: weekStart,
+                  to: addDays(weekStart, 6),
+                  departmentId: department.id,
+                }),
+                listAllStaffProfiles(department.id),
+              ]);
+              return {
+                department,
+                roster:
+                  found.find(
+                    (item) =>
+                      item.departmentId === department.id &&
+                      item.weekStart === weekStart,
+                  ) ?? null,
+                staff: people,
+                entries: [],
+              } satisfies OverviewRoster;
+            }),
+          ),
+          listDuties({ from: weekStart, to: addDays(weekStart, 6) }),
+        ]);
         if (request !== latest.current) return;
+        setPublishedDuties(duties);
+        setCorrectionReason("");
         const withEntries = loaded.map((item) => ({
           ...item,
           entries: item.roster?.draft ?? [],
@@ -305,15 +313,22 @@ export function RostersPanel({
           setStaff([]);
         }
       } else {
-        const [found, people] = await Promise.all([
+        const [found, people, duties] = await Promise.all([
           listRosters({
             from: weekStart,
             to: addDays(weekStart, 6),
             departmentId,
           }),
           listAllStaffProfiles(departmentId),
+          listDuties({
+            from: weekStart,
+            to: addDays(weekStart, 6),
+            departmentId,
+          }),
         ]);
         if (request !== latest.current) return;
+        setPublishedDuties(duties);
+        setCorrectionReason("");
         const current =
           found.find(
             (item) =>
@@ -377,18 +392,84 @@ export function RostersPanel({
       ? departmentIdByStaffId?.[staffId]
       : (effectiveDepartmentId ?? undefined);
   }
+  const currentPublicationEntries = displayedOverview
+    ? overview.flatMap((item) => item.entries)
+    : entries;
+  const visibleRosterIds = new Set(
+    displayedOverview
+      ? overview.flatMap((item) => (item.roster ? [item.roster.id] : []))
+      : roster
+        ? [roster.id]
+        : [],
+  );
+  const affectedAttendance = attendanceAffectedByRoster(
+    publishedDuties.filter((duty) => visibleRosterIds.has(duty.rosterId)),
+    currentPublicationEntries,
+  );
+  const invalidAttendanceRemoval = affectedAttendance.some(
+    (duty) =>
+      !currentPublicationEntries.some(
+        (entry) =>
+          entry.staffId === duty.staffId &&
+          entry.date === duty.date &&
+          entry.kind === "SHIFT",
+      ),
+  );
+  const correctionReasonControl =
+    affectedAttendance.length > 0 ? (
+      <Field label="Schedule correction reason" required>
+        <textarea
+          value={correctionReason}
+          onChange={(event) => setCorrectionReason(event.target.value)}
+          disabled={saving}
+          required
+          maxLength={1000}
+          rows={3}
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">
+          These shifts already have attendance. Publishing updates the
+          attendance calculations and records this reason in history.
+        </span>
+      </Field>
+    ) : null;
+  function cannotRemoveRecordedEntry(entry: RosterEntry) {
+    return publishedDuties.some(
+      (duty) =>
+        !duty.released &&
+        duty.attendance &&
+        duty.staffId === entry.staffId &&
+        duty.date === entry.date,
+    );
+  }
   function applyEntry(
     entry: RosterEntry,
     index?: number,
     targetDepartmentId?: string,
   ) {
     if (!editable) return "This roster is unavailable for editing.";
+    const original =
+      index === undefined
+        ? undefined
+        : (displayedOverview
+            ? overview.find((item) => item.department.id === targetDepartmentId)
+                ?.entries
+            : entries)?.[index];
+    if (
+      original &&
+      cannotRemoveRecordedEntry(original) &&
+      (entry.kind !== "SHIFT" ||
+        entry.staffId !== original.staffId ||
+        entry.date !== original.date)
+    )
+      return "This shift already has attendance. Keep the same staff member, date and Shift duty type. You can adjust its hours with a correction reason.";
     const targetDepartment =
       targetDepartmentId ?? departmentForStaff(entry.staffId);
-    if (!targetDepartment) return "The staff member's department is unavailable.";
+    if (!targetDepartment)
+      return "The staff member's department is unavailable.";
     const currentEntries = displayedOverview
-      ? overview.find((item) => item.department.id === targetDepartment)
-          ?.entries ?? []
+      ? (overview.find((item) => item.department.id === targetDepartment)
+          ?.entries ?? [])
       : entries;
     if (
       currentEntries.some(
@@ -414,6 +495,7 @@ export function RostersPanel({
     else setEntries(nextEntries);
     setError(null);
     setNotice(null);
+    setPublicationResults([]);
     return null;
   }
   function move(index: number, staffId: string, date: string) {
@@ -442,6 +524,10 @@ export function RostersPanel({
     if (!editable) return;
     const record = displayedEntryRecords[index];
     if (!record) return;
+    if (cannotRemoveRecordedEntry(record.entry)) {
+      setError("This shift already has attendance and cannot be removed.");
+      return;
+    }
     if (displayedOverview)
       setOverview((current) =>
         current.map((item) =>
@@ -474,6 +560,11 @@ export function RostersPanel({
       !editor.departmentId
     )
       return;
+    if (cannotRemoveRecordedEntry(editor.entry)) {
+      setError("This shift already has attendance and cannot be removed.");
+      setEditor(null);
+      return;
+    }
     if (displayedOverview)
       setOverview((current) =>
         current.map((item) =>
@@ -499,54 +590,134 @@ export function RostersPanel({
     if (!editable || busy.current) return false;
     if (!displayedOverview && !roster && !entries.length) return false;
     if (displayedOverview && !dirty && !publish) return false;
+    if (publish && invalidAttendanceRemoval) {
+      setError(
+        "Recorded shifts must remain shifts on the same staff member and date. Restore them before publishing.",
+      );
+      return false;
+    }
+    if (publish && affectedAttendance.length && !correctionReason.trim()) {
+      setError(
+        "Enter a schedule correction reason before publishing changes to recorded shifts.",
+      );
+      return false;
+    }
     busy.current = true;
     setSaving(true);
     setError(null);
     setNotice(null);
+    setPublicationResults([]);
     try {
       if (displayedOverview) {
-        const working = new Map(
-          overview.map((item) => [item.department.id, item]),
-        );
+        const results: Array<{
+          name: string;
+          message: string;
+          failed: boolean;
+        }> = [];
         for (const item of overview) {
-          const current = working.get(item.department.id) ?? item;
-          if (
-            JSON.stringify(current.entries) ===
-            JSON.stringify(current.roster?.draft ?? [])
-          )
-            continue;
-          const saved = await saveRoster({
-            departmentId: current.department.id,
-            weekStart,
-            version: current.roster?.version ?? 0,
-            entries: current.entries,
-          });
-          const updated = { ...current, roster: saved, entries: saved.draft };
-          working.set(current.department.id, updated);
-          setOverview((loaded) =>
-            loaded.map((entry) =>
-              entry.department.id === current.department.id ? updated : entry,
-            ),
-          );
-        }
-        if (publish) {
-          for (const item of working.values()) {
+          let current = item;
+          let draftSaved = false;
+          let stage: "save" | "publish" = "save";
+          try {
             if (
-              !item.roster ||
-              item.roster.publishedVersion === item.roster.version
-            )
-              continue;
-            const live = await publishRoster(item.roster.id, {
-              version: item.roster.version,
+              JSON.stringify(current.entries) !==
+              JSON.stringify(current.roster?.draft ?? [])
+            ) {
+              const saved = await saveRoster({
+                departmentId: current.department.id,
+                weekStart,
+                version: current.roster?.version ?? 0,
+                entries: current.entries,
+              });
+              current = { ...current, roster: saved, entries: saved.draft };
+              draftSaved = true;
+              const updated = current;
+              setOverview((loaded) =>
+                loaded.map((entry) =>
+                  entry.department.id === updated.department.id
+                    ? updated
+                    : entry,
+                ),
+              );
+            }
+            if (
+              publish &&
+              current.roster &&
+              current.roster.publishedVersion !== current.roster.version
+            ) {
+              const needsReason =
+                attendanceAffectedByRoster(
+                  publishedDuties.filter(
+                    (duty) => duty.rosterId === current.roster!.id,
+                  ),
+                  current.entries,
+                ).length > 0;
+              stage = "publish";
+              const live = await publishRoster(current.roster.id, {
+                version: current.roster.version,
+                ...(needsReason
+                  ? { correctionReason: correctionReason.trim() }
+                  : {}),
+              });
+              const updated = { ...current, roster: live, entries: live.draft };
+              setOverview((loaded) =>
+                loaded.map((entry) =>
+                  entry.department.id === updated.department.id
+                    ? updated
+                    : entry,
+                ),
+              );
+              // Keep comparison times current without losing recorded attendance.
+              setPublishedDuties((loaded) =>
+                loaded.map((duty) => {
+                  if (duty.rosterId !== live.id) return duty;
+                  const entry = live.draft.find(
+                    (entry) =>
+                      entry.staffId === duty.staffId &&
+                      entry.date === duty.date,
+                  );
+                  return entry?.kind === "SHIFT"
+                    ? {
+                        ...duty,
+                        startsAt: entry.startsAt,
+                        endsAt: entry.endsAt,
+                      }
+                    : duty;
+                }),
+              );
+              results.push({
+                name: item.department.name,
+                message: "Published to staff.",
+                failed: false,
+              });
+            } else if (draftSaved) {
+              results.push({
+                name: item.department.name,
+                message: "Draft saved.",
+                failed: false,
+              });
+            }
+          } catch (caught) {
+            results.push({
+              name: item.department.name,
+              message:
+                (draftSaved ? "Draft saved, but publishing failed. " : "") +
+                errorMessage(
+                  caught,
+                  stage === "publish"
+                    ? "Could not publish. Your remaining edits are kept."
+                    : "Could not save the draft. Your edits are kept.",
+                ),
+              failed: true,
             });
-            const updated = { ...item, roster: live, entries: live.draft };
-            working.set(item.department.id, updated);
-            setOverview((loaded) =>
-              loaded.map((entry) =>
-                entry.department.id === item.department.id ? updated : entry,
-              ),
-            );
           }
+        }
+        setPublicationResults(results);
+        if (results.some((result) => result.failed)) {
+          setError(
+            "Some departments could not be completed. Successful changes remain saved or published. Review the results below; remaining edits are kept.",
+          );
+          return false;
         }
         setNotice(publish ? "Published to staff." : "Draft saved.");
         return true;
@@ -564,14 +735,31 @@ export function RostersPanel({
         setEntries(saved.draft);
       }
       if (publish && saved) {
-        const live = await publishRoster(saved.id, { version: saved.version });
+        const live = await publishRoster(saved.id, {
+          version: saved.version,
+          ...(affectedAttendance.length
+            ? { correctionReason: correctionReason.trim() }
+            : {}),
+        });
         setRoster(live);
         setEntries(live.draft);
+        setPublishedDuties((loaded) =>
+          loaded.map((duty) => {
+            if (duty.rosterId !== live.id) return duty;
+            const entry = live.draft.find(
+              (entry) =>
+                entry.staffId === duty.staffId && entry.date === duty.date,
+            );
+            return entry?.kind === "SHIFT"
+              ? { ...duty, startsAt: entry.startsAt, endsAt: entry.endsAt }
+              : duty;
+          }),
+        );
+        setCorrectionReason("");
         setNotice("Published to staff.");
       } else setNotice("Draft saved.");
       return true;
     } catch (caught) {
-      if (isHrisConcurrencyConflict(caught)) await load();
       setError(
         errorMessage(
           caught,
@@ -634,11 +822,7 @@ export function RostersPanel({
               </Button>
               <Button
                 size="sm"
-                disabled={
-                  !editable ||
-                  !canPublish ||
-                  (!dirty && !unpublished)
-                }
+                disabled={!editable || !canPublish || (!dirty && !unpublished)}
                 loading={saving}
                 title="Save current changes and publish them to staff"
                 onClick={() => void persist(true)}
@@ -751,6 +935,28 @@ export function RostersPanel({
             {error}
           </p>
         )}
+        {publicationResults.length > 0 && (
+          <ul
+            aria-label="Department save and publish results"
+            className="mb-4 space-y-2 rounded-lg border border-border p-3 text-sm"
+          >
+            {publicationResults.map((result) => (
+              <li
+                key={result.name}
+                className={
+                  result.failed ? "text-destructive" : "text-foreground-soft"
+                }
+              >
+                <strong>{result.name}:</strong> {result.message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!pending && !leaveDialogOpen && correctionReasonControl && (
+          <div className="mb-4 rounded-lg border border-border bg-background p-3">
+            {correctionReasonControl}
+          </div>
+        )}
         {notice && (
           <p role="status" className="sr-only">
             {notice}
@@ -817,16 +1023,8 @@ export function RostersPanel({
             entries={displayedEntries}
             staff={displayedStaff}
             departmentNameByStaffId={departmentNameByStaffId}
-            onEdit={
-              editable
-                ? editDisplayed
-                : undefined
-            }
-            onAdd={
-              editable
-                ? addDisplayed
-                : undefined
-            }
+            onEdit={editable ? editDisplayed : undefined}
+            onAdd={editable ? addDisplayed : undefined}
             onMove={editable ? move : undefined}
             canMoveTo={
               editable && displayedOverview
@@ -834,8 +1032,8 @@ export function RostersPanel({
                     const source = displayedEntryRecords[index];
                     return Boolean(
                       source &&
-                        departmentIdByStaffId?.[targetStaffId] ===
-                          source.departmentId,
+                      departmentIdByStaffId?.[targetStaffId] ===
+                        source.departmentId,
                     );
                   }
                 : undefined
@@ -850,9 +1048,7 @@ export function RostersPanel({
               { width: 140 },
               { width: 120 },
               { width: 170 },
-              ...(canManage
-                ? [{ width: 104, fixed: true }]
-                : []),
+              ...(canManage ? [{ width: 104, fixed: true }] : []),
             ]}
           >
             <TableHeader>
@@ -862,9 +1058,7 @@ export function RostersPanel({
                 <TableHead>Date</TableHead>
                 <TableHead>Duty</TableHead>
                 <TableHead>Hours</TableHead>
-                {canManage && (
-                  <TableHead sticky>Actions</TableHead>
-                )}
+                {canManage && <TableHead sticky>Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -915,9 +1109,7 @@ export function RostersPanel({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={
-                      (canManage ? 5 : 4) + (overviewMode ? 1 : 0)
-                    }
+                    colSpan={(canManage ? 5 : 4) + (overviewMode ? 1 : 0)}
                     className="py-8 text-center text-muted-foreground"
                   >
                     No duties this week
@@ -979,6 +1171,7 @@ export function RostersPanel({
             </div>
           }
         >
+          {correctionReasonControl}
           <p className="text-sm text-muted-foreground">
             Save a private draft, publish the schedule to staff, or discard your
             unsaved edits.
@@ -1027,6 +1220,7 @@ export function RostersPanel({
             </div>
           }
         >
+          {correctionReasonControl}
           <p className="text-sm text-muted-foreground">
             Save a private draft, publish the schedule to staff, or discard your
             unsaved edits.

@@ -789,7 +789,6 @@ export function RostersPanel({
                       ? "Unpublished changes"
                       : "Draft"}
             </StatusBadge>
-            <span className="text-xs text-muted-foreground">Manila time</span>
           </div>
           <div className="[&>div]:mb-0">
             <Tabs

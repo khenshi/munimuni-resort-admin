@@ -602,8 +602,7 @@ function ConfigurationCard<T extends ConfigurationItem>({
   onManagers?: (item: T) => void;
   getDetails?: (item: T) => ReactNode;
 }) {
-  const activeItems = items.filter((item) => item.active);
-  const visibleItems = activeItems.slice(0, 3);
+  const visibleItems = items.slice(0, 5);
 
   return (
     <Card
@@ -653,26 +652,13 @@ function ConfigurationCard<T extends ConfigurationItem>({
           ))}
         </ul>
       ) : (
-        <EmptyState
-          title={items.length ? `No active ${title.toLowerCase()}` : emptyTitle}
-          description={
-            items.length
-              ? "Inactive items are available in the management view."
-              : emptyDescription
-          }
-        />
+        <EmptyState title={emptyTitle} description={emptyDescription} />
       )}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
         <p className="text-xs text-muted-foreground">
-          {activeItems.length > 3
-            ? `Showing 3 of ${activeItems.length} active items.`
-            : activeItems.length
-              ? `${activeItems.length} active ${
-                  activeItems.length === 1 ? "item" : "items"
-                } shown.`
-              : items.length
-                ? "No active items shown."
-                : "No items configured yet."}
+          {items.length
+            ? `Showing ${visibleItems.length} of ${items.length} items.`
+            : "No items configured yet."}
         </p>
         <Button size="sm" variant="ghost" onClick={onViewAll}>
           View all ({items.length})
@@ -1125,8 +1111,8 @@ function ShiftTemplateDialog({
         <p role="status" className="text-xs text-muted-foreground">
           {hasTimes
             ? overnight
-              ? `Ends next day${startTime === endTime ? " · 24-hour shift" : ""} (Manila time).`
-              : "Ends the same day (Manila time)."
+              ? `Ends next day${startTime === endTime ? " · 24-hour shift" : ""}.`
+              : "Ends the same day."
             : "Enter start and end times to see the shift timing."}
         </p>
         <Toggle

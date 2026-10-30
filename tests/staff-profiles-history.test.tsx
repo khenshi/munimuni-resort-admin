@@ -82,7 +82,7 @@ it("loads and displays staff history for managers", async () => {
   expect(mocks.listStaffHistory).toHaveBeenCalledWith("staff-1");
   expect(await screen.findByText("Version 1")).toBeInTheDocument();
   expect(screen.getByText("Profile created")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("View snapshot"));
+  fireEvent.click(screen.getByText("View recorded details"));
   expect(screen.getAllByText("ACTIVE")).toHaveLength(2);
 });
 

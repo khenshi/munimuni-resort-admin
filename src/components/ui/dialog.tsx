@@ -92,7 +92,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`flex max-h-[94vh] w-full flex-col rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh] ${sizeClasses[size]} ${className}`}
+        className={`flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_16px_40px_rgba(0,0,0,0.12)] outline-none sm:max-h-[90vh] ${sizeClasses[size]} ${className}`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-[22px] sm:py-[18px]">
           <div className="min-w-0">

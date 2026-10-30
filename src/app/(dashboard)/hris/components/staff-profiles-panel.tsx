@@ -1003,85 +1003,126 @@ function HistoryDialog({
     <Dialog
       title={`${profile.firstName} ${profile.lastName}`}
       description={`${profile.employeeNumber} · ${labelFor(departments, profile.departmentId)} · ${labelFor(jobTitles, profile.jobTitleId)}`}
+      size="lg"
       onClose={onClose}
-    >
-      <div className="space-y-4">
-        <div className="rounded-lg bg-muted p-3 text-sm">
-          <p>
-            Status: <strong>{profile.status}</strong>
-          </p>
-          {profile.email !== undefined && (
-            <p>Email: {profile.email || "Not provided"}</p>
-          )}
-          {profile.phone !== undefined && (
-            <p>Phone: {profile.phone || "Not provided"}</p>
-          )}
-        </div>
-        {!canViewHistory ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Personnel history is available to staff managers.
-          </p>
-        ) : error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : history === null ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading audit history…
-          </p>
-        ) : history.length ? (
-          <ol className="divide-y divide-border-soft">
-            {history.map((item) => (
-              <li key={`${item.version}-${item.createdAt}`} className="py-3 first:pt-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-medium">Version {item.version}</p>
-                  <time
-                    dateTime={item.createdAt}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {historyTime(item.createdAt)}
-                  </time>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {item.reason ?? "No reason provided"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Actor ID: {item.actorId}
-                </p>
-                <details className="mt-2 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm">
-                  <summary className="cursor-pointer font-medium">
-                    View snapshot
-                  </summary>
-                  <dl className="mt-2 space-y-1 border-t border-border-soft pt-2">
-                    {Object.entries(item.snapshot).map(([key, value]) => (
-                      <div
-                        key={key}
-                        className="grid gap-1 sm:grid-cols-[minmax(120px,0.4fr)_minmax(0,1fr)]"
-                      >
-                        <dt className="text-xs font-semibold text-muted-foreground">
-                          {key}
-                        </dt>
-                        <dd className="m-0 break-words text-xs text-foreground">
-                          {snapshotValue(value)}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <EmptyState
-            title="No history available"
-            description="There are no visible personnel history events for this profile."
-          />
-        )}
+      footer={
         <div className="flex justify-end">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </div>
+      }
+    >
+      <div className="space-y-6">
+        <section
+          aria-label="Profile summary"
+          className="rounded-xl border border-border-soft bg-background p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Profile overview</h3>
+            <StatusBadge
+              tone={profile.status === "ACTIVE" ? "success" : "neutral"}
+            >
+              {profile.status}
+            </StatusBadge>
+          </div>
+          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+            {profile.email !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Email</dt>
+                <dd className="mt-1 break-words">
+                  {profile.email || "Not provided"}
+                </dd>
+              </div>
+            )}
+            {profile.phone !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Phone</dt>
+                <dd className="mt-1 break-words">
+                  {profile.phone || "Not provided"}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs text-muted-foreground">Employment type</dt>
+              <dd className="mt-1">
+                {profile.employmentType.replaceAll("_", " ").toLowerCase()}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Start date</dt>
+              <dd className="mt-1">{profile.startDate}</dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-label="Personnel history" className="space-y-3">
+          <h3 className="text-sm font-semibold">Personnel history</h3>
+          {!canViewHistory ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Personnel history is available to staff managers.
+            </p>
+          ) : error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : history === null ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading audit history…
+            </p>
+          ) : history.length ? (
+            <ol className="space-y-3">
+              {history.map((item) => (
+                <li
+                  key={`${item.version}-${item.createdAt}`}
+                  className="rounded-xl border border-border-soft p-4"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">Version {item.version}</p>
+                    <time
+                      dateTime={item.createdAt}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {historyTime(item.createdAt)}
+                    </time>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {item.reason ?? "No reason provided"}
+                  </p>
+                  <p className="mt-2 break-all text-xs text-muted-foreground">
+                    Recorded by · {item.actorId}
+                  </p>
+                  <details className="mt-2 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm">
+                    <summary className="cursor-pointer font-medium">
+                      View recorded details
+                    </summary>
+                    <dl className="mt-2 space-y-1 border-t border-border-soft pt-2">
+                      {Object.entries(item.snapshot).map(([key, value]) => (
+                        <div
+                          key={key}
+                          className="grid gap-1 sm:grid-cols-[minmax(120px,0.4fr)_minmax(0,1fr)]"
+                        >
+                          <dt className="text-xs font-semibold text-muted-foreground">
+                            {key
+                              .replace(/([a-z])([A-Z])/g, "$1 $2")
+                              .replaceAll("_", " ")}
+                          </dt>
+                          <dd className="m-0 break-words text-xs text-foreground">
+                            {snapshotValue(value)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState
+              title="No history available"
+              description="There are no visible personnel history events for this profile."
+            />
+          )}
+        </section>
       </div>
     </Dialog>
   );

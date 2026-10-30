@@ -184,7 +184,19 @@ describe("HRIS navigation", () => {
 
     expect(screen.getByText("Department 1")).toBeInTheDocument();
     expect(screen.getByText("Department 3")).toBeInTheDocument();
-    expect(screen.queryByText("Department 4")).not.toBeInTheDocument();
+    expect(screen.getByText("Department 4")).toBeInTheDocument();
+    expect(screen.getByText("Department inactive")).toBeInTheDocument();
+    expect(screen.queryByText("Department inactive 2")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Departments" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(5);
+    expect(
+      within(screen.getByRole("list", { name: "Job titles" })).getAllByRole(
+        "listitem",
+      ),
+    ).toHaveLength(5);
     expect(
       screen.getByRole("button", { name: "View all (6)" }),
     ).toBeInTheDocument();
@@ -284,9 +296,9 @@ describe("HRIS navigation", () => {
   });
 
   it.each([
-    ["08:00", "17:00", false, "Ends the same day (Manila time)."],
-    ["22:00", "06:00", true, "Ends next day (Manila time)."],
-    ["08:00", "08:00", true, "Ends next day · 24-hour shift (Manila time)."],
+    ["08:00", "17:00", false, "Ends the same day."],
+    ["22:00", "06:00", true, "Ends next day."],
+    ["08:00", "08:00", true, "Ends next day · 24-hour shift."],
   ])(
     "derives overnight when creating a %s–%s shift",
     async (startTime, endTime, overnight, hint) => {
@@ -346,7 +358,7 @@ describe("HRIS navigation", () => {
       within(templateDialog).getByRole("button", { name: "Edit" }),
     );
     expect(
-      screen.getByText("Ends next day (Manila time)."),
+      screen.getByText("Ends next day."),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Start time*"), {
       target: { value: "08:00" },
@@ -355,7 +367,7 @@ describe("HRIS navigation", () => {
       target: { value: "17:00" },
     });
     expect(
-      screen.getByText("Ends the same day (Manila time)."),
+      screen.getByText("Ends the same day."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await screen.findByText("Shift template updated.");

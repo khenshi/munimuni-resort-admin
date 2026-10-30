@@ -4,6 +4,12 @@ Last updated: 2026-10-29
 
 ## Current status
 
+- Team layout refinement (2026-10-30): staff details group profile information
+  above personnel history with a separate footer. Configuration cards show up
+  to five records, including inactive records with their status. Shared dialogs
+  clip their footer to the rounded frame. Removed visible Manila-time labels;
+  date and time calculations still use Asia/Manila.
+
 The dashboard is an actively integrated admin frontend, not a data-free prototype. Core administration, catalog, reservation, guest, and payment workflows use the backend through the same-origin proxy. Route-level coverage is tracked in `ROUTE_INTEGRATION_STATUS.md`.
 
 - Seasonal pricing integration (2026-10-29): package administration now uses

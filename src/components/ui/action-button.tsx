@@ -8,6 +8,7 @@ import {
   Package,
   UserRound,
   CircleX,
+  Ban,
   ClipboardPen,
   CircleMinus,
   Eye,
@@ -43,7 +44,7 @@ const actions = {
   rehire: { icon: CircleCheck, label: "Rehire", color: "text-success" },
   approve: { icon: CircleCheck, label: "Approve", color: "text-success" },
   reject: { icon: CircleX, label: "Reject", color: "text-destructive" },
-  cancel: { icon: CircleX, label: "Cancel", color: "text-destructive" },
+  cancel: { icon: Ban, label: "Cancel", color: "text-destructive" },
   remove: { icon: Trash2, label: "Remove", color: "text-destructive" },
   record: { icon: ClipboardPen, label: "Record", color: "text-primary" },
   correction: {

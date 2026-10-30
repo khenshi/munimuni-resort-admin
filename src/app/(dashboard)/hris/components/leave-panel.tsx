@@ -24,15 +24,10 @@ import {
   manilaToday,
   type DateRangePreset,
 } from "./hris-filter-controls";
+import { LeaveCancelDialog } from "./leave-cancel-dialog";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
-import {
-  cancelLeave,
-  listLeaves,
-  listMyLeaves,
-  listStaffProfiles,
-  withdrawMyLeave,
-} from "@/lib/hris";
+import { listLeaves, listMyLeaves, listStaffProfiles } from "@/lib/hris";
 import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type { HrisDepartment, HrisLeave, StaffProfile } from "@/lib/hris";
 const msg = (e: unknown, context: "leave requests" | "leave request") =>
@@ -54,6 +49,8 @@ export function LeavePanel({
   canApprove: boolean;
   selfService?: boolean;
 }) {
+  const [cancelling, setCancelling] = useState<HrisLeave | null>(null);
+  const closeCancellation = useCallback(() => setCancelling(null), []);
   const [review, setReview] = useState<{
     item: HrisLeave;
     decision: "APPROVED" | "REJECTED";
@@ -137,31 +134,6 @@ export function LeavePanel({
     leaveStatus === "ALL"
       ? leaves
       : leaves.filter((item) => item.status === leaveStatus);
-  async function cancel(item: HrisLeave) {
-    const reason = selfService
-      ? window.prompt("Optional withdrawal reason")
-      : window.prompt("Cancellation reason");
-    if (!selfService && !reason?.trim()) return;
-    try {
-      if (selfService) {
-        await withdrawMyLeave(
-          item.id,
-          reason?.trim() ? { reason: reason.trim() } : undefined,
-        );
-      } else {
-        if (!reason?.trim()) return;
-        await cancelLeave(item.id, { reason: reason.trim() });
-      }
-      setNoticeIsError(false);
-      setNotice(
-        selfService ? "Leave request withdrawn." : "Leave request cancelled.",
-      );
-      await load();
-    } catch (e) {
-      setNoticeIsError(true);
-      setNotice(msg(e, "leave request"));
-    }
-  }
   return (
     <section className="space-y-4">
       <Card>
@@ -308,22 +280,20 @@ export function LeavePanel({
                           <>
                             <ActionButton
                               action="approve"
+                              iconOnly
                               size="sm"
                               onClick={() =>
                                 setReview({ item, decision: "APPROVED" })
                               }
-                            >
-                              Approve
-                            </ActionButton>
+                            />
                             <ActionButton
                               action="reject"
+                              iconOnly
                               size="sm"
                               onClick={() =>
                                 setReview({ item, decision: "REJECTED" })
                               }
-                            >
-                              Reject
-                            </ActionButton>
+                            />
                           </>
                         )}
                         {selfService &&
@@ -331,22 +301,21 @@ export function LeavePanel({
                         canManage ? (
                           <ActionButton
                             action="cancel"
+                            iconOnly
+                            aria-label="Withdraw"
                             size="sm"
-                            onClick={() => void cancel(item)}
-                          >
-                            Withdraw
-                          </ActionButton>
+                            onClick={() => setCancelling(item)}
+                          />
                         ) : !selfService &&
                           (item.status === "PENDING" ||
                             item.status === "APPROVED") &&
                           canManage ? (
                           <ActionButton
                             action="cancel"
+                            iconOnly
                             size="sm"
-                            onClick={() => void cancel(item)}
-                          >
-                            Cancel
-                          </ActionButton>
+                            onClick={() => setCancelling(item)}
+                          />
                         ) : null}
                       </ActionPill>
                     </TableCell>
@@ -370,6 +339,22 @@ export function LeavePanel({
           onSubmitted={() => {
             setNoticeIsError(false);
             setNotice("Leave request submitted.");
+            void load();
+          }}
+        />
+      )}
+      {cancelling && (
+        <LeaveCancelDialog
+          leave={cancelling}
+          selfService={selfService}
+          onClose={closeCancellation}
+          onCancelled={() => {
+            setNoticeIsError(false);
+            setNotice(
+              selfService
+                ? "Leave request withdrawn."
+                : "Leave request cancelled.",
+            );
             void load();
           }}
         />

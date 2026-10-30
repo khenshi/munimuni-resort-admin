@@ -4,6 +4,13 @@ Last updated: 2026-10-29
 
 ## Current status
 
+- Leave cancellation/withdrawal confirmation (2026-10-30): replaced browser
+  prompts with a shared in-app dialog showing request dates and reason.
+  Dismissal never submits; submission locks dismissal and duplicate actions.
+  Cancellation requires a reason, self-service withdrawal permits no reason,
+  and failed requests preserve input for retry. Reject and Cancel use distinct
+  icons. Backend permission and lifecycle rules remain unchanged.
+
 - Team layout refinement (2026-10-30): staff details group profile information
   above personnel history with a separate footer. Configuration cards show up
   to five records, including inactive records with their status. Shared dialogs

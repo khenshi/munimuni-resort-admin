@@ -1,5 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type {
   ReservationAssignmentInput,
   ReservationChangeStatus,
@@ -145,6 +146,9 @@ export function parseReservation(value: unknown): StaffReservation {
     typeof registration.registeredCount === "number" &&
     typeof registration.complete === "boolean" &&
     typeof pricing.chargedEntranceGuestCount === "number" &&
+    (pricing.breakdown === undefined ||
+      pricing.breakdown === null ||
+      isPricingBreakdown(pricing.breakdown)) &&
     typeof pricing.packageSubtotal === "string" &&
     typeof pricing.entranceSubtotal === "string" &&
     typeof pricing.extrasSubtotal === "string" &&
@@ -166,6 +170,10 @@ export function parseReservation(value: unknown): StaffReservation {
   if (!valid) invalidResponse();
   return {
     ...value,
+    pricing: {
+      ...pricing,
+      breakdown: pricing.breakdown ?? null,
+    },
     bookingVersion: value.bookingVersion ?? 0,
     changeStatus: value.changeStatus ?? "NONE",
   } as unknown as StaffReservation;

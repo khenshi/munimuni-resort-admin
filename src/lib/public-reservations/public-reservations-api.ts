@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type {
   PublicReservation,
   PublicReservationOccupants,
@@ -191,6 +192,11 @@ function parseReservation(value: unknown): PublicReservation {
     !isNonNegativeInteger(registration.registeredCount) ||
     typeof registration.complete !== "boolean" ||
     !isNonNegativeInteger(pricing.chargedEntranceGuestCount) ||
+    !(
+      pricing.breakdown === undefined ||
+      pricing.breakdown === null ||
+      isPricingBreakdown(pricing.breakdown)
+    ) ||
     !isMoney(pricing.packageSubtotal) ||
     !isMoney(pricing.entranceSubtotal) ||
     !isMoney(pricing.extrasSubtotal) ||
@@ -281,6 +287,7 @@ function parseReservation(value: unknown): PublicReservation {
       complete: registration.complete,
     },
     pricing: {
+      breakdown: pricing.breakdown ?? null,
       chargedEntranceGuestCount: pricing.chargedEntranceGuestCount,
       packageSubtotal: pricing.packageSubtotal,
       entranceSubtotal: pricing.entranceSubtotal,

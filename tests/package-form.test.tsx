@@ -36,8 +36,6 @@ const item: StaffPackage = {
   type: "OVERNIGHT",
   pricingMode: "FIXED",
   basePrice: "5000.00",
-  weekdayPricePerGuest: null,
-  weekendPricePerGuest: null,
   includedGuests: null,
   maxGuests: 6,
   status: "ACTIVE",

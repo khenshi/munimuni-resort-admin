@@ -27,17 +27,20 @@ import { ApiRequestError } from "@/lib/api";
 import {
   createStaffProfile,
   getStaffProfile,
+  listStaffHistory,
   listStaffProfiles,
   updateStaffAccountLink,
   updateStaffEmployment,
   updateStaffProfile,
 } from "@/lib/hris";
+import { hrisErrorMessage, hrisFieldErrors } from "@/lib/hris/error-messages";
 import type {
   CreateStaffProfileInput,
   EmploymentStatus,
   EmploymentType,
   HrisCatalogItem,
   HrisDepartment,
+  StaffHistoryEntry,
   HrisUserOption,
   StaffProfile,
 } from "@/lib/hris";
@@ -50,29 +53,24 @@ const employmentTypes: EmploymentType[] = [
   "PART_TIME",
 ];
 
-type UnavailableHistoryEntry = {
-  id: string;
-  action: string;
-  reason?: string | null;
-  createdAt: string;
-};
-
-function messageFor(error: unknown): string {
-  if (!(error instanceof ApiRequestError))
-    return "Staff profiles could not be loaded. Please try again.";
-  if (error.status === 403)
-    return "You do not have permission for this staff action.";
-  if (error.status === 409)
-    return "This staff profile changed before your update completed. Current values were reloaded; review and retry.";
-  if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
-  return error.requestId
-    ? `${error.message} Request ID: ${error.requestId}`
-    : error.message;
-}
-
 function labelFor(items: HrisCatalogItem[] | HrisDepartment[], id: string) {
   return items.find((item) => item.id === id)?.name ?? "Unavailable";
+}
+
+function historyTime(value: string) {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(new Date(value));
+}
+
+function snapshotValue(value: unknown) {
+  if (value === null) return "Not set";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
+  return JSON.stringify(value);
 }
 
 export function StaffProfilesPanel({
@@ -97,6 +95,10 @@ export function StaffProfilesPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [dialogFieldErrors, setDialogFieldErrors] = useState<
+    Record<string, string>
+  >({});
   const [dialog, setDialog] = useState<
     | { kind: "create" }
     | {
@@ -121,7 +123,13 @@ export function StaffProfilesPanel({
       setTotal(response.pagination.total);
       setTotalPages(Math.max(1, response.pagination.totalPages));
     } catch (caught) {
-      setError(messageFor(caught));
+      setError(
+        hrisErrorMessage(
+          caught,
+          "Staff profiles could not be loaded. Check your connection and try again.",
+          "staff profiles",
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -131,9 +139,15 @@ export function StaffProfilesPanel({
     void load();
   }, [load]);
 
-  async function perform(action: () => Promise<StaffProfile>, success: string) {
+  async function perform(
+    action: () => Promise<StaffProfile>,
+    success: string,
+    context: "staff profile" | "linked account" | "employment",
+  ) {
     setError(null);
     setNotice(null);
+    setDialogError(null);
+    setDialogFieldErrors({});
     try {
       await action();
       setNotice(success);
@@ -141,7 +155,14 @@ export function StaffProfilesPanel({
       setDialog(null);
       return true;
     } catch (caught) {
-      setError(messageFor(caught));
+      setDialogFieldErrors(hrisFieldErrors(caught));
+      setDialogError(
+        hrisErrorMessage(
+          caught,
+          `${context[0].toUpperCase()}${context.slice(1)} could not be saved. Check the details and try again.`,
+          context,
+        ),
+      );
       if (
         caught instanceof ApiRequestError &&
         caught.status === 409 &&
@@ -184,7 +205,14 @@ export function StaffProfilesPanel({
         title="Staff profiles"
         action={
           canManage ? (
-            <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setDialogError(null);
+                setDialogFieldErrors({});
+                setDialog({ kind: "create" });
+              }}
+            >
               Add staff profile
             </Button>
           ) : undefined
@@ -315,9 +343,11 @@ export function StaffProfilesPanel({
                         <ActionButton
                           action="details"
                           size="sm"
-                          onClick={() =>
-                            setDialog({ kind: "history", profile })
-                          }
+                          onClick={() => {
+                            setDialogError(null);
+                            setDialogFieldErrors({});
+                            setDialog({ kind: "history", profile });
+                          }}
                         >
                           Details
                         </ActionButton>
@@ -326,18 +356,22 @@ export function StaffProfilesPanel({
                             <ActionButton
                               action="edit"
                               size="sm"
-                              onClick={() =>
-                                setDialog({ kind: "edit", profile })
-                              }
+                              onClick={() => {
+                                setDialogError(null);
+                                setDialogFieldErrors({});
+                                setDialog({ kind: "edit", profile });
+                              }}
                             >
                               Edit
                             </ActionButton>
                             <ActionButton
                               action="account"
                               size="sm"
-                              onClick={() =>
-                                setDialog({ kind: "account", profile })
-                              }
+                              onClick={() => {
+                                setDialogError(null);
+                                setDialogFieldErrors({});
+                                setDialog({ kind: "account", profile });
+                              }}
                             >
                               Account
                             </ActionButton>
@@ -347,9 +381,11 @@ export function StaffProfilesPanel({
                               }
                               size="sm"
                               className="min-w-18 justify-center"
-                              onClick={() =>
-                                setDialog({ kind: "employment", profile })
-                              }
+                              onClick={() => {
+                                setDialogError(null);
+                                setDialogFieldErrors({});
+                                setDialog({ kind: "employment", profile });
+                              }}
                             >
                               {profile.status === "ACTIVE" ? "End" : "Rehire"}
                             </ActionButton>
@@ -393,9 +429,15 @@ export function StaffProfilesPanel({
         <StaffFormDialog
           departments={departments}
           jobTitles={jobTitles}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setDialog(null)}
           onSave={(input) =>
-            perform(() => createStaffProfile(input), "Staff profile created.")
+            perform(
+              () => createStaffProfile(input),
+              "Staff profile created.",
+              "staff profile",
+            )
           }
         />
       )}
@@ -404,6 +446,8 @@ export function StaffProfilesPanel({
           profile={dialog.profile}
           departments={departments}
           jobTitles={jobTitles}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setDialog(null)}
           onSave={(input, reason) =>
             perform(
@@ -414,6 +458,7 @@ export function StaffProfilesPanel({
                   reason: reason ?? "",
                 }),
               "Staff profile updated.",
+              "staff profile",
             )
           }
         />
@@ -422,6 +467,8 @@ export function StaffProfilesPanel({
         <AccountDialog
           profile={dialog.profile}
           users={users}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setDialog(null)}
           onSave={(userId, reason) =>
             perform(
@@ -432,6 +479,7 @@ export function StaffProfilesPanel({
                   reason,
                 }),
               userId ? "Login account linked." : "Login account unlinked.",
+              "linked account",
             )
           }
         />
@@ -439,6 +487,8 @@ export function StaffProfilesPanel({
       {dialog?.kind === "employment" && (
         <EmploymentDialog
           profile={dialog.profile}
+          error={dialogError}
+          fieldErrors={dialogFieldErrors}
           onClose={() => setDialog(null)}
           onSave={(statusValue, endDate, reason) =>
             perform(
@@ -452,6 +502,7 @@ export function StaffProfilesPanel({
               statusValue === "ACTIVE"
                 ? "Staff profile rehired."
                 : "Employment ended.",
+              "employment",
             )
           }
         />
@@ -461,6 +512,7 @@ export function StaffProfilesPanel({
           profile={dialog.profile}
           departments={departments}
           jobTitles={jobTitles}
+          canViewHistory={canManage}
           onClose={() => setDialog(null)}
         />
       )}
@@ -472,12 +524,16 @@ function StaffFormDialog({
   profile,
   departments,
   jobTitles,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   profile?: StaffProfile;
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (input: CreateStaffProfileInput, reason?: string) => Promise<boolean>;
 }) {
@@ -543,8 +599,20 @@ function StaffFormDialog({
           }
         }}
       >
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Employee number" required>
+          <Field
+            label="Employee number"
+            required
+            error={fieldErrors?.employeeNumber}
+          >
             <Input
               autoFocus
               required
@@ -553,7 +621,7 @@ function StaffFormDialog({
               onChange={(event) => change("employeeNumber", event.target.value)}
             />
           </Field>
-          <Field label="Start date" required>
+          <Field label="Start date" required error={fieldErrors?.startDate}>
             <Input
               type="date"
               required
@@ -561,7 +629,7 @@ function StaffFormDialog({
               onChange={(event) => change("startDate", event.target.value)}
             />
           </Field>
-          <Field label="First name" required>
+          <Field label="First name" required error={fieldErrors?.firstName}>
             <Input
               required
               maxLength={100}
@@ -569,7 +637,7 @@ function StaffFormDialog({
               onChange={(event) => change("firstName", event.target.value)}
             />
           </Field>
-          <Field label="Last name" required>
+          <Field label="Last name" required error={fieldErrors?.lastName}>
             <Input
               required
               maxLength={100}
@@ -577,7 +645,7 @@ function StaffFormDialog({
               onChange={(event) => change("lastName", event.target.value)}
             />
           </Field>
-          <Field label="Department" required>
+          <Field label="Department" required error={fieldErrors?.departmentId}>
             <Select
               required
               value={values.departmentId}
@@ -595,7 +663,7 @@ function StaffFormDialog({
                 ))}
             </Select>
           </Field>
-          <Field label="Job title" required>
+          <Field label="Job title" required error={fieldErrors?.jobTitleId}>
             <Select
               required
               value={values.jobTitleId}
@@ -613,7 +681,11 @@ function StaffFormDialog({
                 ))}
             </Select>
           </Field>
-          <Field label="Employment type" required>
+          <Field
+            label="Employment type"
+            required
+            error={fieldErrors?.employmentType}
+          >
             <Select
               required
               value={values.employmentType}
@@ -626,21 +698,24 @@ function StaffFormDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Email">
+          <Field label="Email" error={fieldErrors?.email}>
             <Input
               type="email"
               value={values.email ?? ""}
               onChange={(event) => change("email", event.target.value)}
             />
           </Field>
-          <Field label="Phone">
+          <Field label="Phone" error={fieldErrors?.phone}>
             <Input
               maxLength={50}
               value={values.phone ?? ""}
               onChange={(event) => change("phone", event.target.value)}
             />
           </Field>
-          <Field label="Emergency contact">
+          <Field
+            label="Emergency contact"
+            error={fieldErrors?.emergencyContactName}
+          >
             <Input
               maxLength={200}
               value={values.emergencyContactName ?? ""}
@@ -649,7 +724,10 @@ function StaffFormDialog({
               }
             />
           </Field>
-          <Field label="Emergency phone">
+          <Field
+            label="Emergency phone"
+            error={fieldErrors?.emergencyContactPhone}
+          >
             <Input
               maxLength={50}
               value={values.emergencyContactPhone ?? ""}
@@ -660,7 +738,7 @@ function StaffFormDialog({
           </Field>
         </div>
         {profile && (
-          <Field label="Reason for change" required>
+          <Field label="Reason for change" required error={fieldErrors?.reason}>
             <Input
               required
               minLength={1}
@@ -690,11 +768,15 @@ function StaffFormDialog({
 function AccountDialog({
   profile,
   users,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   profile: StaffProfile;
   users: HrisUserOption[];
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (userId: string | null, reason: string) => Promise<boolean>;
 }) {
@@ -719,7 +801,15 @@ function AccountDialog({
           }
         }}
       >
-        <Field label="Account">
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <Field label="Account" error={fieldErrors?.userId}>
           <Select
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
@@ -739,7 +829,7 @@ function AccountDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Reason" required>
+        <Field label="Reason" required error={fieldErrors?.reason}>
           <Input
             autoFocus
             required
@@ -767,10 +857,14 @@ function AccountDialog({
 
 function EmploymentDialog({
   profile,
+  error,
+  fieldErrors,
   onClose,
   onSave,
 }: {
   profile: StaffProfile;
+  error?: string | null;
+  fieldErrors?: Record<string, string>;
   onClose: () => void;
   onSave: (
     status: EmploymentStatus,
@@ -808,8 +902,20 @@ function EmploymentDialog({
           }
         }}
       >
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
         {ending && (
-          <Field label="Employment end date" required>
+          <Field
+            label="Employment end date"
+            required
+            error={fieldErrors?.endDate}
+          >
             <Input
               type="date"
               required
@@ -818,7 +924,7 @@ function EmploymentDialog({
             />
           </Field>
         )}
-        <Field label="Reason" required>
+        <Field label="Reason" required error={fieldErrors?.reason}>
           <Input
             autoFocus
             required
@@ -848,68 +954,175 @@ function HistoryDialog({
   profile,
   departments,
   jobTitles,
+  canViewHistory,
   onClose,
 }: {
   profile: StaffProfile;
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
+  canViewHistory: boolean;
   onClose: () => void;
 }) {
-  // The current guide names the history endpoint but does not publish its
-  // response schema, so this dialog intentionally does not request it yet.
-  const history: UnavailableHistoryEntry[] = [];
-  const error: string | null = null;
+  const [history, setHistory] = useState<StaffHistoryEntry[] | null>(
+    canViewHistory ? null : [],
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!canViewHistory) {
+      setHistory([]);
+      setError(null);
+      return () => {
+        active = false;
+      };
+    }
+    setHistory(null);
+    setError(null);
+    void listStaffHistory(profile.id)
+      .then((entries) => {
+        if (active) setHistory(entries);
+      })
+      .catch((caught) => {
+        if (!active) return;
+        setHistory([]);
+        setError(
+          hrisErrorMessage(
+            caught,
+            "Personnel history could not be loaded. Try again.",
+            "staff history",
+          ),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [canViewHistory, profile.id]);
+
   return (
     <Dialog
       title={`${profile.firstName} ${profile.lastName}`}
       description={`${profile.employeeNumber} · ${labelFor(departments, profile.departmentId)} · ${labelFor(jobTitles, profile.jobTitleId)}`}
+      size="lg"
       onClose={onClose}
-    >
-      <div className="space-y-4">
-        <div className="rounded-lg bg-muted p-3 text-sm">
-          <p>
-            Status: <strong>{profile.status}</strong>
-          </p>
-          {profile.email !== undefined && (
-            <p>Email: {profile.email || "Not provided"}</p>
-          )}
-          {profile.phone !== undefined && (
-            <p>Phone: {profile.phone || "Not provided"}</p>
-          )}
-        </div>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : history === null ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading audit history…
-          </p>
-        ) : history.length ? (
-          <ul className="divide-y divide-border-soft">
-            {history.map((item) => (
-              <li key={item.id} className="py-3 first:pt-0">
-                <p className="font-medium">{item.action}</p>
-                {item.reason && (
-                  <p className="text-sm text-muted-foreground">{item.reason}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {new Date(item.createdAt).toLocaleString()}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            title="No history available"
-            description="There are no visible personnel history events for this profile."
-          />
-        )}
+      footer={
         <div className="flex justify-end">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
         </div>
+      }
+    >
+      <div className="space-y-6">
+        <section
+          aria-label="Profile summary"
+          className="rounded-xl border border-border-soft bg-background p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Profile overview</h3>
+            <StatusBadge
+              tone={profile.status === "ACTIVE" ? "success" : "neutral"}
+            >
+              {profile.status}
+            </StatusBadge>
+          </div>
+          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+            {profile.email !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Email</dt>
+                <dd className="mt-1 break-words">
+                  {profile.email || "Not provided"}
+                </dd>
+              </div>
+            )}
+            {profile.phone !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Phone</dt>
+                <dd className="mt-1 break-words">
+                  {profile.phone || "Not provided"}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs text-muted-foreground">Employment type</dt>
+              <dd className="mt-1">
+                {profile.employmentType.replaceAll("_", " ").toLowerCase()}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Start date</dt>
+              <dd className="mt-1">{profile.startDate}</dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-label="Personnel history" className="space-y-3">
+          <h3 className="text-sm font-semibold">Personnel history</h3>
+          {!canViewHistory ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Personnel history is available to staff managers.
+            </p>
+          ) : error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : history === null ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading audit history…
+            </p>
+          ) : history.length ? (
+            <ol className="space-y-3">
+              {history.map((item) => (
+                <li
+                  key={`${item.version}-${item.createdAt}`}
+                  className="rounded-xl border border-border-soft p-4"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-medium">Version {item.version}</p>
+                    <time
+                      dateTime={item.createdAt}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {historyTime(item.createdAt)}
+                    </time>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {item.reason ?? "No reason provided"}
+                  </p>
+                  <p className="mt-2 break-all text-xs text-muted-foreground">
+                    Recorded by · {item.actorId}
+                  </p>
+                  <details className="mt-2 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm">
+                    <summary className="cursor-pointer font-medium">
+                      View recorded details
+                    </summary>
+                    <dl className="mt-2 space-y-1 border-t border-border-soft pt-2">
+                      {Object.entries(item.snapshot).map(([key, value]) => (
+                        <div
+                          key={key}
+                          className="grid gap-1 sm:grid-cols-[minmax(120px,0.4fr)_minmax(0,1fr)]"
+                        >
+                          <dt className="text-xs font-semibold text-muted-foreground">
+                            {key
+                              .replace(/([a-z])([A-Z])/g, "$1 $2")
+                              .replaceAll("_", " ")}
+                          </dt>
+                          <dd className="m-0 break-words text-xs text-foreground">
+                            {snapshotValue(value)}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState
+              title="No history available"
+              description="There are no visible personnel history events for this profile."
+            />
+          )}
+        </section>
       </div>
     </Dialog>
   );

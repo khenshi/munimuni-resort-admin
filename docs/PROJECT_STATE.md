@@ -1,12 +1,95 @@
 # Project State
 
-Last updated: 2026-10-24
+Last updated: 2026-10-29
 
 ## Current status
 
+- Recorded-shift publishing and department outcomes (2026-10-30): roster loads
+  include published duties to identify attendance-backed schedule changes.
+  Publishing changed hours requires a reason; removal, reassignment, date changes
+  and conversion to Day off are blocked for unreleased recorded shifts.
+  Save-draft remains available without a reason. Batch saves/publishes report
+  each attempted department, continue independent departments after failures,
+  retain failed edits and skip completed work on retry. Conflict handling no
+  longer silently reloads away drafts. Backend authorization remains unchanged.
+
+- Weekly schedule cell polish (2026-10-30): full-width surface cards distinguish
+  shifts from empty cells, with a subtle blue edge, clearer time hierarchy and
+  a Today marker on the highlighted column. Empty-cell add targets use larger
+  hover/focus areas. Scheduling mutations are unchanged.
+
+- Leave planning filters and feedback (2026-10-30): default and Clear filters
+  both use today plus 89 days. The Leave date dropdown offers Today, Upcoming
+  90 days, Past 90 days and Custom range; Attendance retains historical ranges.
+  Cancelled requests are filterable; custom ranges enforce the 93-day read
+  limit. Success notices can be dismissed, expire after eight seconds and
+  clear on filter changes or Refresh. Submitted requests outside the active
+  date/status filters receive an explanation. Dates filter leave duration,
+  not request submission time.
+
+- Attendance disclosure layout (2026-10-30): a compact Correction requests
+  button with a count opens the request list in a modal. Review dialogs replace
+  the list temporarily and return to it afterward. Requests and applied
+  attendance revisions use independently collapsible cards, expanded by default. Correction headers identify the employee, duty date and status;
+  pending self-review restrictions have a plain-language explanation.
+  History summaries retain revision, actor and time when collapsed.
+
+- HRIS ownership handoff alignment (2026-10-30): requests for the current
+  account's linked staff profile use the self-service routes from Team as well
+  as My HRIS. Submission notices distinguish returned Approved and Pending
+  outcomes. Review actions exclude the requester and the staff member concerned.
+  Correction approval reasons are optional; rejection reasons remain required.
+  Delegated requests also display Approved immediately when the backend
+  auto-approves an Admin/Superadmin submission; other returned Pending requests
+  remain awaiting another reviewer. The frontend never predicts approval from
+  the user's role. Backend authorization remains authoritative.
+
+- Leave cancellation/withdrawal confirmation (2026-10-30): replaced browser
+  prompts with a shared in-app dialog showing request dates and reason.
+  Dismissal never submits; submission locks dismissal and duplicate actions.
+  Cancellation requires a reason, self-service withdrawal permits no reason,
+  and failed requests preserve input for retry. Reject and Cancel use distinct
+  icons. Backend permission and lifecycle rules remain unchanged.
+
+- Team layout refinement (2026-10-30): staff details group profile information
+  above personnel history with a separate footer. Configuration cards show up
+  to five records, including inactive records with their status. Shared dialogs
+  clip their footer to the rounded frame. Removed visible Manila-time labels;
+  date and time calculations still use Asia/Manila.
+
 The dashboard is an actively integrated admin frontend, not a data-free prototype. Core administration, catalog, reservation, guest, and payment workflows use the backend through the same-origin proxy. Route-level coverage is tracked in `ROUTE_INTEGRATION_STATUS.md`.
 
+- Seasonal pricing integration (2026-10-29): package administration now uses
+  the current backend catalog contract with a regular decimal-string
+  `basePrice`, exposes permission-gated seasonal price-rule management in the
+  package details workflow, and supports create/edit/deactivate/reactivate
+  without deleting rules. Public quotes, checkout holds, saved reservations,
+  staff and guest amendment previews, and change-request review preserve and
+  display the backend's dated pricing breakdown. All payable totals and
+  balance-due values remain server-provided; the frontend does not calculate
+  them from catalog prices. Historical reservations without saved breakdown
+  evidence remain supported. Focused quote, hold, package, and amendment tests,
+  TypeScript, and lint pass; live authenticated mutation/browser proof remains
+  unverified.
+
 ## Completed milestones
+
+- Leave/Attendance filter styling (2026-10-27): match Payment Review's compact headerless filter card, responsive dropdown grid, primary Refresh action and ghost Clear filters action. Status selection now uses an accessible dropdown; existing Manila presets, custom ranges, department/status filtering and refresh/reset behavior are preserved.
+
+- HRIS configuration catalog management (2026-10-27): Departments, Job titles,
+  and Shift templates keep compact two-column cards with up to three
+  active previews. Each card exposes a total-count View all action that opens a
+  responsive management dialog with search, All/Active/Inactive filtering,
+  pagination and the existing permission-gated Add, Edit and Managers actions.
+  Inactive records stay out of the overview but remain discoverable and editable
+  through the dialog. Configuration cards stretch evenly within each grid row,
+  with their View all footer aligned at the bottom; no backend contracts changed.
+
+- Attendance time entry refinement (2026-10-27): initial recording uses the selected duty date as read-only context. Start/end use native time inputs with `step="any"`, allowing arbitrary minutes, seconds and existing precision. Correction dates remain editable for genuine date corrections. Overnight handling and server-compatible time/break validation remain in place.
+
+- Attendance history modal repair (2026-10-27): portal the overlay to the document body so sticky table cells cannot cover it; use compact history actions, a single initial snapshot and clearer correction comparisons. Saved revisions containing only an outcome show missing historical fields explicitly, preserving the difference between missing values, null times, and a zero-minute break. Actor names additionally resolve through the existing user-detail API only with `users:read`. Backend and stored history remain unchanged.
+
+- Attendance and leave contract alignment (2026-10-29): initial attendance sends only outcome, nullable actual times, and break minutes; the backend supplies the `Attendance recorded` audit label. Existing attendance uses versioned correction requests with a required correction reason, including the `/hris/me` route for staff. Leave requests contain dates and a required reason only. Approval submits `{ decision: "APPROVED" }` and the backend releases overlapping duties transactionally; rejection requires a reason. Own leave requests use `/hris/me/leaves`, with pending withdrawal and administrative cancellation kept as separate workflows. Manila time validation and attendance history remain in place.
 
 - Booking references in change requests (2026-10-24): the queue and review header display the human-readable booking reference instead of a reservation UUID. A route-local resolver uses the existing validated reservation detail endpoint only with `reservations:read`, deduplicates visible/selected reservations, limits concurrent reads to four and caches at most 100 reference strings per mounted queue. It discards stale results and keeps the queue usable on failed/forbidden reference reads, with an explicit unavailable state and retry for failures. No customer contact data is cached and no backend changes are required. Focused tests cover resolved references, shared-reservation lookup reuse, permissions and failure recovery.
 
@@ -117,6 +200,12 @@ checks use the shared preview. A live drag move and discard were verified locall
 the local Superadmin session also added Test 3’s October 12 duty, saved the
 draft, published it, and verified the resulting List view entry.
 
+The Rosters department filter now defaults to an explicit All departments value.
+It loads each authorized active department independently, follows staff-list
+pagination, and presents a read-only combined overview when more than one
+department is available. Department-specific selection retains the existing
+versioned save/publish workflow; no combined mutation payload is sent.
+
 My Schedule now defaults to the current Monday–Sunday week in Manila time,
 showing all seven dates even when no published duties exist. Week arrows and
 Today align beside the shared Week/List switch; the calendar uses desktop
@@ -170,28 +259,28 @@ unchanged. Dashboard summary panels also retain their compact query sizes.
 
 The Leave tab keeps filters and the requests table visible, with a permission-gated
 Request leave action in the table header. A route-local dialog now contains staff,
-leave type, paired dates and a multiline reason. Errors and entered values stay in
+paired dates and a multiline reason. Errors and entered values stay in
 the dialog for retry; duplicate submission and dismissal during saving are guarded.
 Successful requests close the dialog and refresh the queue. Tests cover permission
 gates, cancellation, reset, payloads, saving guards and failed submission; no live
 leave request was submitted during verification.
 
 Leave approval and rejection now use a route-local review dialog with staff,
-leave dates, request reason and a required review reason. Approval previews
-overlapping unreleased shifts in Manila time, including prior-night shifts,
-and requires an explicit release checkbox when duties overlap. Existing
+leave dates and request reason. Approval previews overlapping unreleased shifts
+in Manila time, including prior-night shifts, and explains that the backend
+releases them transactionally. Rejection requires a review reason. Existing
 non-Excused attendance blocks approval, matching the backend contract. Preview
 reads are chunked within the 93-day range limit. Cancel/close never submit a
 decision; all dismissal paths and repeated submission are guarded while saving.
 Errors remain inside the dialog with request IDs, and conflicts reload the
-queue/duties and clear release consent before another attempt. Focused tests
+queue/duties before another attempt. Focused tests
 cover these behaviors; live approval/rejection outcomes are not tested.
 The separate leave-cancellation reason prompt remains outside this change.
 
 HRIS UI polish keeps one permission-visible tab bar at `/hris`: Staff profiles,
 Rosters, Attendance, Leave, and Configuration. Team remains the sole People
-sidebar destination. Configuration shows Departments, Job titles, Leave types,
-and Shift templates together as compact catalog cards in two columns on wide
+sidebar destination. Configuration shows Departments, Job titles, and Shift
+templates together as compact catalog cards in two columns on wide
 desktop screens and a single column on smaller screens, filling the same content
 width as other Team sections. Cards retain
 their natural heights. Compact list rows pair names with status badges and Edit
@@ -213,6 +302,9 @@ HRIS forms reuse shared Select controls; employment, catalog, attendance, and
 leave states use the existing semantic badges. Attendance and leave distinguish
 loading, failed requests with retry, and empty results. Roster load failures
 hide stale draft controls and prevent saving or publishing unavailable data.
+The All departments roster view now supports the same add, edit, remove, move,
+save-draft, and publish workflow as a department-specific view, routing each
+mutation to the owning department roster and preserving per-department versions.
 Focused UI regressions cover navigation permissions and keyboard access,
 week/list edit consistency, versioned roster save payloads, source-index
 removal, unknown staff records, and load retries. The responsive Configuration
@@ -343,6 +435,12 @@ whole-day leave requests, while authorized approvers can approve or reject them.
 Approval explicitly asks whether conflicting published duties must be released;
 pending and approved requests can be cancelled with an audit reason.
 
+Attendance and Leave now share Manila-time date presets, custom-range controls,
+department filtering, and status buttons with selected/hover feedback. Attendance
+status filtering derives Late, Present, Absent, and approved On Leave from the
+published duty and leave records; Leave status filtering remains local to the
+returned request set, including Withdrawn when the backend provides it.
+
 HRIS self-service Phase 7 is complete. Linked employees can view their own
 profile, published duties, and date-range attendance totals. The frontend uses
 the `/hris/me` scope only and does not allow an employee to select another
@@ -350,9 +448,9 @@ staff profile.
 
 HRIS Phase 8 regression reconciliation is complete. Focused API tests verify
 staff profile privacy, versioned personnel/roster writes, and self-service
-requests that cannot include another employee's staff identifier. The route
-status document now distinguishes connected workflows from history endpoints
-whose response schemas have not been published.
+requests that cannot include another employee's staff identifier. Staff details
+now load the backend's manager-only versioned personnel history contract, while
+read-only viewers retain the privacy-scoped profile summary.
 
 Phase 1 of the payment-first contract reconciliation is complete. Reservation
 responses accept current stay statuses and schedule/lifecycle snapshots while
@@ -547,14 +645,12 @@ refund remains active. Live mutation verification remains manual.
   absent for walk-ins and guest profiles.
 - Direct unpaid advance creation remains unsupported.
 
-
 Payment Management (`/payment-management`) under Finance contains New booking
 review and Remaining balance review. Payments retains revenue and ledger views.
 The shared dashboard provider reads pending queue pagination totals for both
 subtab counts and their sidebar sum, refreshing after review decisions, on focus
 and every minute while visible. Failed counts display as unavailable. Legacy
 Payments review URLs redirect with their notification identifier preserved.
-
 
 Financial Reports (`/payments`) now separates Overview, Sales Summary,
 and Transaction History. Existing report endpoints and financial definitions
@@ -564,14 +660,12 @@ The cash trend chart uses server values with an exact-value table. Text search
 is explicitly limited to the loaded transaction page; server filters retain
 their full-history scope. Sales snapshot warnings remain in Sales Summary.
 
-
 Financial Reports Overview now uses Manila-time date presets (year-to-date by
 default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
 Transaction History keeps its existing UI and actions.
-
 
 Sales Summary now shows completed-service recognition and separate cancellation
 fees, with period-based dates and visible missing-snapshot warnings. The existing
@@ -580,20 +674,17 @@ Overview retains period Net Collections with a small all-time net-collected note
 and a separate cumulative unpaid-refund summary, clearly distinct from refunds
 paid in the selected period. The transaction workflow and backend are unchanged.
 
-
 Overview and Sales Summary reuse the date-preset filter component (Today, This
 Week, This Month, This Year, Custom), defaulting to year-to-date with Apply and
 Reset. Sales Summary exposes dates only because recognized-sales queries do not
 support collection source or payment-method filters. Existing date validation,
 shared report state, recognition values, and transaction actions are preserved.
 
-
 Transaction History now reuses the report preset filter layout, defaulting to
 year-to-date. Status and transaction-type filters remain available alongside
 source and payment method. Apply, presets, and Reset retain pagination reset
 behavior. The loaded-page search, transaction details, recording, and backend
 query contracts remain unchanged. Payment Review retains its existing filters.
-
 
 Refund Review is the third Payment Review subtab (`?view=refunds`). It reads
 existing approved booking-change settlements across all pages and uses the
@@ -608,7 +699,6 @@ authorized staff directly to the queue. View Booking opens existing booking
 details; Reservation payments opens the existing permission-gated workflow via
 `/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
 ledger semantics, and receipt-only navigation badges are unchanged.
-
 
 The Pending Guest Refunds action card keeps the authoritative all-time amount
 next to Review Refunds, with a compact title badge, scope tooltip, and neutral

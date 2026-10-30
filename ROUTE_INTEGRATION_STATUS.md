@@ -3,6 +3,13 @@
 Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
+Seasonal package pricing reconciliation: October 29, 2026. The frontend now
+uses the current backend package catalog contract (`basePrice` as the regular
+fallback), manages package price rules through the nested rule routes, and
+renders server-returned dated pricing breakdowns for quotes, holds, saved
+reservations, and amendment previews. Client code does not calculate payable
+totals from catalog prices.
+
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
 frontend code calls it and exposes an honest user workflow. Route visibility
@@ -135,16 +142,19 @@ transaction report is connected below.
 
 ### Package administration
 
-| Method   | API route                       | Frontend usage                           |
-| -------- | ------------------------------- | ---------------------------------------- |
-| `GET`    | `/packages`                     | Search, filter, and paginate packages    |
-| `GET`    | `/packages/:id`                 | Package details and gallery refresh      |
-| `POST`   | `/packages`                     | Create a draft package                   |
-| `PATCH`  | `/packages/:id`                 | Edit composition, pricing, and lifecycle |
-| `POST`   | `/packages/:id/images`          | Upload one package image                 |
-| `PUT`    | `/packages/:id/images/order`    | Replace the complete gallery order       |
-| `PATCH`  | `/packages/:id/images/:imageId` | Edit alt text or select a cover          |
-| `DELETE` | `/packages/:id/images/:imageId` | Delete an image with confirmation        |
+| Method   | API route                           | Frontend usage                                                  |
+| -------- | ----------------------------------- | --------------------------------------------------------------- |
+| `GET`    | `/packages`                         | Search, filter, and paginate packages                           |
+| `GET`    | `/packages/:id`                     | Package details and gallery refresh                             |
+| `POST`   | `/packages`                         | Create a draft package                                          |
+| `PATCH`  | `/packages/:id`                     | Edit composition, pricing, and lifecycle                        |
+| `POST`   | `/packages/:id/images`              | Upload one package image                                        |
+| `PUT`    | `/packages/:id/images/order`        | Replace the complete gallery order                              |
+| `PATCH`  | `/packages/:id/images/:imageId`     | Edit alt text or select a cover                                 |
+| `DELETE` | `/packages/:id/images/:imageId`     | Delete an image with confirmation                               |
+| `GET`    | `/packages/:id/price-rules`         | List seasonal rules in package details (`packages:read`)        |
+| `POST`   | `/packages/:id/price-rules`         | Create a seasonal rule (`packages:update`)                      |
+| `PATCH`  | `/packages/:id/price-rules/:ruleId` | Edit, deactivate, or reactivate a rule; rules are never deleted |
 
 ### Booking Extras administration
 
@@ -224,12 +234,19 @@ backend calls and mutation permissions are unchanged.
 | `PATCH` | `/staff/:id`            | Edit a profile with its current `version` and an audit `reason`              |
 | `PATCH` | `/staff/:id/user`       | Link or unlink an existing login account with version and reason             |
 | `POST`  | `/staff/:id/employment` | End employment or rehire with version, reason, and end date when applicable  |
+| `GET`   | `/staff/:id/history`    | Load immutable personnel history for users with `staff:manage`               |
 
-`GET /staff/:id/history` remains deliberately uncalled. The current integration
-guide describes its purpose but neither it nor live OpenAPI defines a response
-shape, so the frontend does not guess at immutable revision records.
+The frontend validates the versioned history response and loads it from the
+staff details dialog only for users with `staff:manage`. Read-only staff viewers
+can still see the privacy-scoped profile summary without requesting this route.
 
 ### HRIS roster planning
+
+The schedule reads published duties for the selected week to detect changes to
+recorded shifts. Publishing adjusted hours includes `correctionReason`; recorded
+duties cannot be removed or reassigned in the frontend. All-department saves and
+publishes remain separate backend operations with per-department results.
+Successful departments stay completed when others fail; failed edits are retained.
 
 | Method | API route                   | Frontend usage                                                |
 | ------ | --------------------------- | ------------------------------------------------------------- |
@@ -242,33 +259,62 @@ response schema is not published in the current integration guide or OpenAPI.
 
 ### HRIS attendance
 
+Team routes self-corrections through `/hris/me/attendance/:id/corrections`
+when the selected staff profile is linked to the current account. Other staff
+use the operational route. Returned status determines the submission notice, including auto-approved
+Admin/Superadmin requests on behalf of another employee. Approved requests
+display their final status and do not open a review step.
+Review controls exclude both the requester and the employee concerned.
+
+Attendance history uses the existing `GET /hris/attendance/:id/history` endpoint
+with `hris:read`. The frontend validates its version, actor ID, nullable reason,
+timestamp and snapshot record, then displays applied revisions separately from
+correction requests. Actor names use the authenticated user and already-authorized
+staff-profile reads; unavailable identities remain explicitly unavailable.
+With `users:read`, unknown history actors additionally resolve through the existing
+`GET /users/:id` API, deduplicated with up to four concurrent reads. Failed actor
+reads retain history with a name-unavailable label. Missing snapshot fields are
+distinct from explicitly null clock times and zero-minute breaks.
+There is no direct admin-correction endpoint in the inspected controller; all
+corrections retain the existing request/review workflow.
+
 | Method | API route                          | Frontend usage                                     |
 | ------ | ---------------------------------- | -------------------------------------------------- |
 | `GET`  | `/hris/duties`                     | List published duties and their attendance state   |
 | `POST` | `/hris/duties/:id/attendance`      | Record first attendance                            |
 | `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal             |
 | `GET`  | `/hris/corrections`                | List correction requests for the selected range    |
-| `POST` | `/hris/corrections/:id/review`     | Approve or reject a pending correction with reason |
+| `POST` | `/hris/corrections/:id/review`     | Approve with optional reason; reject with required reason |
 
 ### HRIS leave
 
-| Method | API route                 | Frontend usage                                              |
-| ------ | ------------------------- | ----------------------------------------------------------- |
-| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range and department   |
-| `POST` | `/hris/leaves`            | Submit a staff leave request with a selected leave type     |
-| `POST` | `/hris/leaves/:id/review` | Approve/reject with a reason and optional duty release      |
-| `POST` | `/hris/leaves/:id/cancel` | Cancel or withdraw a pending/approved request with a reason |
+Selecting the current account's linked staff profile uses `/hris/me/leaves`;
+other staff requests use `/hris/leaves`. Admin/Superadmin delegated requests
+may return Approved immediately; notices and refreshed rows reflect that result.
+For other requests, notices reflect the returned status,
+and self-review actions are excluded.
+
+| Method | API route                 | Frontend usage                                                                |
+| ------ | ------------------------- | ----------------------------------------------------------------------------- |
+| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range and department                     |
+| `POST` | `/hris/leaves`            | Submit an administrative staff leave request with dates and reason            |
+| `POST` | `/hris/leaves/:id/review` | Approve or reject; approval releases overlapping duties transactionally       |
+| `POST` | `/hris/leaves/:id/cancel` | Administratively cancel a request with a required reason; no duty restoration |
 
 `GET /hris/leaves/:id/history` remains unavailable pending a published
 response schema.
 
 ### HRIS employee self-service
 
-| Method | API route          | Frontend usage                                     |
-| ------ | ------------------ | -------------------------------------------------- |
-| `GET`  | `/hris/me/profile` | Load the authenticated employee's staff profile    |
-| `GET`  | `/hris/me/summary` | Display own date-range attendance totals           |
-| `GET`  | `/hris/me/duties`  | Display own published duties and attendance states |
+| Method | API route                             | Frontend usage                                               |
+| ------ | ------------------------------------- | ------------------------------------------------------------ |
+| `GET`  | `/hris/me/profile`                    | Load the authenticated employee's staff profile              |
+| `GET`  | `/hris/me/summary`                    | Display own date-range attendance totals                     |
+| `GET`  | `/hris/me/duties`                     | Display own published duties and attendance states           |
+| `GET`  | `/hris/me/leaves`                     | List the authenticated employee's leave requests             |
+| `POST` | `/hris/me/leaves`                     | Submit own leave dates and required reason                   |
+| `POST` | `/hris/me/leaves/:id/withdraw`        | Withdraw a pending own leave request with an optional reason |
+| `POST` | `/hris/me/attendance/:id/corrections` | Submit an own versioned attendance correction                |
 
 ### Equipment administration
 
@@ -357,18 +403,18 @@ the payment-first booking-request workflow above.
 
 ### Payments and proof review
 
-| Method | API route                          | Frontend usage                                          |
-| ------ | ---------------------------------- | ------------------------------------------------------- |
-| `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history |
-| `POST` | `/reservations/:id/payments`       | Record an externally collected payment                  |
-| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                    |
-| `POST` | `/payments/:id/void`               | Void an incorrect payment                               |
-| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                |
-| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                |
+| Method | API route                          | Frontend usage                                                                                                                    |
+| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history                                                                           |
+| `POST` | `/reservations/:id/payments`       | Record an externally collected payment                                                                                            |
+| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                                                                                              |
+| `POST` | `/payments/:id/void`               | Void an incorrect payment                                                                                                         |
+| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                                                                                          |
+| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                                                                                          |
 | `GET`  | `/payment-submissions`             | Review queue, inline reservation review, and Bookings payment subtext indicators; pending pages matched by reservation ID locally |
-| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access              |
-| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment             |
-| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                     |
+| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access                                                                                        |
+| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment                                                                                       |
+| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                                                                                               |
 
 Ledger and proof mutations reload reservation/payment state so automatic
 confirmation and assignment results come from the backend response rather than
@@ -635,10 +681,8 @@ and never substitutes the internal UUID into the reference column. Reads are
 deduplicated, limited to four concurrently and cached only as reference strings
 within the mounted queue. No backend route coverage was added.
 
-
 Payment review queues now live at `/payment-management`; `/payments` retains
 ledger views. Existing backend queue and review endpoints are unchanged.
-
 
 Refund Review reuses GET `/booking-change-requests?status=APPROVED`, including
 existing pagination and settlement fields, plus permitted GET reservation details.

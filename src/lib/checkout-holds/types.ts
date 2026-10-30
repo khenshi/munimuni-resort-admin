@@ -3,6 +3,7 @@ import type {
   BookingExtraSnapshot,
 } from "@/lib/booking-extras";
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
+import type { PricingBreakdown } from "@/lib/pricing/types";
 
 export type CheckoutHoldStatus = "ACTIVE" | "EXPIRED" | "CONVERTED";
 export type CheckoutPaymentOption = "FULL" | "DOWNPAYMENT";
@@ -54,6 +55,7 @@ export interface CheckoutHoldBooking {
   specialRequests: string | null;
   extras: BookingExtraSnapshot[];
   pricing: {
+    breakdown?: PricingBreakdown;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;

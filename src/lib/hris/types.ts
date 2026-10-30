@@ -182,25 +182,36 @@ export interface AttendanceInput {
   actualStart: string | null;
   actualEnd: string | null;
   breakMinutes: number;
-  reason: string;
 }
 export interface AttendanceCorrection {
   id: string;
   attendanceId: string;
   baseVersion: number;
   requestedBy: string;
-  proposal: Omit<AttendanceInput, "reason">;
+  proposal: AttendanceInput;
   reason: string;
   status: string;
   reviewedBy: string | null;
   reviewReason: string | null;
   createdAt: string;
 }
+export interface AttendanceHistoryEntry {
+  version: number;
+  actorId: string;
+  reason: string | null;
+  createdAt: string;
+  snapshot: Record<string, unknown>;
+}
+export interface StaffHistoryEntry {
+  version: number;
+  actorId: string;
+  reason: string | null;
+  createdAt: string;
+  snapshot: Record<string, unknown>;
+}
 export interface HrisLeave {
   id: string;
   staffId: string;
-  leaveTypeId: string;
-  leaveTypeName: string;
   from: string;
   to: string;
   reason: string;

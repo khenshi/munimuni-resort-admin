@@ -1,5 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
+import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import { isMediaImage } from "@/lib/media/types";
 import type {
   PackagePricingMode,
@@ -118,11 +119,7 @@ function parsePackage(value: unknown): PublicPackage {
     (typeof value.description === "string" || value.description === null) &&
     isPackageType(value.type) &&
     isPricingMode(value.pricingMode) &&
-    (typeof value.basePrice === "string" || value.basePrice === null) &&
-    (typeof value.weekdayPricePerGuest === "string" ||
-      value.weekdayPricePerGuest === null) &&
-    (typeof value.weekendPricePerGuest === "string" ||
-      value.weekendPricePerGuest === null) &&
+    typeof value.basePrice === "string" &&
     (typeof value.includedGuests === "number" ||
       value.includedGuests === null) &&
     (typeof value.maxGuests === "number" || value.maxGuests === null) &&
@@ -136,9 +133,7 @@ function parsePackage(value: unknown): PublicPackage {
     description: value.description as string | null,
     type: value.type as PackageType,
     pricingMode: value.pricingMode as PackagePricingMode,
-    basePrice: value.basePrice as string | null,
-    weekdayPricePerGuest: value.weekdayPricePerGuest as string | null,
-    weekendPricePerGuest: value.weekendPricePerGuest as string | null,
+    basePrice: value.basePrice as string,
     includedGuests: value.includedGuests as number | null,
     maxGuests: value.maxGuests as number | null,
     requirements: value.requirements.map(parseRequirement),
@@ -246,6 +241,7 @@ function parseQuote(value: unknown): PublicReservationQuote {
       typeof value.pricing.basePricePerNight === "string" ||
       value.pricing.basePricePerNight === null
     ) ||
+    !(value.pricing.breakdown === undefined || isPricingBreakdown(value.pricing.breakdown)) ||
     typeof value.pricing.chargedEntranceGuestCount !== "number" ||
     typeof value.pricing.packageSubtotal !== "string" ||
     typeof value.pricing.entranceSubtotal !== "string" ||
@@ -274,7 +270,15 @@ function parseQuote(value: unknown): PublicReservationQuote {
   )
     invalidResponse();
   parseAvailabilityFields(value.availability);
-  return value as unknown as PublicReservationQuote;
+  return {
+    ...value,
+    pricing: {
+      ...value.pricing,
+      breakdown: isPricingBreakdown(value.pricing.breakdown)
+        ? value.pricing.breakdown
+        : [],
+    },
+  } as unknown as PublicReservationQuote;
 }
 
 export async function listPublicAccommodations(): Promise<
@@ -387,11 +391,7 @@ export function formatPackagePricing(
     PublicPackage,
     | "pricingMode"
     | "basePrice"
-    | "weekdayPricePerGuest"
-    | "weekendPricePerGuest"
   >,
 ): string {
-  if (item.pricingMode === "FIXED")
-    return formatPackagePrice(item.basePrice, item.pricingMode);
-  return `${formatPackagePrice(item.weekdayPricePerGuest, "PER_PERSON")} weekday · ${formatPackagePrice(item.weekendPricePerGuest, "PER_PERSON")} weekend`;
+  return formatPackagePrice(item.basePrice, item.pricingMode);
 }

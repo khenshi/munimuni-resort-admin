@@ -16,6 +16,7 @@ import {
   Input,
   PageHeader,
   Tabs,
+  ActionButton,
 } from "@/components/ui";
 
 import {
@@ -34,6 +35,8 @@ import {
   Clock3,
 } from "lucide-react";
 import { HrisStatus, hrisLabel } from "../hris/components/hris-status";
+import { AttendanceDialog } from "../hris/components/attendance-dialog";
+import { LeavePanel } from "../hris/components/leave-panel";
 import { ApiRequestError } from "@/lib/api";
 import { getMyProfile, getMySummary, listMyDuties } from "@/lib/hris";
 import type { HrisDuty, HrisSummary, StaffProfile } from "@/lib/hris";
@@ -80,6 +83,7 @@ export function MyHrisView() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [correctionDuty, setCorrectionDuty] = useState<HrisDuty | null>(null);
   const load = useCallback(async () => {
     const request = ++latestRequest.current;
     if (!from || !to || from > to) {
@@ -278,6 +282,7 @@ export function MyHrisView() {
               ) : undefined
             }
             validRange={validRange}
+            onRequestCorrection={setCorrectionDuty}
           />
           {!loading && validRange && summary && (
             <details className="group rounded-xl border border-border bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
@@ -315,6 +320,31 @@ export function MyHrisView() {
                 </div>
               </div>
             </details>
+          )}
+          {!loading && validRange && (
+            <section aria-label="Your leave requests" className="mt-6">
+              <h2 className="mb-3 text-lg font-semibold">
+                Your leave requests
+              </h2>
+              <LeavePanel
+                departments={[]}
+                canManage
+                canApprove={false}
+                selfService
+              />
+            </section>
+          )}
+          {correctionDuty && (
+            <AttendanceDialog
+              duty={correctionDuty}
+              selfService
+              onClose={() => setCorrectionDuty(null)}
+              onSaved={() => {
+                setCorrectionDuty(null);
+                setError(null);
+                void load();
+              }}
+            />
           )}
         </>
       )}
@@ -410,6 +440,7 @@ function PublishedDuties({
   highlight,
   calendar,
   validRange,
+  onRequestCorrection,
 }: {
   toolbar: ReactNode;
   highlight?: ReactNode;
@@ -421,6 +452,7 @@ function PublishedDuties({
   pageSize: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  onRequestCorrection: (duty: HrisDuty) => void;
 }) {
   const visible = duties.slice((page - 1) * pageSize, page * pageSize);
   return (
@@ -456,6 +488,7 @@ function PublishedDuties({
               { width: 180 },
               { width: 190 },
               { width: 160 },
+              { width: 150, fixed: true },
             ]}
           >
             <TableHeader>
@@ -464,13 +497,14 @@ function PublishedDuties({
                 <TableHead>Duty</TableHead>
                 <TableHead>Hours</TableHead>
                 <TableHead>Attendance</TableHead>
+                <TableHead sticky>Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading
                 ? Array.from({ length: pageSize }, (_, index) => (
                     <TableRow key={index} aria-hidden="true">
-                      {Array.from({ length: 4 }, (_, column) => (
+                      {Array.from({ length: 5 }, (_, column) => (
                         <TableCell key={column}>
                           <span className="block h-4 w-2/3 animate-pulse rounded bg-background motion-reduce:animate-none" />
                         </TableCell>
@@ -507,6 +541,17 @@ function PublishedDuties({
                               duty.attendance?.outcome ?? duty.attendanceState
                             }
                           />
+                        </TableCell>
+                        <TableCell sticky>
+                          {duty.attendance && (
+                            <ActionButton
+                              action="correction"
+                              size="sm"
+                              onClick={() => onRequestCorrection(duty)}
+                            >
+                              Request correction
+                            </ActionButton>
+                          )}
                         </TableCell>
                       </TableRow>
                     );

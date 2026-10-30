@@ -1,4 +1,5 @@
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
+import type { PricingBreakdown } from "@/lib/pricing/types";
 import type {
   PaymentSummary,
   ReservationPackage,
@@ -43,6 +44,7 @@ export interface PublicReservation {
   extras: BookingExtraSnapshot[];
   occupantRegistration: OccupantRegistrationSummary;
   pricing: {
+    breakdown: PricingBreakdown | null;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;

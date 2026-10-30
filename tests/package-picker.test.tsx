@@ -17,9 +17,7 @@ const packages = Array.from({ length: 12 }, (_, index) => ({
   name: `Package ${index + 1}`,
   type: index % 2 ? "OVERNIGHT" : "DAY_TOUR",
   pricingMode: index % 2 ? "FIXED" : "PER_PERSON",
-  basePrice: "12000.00",
-  weekdayPricePerGuest: "250.00",
-  weekendPricePerGuest: "300.00",
+  basePrice: "250.00",
 })) as PublicPackage[];
 afterEach(cleanup);
 describe("booking package picker", () => {

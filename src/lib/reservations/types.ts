@@ -1,4 +1,5 @@
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
+import type { PricingBreakdown } from "@/lib/pricing/types";
 
 export type ReservationStatus =
   "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED";
@@ -81,6 +82,7 @@ export interface StaffReservation {
     complete: boolean;
   };
   pricing: {
+    breakdown: PricingBreakdown | null;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
     entranceSubtotal: string;

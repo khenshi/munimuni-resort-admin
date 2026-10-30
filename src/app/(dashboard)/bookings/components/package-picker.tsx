@@ -7,26 +7,10 @@ import { formatPackagePrice } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
 
 function startingPrice(item: PublicPackage) {
-  const prices = (
-    item.pricingMode === "FIXED"
-      ? [item.basePrice]
-      : [item.weekdayPricePerGuest, item.weekendPricePerGuest]
-  ).filter(
-    (value): value is string =>
-      typeof value === "string" && /^\d+(?:\.\d{1,2})?$/.test(value),
-  );
-  const minorUnits = (value: string) => {
-    const [whole, fraction = ""] = value.split(".");
-    return BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
-  };
-  const lowest = prices.reduce<string | null>(
-    (best, price) =>
-      best === null || minorUnits(price) < minorUnits(best) ? price : best,
-    null,
-  );
-  return lowest === null
-    ? "Price unavailable"
-    : `From ${formatPackagePrice(lowest, item.pricingMode).replace(" per package", item.type === "OVERNIGHT" ? " per night" : " per package")}`;
+  return `From ${formatPackagePrice(item.basePrice, item.pricingMode).replace(
+    " per package",
+    item.type === "OVERNIGHT" ? " per night" : " per package",
+  )}`;
 }
 
 export function PackagePicker({

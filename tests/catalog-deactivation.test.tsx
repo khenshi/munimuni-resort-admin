@@ -63,8 +63,6 @@ const item = {
   type: "OVERNIGHT",
   pricingMode: "FIXED",
   basePrice: "1000.00",
-  weekdayPricePerGuest: null,
-  weekendPricePerGuest: null,
   includedGuests: 4,
   maxGuests: 4,
   shortDescription: null,

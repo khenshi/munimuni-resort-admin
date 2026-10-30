@@ -29,11 +29,10 @@ vi.mock("@/lib/hris", async (importOriginal) => ({
 vi.mock("@/lib/hris/leave-review", () => ({
   listLeaveConflictingDuties: mocks.listLeaveConflictingDuties,
 }));
+
 const leave: HrisLeave = {
   id: "leave-1",
   staffId: "staff-1",
-  leaveTypeId: "vacation",
-  leaveTypeName: "Vacation",
   from: "2026-10-06",
   to: "2026-10-06",
   reason: "Family visit",
@@ -55,6 +54,7 @@ const duty: HrisDuty = {
   attendance: null,
   attendanceState: "PENDING",
 };
+
 afterEach(cleanup);
 beforeEach(() => {
   vi.resetAllMocks();
@@ -63,6 +63,7 @@ beforeEach(() => {
   mocks.listLeaves.mockResolvedValue([leave]);
   mocks.listStaffProfiles.mockResolvedValue({ data: [] });
 });
+
 function show(decision: "APPROVED" | "REJECTED" = "APPROVED") {
   const onClose = vi.fn();
   const onReviewed = vi.fn();
@@ -79,33 +80,28 @@ function show(decision: "APPROVED" | "REJECTED" = "APPROVED") {
   );
   return { onClose, onReviewed, onConflict };
 }
-function enterReason(label = "Approval reason") {
-  fireEvent.change(screen.getByRole("textbox", { name: label }), {
-    target: { value: "  Reviewed request  " },
+
+function enterRejectionReason() {
+  fireEvent.change(screen.getByRole("textbox", { name: "Rejection reason" }), {
+    target: { value: "  Not enough coverage  " },
   });
 }
+
 describe("Leave review", () => {
   it("opens review from the leave queue and cancels without a mutation", async () => {
-    render(
-      <LeavePanel
-        departments={[]}
-        leaveTypes={[]}
-        canManage={false}
-        canApprove
-      />,
-    );
+    render(<LeavePanel departments={[]} canManage={false} canApprove />);
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Approve leave request",
     });
-    await screen.findByText("No overlapping shifts.");
+    await screen.findByText("No overlapping unreleased duties.");
     expect(within(dialog).getByText("Family visit")).toBeInTheDocument();
-    enterReason();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mocks.reviewLeave).not.toHaveBeenCalled();
   });
-  it("requires explicit release consent and locks submission and every dismissal path while saving", async () => {
+
+  it("approves after the advisory duty preview and lets the server release duties", async () => {
     mocks.listLeaveConflictingDuties.mockResolvedValue([duty]);
     let resolve!: () => void;
     mocks.reviewLeave.mockReturnValue(
@@ -114,15 +110,9 @@ describe("Leave review", () => {
       }),
     );
     const { onClose, onReviewed } = show();
-    const checkbox = await screen.findByRole("checkbox", {
-      name: /Release conflicting published duties/,
-    });
-    enterReason();
-    expect(
-      screen.getByRole("button", { name: "Approve leave" }),
-    ).toBeDisabled();
-    fireEvent.click(checkbox);
+    await screen.findByText("1 overlapping unreleased duty");
     const approve = screen.getByRole("button", { name: "Approve leave" });
+    expect(approve).toBeEnabled();
     fireEvent.click(approve);
     fireEvent.click(approve);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -132,94 +122,104 @@ describe("Leave review", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(mocks.reviewLeave).toHaveBeenCalledExactlyOnceWith("leave-1", {
       decision: "APPROVED",
-      reason: "Reviewed request",
-      releaseDuties: true,
     });
     resolve();
     await waitFor(() => expect(onReviewed).toHaveBeenCalledOnce());
     expect(onClose).toHaveBeenCalledOnce();
   });
-  it("approves without releasing duties when the preview has no conflicts", async () => {
-    show();
-    await screen.findByText("No overlapping shifts.");
-    enterReason();
-    fireEvent.click(screen.getByRole("button", { name: "Approve leave" }));
-    await waitFor(() =>
-      expect(mocks.reviewLeave).toHaveBeenCalledWith("leave-1", {
-        decision: "APPROVED",
-        reason: "Reviewed request",
-        releaseDuties: false,
-      }),
-    );
-  });
-  it("rejects with a reason without loading or releasing duties", async () => {
+
+  it("rejects with a required reason without loading duties", async () => {
     show("REJECTED");
-    enterReason("Rejection reason");
-    fireEvent.click(screen.getByRole("button", { name: "Reject leave" }));
+    const reject = screen.getByRole("button", { name: "Reject leave" });
+    expect(reject).toBeDisabled();
+    enterRejectionReason();
+    fireEvent.click(reject);
     await waitFor(() =>
       expect(mocks.reviewLeave).toHaveBeenCalledWith("leave-1", {
         decision: "REJECTED",
-        reason: "Reviewed request",
+        reason: "Not enough coverage",
       }),
     );
     expect(mocks.listLeaveConflictingDuties).not.toHaveBeenCalled();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
+
   it("keeps approval disabled after a preview failure and allows retry", async () => {
     mocks.listLeaveConflictingDuties.mockRejectedValueOnce(
       new Error("Unavailable"),
     );
     show();
     await screen.findByRole("button", { name: "Retry duties" });
-    enterReason();
     expect(
       screen.getByRole("button", { name: "Approve leave" }),
     ).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Retry duties" }));
-    await screen.findByText("No overlapping shifts.");
+    await screen.findByText("No overlapping unreleased duties.");
     expect(screen.getByRole("button", { name: "Approve leave" })).toBeEnabled();
   });
-  it("preserves the reason and backend conflict details while refreshing duties and clearing consent", async () => {
+
+  it("refreshes the advisory preview after an approval conflict", async () => {
     mocks.listLeaveConflictingDuties.mockResolvedValue([duty]);
     mocks.reviewLeave.mockRejectedValueOnce(
       new ApiRequestError({
         status: 409,
-        message: "Approval requires explicit releaseDuties confirmation",
+        message: "Approval could not be applied",
         requestId: "request-1",
       }),
     );
     const { onConflict, onClose } = show();
-    fireEvent.click(
-      await screen.findByRole("checkbox", {
-        name: /Release conflicting published duties/,
-      }),
-    );
-    enterReason();
+    await screen.findByText("1 overlapping unreleased duty");
     fireEvent.click(screen.getByRole("button", { name: "Approve leave" }));
-    await screen.findByText(/Request ID: request-1/);
+    await screen.findByText(/share reference request-1/i);
     await waitFor(() =>
       expect(mocks.listLeaveConflictingDuties).toHaveBeenCalledTimes(2),
     );
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(
-      screen.getByRole("textbox", { name: "Approval reason" }),
-    ).toHaveValue("  Reviewed request  ");
-    expect(
-      screen.getByRole("button", { name: "Approve leave" }),
-    ).toBeDisabled();
     expect(onConflict).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
   });
+
   it("blocks approval when conflicting attendance needs correction", async () => {
     mocks.listLeaveConflictingDuties.mockResolvedValue([
       { ...duty, attendance: { outcome: "PRESENT" } },
     ]);
     show();
     await screen.findByText("Correct attendance to Excused before approving.");
-    enterReason();
-    expect(screen.getByRole("checkbox")).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Approve leave" }),
     ).toBeDisabled();
   });
 });
+
+it.each([
+  { requestedBy: "current-user", userId: "other-user" },
+  { requestedBy: "other-user", userId: "current-user" },
+])(
+  "hides leave review actions for self-review: %j",
+  async ({ requestedBy, userId }) => {
+    mocks.listLeaves.mockResolvedValue([{ ...leave, requestedBy }]);
+    mocks.listStaffProfiles.mockResolvedValue({
+      data: [
+        {
+          id: leave.staffId,
+          userId,
+          firstName: "Target",
+          lastName: "Employee",
+        },
+      ],
+    });
+    render(
+      <LeavePanel
+        departments={[]}
+        canManage
+        canApprove
+        currentActorId="current-user"
+      />,
+    );
+    await screen.findByText(leave.reason);
+    expect(
+      screen.queryByRole("button", { name: "Approve" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reject" }),
+    ).not.toBeInTheDocument();
+  },
+);

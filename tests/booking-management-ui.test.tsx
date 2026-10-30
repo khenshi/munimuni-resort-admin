@@ -97,6 +97,7 @@ const reservation: PublicReservation = {
     complete: false,
   },
   pricing: {
+    breakdown: null,
     chargedEntranceGuestCount: 2,
     packageSubtotal: "1000.00",
     entranceSubtotal: "200.00",

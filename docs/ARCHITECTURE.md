@@ -26,6 +26,13 @@ Browser UI -> /api/backend/* -> Next.js proxy -> backend /api/v1
 
 The UI is organized by domain. Pages compose route-local features; presentational components do not call the backend directly. Client components are limited to interactive boundaries, while server components remain the default.
 
+The dashboard shell provides a small navigation-guard context for workflows that
+must finish a local mutation before leaving. Rosters registers its outstanding
+draft state there; HRIS tab changes and sidebar `Link` navigation use the public
+Next.js `onNavigate` hook, while refresh and close use the browser's
+`beforeunload` event. App Router does not expose a public Back/Forward guard, so
+those history navigations remain browser-controlled.
+
 ## Data flow
 
 Domain request helpers call the proxy with `credentials: "include"` and validate unknown responses before UI code consumes them. Mutations invalidate or reload affected domain state using existing local patterns. API failures remain visible; integrations do not fall back to sample records.
@@ -82,6 +89,9 @@ desktops and one column on smaller screens, with natural card heights and no
 nested navigation. A route-local row
 component shares name/status/details/action layout; existing catalog dialogs
 and permission gates remain unchanged.
+The staff details dialog keeps the privacy-scoped profile summary available to
+readers and loads versioned personnel history with expandable snapshots only
+for users with `staff:manage`.
 The template form derives `overnight` from valid Manila clock values using
 `endTime <= startTime`, matching the backend template schema. Equal times
 represent a 24-hour shift and are explicitly labeled in the form. List timing
@@ -89,11 +99,9 @@ uses plain Ends next day text, distinct from lifecycle status badges.
 `/hris/configuration` composes the same view with Configuration initially selected
 as a compatibility entry. The weekly view consumes the same draft entries
 as the list and passes original indexes for editing, removal and drag moves.
-Weekly duty cards use a compact ellipsis menu for Edit/Delete, with no visible
-drag grip or inline action pill. The cards themselves remain draggable. Shared
-`ActionPill` accepts an optional menu-only mode; other tables retain their
-existing action-count behavior.
-`RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
+Weekly duty cards open their edit dialog when pressed, with no inline ellipsis
+menu. The edit dialog includes Delete duty for existing entries. The cards
+themselves remain draggable. `RosterEntryDialog` edits staff, date, duty kind and Manila hours locally; custom
 end times at or before the start automatically end next day. Moving a duty
 preserves its duration and template while changing its staff/date. Empty staff
 cells open the prefilled dialog; keyboard/touch users can move duties by editing
@@ -114,14 +122,18 @@ Leave approval/rejection uses a route-local `LeaveReviewDialog` with the shared
 Dialog primitive. `src/lib/hris/leave-review.ts` loads an advisory duty preview,
 including the previous duty date for overnight overlap and batching long leave
 ranges within the backend read limit. Backend review remains authoritative for
-permissions, overlap, attendance and atomic duty release. The dialog requires
-explicit release consent for previewed conflicts, keeps errors in context and
-guards duplicate submission and dismissal while the decision is in flight.
+permissions, overlap, attendance and atomic duty release. The dialog presents
+the preview as advisory, submits an approval-only payload, keeps errors in
+context and guards duplicate submission and dismissal while the decision is in
+flight.
 
 Leave creation uses a route-local `LeaveRequestDialog`, opened from the requests
-card header. It owns transient form state and calls the existing HRIS create helper;
-the parent keeps filters, queue loading and success feedback. Errors remain inside
-the form, and successful submission closes the dialog and reloads the queue.
+card header. It owns transient form state and calls the administrative or
+self-service HRIS create helper; the parent keeps filters, queue loading and
+success feedback. Errors remain inside the form, and successful submission
+closes the dialog and reloads the queue. Staff withdrawal stays on the
+self-service route, while administrative cancellation remains a separate,
+reason-required action.
 
 Paginated admin tables use shared `TablePagination` and `DEFAULT_PAGE_SIZE` (10)
 from `src/components/ui`. Routes retain authoritative backend totals and page
@@ -242,14 +254,12 @@ Abort signals and request identity prevent older results replacing current crite
 Only the selected package is quoted, and Continue waits for that exact quote.
 Back navigation and booking conflicts refresh availability.
 
-
 Payment Management (`/payment-management`) under Finance contains New booking
 review and Remaining balance review. Payments retains revenue and ledger views.
 The shared dashboard provider reads pending queue pagination totals for both
 subtab counts and their sidebar sum, refreshing after review decisions, on focus
 and every minute while visible. Failed counts display as unavailable. Legacy
 Payments review URLs redirect with their notification identifier preserved.
-
 
 Financial Reports (`/payments`) now separates Overview, Sales Summary,
 and Transaction History. Existing report endpoints and financial definitions
@@ -259,14 +269,12 @@ The cash trend chart uses server values with an exact-value table. Text search
 is explicitly limited to the loaded transaction page; server filters retain
 their full-history scope. Sales snapshot warnings remain in Sales Summary.
 
-
 Financial Reports Overview now uses Manila-time date presets (year-to-date by
 default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
 Transaction History keeps its existing UI and actions.
-
 
 Sales Summary now shows completed-service recognition and separate cancellation
 fees, with period-based dates and visible missing-snapshot warnings. The existing
@@ -275,20 +283,17 @@ Overview retains period Net Collections with a small all-time net-collected note
 and a separate cumulative unpaid-refund summary, clearly distinct from refunds
 paid in the selected period. The transaction workflow and backend are unchanged.
 
-
 Overview and Sales Summary reuse the date-preset filter component (Today, This
 Week, This Month, This Year, Custom), defaulting to year-to-date with Apply and
 Reset. Sales Summary exposes dates only because recognized-sales queries do not
 support collection source or payment-method filters. Existing date validation,
 shared report state, recognition values, and transaction actions are preserved.
 
-
 Transaction History now reuses the report preset filter layout, defaulting to
 year-to-date. Status and transaction-type filters remain available alongside
 source and payment method. Apply, presets, and Reset retain pagination reset
 behavior. The loaded-page search, transaction details, recording, and backend
 query contracts remain unchanged. Payment Review retains its existing filters.
-
 
 Refund Review is the third Payment Review subtab (`?view=refunds`). It reads
 existing approved booking-change settlements across all pages and uses the
@@ -303,7 +308,6 @@ authorized staff directly to the queue. View Booking opens existing booking
 details; Reservation payments opens the existing permission-gated workflow via
 `/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
 ledger semantics, and receipt-only navigation badges are unchanged.
-
 
 The Pending Guest Refunds action card keeps the authoritative all-time amount
 next to Review Refunds, with a compact title badge, scope tooltip, and neutral

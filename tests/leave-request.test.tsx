@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import {
   cleanup,
+  act,
   fireEvent,
   render,
   screen,
@@ -14,6 +15,7 @@ import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   createLeave: vi.fn(),
+  createMyLeave: vi.fn(),
   listLeaves: vi.fn(),
   listStaffProfiles: vi.fn(),
 }));
@@ -31,12 +33,7 @@ const staff = [
 ];
 function view(canManage = true) {
   return render(
-    <LeavePanel
-      departments={[]}
-      leaveTypes={[{ id: "type-1", name: "Vacation", active: true }]}
-      canManage={canManage}
-      canApprove={false}
-    />,
+    <LeavePanel departments={[]} canManage={canManage} canApprove={false} />,
   );
 }
 async function open() {
@@ -50,9 +47,6 @@ function fill(dialog: HTMLElement) {
   fireEvent.change(scope.getByLabelText(/^Staff\*/), {
     target: { value: "staff-1" },
   });
-  fireEvent.change(scope.getByLabelText(/^Leave type\*/), {
-    target: { value: "type-1" },
-  });
   fireEvent.change(scope.getByLabelText(/^From\*/), {
     target: { value: "2026-10-10" },
   });
@@ -64,7 +58,10 @@ function fill(dialog: HTMLElement) {
   });
   return scope;
 }
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.listLeaves.mockResolvedValue([]);
@@ -92,11 +89,10 @@ it("preserves permission gates", async () => {
 });
 it("submits once, blocks dismissal while saving and reloads the table after success", async () => {
   let resolve!: () => void;
-  mocks.createLeave.mockImplementation(
-    () =>
-      new Promise<void>((done) => {
-        resolve = done;
-      }),
+  mocks.createLeave.mockImplementation(() =>
+    new Promise<void>((done) => {
+      resolve = () => done();
+    }).then(() => ({ status: "PENDING" })),
   );
   view();
   const dialog = await open();
@@ -107,7 +103,6 @@ it("submits once, blocks dismissal while saving and reloads the table after succ
   expect(mocks.createLeave).toHaveBeenCalledTimes(1);
   expect(mocks.createLeave).toHaveBeenCalledWith({
     staffId: "staff-1",
-    leaveTypeId: "type-1",
     from: "2026-10-10",
     to: "2026-10-12",
     reason: "Family trip",
@@ -118,7 +113,7 @@ it("submits once, blocks dismissal while saving and reloads the table after succ
   fireEvent.mouseDown(dialog.parentElement!);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   resolve();
-  await screen.findByText("Leave request submitted.");
+  await screen.findByText("Leave request submitted for review.");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(mocks.listLeaves).toHaveBeenCalledTimes(2);
 });
@@ -147,3 +142,133 @@ it("retains entered data and backend errors for retry inside the dialog", async 
   fireEvent.submit(dialog.querySelector("form")!);
   expect(mocks.createLeave).toHaveBeenCalledTimes(1);
 });
+
+it.each(["APPROVED", "PENDING"])(
+  "routes a selected own profile through self-service and reports %s",
+  async (status) => {
+    mocks.listStaffProfiles.mockResolvedValue({
+      data: [{ ...staff[0], userId: "current-user" }],
+    });
+    mocks.createMyLeave.mockResolvedValue({ status });
+    render(
+      <LeavePanel
+        departments={[]}
+        canManage
+        canApprove={false}
+        currentActorId="current-user"
+      />,
+    );
+    const dialog = await open();
+    fill(dialog);
+    fireEvent.submit(dialog.querySelector("form")!);
+    await screen.findByText(
+      status === "APPROVED"
+        ? "Leave approved."
+        : "Leave request submitted for review.",
+    );
+    expect(mocks.createMyLeave).toHaveBeenCalledExactlyOnceWith({
+      from: "2026-10-10",
+      to: "2026-10-12",
+      reason: "Family trip",
+    });
+    expect(mocks.createLeave).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["APPROVED", "PENDING"])(
+  "uses the operational route for another employee and displays returned %s status",
+  async (status) => {
+    mocks.listStaffProfiles.mockResolvedValue({
+      data: [{ ...staff[0], userId: "other-user" }],
+    });
+    const result = {
+      id: "delegated-leave",
+      staffId: "staff-1",
+      from: "2026-10-10",
+      to: "2026-10-12",
+      reason: "Family trip",
+      requestedBy: "current-user",
+      status,
+      reviewedBy: status === "APPROVED" ? "current-user" : null,
+      reviewReason: null,
+      createdAt: "2026-10-01T00:00:00Z",
+    };
+    mocks.createLeave.mockResolvedValue(result);
+    mocks.listLeaves.mockResolvedValueOnce([]).mockResolvedValue([result]);
+    render(
+      <LeavePanel
+        departments={[]}
+        canManage
+        canApprove
+        currentActorId="current-user"
+      />,
+    );
+    const dialog = await open();
+    fill(dialog);
+    fireEvent.submit(dialog.querySelector("form")!);
+    await screen.findByText(
+      status === "APPROVED"
+        ? "Leave approved."
+        : "Leave request submitted for review.",
+    );
+    await within(
+      await screen.findByRole("region", { name: "Leave requests table" }),
+    ).findByText(status === "APPROVED" ? "Approved" : "Pending");
+    expect(mocks.createLeave).toHaveBeenCalledExactlyOnceWith({
+      staffId: "staff-1",
+      from: "2026-10-10",
+      to: "2026-10-12",
+      reason: "Family trip",
+    });
+    expect(mocks.createMyLeave).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Approve" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reject" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it.each(["dismiss", "refresh", "filter", "timeout"])(
+  "clears success notices on %s and explains requests outside the filters",
+  async (action) => {
+    mocks.createLeave.mockResolvedValue({ status: "APPROVED" });
+    view();
+    const dialog = await open();
+    fill(dialog);
+    fireEvent.change(within(dialog).getByLabelText(/^From/), {
+      target: { value: "2100-01-01" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/^To/), {
+      target: { value: "2100-01-02" },
+    });
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.submit(dialog.querySelector("form")!);
+    });
+    expect(screen.getByText("Leave approved.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/outside the current date or status filters/),
+    ).toBeInTheDocument();
+    await act(async () => {
+      if (action === "timeout") vi.advanceTimersByTime(8000);
+      else if (action === "dismiss")
+        fireEvent.click(
+          screen.getByRole("button", { name: "Dismiss notification" }),
+        );
+      else if (action === "refresh")
+        fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+      else
+        fireEvent.change(
+          screen.getByRole("combobox", { name: "Leave status" }),
+          { target: { value: "REJECTED" } },
+        );
+    });
+    expect(screen.queryByText("Leave approved.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/outside the current date or status filters/),
+    ).not.toBeInTheDocument();
+  },
+);

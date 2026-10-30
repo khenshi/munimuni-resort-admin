@@ -11,138 +11,217 @@ import {
   TruncatedText,
   Button,
   Card,
-  Field,
-  Input,
   Select,
   EmptyState,
 } from "@/components/ui";
 
+import { X } from "lucide-react";
+import { leaveDatePresets, leaveDateRangeForPreset } from "./leave-filters";
+import { isSelfReview } from "@/lib/hris/ownership";
 import { useCallback, useEffect, useState } from "react";
 
 import { HrisStatus } from "./hris-status";
+import {
+  HrisFilterControls,
+  manilaToday,
+  type DateRangePreset,
+} from "./hris-filter-controls";
+import { LeaveCancelDialog } from "./leave-cancel-dialog";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
-import { ApiRequestError } from "@/lib/api";
-import { cancelLeave, listLeaves, listStaffProfiles } from "@/lib/hris";
-import type {
-  HrisCatalogItem,
-  HrisDepartment,
-  HrisLeave,
-  StaffProfile,
-} from "@/lib/hris";
-const today = () => new Date().toISOString().slice(0, 10);
-const msg = (e: unknown) =>
-  e instanceof ApiRequestError
-    ? e.status === 409
-      ? "The leave request changed. Current data was reloaded."
-      : e.message
-    : "Leave requests could not be loaded.";
+import { listLeaves, listMyLeaves, listStaffProfiles } from "@/lib/hris";
+import { hrisErrorMessage } from "@/lib/hris/error-messages";
+import type { HrisDepartment, HrisLeave, StaffProfile } from "@/lib/hris";
+const msg = (e: unknown, context: "leave requests" | "leave request") =>
+  hrisErrorMessage(
+    e,
+    context === "leave requests"
+      ? "Leave requests could not be loaded. Check your filters and try again."
+      : "The leave request could not be cancelled. Check its current status and try again.",
+    context,
+  );
 export function LeavePanel({
   departments,
-  leaveTypes,
   canManage,
   canApprove,
+  selfService = false,
+  currentActorId,
 }: {
   departments: HrisDepartment[];
-  leaveTypes: HrisCatalogItem[];
   canManage: boolean;
   canApprove: boolean;
+  selfService?: boolean;
+  currentActorId?: string;
 }) {
+  const [cancelling, setCancelling] = useState<HrisLeave | null>(null);
+  const closeCancellation = useCallback(() => setCancelling(null), []);
   const [review, setReview] = useState<{
     item: HrisLeave;
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
   const closeReview = useCallback(() => setReview(null), []);
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const initialDate = manilaToday();
+  const initialRange = leaveDateRangeForPreset("next-90-days", initialDate);
+  const [datePreset, setDatePreset] = useState<DateRangePreset>("next-90-days");
+  const [from, setFrom] = useState(initialRange.from);
+  const [to, setTo] = useState(initialRange.to);
+  const [customFrom, setCustomFrom] = useState(initialRange.from);
+  const [customTo, setCustomTo] = useState(initialRange.to);
   const [departmentId, setDepartmentId] = useState("");
+  const [leaveStatus, setLeaveStatus] = useState("ALL");
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [leaves, setLeaves] = useState<HrisLeave[]>([]);
   const [requestOpen, setRequestOpen] = useState(false);
   const closeRequest = useCallback(() => setRequestOpen(false), []);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [noticeIsError, setNoticeIsError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeDetail, setNoticeDetail] = useState<string | null>(null);
+  const [noticeSequence, setNoticeSequence] = useState(0);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      setNotice(null);
+      setNoticeDetail(null);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice, noticeSequence]);
+  useEffect(() => {
+    setNotice(null);
+    setNoticeDetail(null);
+  }, [from, to, departmentId, leaveStatus]);
+  const showNotice = (message: string, detail: string | null = null) => {
+    setNotice(message);
+    setNoticeDetail(detail);
+    setNoticeSequence((value) => value + 1);
+  };
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
       const q = { from, to, departmentId: departmentId || undefined };
-      const [l, p] = await Promise.all([
-        listLeaves(q),
-        listStaffProfiles({
-          departmentId: departmentId || undefined,
-          status: "ACTIVE",
-          page: 1,
-          limit: 100,
-        }),
-      ]);
+      const [l, p] = selfService
+        ? [await listMyLeaves({ from, to }), { data: [] as StaffProfile[] }]
+        : await Promise.all([
+            listLeaves(q),
+            listStaffProfiles({
+              departmentId: departmentId || undefined,
+              status: "ACTIVE",
+              page: 1,
+              limit: 100,
+            }),
+          ]);
       setLeaves(l);
       setStaff(p.data);
     } catch (e) {
-      setLoadError(msg(e));
+      setLoadError(msg(e, "leave requests"));
     } finally {
       setLoading(false);
     }
-  }, [from, to, departmentId]);
+  }, [from, to, departmentId, selfService]);
   useEffect(() => {
     void load();
   }, [load]);
-  async function cancel(item: HrisLeave) {
-    const reason = window.prompt("Cancellation reason");
-    if (!reason?.trim()) return;
-    try {
-      await cancelLeave(item.id, { reason: reason.trim() });
-      setNoticeIsError(false);
-      setNotice("Leave request cancelled.");
-      await load();
-    } catch (e) {
-      setNoticeIsError(true);
-      setNotice(msg(e));
-    }
-  }
+  const changeDatePreset = (preset: DateRangePreset) => {
+    setDatePreset(preset);
+    if (preset === "custom") return;
+    const range = leaveDateRangeForPreset(preset);
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomFrom(range.from);
+    setCustomTo(range.to);
+  };
+  const applyCustomRange = () => {
+    if (
+      !customFrom ||
+      !customTo ||
+      customFrom > customTo ||
+      (Date.parse(customTo) - Date.parse(customFrom)) / 86400000 > 92
+    )
+      return;
+    setFrom(customFrom);
+    setTo(customTo);
+  };
+  const clearFilters = () => {
+    const current = manilaToday();
+    const range = leaveDateRangeForPreset("next-90-days", current);
+    setDatePreset("next-90-days");
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomFrom(range.from);
+    setCustomTo(range.to);
+    setDepartmentId("");
+    setLeaveStatus("ALL");
+  };
+  const clearEnabled =
+    datePreset !== "next-90-days" ||
+    leaveStatus !== "ALL" ||
+    Boolean(departmentId) ||
+    customFrom !== from ||
+    customTo !== to;
+  const visibleLeaves =
+    leaveStatus === "ALL"
+      ? leaves
+      : leaves.filter((item) => item.status === leaveStatus);
   return (
     <section className="space-y-4">
-      <Card title="Leave filters">
-        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <Field label="From">
-            <Input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </Field>
-          <Field label="To">
-            <Input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </Field>
-          <Field label="Department">
-            <Select
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">All departments</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="flex items-end">
-            <Button
-              variant="secondary"
-              onClick={() => void load()}
-              disabled={loading}
-            >
-              Refresh
-            </Button>
-          </div>
-        </div>
+      <Card>
+        <HrisFilterControls
+          datePreset={datePreset}
+          presets={leaveDatePresets}
+          rangeDescription={`Leave dates overlapping ${from} – ${to}. These are leave dates, not submission dates.`}
+          from={from}
+          to={to}
+          customFrom={customFrom}
+          customTo={customTo}
+          onDatePresetChange={changeDatePreset}
+          onCustomFromChange={setCustomFrom}
+          onCustomToChange={setCustomTo}
+          onApplyCustomRange={applyCustomRange}
+          statusLabel="Leave status"
+          status={leaveStatus}
+          statusOptions={[
+            { value: "ALL", label: "All" },
+            { value: "PENDING", label: "Pending" },
+            { value: "APPROVED", label: "Approved" },
+            { value: "REJECTED", label: "Rejected" },
+            { value: "WITHDRAWN", label: "Withdrawn" },
+            { value: "CANCELLED", label: "Cancelled" },
+          ]}
+          onStatusChange={setLeaveStatus}
+          department={
+            selfService ? undefined : (
+              <Select
+                aria-label="Department"
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">All departments</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+            )
+          }
+          onClear={clearFilters}
+          clearEnabled={clearEnabled}
+          loading={loading}
+        >
+          <Button
+            variant="primary"
+            className="justify-center"
+            onClick={() => {
+              setNotice(null);
+              setNoticeDetail(null);
+              void load();
+            }}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+        </HrisFilterControls>
       </Card>
       {loadError && (
         <div
@@ -156,12 +235,30 @@ export function LeavePanel({
         </div>
       )}
       {notice && (
-        <p
-          role={noticeIsError ? "alert" : "status"}
-          className={`rounded-lg border px-4 py-3 text-sm ${noticeIsError ? "border-destructive-border bg-destructive-soft text-destructive" : "border-primary/20 bg-primary-soft"}`}
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
         >
-          {notice}
-        </p>
+          <div>
+            <p>{notice}</p>
+            {noticeDetail && (
+              <p className="mt-1 text-xs leading-5 text-foreground-soft">
+                {noticeDetail}
+              </p>
+            )}
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Dismiss notification"
+            onClick={() => {
+              setNotice(null);
+              setNoticeDetail(null);
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </Button>
+        </div>
       )}
       <Card
         title="Requests in range"
@@ -188,7 +285,7 @@ export function LeavePanel({
             title="Leave requests could not be loaded"
             description="Try loading this date range again."
           />
-        ) : leaves.length ? (
+        ) : visibleLeaves.length ? (
           <div className="min-w-0">
             <Table
               label="Leave requests"
@@ -203,7 +300,7 @@ export function LeavePanel({
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Staff</TableHead>
-                  <TableHead scope="col">Leave</TableHead>
+                  <TableHead scope="col">Reason</TableHead>
                   <TableHead scope="col">Dates</TableHead>
                   <TableHead scope="col">Status</TableHead>
                   <TableHead sticky scope="col">
@@ -212,7 +309,7 @@ export function LeavePanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leaves.map((item) => (
+                {visibleLeaves.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <TruncatedText>
@@ -223,7 +320,7 @@ export function LeavePanel({
                       </TruncatedText>
                     </TableCell>
                     <TableCell>
-                      <TruncatedText>{item.leaveTypeName}</TruncatedText>
+                      <TruncatedText>{item.reason}</TruncatedText>
                     </TableCell>
                     <TableCell>
                       {item.from}–{item.to}
@@ -233,39 +330,53 @@ export function LeavePanel({
                     </TableCell>
                     <TableCell sticky>
                       <ActionPill>
-                        {item.status === "PENDING" && canApprove && (
-                          <>
-                            <ActionButton
-                              action="approve"
-                              size="sm"
-                              onClick={() =>
-                                setReview({ item, decision: "APPROVED" })
-                              }
-                            >
-                              Approve
-                            </ActionButton>
-                            <ActionButton
-                              action="reject"
-                              size="sm"
-                              onClick={() =>
-                                setReview({ item, decision: "REJECTED" })
-                              }
-                            >
-                              Reject
-                            </ActionButton>
-                          </>
-                        )}
-                        {(item.status === "PENDING" ||
-                          item.status === "APPROVED") &&
-                          canManage && (
-                            <ActionButton
-                              action="cancel"
-                              size="sm"
-                              onClick={() => void cancel(item)}
-                            >
-                              Cancel
-                            </ActionButton>
+                        {item.status === "PENDING" &&
+                          canApprove &&
+                          !isSelfReview(
+                            item.requestedBy,
+                            staff.find((person) => person.id === item.staffId),
+                            currentActorId,
+                          ) && (
+                            <>
+                              <ActionButton
+                                action="approve"
+                                iconOnly
+                                size="sm"
+                                onClick={() =>
+                                  setReview({ item, decision: "APPROVED" })
+                                }
+                              />
+                              <ActionButton
+                                action="reject"
+                                iconOnly
+                                size="sm"
+                                onClick={() =>
+                                  setReview({ item, decision: "REJECTED" })
+                                }
+                              />
+                            </>
                           )}
+                        {selfService &&
+                        item.status === "PENDING" &&
+                        canManage ? (
+                          <ActionButton
+                            action="cancel"
+                            iconOnly
+                            aria-label="Withdraw"
+                            size="sm"
+                            onClick={() => setCancelling(item)}
+                          />
+                        ) : !selfService &&
+                          (item.status === "PENDING" ||
+                            item.status === "APPROVED") &&
+                          canManage ? (
+                          <ActionButton
+                            action="cancel"
+                            iconOnly
+                            size="sm"
+                            onClick={() => setCancelling(item)}
+                          />
+                        ) : null}
                       </ActionPill>
                     </TableCell>
                   </TableRow>
@@ -276,18 +387,42 @@ export function LeavePanel({
         ) : (
           <EmptyState
             title="No leave requests"
-            description="No requests match this department and date range."
+            description="No requests match the selected filters."
           />
         )}
       </Card>
       {requestOpen && canManage && (
         <LeaveRequestDialog
           staff={staff}
-          leaveTypes={leaveTypes}
+          selfService={selfService}
+          currentActorId={currentActorId}
           onClose={closeRequest}
-          onSubmitted={() => {
-            setNoticeIsError(false);
-            setNotice("Leave request submitted.");
+          onSubmitted={(status, dates) => {
+            showNotice(
+              status === "APPROVED"
+                ? "Leave approved."
+                : "Leave request submitted for review.",
+              dates.to < from ||
+                dates.from > to ||
+                (leaveStatus !== "ALL" && leaveStatus !== status)
+                ? "This request is outside the current date or status filters. Update the filters to view it."
+                : null,
+            );
+            void load();
+          }}
+        />
+      )}
+      {cancelling && (
+        <LeaveCancelDialog
+          leave={cancelling}
+          selfService={selfService}
+          onClose={closeCancellation}
+          onCancelled={() => {
+            showNotice(
+              selfService
+                ? "Leave request withdrawn."
+                : "Leave request cancelled.",
+            );
             void load();
           }}
         />
@@ -300,8 +435,7 @@ export function LeavePanel({
           onClose={closeReview}
           onConflict={load}
           onReviewed={() => {
-            setNoticeIsError(false);
-            setNotice("Leave request reviewed.");
+            showNotice("Leave request reviewed.");
             void load();
           }}
         />

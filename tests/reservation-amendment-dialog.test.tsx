@@ -67,8 +67,6 @@ const packageItem = {
   type: "OVERNIGHT",
   pricingMode: "FIXED",
   basePrice: "5000.00",
-  weekdayPricePerGuest: null,
-  weekendPricePerGuest: null,
   includedGuests: 2,
   maxGuests: 8,
   requirements: [],

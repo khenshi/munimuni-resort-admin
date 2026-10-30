@@ -1,10 +1,11 @@
 "use client";
 
+import { isOwnStaffProfile } from "@/lib/hris/ownership";
 import { useCallback, useId, useRef, useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "@/components/ui";
-import { ApiRequestError } from "@/lib/api";
-import { createLeave } from "@/lib/hris";
-import type { HrisCatalogItem, StaffProfile } from "@/lib/hris";
+import { createLeave, createMyLeave } from "@/lib/hris";
+import { hrisErrorMessage, hrisFieldErrors } from "@/lib/hris/error-messages";
+import type { StaffProfile } from "@/lib/hris";
 
 const today = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(
@@ -13,22 +14,24 @@ const today = () =>
 
 export function LeaveRequestDialog({
   staff,
-  leaveTypes,
+  selfService = false,
+  currentActorId,
   onClose,
   onSubmitted,
 }: {
   staff: StaffProfile[];
-  leaveTypes: HrisCatalogItem[];
+  selfService?: boolean;
+  currentActorId?: string;
   onClose: () => void;
-  onSubmitted: () => void;
+  onSubmitted: (status: string, dates: { from: string; to: string }) => void;
 }) {
   const formId = useId();
   const [staffId, setStaffId] = useState("");
-  const [typeId, setTypeId] = useState("");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const close = useCallback(() => {
@@ -36,8 +39,7 @@ export function LeaveRequestDialog({
   }, [onClose]);
   const disabled =
     saving ||
-    !staffId ||
-    !typeId ||
+    (!selfService && !staffId) ||
     !from ||
     !to ||
     !reason.trim() ||
@@ -48,21 +50,27 @@ export function LeaveRequestDialog({
     savingRef.current = true;
     setSaving(true);
     setError(null);
+    setFieldErrors({});
     try {
-      await createLeave({
-        staffId,
-        leaveTypeId: typeId,
-        from,
-        to,
-        reason: reason.trim(),
-      });
-      onSubmitted();
+      const ownRequest =
+        selfService ||
+        isOwnStaffProfile(
+          staff.find((person) => person.id === staffId),
+          currentActorId,
+        );
+      const result = ownRequest
+        ? await createMyLeave({ from, to, reason: reason.trim() })
+        : await createLeave({ staffId, from, to, reason: reason.trim() });
+      onSubmitted(result.status, { from, to });
       onClose();
     } catch (failure) {
+      setFieldErrors(hrisFieldErrors(failure));
       setError(
-        failure instanceof ApiRequestError
-          ? `${failure.message}${failure.requestId ? ` Request ID: ${failure.requestId}` : ""}`
-          : "The leave request could not be submitted. Please try again.",
+        hrisErrorMessage(
+          failure,
+          "The leave request could not be submitted. Check the dates and details, then try again.",
+          "leave request",
+        ),
       );
     } finally {
       savingRef.current = false;
@@ -98,43 +106,26 @@ export function LeaveRequestDialog({
           void submit();
         }}
       >
-        <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Staff" required>
-            <Select
-              required
-              value={staffId}
-              disabled={saving}
-              onChange={(event) => setStaffId(event.target.value)}
-            >
-              <option value="">Select staff</option>
-              {staff.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.firstName} {item.lastName} · {item.employeeNumber}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Leave type" required>
-            <Select
-              required
-              value={typeId}
-              disabled={saving}
-              onChange={(event) => setTypeId(event.target.value)}
-            >
-              <option value="">Select type</option>
-              {leaveTypes
-                .filter((item) => item.active)
-                .map((item) => (
+        {!selfService && (
+          <div className="sm:col-span-2 [&>label]:text-sm">
+            <Field label="Staff" required error={fieldErrors.staffId}>
+              <Select
+                required
+                value={staffId}
+                disabled={saving}
+                onChange={(event) => setStaffId(event.target.value)}
+              >
+                <option value="">Select staff</option>
+                {staff.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name}
+                    {item.firstName} {item.lastName} · {item.employeeNumber}
                   </option>
                 ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="From" required>
+              </Select>
+            </Field>
+          </div>
+        )}
+        <Field label="From" required error={fieldErrors.from}>
           <Input
             required
             type="date"
@@ -143,7 +134,7 @@ export function LeaveRequestDialog({
             onChange={(event) => setFrom(event.target.value)}
           />
         </Field>
-        <Field label="To" required>
+        <Field label="To" required error={fieldErrors.to}>
           <Input
             required
             type="date"
@@ -154,7 +145,7 @@ export function LeaveRequestDialog({
           />
         </Field>
         <div className="sm:col-span-2 [&>label]:text-sm">
-          <Field label="Reason" required>
+          <Field label="Reason" required error={fieldErrors.reason}>
             <textarea
               required
               maxLength={1000}
@@ -169,7 +160,7 @@ export function LeaveRequestDialog({
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-destructive-border bg-destructive-soft p-3 text-sm text-destructive sm:col-span-2"
+            className="rounded-lg border border-destructive-border bg-destructive-soft px-3 py-2 text-sm text-destructive sm:col-span-2"
           >
             {error}
           </p>

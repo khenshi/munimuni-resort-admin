@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CalendarDays, Users, Package, ReceiptText } from "lucide-react";
 import type { StaffBookingChange } from "@/lib/booking-changes/types";
+import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 
 function money(value: string) {
   const [whole, decimals = "00"] = value.split(".");
@@ -109,6 +110,10 @@ export function BookingChangeSummary({
                     {money(proposal.pricing.totalAmount)}
                   </Row>
                 </dl>
+                <PricingBreakdownList
+                  breakdown={proposal.pricing.breakdown}
+                  title="Saved server pricing breakdown"
+                />
                 {proposal.extras.length ? (
                   <div className="border-t border-border-soft pt-3">
                     <h4 className="text-xs font-medium text-muted-foreground">

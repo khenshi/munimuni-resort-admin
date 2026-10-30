@@ -86,21 +86,22 @@ describe("HRIS polished workflows", () => {
       target: { value: "dept-1" },
     });
     await screen.findByRole("button", {
-      name: "More actions for day off for Mara Reyes on 2026-10-06",
+      name: "day off for Mara Reyes on 2026-10-06",
     });
     fireEvent.click(
       screen.getByRole("button", {
-        name: "More actions for day off for Mara Reyes on 2026-10-06",
+        name: "day off for Mara Reyes on 2026-10-06",
       }),
     );
     fireEvent.click(
-      screen.getByRole("menuitem", {
-        name: "Delete day off for Mara Reyes on 2026-10-06",
-      }),
+      within(screen.getByRole("dialog", { name: "Edit duty" })).getByRole(
+        "button",
+        { name: "Delete duty" },
+      ),
     );
     fireEvent.click(screen.getByRole("tab", { name: "List" }));
     expect(screen.getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByText("08:00–17:00")).toBeInTheDocument();
+    expect(screen.getByText("8:00 AM–5:00 PM")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() =>
       expect(mocks.saveRoster).toHaveBeenCalledWith({
@@ -117,7 +118,9 @@ describe("HRIS polished workflows", () => {
     ).not.toBeInTheDocument();
   });
   it("disables roster mutations when a load fails and allows a refresh retry", async () => {
-    mocks.listRosters.mockRejectedValueOnce(new Error("Unavailable"));
+    mocks.listRosters
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("Unavailable"));
     render(<RostersPanel departments={departments} templates={[]} canManage />);
     fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
       target: { value: "dept-1" },
@@ -127,7 +130,7 @@ describe("HRIS polished workflows", () => {
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
     expect(screen.queryByText("No duties this week")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await screen.findByRole("region", { name: "Weekly roster" });
+    await screen.findByRole("region", { name: "Weekly schedule" });
     expect(screen.getByRole("button", { name: "Add duty" })).toBeEnabled();
   });
   it("distinguishes an attendance loading failure from an empty queue and retries", async () => {
@@ -141,7 +144,9 @@ describe("HRIS polished workflows", () => {
     expect(screen.getByText("Loading published duties…")).toBeInTheDocument();
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     reject(new Error("Unavailable"));
-    await screen.findByText("Attendance could not be loaded.");
+    await screen.findByText(
+      "Attendance records could not be loaded. Check your filters and try again.",
+    );
     expect(screen.queryByText("No published duties")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await screen.findByText("No duties for these filters.");
@@ -151,7 +156,6 @@ describe("HRIS polished workflows", () => {
     render(
       <LeavePanel
         departments={departments}
-        leaveTypes={[]}
         canManage={false}
         canApprove={false}
       />,

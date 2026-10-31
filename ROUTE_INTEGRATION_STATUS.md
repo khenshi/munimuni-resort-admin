@@ -1,5 +1,12 @@
 # Route Integration Status
 
+Housekeeping and inventory contract reconciliation: October 31, 2026. The
+frontend now follows the current housekeeping integration guide for task
+snapshots, preview/versioned task transitions, material holdings, room
+inventory, and the code/symbol-only material-unit contract. Local focused
+verification is complete; authenticated browser and deployed live-mutation
+proof remain separate release gates.
+
 Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
@@ -169,15 +176,19 @@ transaction report is connected below.
 
 | Method  | API route                          | Frontend usage                                                                                                     |
 | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET`   | `/housekeeping/tasks`              | Permission-gated task queue plus read-only dashboard tasks scoped with `mine=true`, status filters, and pagination |
-| `GET`   | `/housekeeping/tasks/:id`          | Read-only task detail with backend task, unit, reservation, and staff snapshots                                    |
-| `POST`  | `/housekeeping/tasks`              | Permission-gated manual cleaning-task creation with backend unit validation                                        |
-| `POST`  | `/housekeeping/tasks/:id/claim`    | Signed-in staff claim an open task                                                                                 |
-| `GET`   | `/housekeeping/assignees`          | Eligible HRIS staff-profile discovery with workload and informational availability warnings                        |
-| `PATCH` | `/housekeeping/tasks/:id/assignee` | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                          |
-| `POST`  | `/housekeeping/tasks/:id/start`    | Start an eligible open task                                                                                        |
-| `POST`  | `/housekeeping/tasks/:id/complete` | Complete an in-progress task and refresh task state                                                                |
-| `POST`  | `/housekeeping/tasks/:id/cancel`   | Cancel an open task with a required reason                                                                         |
+| `GET`   | `/housekeeping/tasks`                         | Permission-gated task queue with source/type filters and pagination                                               |
+| `GET`   | `/housekeeping/tasks/:id`                     | Task detail with version, saved material snapshot, room targets/inspections, unit, reservation, and staff snapshots |
+| `POST`  | `/housekeeping/tasks`                         | Manual task creation with backend-generated snapshot and optional additional materials                            |
+| `POST`  | `/housekeeping/tasks/:id/claim`               | Signed-in staff claim an open task                                                                                 |
+| `GET`   | `/housekeeping/assignees`                     | Eligible HRIS staff-profile discovery with workload and availability warnings                                     |
+| `PATCH` | `/housekeeping/tasks/:id/assignee`            | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                          |
+| `PUT`   | `/housekeeping/tasks/:id/materials`           | Replace the complete pending-task material plan                                                                       |
+| `PATCH` | `/housekeeping/tasks/:id/requirements`        | Administrator amendment of a pending task plan with reason/version                                                |
+| `POST`  | `/housekeeping/tasks/:id/start-preview`       | Read-only stock, room-target, blocker, and inspection preview                                                     |
+| `POST`  | `/housekeeping/tasks/:id/start`               | Versioned, idempotent atomic start that issues the saved task plan                                                |
+| `POST`  | `/housekeeping/tasks/:id/completion-preview`  | Read-only outstanding-holding and blocker preview                                                                  |
+| `POST`  | `/housekeeping/tasks/:id/complete`            | Versioned, idempotent completion with full holding dispositions and refreshed state                               |
+| `POST`  | `/housekeeping/tasks/:id/cancel`              | Versioned, idempotent cancellation with reason, dispositions, and optional admin room-readiness verification      |
 
 ### Housekeeping materials
 
@@ -187,6 +198,23 @@ transaction report is connected below.
 | `GET`   | `/housekeeping/materials/:id` | Read-only material detail                                                     |
 | `POST`  | `/housekeeping/materials`     | Permission-gated consumable or reusable catalog creation                      |
 | `PATCH` | `/housekeeping/materials/:id` | Permission-gated catalog metadata and active/inactive lifecycle edits         |
+
+### Housekeeping configuration
+
+| Method  | API route                                     | Frontend usage                                                     |
+| ------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| `GET`   | `/housekeeping/material-units`                | Discover authoritative material units for catalog forms            |
+| `POST`  | `/housekeeping/material-units`                | Create a configured material unit                                  |
+| `PATCH` | `/housekeeping/material-units/:id`            | Update symbol or active/inactive state of a material unit          |
+| `GET`   | `/housekeeping/task-types`                    | Load task types and complete material templates                    |
+| `POST`  | `/housekeeping/task-types`                    | Create a task type                                                 |
+| `PATCH` | `/housekeeping/task-types/:id`                | Update task type metadata and lifecycle                            |
+| `PUT`   | `/housekeeping/task-types/:id/materials`      | Replace a task-type material template, including an empty template |
+| `GET`   | `/accommodation-types/:id/material-standards` | Inspect room-type material standards                               |
+| `PUT`   | `/accommodation-types/:id/material-standards` | Replace room-type material standards                               |
+| `GET`   | `/accommodation-units/:id/material-additions` | Inspect physical-unit material additions                           |
+| `PUT`   | `/accommodation-units/:id/material-additions` | Replace physical-unit material additions                           |
+| `GET`   | `/housekeeping/rooms/:id/inventory`           | Read-only combined room standards, additions, room holdings, shortage, and excess |
 
 ### Housekeeping material movements
 
@@ -201,6 +229,7 @@ transaction report is connected below.
 | `POST` | `/housekeeping/material-movements/consume`    | Permission-gated consumable holding consumption                                                            |
 | `POST` | `/housekeeping/material-movements/dispose`    | Adjust-authorized in-use holding disposal with a required reason                                           |
 | `POST` | `/housekeeping/material-movements/adjustment` | Adjust-authorized available-stock correction with a required reason                                        |
+| `GET`  | `/housekeeping/material-holdings`             | Paginated holding queue with origin movement, location, room, task, and material context                    |
 
 ### HRIS configuration
 
@@ -579,8 +608,8 @@ not application workflows.
 | `/staff-access`             | Staff and role administration                                                                   |
 | `/audit-logs`               | Permission-guarded audit history                                                                |
 | `/settings`                 | Permission-guarded resort operational settings                                                  |
-| `/accommodations`           | Accommodation-type administration and galleries                                                 |
-| `/accommodations/types`     | Accommodation-type administration and galleries                                                 |
+| `/accommodations`           | Accommodation-type administration, galleries, and room-standard material configuration          |
+| `/accommodations/types`     | Accommodation-type administration, galleries, and room-standard material configuration          |
 | `/accommodations/amenities` | Amenity administration                                                                          |
 | `/amenities`                | Redirect alias for accommodation amenity administration                                         |
 | `/accommodations/units`     | Physical-unit administration                                                                    |
@@ -605,14 +634,17 @@ labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route        | Backend capability not covered by the current guide                                                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`         | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                                           |
-| `/inventory`          | Housekeeping material catalog and permission-gated movement history/actions are connected                                                                                   |
-| `/housekeeping`       | Permission-gated task queue and lifecycle with backend-backed unit, eligible HRIS-staff, and reservation dropdowns; material issues and returns are recorded from Inventory |
-| `/hris`               | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                                                 |
-| `/hris/configuration` | Compatibility entry into the Configuration tab at `/hris`                                                                                                                   |
-| `/my-hris`            | Linked employee self-service profile, summary, and published duties are connected                                                                                           |
+| Frontend route                | Backend capability not covered by the current guide                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/front-desk`                 | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                  |
+| `/inventory`                  | Permission-gated immutable movement history and independent stock operations are the default inventory page; selectors load complete material data |
+| `/inventory/materials`        | Housekeeping material and unit catalog with authoritative balances, holdings, and permission-gated catalog edits is connected                      |
+| `/inventory/movements`        | Compatibility route for the inventory movement workflow                                                                                            |
+| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion                            |
+| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock                     |
+| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                        |
+| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                                          |
+| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                                  |
 
 ## Regression reconciliation
 

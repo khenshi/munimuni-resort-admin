@@ -1,8 +1,18 @@
 # Project State
 
-Last updated: 2026-10-29
+Last updated: 2026-10-31
 
 ## Current status
+
+- Housekeeping and inventory contract alignment (2026-10-31): the frontend now
+  follows the updated integration guide for task snapshots, task-type room
+  material inclusion, manual additional materials, pending-task material edits,
+  start previews and room inspections, atomic shortage handling, versioned
+  idempotent start/complete/cancel requests, cancellation dispositions,
+  read-only room inventory, and dedicated completion previews. Material-unit
+  contracts remain `code`/`symbol` only, and inventory remains organized around
+  Movements first. Focused housekeeping/navigation tests, TypeScript, and lint
+  pass. Authenticated browser and deployed live-mutation proof remain open.
 
 - Recorded-shift publishing and department outcomes (2026-10-30): roster loads
   include published duties to identify attendance-backed schedule changes.
@@ -365,11 +375,10 @@ It requires only `housekeeping:read`; it grants no task or inventory mutations.
 
 Contract reconciliation and reliability: keep response validation aligned with the live backend and finish remaining public booking integrations without disturbing completed admin workflows.
 
-Housekeeping and materials integration Phase 1 is complete. The frontend now
-has a validated housekeeping-task API boundary, permission keys and route
-gates, physical-unit cleanliness/task-summary response compatibility, and
-`UNIT_NOT_CLEAN` stay-readiness support. Task and material UI workflows remain
-intentionally unavailable until their later phases.
+Housekeeping and materials integration now uses the current inventory-unit,
+task-type, and task-disposition contract. The frontend retains the validated
+task and room-readiness boundaries while the operational catalog, movement,
+configuration, and task workflows use backend-owned quantities and state.
 
 Housekeeping Phase 2 is complete. Authorized staff can load the backend task
 queue with pagination and status, priority, source, unit, assignee, and
@@ -381,18 +390,30 @@ tasks, claim work, assign or unassign staff, start, complete, or cancel open
 tasks with a reason. Every mutation reloads the authoritative queue and
 handles conflicts as stale task state rather than assuming a client transition.
 
-Housekeeping Phase 4 is complete. Authorized inventory users can load, filter,
-inspect, create, and edit the backend material catalog for consumables and
-reusable materials. The catalog displays authoritative available and in-use
-quantities, outstanding holdings, and stock states; it does not offer
-client-side quantity edits.
+Housekeeping inventory catalog integration is complete. Authorized inventory
+users can manage material units and consumable/reusable material records using
+`unitId`; the catalog displays authoritative available and in-use quantities,
+outstanding holdings, and stock states without client-side quantity edits.
 
-Housekeeping Phase 5 is complete. Authorized staff can view immutable material
-movement history, record stock-in, issue, reusable transfer, return, consume,
-dispose, and stock adjustment movements, and inspect available/in-use
-before-and-after balances with source and destination holding snapshots. Each
-mutation uses a payload-bound idempotency key; a conflict refreshes both the
-material catalog and movement history from the backend.
+Housekeeping movement integration is complete at `/inventory` (with
+`/inventory/movements` retained as a compatibility route).
+Authorized staff can view immutable history, record stock-in, issue, reusable
+transfer, return, consume, dispose, and stock adjustment movements, and inspect
+available/in-use before-and-after balances with holding snapshots. Selectors
+load complete material data rather than the visible catalog page. Each
+mutation uses a payload-bound idempotency key; a conflict refreshes state.
+
+Housekeeping configuration and task completion integration is complete. Users
+with configuration permission can replace task-type templates, room-type
+standards, and physical-unit additions without changing stock. Task creation
+supports optional task types, task lists distinguish source from type, and
+completion requires a disposition for every positive task holding before the
+backend transaction can settle the task.
+
+Accommodation-type create and edit forms now also expose the room-standard
+material list. The form saves the standard after the accommodation type exists,
+validates active catalog materials and decimal quantities, and keeps a failed
+standard save retryable without duplicating the accommodation type.
 
 Housekeeping Phase 6 regression reconciliation is complete. Focused tests
 cover independent task and inventory permissions, validated response

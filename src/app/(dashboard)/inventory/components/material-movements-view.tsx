@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import {
   ActionPill,
   ActionButton,
@@ -151,6 +152,13 @@ function movementTone(type: HousekeepingMaterialMovementType) {
   return "warning" as const;
 }
 
+function materialUnitLabel(unit: {
+  code: string;
+  symbol: string | null;
+}): string {
+  return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
+}
+
 function dateTime(value: string): string {
   return new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium",
@@ -167,6 +175,22 @@ function holdingLabel(
     ? `${holding.accommodationUnit.name} (${holding.accommodationUnit.code})`
     : null;
   return `${locationLabels[holding.location]}${room ? ` · ${room}` : ""}`;
+}
+
+function holdingOptionLabel(
+  holding: HousekeepingMaterial["holdings"][number],
+  unit: HousekeepingMaterial["unit"],
+): string {
+  const accommodationUnit = holding.accommodationUnit
+    ? `${holding.accommodationUnit.name} (${holding.accommodationUnit.code})`
+    : "None";
+  return [
+    `Origin movement: ${holding.originMovementId}`,
+    `Location: ${locationLabels[holding.location]}`,
+    `Accommodation unit: ${accommodationUnit}`,
+    `Quantity: ${holding.quantity} ${materialUnitLabel(unit)}`,
+    `Housekeeping task: ${holding.housekeepingTaskId ?? "None"}`,
+  ].join(" · ");
 }
 
 export function MaterialMovementsView({
@@ -188,7 +212,7 @@ export function MaterialMovementsView({
   const [accommodationUnitId, setAccommodationUnitId] = useState("");
   const [sourceHoldingId, setSourceHoldingId] = useState("");
   const [housekeepingTaskId, setHousekeepingTaskId] = useState("");
-  const [createdByUserId, setCreatedByUserId] = useState("");
+  const [createdByName, setCreatedByName] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -199,6 +223,8 @@ export function MaterialMovementsView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [action, setAction] = useState<MovementAction | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<HousekeepingMaterialMovement | null>(
     null,
   );
@@ -214,8 +240,8 @@ export function MaterialMovementsView({
         location: location || undefined,
         accommodationUnitId: accommodationUnitId || undefined,
         sourceHoldingId: sourceHoldingId || undefined,
-        housekeepingTaskId: housekeepingTaskId || undefined,
-        createdByUserId: createdByUserId || undefined,
+        housekeepingTaskId: housekeepingTaskId.trim() || undefined,
+        createdByName: createdByName.trim() || undefined,
         from: from
           ? new Date(`${from}T00:00:00+08:00`).toISOString()
           : undefined,
@@ -233,7 +259,7 @@ export function MaterialMovementsView({
     }
   }, [
     accommodationUnitId,
-    createdByUserId,
+    createdByName,
     from,
     housekeepingTaskId,
     location,
@@ -306,7 +332,7 @@ export function MaterialMovementsView({
   const holdingOptions = materials.flatMap((material) =>
     material.holdings.map((holding) => ({
       id: holding.id,
-      label: `${material.name} · ${holding.accommodationUnit?.name ?? locationLabels[holding.location]} · ${holding.quantity} ${material.unitOfMeasure}`,
+      label: `${material.name} · ${holdingOptionLabel(holding, material.unit)}`,
     })),
   );
   const roomOptions = materials.flatMap((material) =>
@@ -321,6 +347,28 @@ export function MaterialMovementsView({
   const hasActiveMaterials = materials.some(
     (material) => material.status === "ACTIVE",
   );
+  const visibleActions = actions.filter(({ permission }) =>
+    user?.permissions.includes(permission),
+  );
+  const stockInAction = visibleActions.find(
+    ({ action: nextAction }) => nextAction === "stock-in",
+  );
+  const otherActions = visibleActions.filter(
+    ({ action: nextAction }) => nextAction !== "stock-in",
+  );
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (
+        actionMenuRef.current &&
+        !actionMenuRef.current.contains(event.target as Node)
+      )
+        setActionsOpen(false);
+    }
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [actionsOpen]);
 
   const movementFilters = (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -349,7 +397,7 @@ export function MaterialMovementsView({
         }}
         className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
       >
-        <option value="">All materials on this catalog page</option>
+        <option value="">All materials</option>
         {materials.map((material) => (
           <option key={material.id} value={material.id}>
             {material.name} ({material.sku})
@@ -414,13 +462,13 @@ export function MaterialMovementsView({
         placeholder="Housekeeping task ID"
       />
       <Input
-        aria-label="Filter material movements by staff user"
-        value={createdByUserId}
+        aria-label="Filter material movements by created by user name"
+        value={createdByName}
         onChange={(event) => {
           setPage(1);
-          setCreatedByUserId(event.target.value);
+          setCreatedByName(event.target.value);
         }}
-        placeholder="Created by user ID"
+        placeholder="Created by user name"
       />
       <Input
         aria-label="Filter material movements from date"
@@ -455,20 +503,59 @@ export function MaterialMovementsView({
             authorized movements.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {actions
-            .filter(({ permission }) => user?.permissions.includes(permission))
-            .map(({ action: nextAction, label }) => (
+        <div ref={actionMenuRef} className="relative flex flex-wrap gap-2">
+          {stockInAction && (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!hasActiveMaterials}
+              onClick={() => setAction("stock-in")}
+            >
+              {stockInAction.label}
+            </Button>
+          )}
+          {otherActions.length > 0 && (
+            <>
               <Button
-                key={nextAction}
-                size="sm"
-                variant={nextAction === "stock-in" ? "primary" : "secondary"}
+                size={stockInAction ? "icon" : "sm"}
+                variant="secondary"
+                aria-label={
+                  stockInAction
+                    ? "Show other movement actions"
+                    : "Movement actions"
+                }
+                aria-haspopup="menu"
+                aria-expanded={actionsOpen}
                 disabled={!hasActiveMaterials}
-                onClick={() => setAction(nextAction)}
+                onClick={() => setActionsOpen((open) => !open)}
               >
-                {label}
+                {!stockInAction && "Actions"}
+                <ChevronDown aria-hidden="true" className="h-4 w-4" />
               </Button>
-            ))}
+              {actionsOpen && (
+                <div
+                  role="menu"
+                  aria-label="Other movement actions"
+                  className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+                >
+                  {otherActions.map(({ action: nextAction, label }) => (
+                    <Button
+                      key={nextAction}
+                      role="menuitem"
+                      size="sm"
+                      variant="action-menu"
+                      onClick={() => {
+                        setActionsOpen(false);
+                        setAction(nextAction);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
       {notice && (
@@ -547,7 +634,8 @@ export function MaterialMovementsView({
                                 {line.material.name}
                               </TruncatedText>
                               <span className="shrink-0 font-medium tabular-nums">
-                                {line.quantity} {line.material.unitOfMeasure}
+                                {line.quantity}{" "}
+                                {materialUnitLabel(line.material.unit)}
                               </span>
                             </p>
                             {(line.sourceHolding ||
@@ -703,7 +791,7 @@ function MovementDetailsDialog({
                   </span>
                 </TableCell>
                 <TableCell numeric>
-                  {line.quantity} {line.material.unitOfMeasure}
+                  {line.quantity} {materialUnitLabel(line.material.unit)}
                 </TableCell>
                 <TableCell numeric>{line.beforeQuantity}</TableCell>
                 <TableCell numeric>{line.afterQuantity}</TableCell>
@@ -1051,7 +1139,7 @@ function MovementDialog({
         )}
         {!activeMaterials.length && (
           <p role="alert" className="text-sm text-destructive">
-            No active materials are available on the current catalog page.
+            No active materials are available.
           </p>
         )}
 
@@ -1163,9 +1251,7 @@ function MovementDialog({
                         <option value="">Select holding</option>
                         {material?.holdings.map((holding) => (
                           <option key={holding.id} value={holding.id}>
-                            {holding.accommodationUnit?.name ??
-                              locationLabels[holding.location]}{" "}
-                            — {holding.quantity} {material.unitOfMeasure}
+                            {holdingOptionLabel(holding, material.unit)}
                           </option>
                         ))}
                       </select>

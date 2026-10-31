@@ -1,7 +1,11 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { parseHousekeepingTaskTypeSummary } from "./task-types-api";
 import type {
   AssignHousekeepingTaskInput,
+  CompleteHousekeepingTaskInput,
   CreateHousekeepingTaskInput,
+  HousekeepingTaskDisposition,
+  HousekeepingTaskDispositionType,
   HousekeepingPagination,
   HousekeepingAssignee,
   HousekeepingAssigneeSummary,
@@ -27,6 +31,13 @@ const priorities: HousekeepingTaskPriority[] = [
   "NORMAL",
   "HIGH",
   "URGENT",
+];
+const dispositionTypes: HousekeepingTaskDispositionType[] = [
+  "CONSUME",
+  "RETURN_TO_STOCK",
+  "KEEP_IN_ROOM",
+  "TRANSFER",
+  "DISPOSE",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,6 +97,29 @@ function parseNullableAssigneeSummary(
   return value === null ? null : parseAssigneeSummary(value);
 }
 
+function parseDisposition(value: unknown): HousekeepingTaskDisposition {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.sourceHoldingId !== "string" ||
+    typeof value.materialId !== "string" ||
+    !dispositionTypes.includes(value.type as HousekeepingTaskDispositionType) ||
+    typeof value.quantity !== "string" ||
+    !/^\d{1,20}(?:\.\d{1,3})?$/.test(value.quantity) ||
+    !(
+      value.destinationLocation === null ||
+      ["ROOM", "GENERAL_USE", "LAUNDRY", "MAINTENANCE"].includes(
+        value.destinationLocation as string,
+      )
+    ) ||
+    !isNullableString(value.reason) ||
+    typeof value.createdByUserId !== "string" ||
+    typeof value.createdAt !== "string"
+  )
+    invalidResponse();
+  return value as unknown as HousekeepingTaskDisposition;
+}
+
 export function parseHousekeepingTask(value: unknown): HousekeepingTask {
   if (
     !isRecord(value) ||
@@ -95,6 +129,7 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
     !sources.includes(value.source as HousekeepingTaskSource) ||
     !statuses.includes(value.status as HousekeepingTaskStatus) ||
     !priorities.includes(value.priority as HousekeepingTaskPriority) ||
+    !Array.isArray(value.dispositions) ||
     !isNullableString(value.notes) ||
     !isNullableString(value.cancellationReason) ||
     typeof value.accommodationUnit.id !== "string" ||
@@ -126,6 +161,11 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
 
   return {
     ...(value as unknown as HousekeepingTask),
+    taskType:
+      value.taskType === null
+        ? null
+        : parseHousekeepingTaskTypeSummary(value.taskType),
+    dispositions: value.dispositions.map(parseDisposition),
     reservation: reservation as HousekeepingTask["reservation"],
     assignedTo: parseNullableAssigneeSummary(value.assignedTo),
     createdBy: parseTaskActorSummary(value.createdBy),
@@ -279,9 +319,13 @@ export async function startHousekeepingTask(
 
 export async function completeHousekeepingTask(
   id: string,
+  input: CompleteHousekeepingTaskInput = {},
 ): Promise<HousekeepingTask> {
   return parseHousekeepingTask(
-    await apiRequest<unknown>(taskPath(id, "/complete"), { method: "POST" }),
+    await apiRequest<unknown>(taskPath(id, "/complete"), {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   );
 }
 

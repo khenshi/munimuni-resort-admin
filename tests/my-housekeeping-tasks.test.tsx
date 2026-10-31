@@ -34,6 +34,8 @@ function response(): HousekeepingTaskList {
         source: "MANUAL",
         status: "IN_PROGRESS",
         priority: "HIGH",
+        taskType: null,
+        dispositions: [],
         notes: "Replace towels",
         cancellationReason: null,
         accommodationUnit: {

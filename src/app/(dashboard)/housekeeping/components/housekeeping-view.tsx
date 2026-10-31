@@ -16,6 +16,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  Input,
   PageHeader,
   StatusBadge,
 } from "@/components/ui";
@@ -41,9 +42,15 @@ import {
   completeHousekeepingTask,
   createHousekeepingTask,
   getHousekeepingTask,
+  listHousekeepingMaterials,
   listHousekeepingAssignees,
+  listHousekeepingTaskTypes,
   listHousekeepingTasks,
   startHousekeepingTask,
+  type CompleteHousekeepingTaskInput,
+  type HousekeepingMaterial,
+  type HousekeepingTaskType,
+  type HousekeepingTaskDispositionInput,
 } from "@/lib/housekeeping";
 import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
@@ -55,6 +62,7 @@ import type {
   HousekeepingTaskSource,
   HousekeepingTaskStatus,
 } from "@/lib/housekeeping";
+import { HousekeepingSectionNav } from "./housekeeping-section-nav";
 
 const statusLabels: Record<HousekeepingTaskStatus, string> = {
   PENDING: "Pending",
@@ -122,6 +130,13 @@ function dateTime(value: string): string {
   }).format(new Date(value));
 }
 
+function materialUnitLabel(unit: {
+  code: string;
+  symbol: string | null;
+}): string {
+  return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
+}
+
 function staffName(
   staff: HousekeepingTask["assignedTo"] | HousekeepingTask["createdBy"],
 ): string {
@@ -154,6 +169,9 @@ export function HousekeepingView() {
   const [lookupStaff, setLookupStaff] = useState<HousekeepingAssignee[]>([]);
   const [lookupReservations, setLookupReservations] = useState<
     StaffReservation[]
+  >([]);
+  const [lookupTaskTypes, setLookupTaskTypes] = useState<
+    HousekeepingTaskType[]
   >([]);
   const [lookupNotice, setLookupNotice] = useState<string | null>(null);
   const canCreate = hasPermission(user, permissions.housekeepingCreate);
@@ -216,15 +234,18 @@ export function HousekeepingView() {
         canReadReservations
           ? listReservations({ page: 1, limit: 100 })
           : Promise.resolve(null),
+        listHousekeepingTaskTypes({ isActive: true, page: 1, limit: 100 }),
       ]);
       if (!active) return;
-      const [units, staff, reservations] = lookups;
+      const [units, staff, reservations, taskTypes] = lookups;
       if (units.status === "fulfilled" && units.value)
         setLookupUnits(units.value.data);
       if (staff.status === "fulfilled" && staff.value)
         setLookupStaff(staff.value.data);
       if (reservations.status === "fulfilled" && reservations.value)
         setLookupReservations(reservations.value.data);
+      if (taskTypes.status === "fulfilled" && taskTypes.value)
+        setLookupTaskTypes(taskTypes.value.data);
       if (lookups.some((result) => result.status === "rejected"))
         setLookupNotice(
           "Some filter options could not be loaded. Your current task results remain available.",
@@ -259,6 +280,11 @@ export function HousekeepingView() {
             : [],
         ),
   );
+  const taskTypeOptions = uniqueById(
+    lookupTaskTypes.length
+      ? lookupTaskTypes
+      : items.flatMap((task) => (task.taskType ? [task.taskType] : [])),
+  ).map(({ id, code, name }) => ({ id, code, name }));
 
   function updateDraft<Key extends keyof HousekeepingTaskListQuery>(
     key: Key,
@@ -356,6 +382,7 @@ export function HousekeepingView() {
           </Button>
         )}
       </PageHeader>
+      <HousekeepingSectionNav active="tasks" />
       {notice && (
         <p
           role="status"
@@ -421,6 +448,22 @@ export function HousekeepingView() {
               <option value="">All sources</option>
               <option value="CHECKOUT">Checkout</option>
               <option value="MANUAL">Manual</option>
+            </select>
+          </Field>
+          <Field label="Task type">
+            <select
+              value={draft.taskTypeId ?? ""}
+              onChange={(event) =>
+                updateDraft("taskTypeId", event.target.value || undefined)
+              }
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All task types</option>
+              {taskTypeOptions.map((taskType) => (
+                <option key={taskType.id} value={taskType.id}>
+                  {taskType.name} ({taskType.code})
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Unit">
@@ -528,6 +571,7 @@ export function HousekeepingView() {
                 columns={[
                   { width: 230 },
                   { width: 110 },
+                  { width: 180 },
                   { width: 90 },
                   { width: 130 },
                   { width: 220 },
@@ -539,6 +583,7 @@ export function HousekeepingView() {
                   <TableRow>
                     <TableHead>Unit</TableHead>
                     <TableHead>Source</TableHead>
+                    <TableHead>Task type</TableHead>
                     <TableHead>Priority</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Assigned to</TableHead>
@@ -563,6 +608,11 @@ export function HousekeepingView() {
                       </TableCell>
                       <TableCell className="text-foreground-muted">
                         {task.source === "CHECKOUT" ? "Checkout" : "Manual"}
+                      </TableCell>
+                      <TableCell>
+                        {task.taskType
+                          ? `${task.taskType.name} (${task.taskType.code})`
+                          : "General"}
                       </TableCell>
                       <TableCell>
                         {task.status === "COMPLETED" ||
@@ -637,15 +687,23 @@ export function HousekeepingView() {
           }}
         />
       )}
-      {action && (
-        <HousekeepingTaskActionDialog
-          action={action}
-          units={unitOptions}
-          staff={staffOptions}
-          onClose={() => setAction(null)}
-          onRun={applyTaskUpdate}
-        />
-      )}
+      {action &&
+        (action.type === "complete" ? (
+          <HousekeepingTaskCompletionDialog
+            task={action.task}
+            onClose={() => setAction(null)}
+            onRun={applyTaskUpdate}
+          />
+        ) : (
+          <HousekeepingTaskActionDialog
+            action={action}
+            units={unitOptions}
+            staff={staffOptions}
+            taskTypes={lookupTaskTypes}
+            onClose={() => setAction(null)}
+            onRun={applyTaskUpdate}
+          />
+        ))}
     </div>
   );
 }
@@ -731,6 +789,14 @@ function HousekeepingTaskDetailsDialog({
           value={task.source === "CHECKOUT" ? "Checkout" : "Manual"}
         />
         <Detail
+          label="Task type"
+          value={
+            task.taskType
+              ? `${task.taskType.name} (${task.taskType.code})`
+              : "General"
+          }
+        />
+        <Detail
           label="Priority"
           value={
             task.status === "COMPLETED" || task.status === "CANCELLED"
@@ -762,6 +828,19 @@ function HousekeepingTaskDetailsDialog({
         <div className="sm:col-span-2">
           <Detail label="Notes" value={task.notes || "No notes"} />
         </div>
+        {task.dispositions.length > 0 && (
+          <div className="sm:col-span-2">
+            <Detail
+              label="Completed dispositions"
+              value={task.dispositions
+                .map(
+                  (disposition) =>
+                    `${disposition.type.replaceAll("_", " ")} · ${disposition.quantity}`,
+                )
+                .join(", ")}
+            />
+          </div>
+        )}
         {task.cancellationReason && (
           <div className="sm:col-span-2">
             <Detail
@@ -788,10 +867,305 @@ function HousekeepingTaskDetailsDialog({
   );
 }
 
+type CompletionDraft = {
+  type: HousekeepingTaskDispositionInput["type"];
+  destinationLocation?: "LAUNDRY" | "MAINTENANCE";
+  reason?: string;
+};
+
+type TaskHolding = {
+  material: HousekeepingMaterial;
+  holding: HousekeepingMaterial["holdings"][number];
+};
+
+function HousekeepingTaskCompletionDialog({
+  task,
+  onClose,
+  onRun,
+}: {
+  task: HousekeepingTask;
+  onClose: () => void;
+  onRun: (
+    operation: () => Promise<HousekeepingTask>,
+    message: string,
+  ) => Promise<boolean>;
+}) {
+  const [holdings, setHoldings] = useState<TaskHolding[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, CompletionDraft>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadHoldings() {
+      setLoading(true);
+      setError(null);
+      try {
+        const first = await listHousekeepingMaterials({ page: 1, limit: 100 });
+        const remaining = await Promise.all(
+          Array.from(
+            { length: Math.max(0, first.pagination.totalPages - 1) },
+            (_, index) =>
+              listHousekeepingMaterials({ page: index + 2, limit: 100 }),
+          ),
+        );
+        const materials = [first, ...remaining].flatMap((page) => page.data);
+        const next = materials.flatMap((material) =>
+          material.holdings
+            .filter(
+              (holding) =>
+                holding.housekeepingTaskId === task.id &&
+                holding.quantity.trim() !== "0",
+            )
+            .map((holding) => ({ material, holding })),
+        );
+        if (!active) return;
+        setHoldings(next);
+        setDrafts(
+          Object.fromEntries(
+            next.map(({ holding }) => [
+              holding.id,
+              { type: "RETURN_TO_STOCK" },
+            ]),
+          ),
+        );
+      } catch (caught) {
+        if (active)
+          setError(
+            caught instanceof ApiRequestError
+              ? caught.message
+              : "Task holdings could not be loaded. Please try again.",
+          );
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void loadHoldings();
+    return () => {
+      active = false;
+    };
+  }, [task.id]);
+
+  function updateDraft(id: string, patch: Partial<CompletionDraft>) {
+    setDrafts((current) => ({
+      ...current,
+      [id]: { ...current[id], ...patch } as CompletionDraft,
+    }));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    if (loading) return;
+    const next: HousekeepingTaskDispositionInput[] = [];
+    for (const { material, holding } of holdings) {
+      const draft = drafts[holding.id];
+      if (!draft) {
+        setError("Choose a disposition for every issued holding.");
+        return;
+      }
+      if (draft.type === "TRANSFER" && !draft.destinationLocation) {
+        setError("Choose a transfer destination for every transfer.");
+        return;
+      }
+      if (draft.type === "DISPOSE" && !draft.reason?.trim()) {
+        setError("Enter a reason for every disposal.");
+        return;
+      }
+      if (draft.type === "TRANSFER") {
+        next.push({
+          sourceHoldingId: holding.id,
+          type: draft.type,
+          quantity: holding.quantity,
+          destinationLocation: draft.destinationLocation!,
+          reason: draft.reason?.trim() || null,
+        });
+      } else if (draft.type === "DISPOSE") {
+        next.push({
+          sourceHoldingId: holding.id,
+          type: draft.type,
+          quantity: holding.quantity,
+          reason: draft.reason!.trim(),
+        });
+      } else {
+        next.push({
+          sourceHoldingId: holding.id,
+          type: draft.type,
+          quantity: holding.quantity,
+          reason: draft.reason?.trim() || null,
+        });
+      }
+      if (material.kind === "REUSABLE" && draft.type === "CONSUME") {
+        setError("Reusable materials cannot be consumed.");
+        return;
+      }
+    }
+    const input: CompleteHousekeepingTaskInput = { dispositions: next };
+    setBusy(true);
+    try {
+      await onRun(
+        () => completeHousekeepingTask(task.id, input),
+        "Task completed successfully.",
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Task completion failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="Complete task"
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="housekeeping-completion-form"
+            disabled={busy || loading}
+          >
+            {busy ? "Completing…" : "Complete task"}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id="housekeeping-completion-form"
+        onSubmit={submit}
+        className="space-y-4"
+      >
+        <p className="text-sm text-muted-foreground">
+          Settle every issued holding at its full quantity before completing
+          this task. The backend applies all dispositions transactionally.
+        </p>
+        {loading ? (
+          <p
+            role="status"
+            className="py-8 text-center text-sm text-muted-foreground"
+          >
+            Loading issued holdings…
+          </p>
+        ) : holdings.length === 0 ? (
+          <p className="rounded-lg border border-border-soft bg-background p-3 text-sm text-muted-foreground">
+            No outstanding material holdings. The task can be completed now.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {holdings.map(({ material, holding }) => {
+              const draft = drafts[holding.id] ?? {
+                type: "RETURN_TO_STOCK" as const,
+              };
+              const canKeep =
+                holding.location === "ROOM" &&
+                holding.accommodationUnitId === task.accommodationUnit.id;
+              return (
+                <div
+                  key={holding.id}
+                  className="rounded-xl border border-border bg-background p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-semibold">{material.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {material.sku} ·{" "}
+                        {holding.accommodationUnit?.name ?? holding.location}
+                      </p>
+                    </div>
+                    <p className="font-medium tabular-nums">
+                      {holding.quantity} {materialUnitLabel(material.unit)}
+                    </p>
+                  </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <Field label="Disposition" required>
+                      <select
+                        value={draft.type}
+                        onChange={(event) =>
+                          updateDraft(holding.id, {
+                            type: event.target.value as CompletionDraft["type"],
+                            destinationLocation: undefined,
+                            reason: "",
+                          })
+                        }
+                        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                      >
+                        <option value="RETURN_TO_STOCK">Return to stock</option>
+                        {material.kind === "CONSUMABLE" && (
+                          <option value="CONSUME">Consume</option>
+                        )}
+                        {canKeep && (
+                          <option value="KEEP_IN_ROOM">Keep in room</option>
+                        )}
+                        {material.kind === "REUSABLE" && (
+                          <option value="TRANSFER">Transfer</option>
+                        )}
+                        <option value="DISPOSE">Dispose</option>
+                      </select>
+                    </Field>
+                    {draft.type === "TRANSFER" && (
+                      <Field label="Processing destination" required>
+                        <select
+                          value={draft.destinationLocation ?? ""}
+                          onChange={(event) =>
+                            updateDraft(holding.id, {
+                              destinationLocation: event.target.value as
+                                "LAUNDRY" | "MAINTENANCE",
+                            })
+                          }
+                          className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                        >
+                          <option value="">Select destination</option>
+                          <option value="LAUNDRY">Laundry</option>
+                          <option value="MAINTENANCE">Maintenance</option>
+                        </select>
+                      </Field>
+                    )}
+                    {draft.type === "DISPOSE" && (
+                      <Field label="Disposal reason" required>
+                        <Input
+                          value={draft.reason ?? ""}
+                          maxLength={500}
+                          onChange={(event) =>
+                            updateDraft(holding.id, {
+                              reason: event.target.value,
+                            })
+                          }
+                        />
+                      </Field>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
 function HousekeepingTaskActionDialog({
   action,
   units,
   staff,
+  taskTypes,
   onClose,
   onRun,
 }: {
@@ -803,6 +1177,7 @@ function HousekeepingTaskActionDialog({
     accommodationType: { name: string };
   }>;
   staff: HousekeepingAssignee[];
+  taskTypes: HousekeepingTaskType[];
   onClose: () => void;
   onRun: (
     operation: () => Promise<HousekeepingTask>,
@@ -811,6 +1186,7 @@ function HousekeepingTaskActionDialog({
 }) {
   const task = action.type === "create" ? null : action.task;
   const [unitId, setUnitId] = useState("");
+  const [taskTypeId, setTaskTypeId] = useState("");
   const [priority, setPriority] = useState<HousekeepingTaskPriority>("NORMAL");
   const [notes, setNotes] = useState("");
   const [assigneeId, setAssigneeId] = useState(task?.assignedTo?.id ?? "");
@@ -818,6 +1194,10 @@ function HousekeepingTaskActionDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const selectedTaskType =
+    taskTypes.find((candidate) => candidate.id === taskTypeId) ??
+    taskTypes.find((candidate) => candidate.code === "GENERAL");
 
   const title = {
     create: "Create cleaning task",
@@ -842,6 +1222,7 @@ function HousekeepingTaskActionDialog({
       operation = () =>
         createHousekeepingTask({
           accommodationUnitId: unitId,
+          taskTypeId: taskTypeId || undefined,
           priority,
           notes: notes.trim() || null,
         });
@@ -939,6 +1320,49 @@ function HousekeepingTaskActionDialog({
                 ))}
               </select>
             </Field>
+            <Field label="Task type">
+              <select
+                value={taskTypeId}
+                onChange={(event) => setTaskTypeId(event.target.value)}
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">General</option>
+                {taskTypes.map((taskType) => (
+                  <option key={taskType.id} value={taskType.id}>
+                    {taskType.name} ({taskType.code})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="rounded-xl border border-border bg-background p-3">
+              <p className="text-[12.5px] font-semibold text-foreground-soft">
+                Materials used when the task starts
+              </p>
+              {selectedTaskType?.materials.length ? (
+                <ul className="mt-2 space-y-2 text-sm">
+                  {selectedTaskType.materials.map(({ material, quantity }) => (
+                    <li
+                      key={material.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-border-soft bg-surface px-3 py-2"
+                    >
+                      <span>
+                        {material.name} ({material.sku})
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {quantity} {materialUnitLabel(material.unit)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  No materials are configured for this task type.
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                These materials are issued automatically when the task starts.
+              </p>
+            </div>
             <Field label="Notes">
               <textarea
                 value={notes}

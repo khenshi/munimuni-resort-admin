@@ -1,4 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import { parseHousekeepingMaterialUnitSummary } from "./material-units-api";
 import type {
   CreateHousekeepingMaterialInput,
   HousekeepingMaterialHolding,
@@ -88,7 +89,6 @@ export function parseHousekeepingMaterial(
     typeof value.name !== "string" ||
     (typeof value.description !== "string" && value.description !== null) ||
     !kinds.includes(value.kind as HousekeepingMaterialKind) ||
-    typeof value.unitOfMeasure !== "string" ||
     !isQuantity(value.lowStockThreshold) ||
     !isQuantity(value.onHandQuantity) ||
     !isQuantity(value.inUseQuantity) ||
@@ -104,7 +104,10 @@ export function parseHousekeepingMaterial(
   )
     invalidResponse();
 
-  return value as unknown as HousekeepingMaterial;
+  return {
+    ...(value as unknown as HousekeepingMaterial),
+    unit: parseHousekeepingMaterialUnitSummary(value.unit),
+  };
 }
 
 export function parseHousekeepingMaterialList(

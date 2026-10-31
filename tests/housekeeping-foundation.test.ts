@@ -5,6 +5,7 @@ import {
   createHousekeepingMaterialUnit,
   claimHousekeepingTask,
   getHousekeepingTask,
+  getHousekeepingRoomInventory,
   getHousekeepingMaterial,
   getHousekeepingMaterialMovement,
   getHousekeepingMaterialUnit,
@@ -33,12 +34,17 @@ import {
   issueHousekeepingMaterials,
   listHousekeepingAssignees,
   listHousekeepingMaterialMovements,
+  listHousekeepingMaterialHoldings,
   listHousekeepingMaterials,
   parseHousekeepingMaterialMovement,
   returnHousekeepingMaterials,
   listHousekeepingTasks,
   parseHousekeepingMaterial,
   parseHousekeepingTask,
+  previewHousekeepingTaskCompletion,
+  previewStartHousekeepingTask,
+  replaceHousekeepingTaskMaterials,
+  amendHousekeepingTaskRequirements,
   startHousekeepingTask,
   stockInHousekeepingMaterials,
   adjustHousekeepingMaterials,
@@ -52,10 +58,14 @@ import { parseStayReadiness } from "@/lib/reservations/reservations-api";
 
 const task = {
   id: "task-1",
+  version: 1,
   source: "MANUAL",
   status: "PENDING",
   priority: "NORMAL",
   taskType: { id: "task-type-1", code: "GENERAL", name: "General" },
+  materials: [],
+  roomMaterialTargets: [],
+  roomInspections: [],
   dispositions: [],
   notes: null,
   cancellationReason: null,
@@ -178,6 +188,7 @@ const taskType = {
   ...task.taskType,
   description: null,
   defaultPriority: "NORMAL",
+  includeRoomMaterials: false,
   isActive: true,
   isSystem: true,
   materials: [requirement],
@@ -303,12 +314,14 @@ describe("housekeeping foundation", () => {
       name: "General",
       description: null,
       defaultPriority: "HIGH" as const,
+      includeRoomMaterials: true,
     };
     await createHousekeepingTaskType(input);
     const update = {
       name: "General work",
       description: null,
       defaultPriority: "LOW" as const,
+      includeRoomMaterials: false,
       isActive: false,
     };
     await updateHousekeepingTaskType("type/1", update);
@@ -422,8 +435,16 @@ describe("housekeeping foundation", () => {
       )
       .mockResolvedValueOnce(jsonResponse(task));
     vi.stubGlobal("fetch", fetchMock);
-    const result = await completeHousekeepingTask("task/1", { dispositions });
-    await completeHousekeepingTask("task/1");
+    const result = await completeHousekeepingTask("task/1", {
+      operationKey: "00000000-0000-0000-0000-000000000001",
+      expectedVersion: 1,
+      dispositions,
+    });
+    await completeHousekeepingTask("task/1", {
+      operationKey: "00000000-0000-0000-0000-000000000002",
+      expectedVersion: 1,
+      dispositions: [],
+    });
     expect(result.dispositions).toEqual(history);
     expect(result.dispositions[0]?.quantity).toBe("1.125");
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
@@ -431,9 +452,15 @@ describe("housekeeping foundation", () => {
     );
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
     expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body)).toEqual({
+      operationKey: "00000000-0000-0000-0000-000000000001",
+      expectedVersion: 1,
       dispositions,
     });
-    expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body)).toEqual({});
+    expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body)).toEqual({
+      operationKey: "00000000-0000-0000-0000-000000000002",
+      expectedVersion: 1,
+      dispositions: [],
+    });
     expect(
       parseHousekeepingTask({ ...task, taskType: null }).taskType,
     ).toBeNull();
@@ -751,9 +778,22 @@ describe("housekeeping foundation", () => {
       notes: "Refresh rooms",
     });
     await assignHousekeepingTask("task-1", { assignedToStaffId: "staff-1" });
-    await startHousekeepingTask("task-1");
-    await completeHousekeepingTask("task-1", { dispositions: [] });
-    await cancelHousekeepingTask("task-1", "Duplicate task");
+    await startHousekeepingTask("task-1", {
+      operationKey: "00000000-0000-0000-0000-000000000003",
+      expectedVersion: 1,
+      inspection: [],
+    });
+    await completeHousekeepingTask("task-1", {
+      operationKey: "00000000-0000-0000-0000-000000000004",
+      expectedVersion: 2,
+      dispositions: [],
+    });
+    await cancelHousekeepingTask("task-1", {
+      operationKey: "00000000-0000-0000-0000-000000000005",
+      expectedVersion: 3,
+      reason: "Duplicate task",
+      dispositions: [],
+    });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/backend/housekeeping/tasks",
@@ -771,11 +811,127 @@ describe("housekeeping foundation", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
       assignedToStaffId: "staff-1",
     });
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
+      operationKey: "00000000-0000-0000-0000-000000000003",
+      expectedVersion: 1,
+      inspection: [],
+    });
     expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toEqual({
+      operationKey: "00000000-0000-0000-0000-000000000004",
+      expectedVersion: 2,
       dispositions: [],
     });
     expect(JSON.parse(String(fetchMock.mock.calls[4]?.[1]?.body))).toEqual({
       reason: "Duplicate task",
+      operationKey: "00000000-0000-0000-0000-000000000005",
+      expectedVersion: 3,
+      dispositions: [],
+    });
+  });
+
+  it("uses the task snapshot, preview, holdings, and room inventory contracts", async () => {
+    const previewMaterial = { ...material, isActive: true };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          taskId: "task-1",
+          version: 1,
+          status: "PENDING",
+          canStart: true,
+          requiresInspection: false,
+          blockers: [],
+          materials: [
+            {
+              material: previewMaterial,
+              required: "1",
+              available: "2",
+              shortage: "0",
+              issueQuantity: "1",
+            },
+          ],
+          roomTargets: [],
+          roomHoldings: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          taskId: "task-1",
+          version: 2,
+          status: "IN_PROGRESS",
+          canComplete: true,
+          blockers: [],
+          outstandingHoldings: [
+            {
+              id: "holding-1",
+              material: previewMaterial,
+              quantity: "1",
+              location: "ROOM",
+              accommodationUnitId: "unit-1",
+              housekeepingTaskId: "task-1",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(task))
+      .mockResolvedValueOnce(jsonResponse(task))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          accommodationUnit: task.accommodationUnit,
+          materials: [
+            {
+              material: previewMaterial,
+              standardQuantity: "1",
+              additionQuantity: "0",
+              targetQuantity: "1",
+              roomQuantity: "1",
+              shortage: "0",
+              excess: "0",
+              holdings: [],
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await previewStartHousekeepingTask("task-1");
+    await previewHousekeepingTaskCompletion("task-1");
+    await replaceHousekeepingTaskMaterials("task-1", {
+      materials: [{ materialId: material.id, quantity: "1" }],
+    });
+    await amendHousekeepingTaskRequirements("task-1", {
+      materials: [],
+      reason: "Remove unavailable supply",
+      expectedVersion: 1,
+    });
+    await getHousekeepingRoomInventory("unit-1");
+    await listHousekeepingMaterialHoldings({
+      housekeepingTaskId: "task-1",
+      page: 1,
+      limit: 20,
+    });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/backend/housekeeping/tasks/task-1/start-preview",
+      "/api/backend/housekeeping/tasks/task-1/completion-preview",
+      "/api/backend/housekeeping/tasks/task-1/materials",
+      "/api/backend/housekeeping/tasks/task-1/requirements",
+      "/api/backend/housekeeping/rooms/unit-1/inventory",
+      "/api/backend/housekeeping/material-holdings?housekeepingTaskId=task-1&page=1&limit=20",
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
+      materials: [{ materialId: material.id, quantity: "1" }],
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body))).toEqual({
+      materials: [],
+      reason: "Remove unavailable supply",
+      expectedVersion: 1,
     });
   });
 

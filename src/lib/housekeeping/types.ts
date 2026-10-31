@@ -49,7 +49,38 @@ export type HousekeepingTaskDispositionInput = {
 );
 
 export interface CompleteHousekeepingTaskInput {
-  dispositions?: HousekeepingTaskDispositionInput[];
+  operationKey: string;
+  expectedVersion: number;
+  dispositions: HousekeepingTaskDispositionInput[];
+}
+
+export interface CancelHousekeepingTaskInput {
+  operationKey: string;
+  expectedVersion: number;
+  reason: string;
+  dispositions: HousekeepingTaskDispositionInput[];
+  verifyRoomReady?: boolean;
+  readinessReason?: string;
+}
+
+export interface StartHousekeepingTaskInput {
+  operationKey: string;
+  expectedVersion: number;
+  inspection: HousekeepingRoomInspectionInput[];
+}
+
+export interface HousekeepingRoomInspectionInput {
+  materialId: string;
+  usableQuantity: string;
+  missingQuantity: string;
+  damagedQuantity: string;
+  note?: string | null;
+}
+
+export interface AmendHousekeepingTaskRequirementsInput {
+  materials: Array<{ materialId: string; quantity: string }>;
+  reason: string;
+  expectedVersion: number;
 }
 
 export interface HousekeepingTaskActorSummary {
@@ -86,10 +117,14 @@ export interface HousekeepingAssignee extends HousekeepingAssigneeSummary {
 
 export interface HousekeepingTask {
   id: string;
+  version: number;
   source: HousekeepingTaskSource;
   status: HousekeepingTaskStatus;
   priority: HousekeepingTaskPriority;
   taskType: HousekeepingTaskTypeSummary | null;
+  materials: HousekeepingTaskMaterialRequirement[];
+  roomMaterialTargets: HousekeepingRoomMaterialTarget[];
+  roomInspections: HousekeepingRoomInspection[];
   dispositions: HousekeepingTaskDisposition[];
   notes: string | null;
   cancellationReason: string | null;
@@ -144,6 +179,7 @@ export interface CreateHousekeepingTaskInput {
   taskTypeId?: string;
   priority?: HousekeepingTaskPriority;
   notes?: string | null;
+  additionalMaterials?: Array<{ materialId: string; quantity: string }>;
 }
 
 export interface AssignHousekeepingTaskInput {
@@ -171,6 +207,122 @@ export interface HousekeepingMaterialHolding {
   accommodationUnitId: string | null;
   accommodationUnit: HousekeepingMaterialRoomSummary | null;
   housekeepingTaskId: string | null;
+}
+
+export interface HousekeepingTaskMaterialSummary extends HousekeepingCatalogMaterialSummary {
+  isActive: boolean;
+}
+
+export interface HousekeepingTaskMaterialRequirement {
+  material: HousekeepingTaskMaterialSummary;
+  quantity: string;
+}
+
+export interface HousekeepingRoomMaterialTarget {
+  materialId: string;
+  quantity: string;
+}
+
+export interface HousekeepingRoomInspection {
+  materialId: string;
+  usableQuantity: string;
+  missingQuantity: string;
+  damagedQuantity: string;
+  note: string | null;
+  createdByUserId: string;
+  createdAt: string;
+}
+
+export interface HousekeepingPreviewHolding {
+  id: string;
+  material: HousekeepingTaskMaterialSummary;
+  quantity: string;
+  location: HousekeepingMaterialLocation;
+  accommodationUnitId: string | null;
+  housekeepingTaskId: string | null;
+}
+
+export interface HousekeepingTaskStartPreviewMaterial {
+  material: HousekeepingTaskMaterialSummary;
+  required: string;
+  available: string;
+  shortage: string;
+  issueQuantity: string;
+}
+
+export interface HousekeepingTaskStartPreview {
+  taskId: string;
+  version: number;
+  status: HousekeepingTaskStatus;
+  canStart: boolean;
+  requiresInspection: boolean;
+  blockers: Array<{ code: string; message: string }>;
+  materials: HousekeepingTaskStartPreviewMaterial[];
+  roomTargets: Array<{
+    materialId: string;
+    targetQuantity: string;
+    currentRoomQuantity: string;
+  }>;
+  roomHoldings: HousekeepingPreviewHolding[];
+}
+
+export interface HousekeepingTaskCompletionPreview {
+  taskId: string;
+  version: number;
+  status: HousekeepingTaskStatus;
+  canComplete: boolean;
+  blockers: Array<{ code: string; message: string }>;
+  outstandingHoldings: HousekeepingPreviewHolding[];
+}
+
+export interface HousekeepingRoomInventoryMaterial {
+  material: HousekeepingTaskMaterialSummary;
+  standardQuantity: string;
+  additionQuantity: string;
+  targetQuantity: string;
+  roomQuantity: string;
+  shortage: string;
+  excess: string;
+  holdings: HousekeepingPreviewHolding[];
+}
+
+export interface HousekeepingRoomInventory {
+  accommodationUnit: HousekeepingTask["accommodationUnit"];
+  materials: HousekeepingRoomInventoryMaterial[];
+}
+
+export interface HousekeepingMaterialHoldingTaskSummary {
+  id: string;
+  source: HousekeepingTaskSource;
+  status: HousekeepingTaskStatus;
+  priority: HousekeepingTaskPriority;
+  taskType: HousekeepingTaskTypeSummary | null;
+}
+
+export interface HousekeepingMaterialHoldingListItem {
+  id: string;
+  originMovementId: string;
+  material: HousekeepingCatalogMaterialSummary;
+  quantity: string;
+  location: HousekeepingMaterialLocation;
+  accommodationUnitId: string | null;
+  accommodationUnit: HousekeepingMaterialRoomSummary | null;
+  housekeepingTaskId: string | null;
+  housekeepingTask: HousekeepingMaterialHoldingTaskSummary | null;
+}
+
+export interface HousekeepingMaterialHoldingList {
+  data: HousekeepingMaterialHoldingListItem[];
+  pagination: HousekeepingPagination;
+}
+
+export interface HousekeepingMaterialHoldingListQuery {
+  materialId?: string;
+  location?: HousekeepingMaterialLocation;
+  accommodationUnitId?: string;
+  housekeepingTaskId?: string;
+  page?: number;
+  limit?: number;
 }
 
 export interface HousekeepingMaterial {
@@ -354,6 +506,7 @@ export interface HousekeepingTaskTypeMaterial {
 export interface HousekeepingTaskType extends HousekeepingTaskTypeSummary {
   description: string | null;
   defaultPriority: HousekeepingTaskPriority;
+  includeRoomMaterials: boolean;
   isActive: boolean;
   isSystem: boolean;
   materials: HousekeepingTaskTypeMaterial[];
@@ -377,12 +530,14 @@ export interface CreateHousekeepingTaskTypeInput {
   name: string;
   description?: string | null;
   defaultPriority?: HousekeepingTaskPriority;
+  includeRoomMaterials?: boolean;
 }
 
 export interface UpdateHousekeepingTaskTypeInput {
   name?: string;
   description?: string | null;
   defaultPriority?: HousekeepingTaskPriority;
+  includeRoomMaterials?: boolean;
   isActive?: boolean;
 }
 

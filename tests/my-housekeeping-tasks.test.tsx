@@ -31,10 +31,14 @@ function response(): HousekeepingTaskList {
     data: [
       {
         id: "task-1",
+        version: 1,
         source: "MANUAL",
         status: "IN_PROGRESS",
         priority: "HIGH",
         taskType: null,
+        materials: [],
+        roomMaterialTargets: [],
+        roomInspections: [],
         dispositions: [],
         notes: "Replace towels",
         cancellationReason: null,

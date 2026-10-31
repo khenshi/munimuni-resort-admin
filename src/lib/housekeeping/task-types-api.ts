@@ -101,6 +101,7 @@ export function parseHousekeepingTaskType(
     !isRecord(value) ||
     !isNullableString(value.description) ||
     !priorities.includes(value.defaultPriority as HousekeepingTaskPriority) ||
+    typeof value.includeRoomMaterials !== "boolean" ||
     typeof value.isActive !== "boolean" ||
     typeof value.isSystem !== "boolean" ||
     !Array.isArray(value.materials) ||

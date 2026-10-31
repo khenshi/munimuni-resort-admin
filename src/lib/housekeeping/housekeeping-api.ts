@@ -1,11 +1,21 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { parseHousekeepingTaskTypeSummary } from "./task-types-api";
 import type {
+  AmendHousekeepingTaskRequirementsInput,
   AssignHousekeepingTaskInput,
+  CancelHousekeepingTaskInput,
   CompleteHousekeepingTaskInput,
   CreateHousekeepingTaskInput,
+  HousekeepingMaterialUnitReference,
+  HousekeepingPreviewHolding,
+  HousekeepingRoomInspection,
+  HousekeepingRoomMaterialTarget,
+  HousekeepingTaskCompletionPreview,
   HousekeepingTaskDisposition,
   HousekeepingTaskDispositionType,
+  HousekeepingTaskMaterialRequirement,
+  HousekeepingTaskMaterialSummary,
+  HousekeepingTaskStartPreview,
   HousekeepingPagination,
   HousekeepingAssignee,
   HousekeepingAssigneeSummary,
@@ -17,6 +27,7 @@ import type {
   HousekeepingTaskPriority,
   HousekeepingTaskSource,
   HousekeepingTaskStatus,
+  StartHousekeepingTaskInput,
 } from "./types";
 
 const sources: HousekeepingTaskSource[] = ["CHECKOUT", "MANUAL"];
@@ -97,6 +108,114 @@ function parseNullableAssigneeSummary(
   return value === null ? null : parseAssigneeSummary(value);
 }
 
+export function parseHousekeepingMaterialUnitReference(
+  value: unknown,
+): HousekeepingMaterialUnitReference {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.code !== "string" ||
+    !isNullableString(value.symbol)
+  )
+    invalidResponse();
+  return value as unknown as HousekeepingMaterialUnitReference;
+}
+
+export function parseHousekeepingTaskMaterialSummary(
+  value: unknown,
+): HousekeepingTaskMaterialSummary {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.sku !== "string" ||
+    typeof value.name !== "string" ||
+    !["CONSUMABLE", "REUSABLE"].includes(String(value.kind)) ||
+    typeof value.isActive !== "boolean"
+  )
+    invalidResponse();
+  return {
+    ...(value as unknown as HousekeepingTaskMaterialSummary),
+    unit: parseHousekeepingMaterialUnitReference(value.unit),
+  };
+}
+
+function parseTaskMaterialRequirement(
+  value: unknown,
+): HousekeepingTaskMaterialRequirement {
+  if (!isRecord(value) || typeof value.quantity !== "string") invalidResponse();
+  return {
+    material: parseHousekeepingTaskMaterialSummary(value.material),
+    quantity: value.quantity,
+  };
+}
+
+function parseRoomMaterialTarget(
+  value: unknown,
+): HousekeepingRoomMaterialTarget {
+  if (
+    !isRecord(value) ||
+    typeof value.materialId !== "string" ||
+    typeof value.quantity !== "string"
+  )
+    invalidResponse();
+  return value as unknown as HousekeepingRoomMaterialTarget;
+}
+
+function parseRoomInspection(value: unknown): HousekeepingRoomInspection {
+  if (
+    !isRecord(value) ||
+    typeof value.materialId !== "string" ||
+    typeof value.usableQuantity !== "string" ||
+    typeof value.missingQuantity !== "string" ||
+    typeof value.damagedQuantity !== "string" ||
+    !isNullableString(value.note) ||
+    typeof value.createdByUserId !== "string" ||
+    typeof value.createdAt !== "string"
+  )
+    invalidResponse();
+  return value as unknown as HousekeepingRoomInspection;
+}
+
+export function parseHousekeepingPreviewHolding(
+  value: unknown,
+): HousekeepingPreviewHolding {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.quantity !== "string" ||
+    !["ROOM", "LAUNDRY", "MAINTENANCE", "GENERAL_USE"].includes(
+      String(value.location),
+    ) ||
+    !isNullableString(value.accommodationUnitId) ||
+    !isNullableString(value.housekeepingTaskId)
+  )
+    invalidResponse();
+  return {
+    id: value.id,
+    material: parseHousekeepingTaskMaterialSummary(value.material),
+    quantity: value.quantity,
+    location: value.location as HousekeepingPreviewHolding["location"],
+    accommodationUnitId: value.accommodationUnitId,
+    housekeepingTaskId: value.housekeepingTaskId,
+  };
+}
+
+function parseBlockers(
+  value: unknown,
+): Array<{ code: string; message: string }> {
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.code === "string" &&
+        typeof item.message === "string",
+    )
+  )
+    invalidResponse();
+  return value as Array<{ code: string; message: string }>;
+}
+
 function parseDisposition(value: unknown): HousekeepingTaskDisposition {
   if (
     !isRecord(value) ||
@@ -126,10 +245,15 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
     !isRecord(value.accommodationUnit) ||
     !isRecord(value.accommodationUnit.accommodationType) ||
     typeof value.id !== "string" ||
+    !Number.isInteger(value.version) ||
+    (value.version as number) < 1 ||
     !sources.includes(value.source as HousekeepingTaskSource) ||
     !statuses.includes(value.status as HousekeepingTaskStatus) ||
     !priorities.includes(value.priority as HousekeepingTaskPriority) ||
     !Array.isArray(value.dispositions) ||
+    !Array.isArray(value.materials) ||
+    !Array.isArray(value.roomMaterialTargets) ||
+    !Array.isArray(value.roomInspections) ||
     !isNullableString(value.notes) ||
     !isNullableString(value.cancellationReason) ||
     typeof value.accommodationUnit.id !== "string" ||
@@ -165,6 +289,10 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
       value.taskType === null
         ? null
         : parseHousekeepingTaskTypeSummary(value.taskType),
+    version: value.version as number,
+    materials: value.materials.map(parseTaskMaterialRequirement),
+    roomMaterialTargets: value.roomMaterialTargets.map(parseRoomMaterialTarget),
+    roomInspections: value.roomInspections.map(parseRoomInspection),
     dispositions: value.dispositions.map(parseDisposition),
     reservation: reservation as HousekeepingTask["reservation"],
     assignedTo: parseNullableAssigneeSummary(value.assignedTo),
@@ -289,6 +417,91 @@ export async function createHousekeepingTask(
   );
 }
 
+function parseStartPreview(value: unknown): HousekeepingTaskStartPreview {
+  if (
+    !isRecord(value) ||
+    typeof value.taskId !== "string" ||
+    !Number.isInteger(value.version) ||
+    (value.version as number) < 1 ||
+    !statuses.includes(value.status as HousekeepingTaskStatus) ||
+    typeof value.canStart !== "boolean" ||
+    typeof value.requiresInspection !== "boolean" ||
+    !Array.isArray(value.materials) ||
+    !Array.isArray(value.roomTargets) ||
+    !Array.isArray(value.roomHoldings)
+  )
+    invalidResponse();
+
+  const materials = value.materials.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.required !== "string" ||
+      typeof item.available !== "string" ||
+      typeof item.shortage !== "string" ||
+      typeof item.issueQuantity !== "string"
+    )
+      invalidResponse();
+    return {
+      material: parseHousekeepingTaskMaterialSummary(item.material),
+      required: item.required,
+      available: item.available,
+      shortage: item.shortage,
+      issueQuantity: item.issueQuantity,
+    };
+  });
+  const roomTargets = value.roomTargets.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.materialId !== "string" ||
+      typeof item.targetQuantity !== "string" ||
+      typeof item.currentRoomQuantity !== "string"
+    )
+      invalidResponse();
+    return {
+      materialId: item.materialId,
+      targetQuantity: item.targetQuantity,
+      currentRoomQuantity: item.currentRoomQuantity,
+    };
+  });
+
+  return {
+    taskId: value.taskId,
+    version: value.version as number,
+    status: value.status as HousekeepingTaskStatus,
+    canStart: value.canStart as boolean,
+    requiresInspection: value.requiresInspection as boolean,
+    blockers: parseBlockers(value.blockers),
+    materials,
+    roomTargets,
+    roomHoldings: value.roomHoldings.map(parseHousekeepingPreviewHolding),
+  };
+}
+
+function parseCompletionPreview(
+  value: unknown,
+): HousekeepingTaskCompletionPreview {
+  if (
+    !isRecord(value) ||
+    typeof value.taskId !== "string" ||
+    !Number.isInteger(value.version) ||
+    (value.version as number) < 1 ||
+    !statuses.includes(value.status as HousekeepingTaskStatus) ||
+    typeof value.canComplete !== "boolean" ||
+    !Array.isArray(value.outstandingHoldings)
+  )
+    invalidResponse();
+  return {
+    taskId: value.taskId,
+    version: value.version as number,
+    status: value.status as HousekeepingTaskStatus,
+    canComplete: value.canComplete as boolean,
+    blockers: parseBlockers(value.blockers),
+    outstandingHoldings: value.outstandingHoldings.map(
+      parseHousekeepingPreviewHolding,
+    ),
+  };
+}
+
 export async function claimHousekeepingTask(
   id: string,
 ): Promise<HousekeepingTask> {
@@ -309,17 +522,65 @@ export async function assignHousekeepingTask(
   );
 }
 
-export async function startHousekeepingTask(
+export async function replaceHousekeepingTaskMaterials(
   id: string,
+  input: { materials: Array<{ materialId: string; quantity: string }> },
 ): Promise<HousekeepingTask> {
   return parseHousekeepingTask(
-    await apiRequest<unknown>(taskPath(id, "/start"), { method: "POST" }),
+    await apiRequest<unknown>(taskPath(id, "/materials"), {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function amendHousekeepingTaskRequirements(
+  id: string,
+  input: AmendHousekeepingTaskRequirementsInput,
+): Promise<HousekeepingTask> {
+  return parseHousekeepingTask(
+    await apiRequest<unknown>(taskPath(id, "/requirements"), {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
+export async function previewStartHousekeepingTask(
+  id: string,
+): Promise<HousekeepingTaskStartPreview> {
+  return parseStartPreview(
+    await apiRequest<unknown>(taskPath(id, "/start-preview"), {
+      method: "POST",
+    }),
+  );
+}
+
+export async function previewHousekeepingTaskCompletion(
+  id: string,
+): Promise<HousekeepingTaskCompletionPreview> {
+  return parseCompletionPreview(
+    await apiRequest<unknown>(taskPath(id, "/completion-preview"), {
+      method: "POST",
+    }),
+  );
+}
+
+export async function startHousekeepingTask(
+  id: string,
+  input: StartHousekeepingTaskInput,
+): Promise<HousekeepingTask> {
+  return parseHousekeepingTask(
+    await apiRequest<unknown>(taskPath(id, "/start"), {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   );
 }
 
 export async function completeHousekeepingTask(
   id: string,
-  input: CompleteHousekeepingTaskInput = {},
+  input: CompleteHousekeepingTaskInput,
 ): Promise<HousekeepingTask> {
   return parseHousekeepingTask(
     await apiRequest<unknown>(taskPath(id, "/complete"), {
@@ -331,12 +592,12 @@ export async function completeHousekeepingTask(
 
 export async function cancelHousekeepingTask(
   id: string,
-  reason: string,
+  input: CancelHousekeepingTaskInput,
 ): Promise<HousekeepingTask> {
   return parseHousekeepingTask(
     await apiRequest<unknown>(taskPath(id, "/cancel"), {
       method: "POST",
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify(input),
     }),
   );
 }

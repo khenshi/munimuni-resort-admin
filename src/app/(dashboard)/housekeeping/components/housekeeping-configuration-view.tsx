@@ -288,6 +288,7 @@ function TaskTypesPanel({
             columns={[
               { width: 220 },
               { width: 140 },
+              { width: 140 },
               { width: 120 },
               { width: 120 },
               { width: 100, fixed: true },
@@ -297,6 +298,7 @@ function TaskTypesPanel({
               <TableRow>
                 <TableHead>Task type</TableHead>
                 <TableHead>Priority</TableHead>
+                <TableHead>Room materials</TableHead>
                 <TableHead>Template lines</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead sticky>Actions</TableHead>
@@ -312,6 +314,11 @@ function TaskTypesPanel({
                     </p>
                   </TableCell>
                   <TableCell>{taskType.defaultPriority}</TableCell>
+                  <TableCell>
+                    {taskType.includeRoomMaterials
+                      ? "Included"
+                      : "Not included"}
+                  </TableCell>
                   <TableCell>{taskType.materials.length}</TableCell>
                   <TableCell>
                     <StatusBadge
@@ -368,6 +375,9 @@ function TaskTypeDialog({
   const [priority, setPriority] = useState<HousekeepingTaskPriority>(
     current?.defaultPriority ?? "NORMAL",
   );
+  const [includeRoomMaterials, setIncludeRoomMaterials] = useState(
+    current?.includeRoomMaterials ?? false,
+  );
   const [isActive, setIsActive] = useState(current?.isActive ?? true);
   const [lines, setLines] = useState<Requirement[]>(
     current?.materials.map(({ material, quantity }) => ({
@@ -421,6 +431,7 @@ function TaskTypeDialog({
               name: name.trim(),
               description: description.trim() || null,
               defaultPriority: priority,
+              includeRoomMaterials,
               isActive,
             }
           : {
@@ -428,6 +439,7 @@ function TaskTypeDialog({
               name: name.trim(),
               description: description.trim() || null,
               defaultPriority: priority,
+              includeRoomMaterials,
             };
       const saved = current
         ? await updateHousekeepingTaskType(
@@ -520,6 +532,16 @@ function TaskTypeDialog({
               Active
             </label>
           )}
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input
+              type="checkbox"
+              checked={includeRoomMaterials}
+              onChange={(event) =>
+                setIncludeRoomMaterials(event.target.checked)
+              }
+            />
+            Include room standards and unit additions
+          </label>
         </div>
         <Field label="Description">
           <textarea

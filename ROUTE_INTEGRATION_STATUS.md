@@ -440,9 +440,9 @@ the payment-first booking-request workflow above.
 | `POST` | `/payments/:id/void`               | Void an incorrect payment                                                                                                         |
 | `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                                                                                          |
 | `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                                                                                          |
-| `GET`  | `/payment-submissions`             | Review queue, inline reservation review, and Bookings payment subtext indicators; pending pages matched by reservation ID locally |
-| `GET`  | `/payment-submissions/:id`         | Submission details and signed proof access                                                                                        |
-| `POST` | `/payment-submissions/:id/approve` | Approve proof and create a verified payment                                                                                       |
+| `GET`  | `/payment-submissions`             | Review queue with booking-change linkage labels; pending pages matched by reservation ID locally                                  |
+| `GET`  | `/payment-submissions/:id`         | Submission details, linked-change state, and signed proof access                                                                  |
+| `POST` | `/payment-submissions/:id/approve` | Receiving-account approval after linked-change/amount checks                                                                      |
 | `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                                                                                               |
 
 Ledger and proof mutations reload reservation/payment state so automatic
@@ -467,8 +467,8 @@ reason fields remain out of the report surface.
 
 | Method   | API route                           | Frontend usage                                                               |
 | -------- | ----------------------------------- | ---------------------------------------------------------------------------- |
-| `GET`    | `/settings`                         | Load Manila stay clocks, rental hours, booking policy, and day-tour capacity |
-| `PATCH`  | `/settings`                         | Submit changed current-contract fields without retired deposit fields        |
+| `GET`    | `/settings`                         | Load Manila stay clocks, rental hours, booking policy, cutoff windows, payment window, and day-tour capacity |
+| `PATCH`  | `/settings`                         | Submit changed current-contract fields, including protected booking policy windows |
 | `GET`    | `/settings/payment-accounts`        | List active and inactive receiving accounts for settings                     |
 | `POST`   | `/settings/payment-accounts`        | Create a receiving account                                                   |
 | `PATCH`  | `/settings/payment-accounts/:id`    | Edit details, order, or active status                                        |
@@ -508,19 +508,20 @@ contract that is not used by this admin catalog workflow:
 
 ### Booking-change request API boundary
 
-The validated domain client now covers the staff request list/detail and
-approve/reject contracts. The queue and review UI remain unconnected until the
-preview, settlement, and revision workflows are integrated.
+The validated protected domain client and review UI cover the current staff
+request contract, including fee-quote v2, payment-gated statuses, cutoff and
+deadline data, saved settlements, and reservation-detail preview/decision
+callers. Public booking-management routes remain documented separately.
 
 | Method | API route                                           | Current frontend status                       |
 | ------ | --------------------------------------------------- | --------------------------------------------- |
-| `GET`  | `/booking-change-requests`                          | Permission-gated booking-change queue         |
-| `GET`  | `/booking-change-requests/:id`                      | Permission-gated read-only request detail     |
-| `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval UI              |
+| `GET`  | `/booking-change-requests`                          | Permission-gated v2-aware booking-change queue |
+| `GET`  | `/booking-change-requests/:id`                      | Permission-gated detail with payment/cutoff/settlement state |
+| `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval with payment-gated outcome |
 | `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection UI                    |
-| `POST` | `/reservations/:id/change-preview`                  | Reservation detail cancellation quote         |
-| `POST` | `/reservations/:id/amend`                           | Reservation detail preview/submit UI          |
-| `POST` | `/reservations/:id/cancel`                          | Reservation detail cancellation workflow      |
+| `POST` | `/reservations/:id/change-preview`                  | Protected reservation change preview          |
+| `POST` | `/reservations/:id/amend`                           | Protected reservation amendment preview/submit |
+| `POST` | `/reservations/:id/cancel`                          | Protected reservation cancellation workflow   |
 | `POST` | `/reservations/:id/revision-hold`                   | Reservation detail hold UI                    |
 | `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Hold dismissal UI in request detail           |
 | `GET`  | `/reservations/:id/revisions`                       | Reservation detail immutable revision history |

@@ -1,8 +1,19 @@
 # Project State
 
-Last updated: 2026-10-31
+Last updated: 2026-11-02
 
 ## Current status
+
+- Protected booking-management contract alignment (2026-11-02): protected
+  Settings now reads and updates booking cutoff days and payment-window
+  minutes. Protected booking-change parsers and review surfaces accept fee
+  quote v2, payment-gated statuses, cutoff/deadline fields, submission
+  eligibility, and settlement refund timing. Staff payment-proof review labels
+  and reloads linked booking changes, checks the saved payment amounts before
+  approval, and preserves the existing receiving-account, private-proof,
+  settlement-refund, and idempotency flows. Focused protected tests and
+  TypeScript pass; format, lint, build, and authenticated browser/live mutation
+  proof remain final gates.
 
 - Housekeeping and inventory contract alignment (2026-10-31): the frontend now
   follows the updated integration guide for task snapshots, task-type room

@@ -1,190 +1,235 @@
-# Current plan: housekeeping and inventory contract completion
+# Current plan: protected booking-management contract alignment
 
-**Status:** Implemented in the frontend contract and task workflow. Local
-focused verification passes; authenticated browser and live mutation proof are
-still separate follow-up gates.
+**Status:** Implemented locally; focused protected verification passes. The
+production build is still blocked by the existing Google Fonts fetch failure,
+and authenticated browser/live mutation proof remains separate.
 
-**Date:** 2026-10-31
+**Date:** 2026-11-02
 
-**Source of truth:** `docs/frontend-integration-guide.md`. The backend owns
-permissions, quantities, task state, stock, holdings, room readiness, and all
-state transitions.
+**Archived predecessor:** `docs/plan-archive/2026-11-02-housekeeping-and-inventory-contract-completion.md`
+
+**Scope boundary:** This plan changes protected staff/admin pages only. Public
+booking-management pages and public booking-management API clients are
+explicitly deferred.
+
+**Source of truth:** `docs/frontend-integration-guide.md`, the deployed
+`/api/v1/docs-json`, and the backend response schemas. The frontend must keep
+money, availability, cutoffs, payment gates, and state transitions server-owned.
 
 ## Objective
 
-Complete one safe staff workflow for configuring materials, creating and
-operating housekeeping tasks, and recording independent inventory movements.
-The frontend must validate responses at the API boundary, preserve decimal
-quantities as strings, use the same-origin proxy, and refresh authoritative
-state after mutations.
+Align the protected staff/admin booking-change workflow with the current
+payment-gated contract. The protected pages must support fee-quote v2, all
+current booking-change statuses, the new booking policy settings, payment-proof
+review linkage, and settlement-aware refund handling.
 
-## Current implementation audit
+## Scope and non-goals
 
-Already implemented in the frontend:
+In scope:
 
-- `/housekeeping` task queue with pagination, filters, source/type display,
-  details, creation, claim, assignment, start, completion, and cancellation.
-- `/housekeeping/configuration` for task types, task-type material templates,
-  room standards, and unit additions.
-- Accommodation-type create/edit modal room-standard material section.
-- `/inventory` as the default Movements page and `/inventory/materials` as the
-  catalog page; `/inventory/movements` remains a compatibility route.
-- Material units using `code`, `symbol`, `isActive`, pagination, and no `name`
-  column; material forms use `unitId`.
-- Movement filters for housekeeping task ID and creator name.
-- Stock-in as the primary movement action with other actions in a dropdown.
-- Holding selectors showing origin movement, location, accommodation unit,
-  quantity, and housekeeping task ID.
-- Task snapshots now expose `version`, saved material requirements, room
-  targets, and room inspections.
-- Task types now configure whether room standards and unit additions are
-  included in new task snapshots.
-- Manual task creation supports task-specific additional materials.
-- Pending tasks support complete material-plan replacement; administrators can
-  amend requirements with a reason and expected version.
-- Task start uses a start preview, room inspection inputs, structured shortage
-  details, operation keys, and expected versions. Start remains atomic and does
-  not issue partial stock.
-- Completion and cancellation use completion preview, full holding
-  dispositions, operation keys, expected versions, and cancellation readiness
-  verification for administrators.
-- Room inventory and material-holdings routes are connected at the API boundary;
-  room inventory is visible in task details and completion/cancellation use the
-  dedicated completion preview instead of scanning material pages.
-- Route status and project state now reflect the updated guide.
+- protected Resort Settings at `/settings`;
+- protected Booking Changes queue/detail at `/booking-changes`;
+- protected Booking and reservation-detail consumers of shared booking-change
+  previews and decisions;
+- protected Payment Review and Payment Ledger/refund flows;
+- focused protected-page tests, route status, and project-state documentation.
 
-## Navigation and user workflow
+Explicitly out of scope:
 
-1. **Housekeeping → Tasks** — `/housekeeping` — queue, assignment, previews,
-   start, completion, and cancellation.
-2. **Housekeeping → Configuration** — `/housekeeping/configuration` — task
-   types/templates, room standards, and unit additions.
-3. **Inventory → Movements** — `/inventory` — stock-in and independent issue,
-   return, transfer, consume, dispose, and adjustment operations.
-4. **Inventory → Materials** — `/inventory/materials` — material/unit catalog,
-   balances, stock state, and holdings inspection.
+- `/catalog/booking-management` and every public booking-management screen;
+- `src/lib/booking-management/*` and public OTP, policy, preview, request
+  history, withdrawal, or payment-proof client changes;
+- public customer workflow tests or public browser QA;
+- backend changes, new dependencies, or a payment-system replacement.
 
-### Administrator setup
+The public guide remains a contract reference, but its public checklist is not
+an acceptance condition for this plan.
 
-1. Configure active material units and materials in Inventory → Materials.
-2. Configure task types and their material templates.
-3. Configure room-type standards and physical-unit additions.
-4. Do not expect configuration saves to move stock.
-5. If a record becomes inactive while a form is open, preserve it for display
-   but require an active replacement before saving.
+## Implemented protected contract changes
 
-### Create and prepare a task
+- Protected booking-change types/parsers now accept fee quote version `2`, all
+  eight statuses, payment/cutoff/deadline fields, preview eligibility, and
+  settlement refund timing.
+- Booking Changes displays payment option, required/full amounts, payment and
+  cutoff timestamps, payment shortfall, and settlement refund timing while
+  preserving the existing review permissions and idempotency behavior.
+- Resort Settings now reads, validates, and PATCHes the three protected booking
+  policy fields with changed-field-only updates.
+- Staff payment review now models `bookingChangeId` and purpose, labels linked
+  proofs, reloads the linked change, and gates approval on the saved status and
+  accepted amounts. Existing receiving-account, signed-proof, and refund
+  workflows remain in place.
 
-1. Create or open a task and show source, task type, room, reservation,
-   priority, assignee, saved material requirements, and room targets.
-2. For manual tasks, start with the backend-generated snapshot and allow the
-   user to add, remove, or change quantities before starting.
-3. Save edits as a complete final material list. Do not mutate the global
-   task-type, room-standard, or unit-addition templates.
+## Protected frontend experience after implementation
 
-### Start a task
+### Staff/admin workflow
 
-1. Load `start-preview` and show current stock, room targets, blockers, and
-   possible shortages.
-2. For room targets, collect one inspection line per target: usable, missing,
-   damaged, and optional note.
-3. If stock is short, show every shortage with required, available, shortage,
-   and unit values. Offer restock-and-retry, authorized requirement editing, or
-   leaving the task pending.
-4. Submit the inspection, `operationKey`, and latest `expectedVersion`.
-5. On success, refresh task, holdings, material balances, room state, and
-   movement history. Never issue only the available quantity.
+1. Staff opens Resort Settings and sees the two booking cutoff-day controls and
+   payment-window minutes beside the existing booking fees. Saving sends only
+   changed fields and explains that policy changes affect new previews and
+   payment gates.
+2. Staff opens Booking Changes. The filter includes every current status:
+   `PENDING`, `AWAITING_CONTACT`, `AWAITING_PAYMENT`, `APPROVED`,
+   `REJECTED`, `WITHDRAWN`, `SUPERSEDED`, and `EXPIRED`.
+3. Request detail displays the server-saved proposal, fee quote v2, payment
+   option, required/full amounts, payment deadline, cutoff data, guest-safe
+   message, internal reason, and settlement information. It never infers
+   payment or status from the original booking screen.
+4. Approval retains the existing internal-reason, guest-message, quoted-refund,
+   fee-waiver, permission, and idempotent review behavior. A no-payment
+   amendment returns `APPROVED`; a payment-gated amendment returns
+   `AWAITING_PAYMENT` with `paymentDueAt`.
+5. Rejection displays and submits a guest-safe message while keeping the
+   internal reason staff-only. Stale, expired, duplicate, forbidden, and
+   unavailable responses preserve safe retry/refresh behavior.
+6. Payment Review identifies submissions with a non-null `bookingChangeId`,
+   shows the linked change and amount/deadline context, refreshes server state
+   before review, requires a receiving account, and provides only the
+   short-lived private proof URL.
+7. Approving proof uses the existing shared payment-review endpoint and lets
+   the backend finalize the linked amendment atomically. Rejecting proof
+   releases the temporary hold and does not manually approve the change.
+8. Payment Ledger records an actual refund through the existing refund endpoint
+   with settlement ID when required, external reference for non-cash methods,
+   evidence when provided, and one stable idempotency key per retryable intent.
+   Approval of a cancellation continues to represent an obligation, not a
+   completed payout.
 
-### Complete or cancel a task
+### Unchanged public experience
 
-1. Load `completion-preview` or the task holdings endpoint.
-2. Require exactly one full-quantity disposition for every positive holding.
-3. For cancellation, collect the required reason and dispositions for issued
-   holdings; never imply cancellation automatically restores stock.
-4. Submit the latest `expectedVersion` with one stable `operationKey`.
-5. Refresh all affected surfaces after success or conflict. Keep the task open
-   when the backend rejects the transaction.
-
-### Independent inventory work
-
-Inventory staff use Movements for operations not automatically caused by task
-start or task completion. A normal task start already issues its saved plan;
-staff must not issue the same materials manually a second time.
+The public booking-management page, OTP flow, public preview/submission/history,
+withdrawal, and customer payment-proof flow remain unchanged in this plan.
+Their current contract mismatch is recorded as deferred work, not silently
+treated as complete.
 
 ## Implementation parts
 
-### Part 1 — API boundary — complete
+### Part 1 — Protected booking-change contract boundary
 
-Update `src/lib/housekeeping/types.ts`, the housekeeping API parsers/modules,
-and tests to match the guide:
+Update the protected/shared booking-change models and callers:
 
-- add task version, material snapshot, room targets, inspections, and preview
-  types;
-- add `additionalMaterials`, pending material replacement, administrator
-  amendment, start-preview, completion-preview, room-inventory, and holdings
-  requests;
-- add structured shortage and stale-version error parsing;
-- add operation-key and expected-version inputs for start, complete, and cancel;
-- add `includeRoomMaterials` to task-type types and forms.
+- extend `BookingChangeStatus` with `AWAITING_PAYMENT` and `EXPIRED`;
+- change fee quote validation and types to version `2`;
+- add protected response fields for payment option, required/full amounts,
+  payment deadline, cutoff values, approval time, and current fee metadata;
+- keep preview/decision payloads server-driven and preserve existing
+  idempotency/error behavior;
+- update direct protected booking consumers so the shared parser does not
+  regress them;
+- do not modify `src/lib/booking-management/*` or public components.
 
-Acceptance: valid current responses parse, malformed responses fail at the
-boundary, and every documented request payload is asserted.
+Primary files/callers:
 
-### Part 2 — Task material plan UI — complete
+- `src/lib/booking-changes/types.ts`
+- `src/lib/booking-changes/booking-changes-api.ts`
+- `src/app/(dashboard)/booking-changes/components/booking-change-requests-view.tsx`
+- `src/app/(dashboard)/booking-changes/components/booking-change-summary.tsx`
+- `src/app/(dashboard)/bookings/components/reservation-actions.tsx`
+- `src/app/(dashboard)/bookings/components/reservation-amendment-dialog.tsx`
+- `tests/booking-changes.test.ts`
+- `tests/booking-change-requests-view.test.tsx`
+- related protected reservation-action tests
 
-Replace the create-modal read-only task-type preview with the resolved saved
-task plan. Add quantity editing, material addition, removal, and full-list
-replacement for pending tasks. Clearly distinguish task supplies from room
-targets where the API provides that distinction.
+Acceptance: deployed v2 protected preview/list/detail/approval responses parse;
+all eight statuses render safely; malformed fields fail at the API boundary;
+public booking-management files remain unchanged.
 
-Acceptance: users can adjust a pending task without changing any global
-template, and an empty final list is supported.
+### Part 2 — Protected booking policy settings
 
-### Part 3 — Start-preview, inspection, and shortage workflow — complete
+Update:
 
-Add the start-preview dialog and inspection form. Handle:
+- `src/lib/settings/types.ts`
+- `src/lib/settings/settings-api.ts`
+- `src/app/(dashboard)/settings/components/resort-settings-view.tsx`
+- `tests/settings.test.ts`
+- `tests/settings-ui.test.tsx`
 
-- room inspection requirements;
-- structured multi-material shortage errors;
-- stale task versions;
-- same-operation retries;
-- room start conflicts;
-- atomic backend failure without optimistic state changes.
+Add the three booking-management policy fields with their documented ranges,
+permission-gated editing, changed-field-only PATCH behavior, field-level
+validation, and conflict/unavailable feedback.
 
-Acceptance: users can understand and resolve a shortage without guessing which
-material failed, and a shortage leaves the task pending with no partial issue.
+Acceptance: settings read/update includes all five booking-management policy
+fields without changing public settings behavior.
 
-### Part 4 — Completion, cancellation, and holdings — complete
+### Part 3 — Protected request queue and detail experience
 
-Prefer the paginated material-holdings endpoint or completion-preview over
-scanning material catalog pages. Add versioned, idempotent completion and
-cancellation requests, cancellation dispositions, and administrator
-room-readiness verification.
+Update the Booking Changes queue/detail to label and display the current
+payment-gated fields, including `AWAITING_PAYMENT`, `EXPIRED`,
+`paymentDueAt`, accepted/required/full payment amounts, cutoff data, and fee
+quote v2. Preserve permission guards, guest-safe messages, staff-only internal
+reasons, fee-waiver rules, server-quoted refunds, and stale/conflict refresh.
 
-Acceptance: every positive task holding receives one full disposition; failed
-transactions leave the task and inventory unchanged.
+Acceptance: staff can filter, inspect, approve, and reject every supported
+protected request state without browser-side financial or state inference.
 
-### Part 5 — Verification and documentation — local gates complete
+### Part 4 — Protected payment-proof linkage and refund handoff
 
-Route status, project state, and focused fixtures now match the contract work.
-Focused housekeeping/navigation tests, typecheck, lint, and changed-file
-formatting pass. Full build and authenticated browser checks for read-only,
-housekeeping-operator, inventory-operator, manager, and configuration-admin
-roles remain separate evidence gates.
+Extend the shared protected payment-review model and UI:
 
-Keep local tests, browser QA, deployed OpenAPI verification, and live mutation
-proof as separate evidence. Do not mark the feature complete from health checks
-or compilation alone.
+- `src/lib/payments/types.ts`
+- `src/lib/payments/payment-submissions-api.ts`
+- `src/app/(dashboard)/payments/components/booking-payment-review-view.tsx`
+- `src/app/(dashboard)/payments/components/payments-view.tsx`
+- `src/lib/payments/payment-ledger-api.ts`
+- `src/app/(dashboard)/payments/components/payment-ledger-view.tsx`
+- related protected payment/refund tests
+
+Model `bookingChangeId` and payment purpose, expose the linkage in the queue
+and detail, preserve receiving-account approval and short-lived proof access,
+and verify the existing refund flow retains settlement IDs, non-cash references,
+evidence, and idempotency.
+
+Acceptance: a payment proof linked to a booking change is visibly reviewable,
+approval still requires a receiving account, rejection does not bypass the
+booking-change state machine, and refund payouts remain settlement-linked.
+
+### Part 5 — Protected documentation and verification
+
+Update `ROUTE_INTEGRATION_STATUS.md` and `docs/PROJECT_STATE.md` only after
+the protected implementation gates pass. Do not expand the route-status update
+into public booking-management coverage.
+
+Focused proof:
+
+```bash
+npm test -- --run \
+  tests/booking-changes.test.ts \
+  tests/booking-change-requests-view.test.tsx \
+  tests/reservation-actions.test.tsx \
+  tests/reservation-amendment-dialog.test.tsx \
+  tests/settings.test.ts \
+  tests/settings-ui.test.tsx \
+  tests/payment-ui.test.tsx \
+  tests/refund-review-data.test.ts \
+  tests/refund-review-view.test.tsx
+npm run format:check
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Separate evidence gates:
+
+- compare protected parsers and request paths with the deployed OpenAPI;
+- run authenticated browser QA only for Settings, Booking Changes, protected
+  Payment Review, Booking details, and refund handling;
+- run live mutation proof for staff approval, payment-proof review/rejection,
+  and settlement-linked refund recording.
 
 ## Stop condition
 
-The implementation portion is complete when the guide's task snapshot, material
-editing, start-preview, inspection, shortage, version, idempotency, completion,
-cancellation, holdings, and room-inventory flows are connected. Browser and
-live mutation verification are intentionally not claimed by local checks.
+Stop when the protected staff/admin workflow is aligned with the deployed v2
+contract, all current statuses and payment fields parse and render, policy
+settings are editable, payment proofs are linked and reviewable, refunds retain
+settlement safety, focused/full local checks pass, and protected route/project
+state documentation is current. Do not claim the public customer workflow is
+complete.
 
 ## Risks
 
-- Authenticated browser QA and deployed-contract verification remain open.
-- Backend/OpenAPI remains authoritative if the guide and deployed contract
-  differ.
+- The deployed OpenAPI remains authoritative if the guide and hosted contract
+  drift.
+- Payment and refund mutations are financial operations; local tests cannot
+  replace authenticated browser/live proof.
+- Public booking-management contract mismatches remain intentionally deferred
+  and must not be included in protected-page completion claims.

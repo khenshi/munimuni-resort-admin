@@ -80,6 +80,8 @@ export const bookingRequestFixture = {
 
 export const balanceSubmissionFixture = {
   id: "5de96d08-acde-49c1-9656-c585871da645",
+  bookingChangeId: null,
+  purpose: "RESERVATION_BALANCE",
   amount: "2500.00",
   method: "E_WALLET",
   externalReference: "GCASH-123456",

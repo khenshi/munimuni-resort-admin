@@ -287,6 +287,19 @@ describe("Phase 1 payment contracts", () => {
     });
   });
 
+  it.each([{ bookingChangeId: 123 }, { purpose: "UNKNOWN" }])(
+    "rejects malformed booking-change payment linkage: %j",
+    async (change) => {
+      mocks.apiRequest.mockResolvedValue({
+        ...balanceSubmissionFixture,
+        ...change,
+      });
+      await expect(
+        getPaymentSubmission("linked-payment"),
+      ).rejects.toMatchObject({ status: 502 });
+    },
+  );
+
   it("validates immutable receiving snapshots in payment history while retaining voided legacy rows", async () => {
     const payment = {
       id: "payment",

@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   listStaffBookingPaymentRequests: vi.fn(),
   listPaymentSubmissions: vi.fn(),
   getBookingRequest: vi.fn(),
+  getBookingChange: vi.fn(),
   getSubmission: vi.fn(),
   approveBooking: vi.fn(),
   approveSubmission: vi.fn(),
@@ -70,6 +71,9 @@ vi.mock("@/lib/payments/payment-submissions-api", async (original) => ({
   listPaymentSubmissions: mocks.listPaymentSubmissions,
   getPaymentSubmission: mocks.getSubmission,
   approvePaymentSubmission: mocks.approveSubmission,
+}));
+vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
+  getBookingChangeRequest: mocks.getBookingChange,
 }));
 vi.mock("@/lib/reservations/reservations-api", () => ({
   getReservation: vi.fn().mockResolvedValue({ status: "CONFIRMED" }),
@@ -485,6 +489,49 @@ describe("Payments UI", () => {
         }),
       ),
     );
+  });
+
+  it("loads and gates linked booking-change payment proofs", async () => {
+    const linked = {
+      ...pendingBalance,
+      bookingChangeId: "change-1",
+      amount: "200.00",
+    };
+    mocks.listPaymentSubmissions.mockResolvedValue({
+      data: [linked],
+      pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    });
+    mocks.getSubmission.mockResolvedValue(linked);
+    mocks.getBookingChange.mockResolvedValue({
+      status: "AWAITING_PAYMENT",
+      paymentDueAt: "2026-10-15T02:00:00.000Z",
+      paymentRequiredAmount: "200.00",
+      paymentFullAmount: "5200.00",
+    });
+    mocks.approveSubmission.mockResolvedValue({
+      ...linked,
+      status: "APPROVED",
+    });
+
+    render(<PaymentManagementView />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Remaining balance review/ }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("Linked booking change"),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("AWAITING_PAYMENT")).toBeInTheDocument();
+    fireEvent.change(
+      await within(dialog).findByRole("combobox", {
+        name: "Receiving account",
+      }),
+      { target: { value: accountFixture.id } },
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Approve payment" }),
+    ).toBeEnabled();
   });
   it("rejects reversed date ranges before applying filters", () => {
     const onApply = vi.fn();

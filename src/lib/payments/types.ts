@@ -4,9 +4,16 @@ export type PaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
 export type PaymentSubmissionStatus =
   "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+export type PaymentSubmissionPurpose =
+  | "RESERVATION_INITIAL"
+  | "RESERVATION_BALANCE"
+  | "RESERVATION_ADDITIONAL"
+  | "EQUIPMENT_RENTAL";
 
 export interface StaffPaymentSubmission extends ReceivingAccountDetails {
   id: string;
+  bookingChangeId: string | null;
+  purpose?: PaymentSubmissionPurpose;
   amount: string;
   method: PaymentMethod | null;
   externalReference: string | null;

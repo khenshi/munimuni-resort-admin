@@ -8,6 +8,7 @@ import type {
   PaymentMethod,
   PaymentSubmissionList,
   PaymentSubmissionListQuery,
+  PaymentSubmissionPurpose,
   PaymentSubmissionStatus,
   StaffPaymentSubmission,
 } from "./types";
@@ -34,6 +35,14 @@ function isStatus(value: unknown): value is PaymentSubmissionStatus {
     String(value),
   );
 }
+function isPurpose(value: unknown): value is PaymentSubmissionPurpose {
+  return [
+    "RESERVATION_INITIAL",
+    "RESERVATION_BALANCE",
+    "RESERVATION_ADDITIONAL",
+    "EQUIPMENT_RENTAL",
+  ].includes(String(value));
+}
 
 function parseSubmission(value: unknown): StaffPaymentSubmission {
   if (
@@ -52,6 +61,8 @@ function parseSubmission(value: unknown): StaffPaymentSubmission {
       typeof reviewer.email === "string");
   const valid =
     typeof value.id === "string" &&
+    nullableString(value.bookingChangeId) &&
+    (value.purpose === undefined || isPurpose(value.purpose)) &&
     typeof value.amount === "string" &&
     (value.method === null || isMethod(value.method)) &&
     hasValidReceivingAccountDetails(value) &&
@@ -118,6 +129,7 @@ export async function listPaymentSubmissions(
       item.reservation.contactName,
       item.reservation.contactEmail,
       item.externalReference,
+      item.bookingChangeId,
     ],
   );
 }

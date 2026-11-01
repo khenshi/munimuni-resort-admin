@@ -12,6 +12,18 @@ function parseSettings(value: unknown): ResortSettings {
     moneyPattern.test(settings.bookingChangeFee) &&
     typeof settings.bookingCancellationFee === "string" &&
     moneyPattern.test(settings.bookingCancellationFee) &&
+    typeof settings.bookingChangeCutoffDays === "number" &&
+    Number.isInteger(settings.bookingChangeCutoffDays) &&
+    settings.bookingChangeCutoffDays >= 0 &&
+    settings.bookingChangeCutoffDays <= 365 &&
+    typeof settings.bookingCancellationCutoffDays === "number" &&
+    Number.isInteger(settings.bookingCancellationCutoffDays) &&
+    settings.bookingCancellationCutoffDays >= 0 &&
+    settings.bookingCancellationCutoffDays <= 365 &&
+    typeof settings.bookingChangePaymentWindowMinutes === "number" &&
+    Number.isInteger(settings.bookingChangePaymentWindowMinutes) &&
+    settings.bookingChangePaymentWindowMinutes >= 1 &&
+    settings.bookingChangePaymentWindowMinutes <= 1440 &&
     typeof settings.reservationDownpaymentPercentage === "number" &&
     Number.isInteger(settings.reservationDownpaymentPercentage) &&
     settings.reservationDownpaymentPercentage >= 1 &&

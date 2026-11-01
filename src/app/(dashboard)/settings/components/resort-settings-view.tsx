@@ -18,6 +18,9 @@ import { PaymentAccountsView } from "./payment-accounts-view";
 type Values = Record<
   | "bookingChangeFee"
   | "bookingCancellationFee"
+  | "bookingChangeCutoffDays"
+  | "bookingCancellationCutoffDays"
+  | "bookingChangePaymentWindowMinutes"
   | "reservationDownpaymentPercentage"
   | "checkoutHoldMinutes"
   | "dayTourDailyCapacity"
@@ -34,6 +37,13 @@ function values(settings: ResortSettings): Values {
   return {
     bookingChangeFee: settings.bookingChangeFee,
     bookingCancellationFee: settings.bookingCancellationFee,
+    bookingChangeCutoffDays: String(settings.bookingChangeCutoffDays),
+    bookingCancellationCutoffDays: String(
+      settings.bookingCancellationCutoffDays,
+    ),
+    bookingChangePaymentWindowMinutes: String(
+      settings.bookingChangePaymentWindowMinutes,
+    ),
     reservationDownpaymentPercentage: String(
       settings.reservationDownpaymentPercentage,
     ),
@@ -118,6 +128,13 @@ export function ResortSettingsView() {
       formValues.reservationDownpaymentPercentage,
     );
     const checkoutHoldMinutes = Number(formValues.checkoutHoldMinutes);
+    const bookingChangeCutoffDays = Number(formValues.bookingChangeCutoffDays);
+    const bookingCancellationCutoffDays = Number(
+      formValues.bookingCancellationCutoffDays,
+    );
+    const bookingChangePaymentWindowMinutes = Number(
+      formValues.bookingChangePaymentWindowMinutes,
+    );
     const nextErrors: Record<string, string> = {};
     if (!moneyPattern.test(formValues.bookingChangeFee)) {
       nextErrors.bookingChangeFee =
@@ -143,6 +160,30 @@ export function ResortSettingsView() {
       nextErrors.checkoutHoldMinutes =
         "Enter a whole number of minutes from 1 to 60.";
     }
+    if (
+      !Number.isInteger(bookingChangeCutoffDays) ||
+      bookingChangeCutoffDays < 0 ||
+      bookingChangeCutoffDays > 365
+    ) {
+      nextErrors.bookingChangeCutoffDays =
+        "Enter a whole number of days from 0 to 365.";
+    }
+    if (
+      !Number.isInteger(bookingCancellationCutoffDays) ||
+      bookingCancellationCutoffDays < 0 ||
+      bookingCancellationCutoffDays > 365
+    ) {
+      nextErrors.bookingCancellationCutoffDays =
+        "Enter a whole number of days from 0 to 365.";
+    }
+    if (
+      !Number.isInteger(bookingChangePaymentWindowMinutes) ||
+      bookingChangePaymentWindowMinutes < 1 ||
+      bookingChangePaymentWindowMinutes > 1440
+    ) {
+      nextErrors.bookingChangePaymentWindowMinutes =
+        "Enter a whole number of minutes from 1 to 1,440.";
+    }
     if (formValues.rentalOpeningTime >= formValues.rentalCutoffTime) {
       nextErrors.rentalCutoffTime =
         "Rental cutoff must be later than the opening time.";
@@ -163,6 +204,18 @@ export function ResortSettingsView() {
       input.reservationDownpaymentPercentage = downpaymentPercentage;
     if (checkoutHoldMinutes !== settings.checkoutHoldMinutes)
       input.checkoutHoldMinutes = checkoutHoldMinutes;
+    if (bookingChangeCutoffDays !== settings.bookingChangeCutoffDays)
+      input.bookingChangeCutoffDays = bookingChangeCutoffDays;
+    if (
+      bookingCancellationCutoffDays !== settings.bookingCancellationCutoffDays
+    )
+      input.bookingCancellationCutoffDays = bookingCancellationCutoffDays;
+    if (
+      bookingChangePaymentWindowMinutes !==
+      settings.bookingChangePaymentWindowMinutes
+    )
+      input.bookingChangePaymentWindowMinutes =
+        bookingChangePaymentWindowMinutes;
     const timeKeys = [
       "rentalOpeningTime",
       "rentalCutoffTime",
@@ -315,7 +368,8 @@ export function ResortSettingsView() {
               <legend className="text-sm font-semibold">Booking policy</legend>
               <p className="mt-1 text-xs text-muted-foreground">
                 These values apply to future booking requests and staff review
-                of booking changes or cancellations.
+                of booking changes or cancellations. Cutoffs and payment windows
+                are evaluated by the backend for each new preview.
               </p>
               <div className="mt-3 grid gap-4 md:grid-cols-4">
                 <MoneyField
@@ -357,6 +411,43 @@ export function ResortSettingsView() {
                   suffix="minutes"
                   disabled={!canUpdate || saving}
                   onChange={(value) => set("checkoutHoldMinutes", value)}
+                />
+                <SettingField
+                  label="Booking change cutoff"
+                  help="Days before the stay when new amendments stop accepting submissions."
+                  value={formValues.bookingChangeCutoffDays}
+                  error={errors.bookingChangeCutoffDays}
+                  min={0}
+                  max={365}
+                  suffix="days"
+                  disabled={!canUpdate || saving}
+                  onChange={(value) => set("bookingChangeCutoffDays", value)}
+                />
+                <SettingField
+                  label="Cancellation cutoff"
+                  help="Days before the stay when new cancellations stop accepting submissions."
+                  value={formValues.bookingCancellationCutoffDays}
+                  error={errors.bookingCancellationCutoffDays}
+                  min={0}
+                  max={365}
+                  suffix="days"
+                  disabled={!canUpdate || saving}
+                  onChange={(value) =>
+                    set("bookingCancellationCutoffDays", value)
+                  }
+                />
+                <SettingField
+                  label="Booking change payment window"
+                  help="Minutes allowed for a payment-gated approved amendment."
+                  value={formValues.bookingChangePaymentWindowMinutes}
+                  error={errors.bookingChangePaymentWindowMinutes}
+                  min={1}
+                  max={1440}
+                  suffix="minutes"
+                  disabled={!canUpdate || saving}
+                  onChange={(value) =>
+                    set("bookingChangePaymentWindowMinutes", value)
+                  }
                 />
               </div>
             </fieldset>

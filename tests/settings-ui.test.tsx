@@ -30,6 +30,9 @@ vi.mock("@/app/(dashboard)/settings/components/payment-accounts-view", () => ({
 const settings = {
   bookingChangeFee: "125.00",
   bookingCancellationFee: "250.00",
+  bookingChangeCutoffDays: 2,
+  bookingCancellationCutoffDays: 3,
+  bookingChangePaymentWindowMinutes: 30,
   reservationDownpaymentPercentage: 50,
   checkoutHoldMinutes: 10,
   rentalOpeningTime: "06:00",
@@ -98,6 +101,36 @@ describe("resort settings editing", () => {
 
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith({ checkoutHoldMinutes: 15 }),
+    );
+  });
+
+  it("sends changed protected booking cutoff and payment-window fields", async () => {
+    mocks.get.mockResolvedValue(settings);
+    mocks.update.mockResolvedValue({
+      ...settings,
+      bookingChangeCutoffDays: 5,
+      bookingCancellationCutoffDays: 7,
+      bookingChangePaymentWindowMinutes: 45,
+    });
+
+    render(<ResortSettingsView />);
+    fireEvent.change(await screen.findByDisplayValue("2"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByDisplayValue("3"), {
+      target: { value: "7" },
+    });
+    fireEvent.change(screen.getByDisplayValue("30"), {
+      target: { value: "45" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith({
+        bookingChangeCutoffDays: 5,
+        bookingCancellationCutoffDays: 7,
+        bookingChangePaymentWindowMinutes: 45,
+      }),
     );
   });
 });

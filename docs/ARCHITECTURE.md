@@ -348,3 +348,9 @@ line identity remain aggregate evidence. Conflict messages distinguish staff
 and customer contexts. Existing quote/preview identity and payload-bound
 idempotency lifecycles include voucher input. A staff hold replaces advisory
 quote pricing with the returned frozen evidence before the payment review step.
+
+Shared Dialog keyboard handling applies only to the top visible modal. Its focus
+lifecycle follows mounting, preserves child autofocus, skips hidden/disabled
+controls, and restores the opener on close. Handled Escape events remain owned
+by inner controls. Packages keeps a persistent tab bar; Seasonal pricing portals
+its action into that toolbar so navigation never remounts during tab changes.

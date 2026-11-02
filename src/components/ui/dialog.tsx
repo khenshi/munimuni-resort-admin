@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 interface DialogProps {
@@ -14,7 +14,52 @@ interface DialogProps {
 }
 
 const focusableSelector =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  "button, [href], input, select, textarea, summary, [tabindex]";
+
+function isVisible(element: HTMLElement): boolean {
+  if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  for (
+    let current: HTMLElement | null = element;
+    current;
+    current = current.parentElement
+  ) {
+    const style = window.getComputedStyle(current);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    )
+      return false;
+    if (current.tagName === "DETAILS" && !current.hasAttribute("open")) {
+      const summary = Array.from(current.children).find(
+        (child) => child.tagName === "SUMMARY",
+      );
+      if (!summary?.contains(element)) return false;
+    }
+  }
+  return true;
+}
+
+function isTopDialog(dialog: HTMLElement): boolean {
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"][aria-modal="true"]',
+    ),
+  ).filter(isVisible);
+  return dialogs[dialogs.length - 1] === dialog;
+}
+
+function focusableElements(dialog: HTMLElement): HTMLElement[] {
+  return Array.from(
+    dialog.querySelectorAll<HTMLElement>(focusableSelector),
+  ).filter(
+    (element) =>
+      !element.matches(":disabled") &&
+      (element.tabIndex >= 0 ||
+        (element.tagName === "SUMMARY" && !element.hasAttribute("tabindex"))) &&
+      isVisible(element),
+  );
+}
 
 const sizeClasses: Record<NonNullable<DialogProps["size"]>, string> = {
   default: "max-w-[560px]",
@@ -37,6 +82,12 @@ export function Dialog({
 }: DialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  // Capture the opener before an autoFocus child mounts.
+  const [opener] = useState<HTMLElement | null>(() =>
+    typeof document === "undefined"
+      ? null
+      : (document.activeElement as HTMLElement | null),
+  );
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -45,21 +96,26 @@ export function Dialog({
   }, [onClose]);
 
   useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused = opener;
     const dialog = dialogRef.current;
-    dialog?.focus();
+    if (
+      dialog &&
+      isTopDialog(dialog) &&
+      !dialog.contains(document.activeElement)
+    )
+      dialog.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Tab" && event.key !== "Escape") return;
+      if (!dialog || event.defaultPrevented || !isTopDialog(dialog)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
         return;
       }
 
-      if (event.key !== "Tab" || !dialog) return;
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(focusableSelector),
-      );
+      if (event.key !== "Tab") return;
+      const focusable = focusableElements(dialog);
       if (!focusable.length) {
         event.preventDefault();
         return;
@@ -67,7 +123,13 @@ export function Dialog({
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (
+        document.activeElement === dialog ||
+        !dialog.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -79,9 +141,10 @@ export function Dialog({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      previouslyFocused?.focus();
+      if (previouslyFocused?.isConnected && isVisible(previouslyFocused))
+        previouslyFocused.focus();
     };
-  }, []);
+  }, [opener]);
 
   return (
     <div

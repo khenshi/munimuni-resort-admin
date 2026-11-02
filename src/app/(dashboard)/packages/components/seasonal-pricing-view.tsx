@@ -6,8 +6,8 @@ import {
   useMemo,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { PackageSectionToolbar } from "./package-section-toolbar";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -307,10 +307,10 @@ function scopeLabel(group: SeasonalPricingGroup): string {
 
 export function SeasonalPricingView({
   canUpdate,
-  navigation,
+  toolbarTarget,
 }: {
   canUpdate: boolean;
-  navigation?: ReactNode;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const [packages, setPackages] = useState<StaffPackage[]>([]);
   const [groups, setGroups] = useState<SeasonalPricingGroup[]>([]);
@@ -744,23 +744,22 @@ export function SeasonalPricingView({
     await saveSeasonalPricing(payload);
   }
 
+  const createAction = canUpdate && (
+    <Button
+      type="button"
+      onClick={openCreate}
+      disabled={loading || packages.length === 0}
+    >
+      Add seasonal pricing
+    </Button>
+  );
   return (
     <>
-      <PackageSectionToolbar
-        actions={
-          canUpdate && (
-            <Button
-              type="button"
-              onClick={openCreate}
-              disabled={loading || packages.length === 0}
-            >
-              Add seasonal pricing
-            </Button>
-          )
-        }
-      >
-        {navigation}
-      </PackageSectionToolbar>
+      {toolbarTarget ? (
+        createPortal(createAction, toolbarTarget)
+      ) : (
+        <PackageSectionToolbar actions={createAction} />
+      )}
 
       {notice && (
         <p

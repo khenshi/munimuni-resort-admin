@@ -1565,7 +1565,7 @@ function HousekeepingTaskMaterialsDialog({
         )}
         {lines.map((line, index) => (
           <div
-            key={`${index}-${line.materialId}`}
+            key={index}
             className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
           >
             <select
@@ -2538,7 +2538,7 @@ function HousekeepingTaskActionDialog({
                 <div className="space-y-2">
                   {materialLines.map((line, index) => (
                     <div
-                      key={`${index}-${line.materialId}`}
+                      key={index}
                       className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
                     >
                       <select

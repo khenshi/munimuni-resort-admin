@@ -22,7 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -111,7 +111,9 @@ export function StaffProfilesPanel({
     | null
   >(null);
 
+  const loadSequence = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError(null);
     try {
@@ -122,10 +124,12 @@ export function StaffProfilesPanel({
         departmentId: departmentId || undefined,
         status: status || undefined,
       });
+      if (sequence !== loadSequence.current) return;
       setProfiles(response.data);
       setTotal(response.pagination.total);
       setTotalPages(Math.max(1, response.pagination.totalPages));
     } catch (caught) {
+      if (sequence !== loadSequence.current) return;
       setError(
         hrisErrorMessage(
           caught,
@@ -134,12 +138,15 @@ export function StaffProfilesPanel({
         ),
       );
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [departmentId, page, pageSize, search, status]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadSequence.current += 1;
+    };
   }, [load]);
 
   async function perform(

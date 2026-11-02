@@ -975,7 +975,7 @@ function TaskTypeDialog({
             <div className="max-h-72 space-y-2 overflow-y-auto pr-2">
               {lines.map((line, index) => (
                 <div
-                  key={`${index}-${line.materialId}`}
+                  key={index}
                   className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
                 >
                   <select
@@ -1216,7 +1216,7 @@ function RequirementsPanel({
                 >
                   {lines.map((line, index) => (
                     <div
-                      key={`${index}-${line.materialId}`}
+                      key={index}
                       className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
                     >
                       <select

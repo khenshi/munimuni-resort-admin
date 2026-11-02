@@ -1372,7 +1372,7 @@ function RoomStandardMaterialsSection({
         >
           {lines.map((line, index) => (
             <div
-              key={`${index}-${line.materialId}`}
+              key={index}
               className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_88px_auto]"
             >
               <select

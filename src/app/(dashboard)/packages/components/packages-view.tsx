@@ -133,6 +133,9 @@ export function PackagesView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [activeTab, setActiveTab] = useState("Packages");
   const canCreate = hasPermission(user, permissions.packagesCreate);
   const canUpdate = hasPermission(user, permissions.packagesUpdate);
@@ -231,19 +234,23 @@ export function PackagesView() {
             : "Manage day-tour and overnight packages, pricing, and inclusions."
         }
       />
-      {activeTab === "Packages" && (
-        <PackageSectionToolbar
-          actions={
-            canCreate && (
+      <PackageSectionToolbar
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === "Packages" && canCreate && (
               <Button onClick={() => setDialog({ type: "create" })}>
                 Add package
               </Button>
-            )
-          }
-        >
-          {sectionTabs}
-        </PackageSectionToolbar>
-      )}
+            )}
+            <div
+              ref={setToolbarTarget}
+              className="flex flex-wrap items-center gap-2"
+            />
+          </div>
+        }
+      >
+        {sectionTabs}
+      </PackageSectionToolbar>
       {dialog?.type === "edit-loading" && (
         <Dialog title="Edit package" onClose={() => setDialog(null)} size="xl">
           <p
@@ -255,7 +262,10 @@ export function PackagesView() {
         </Dialog>
       )}
       {activeTab === "Seasonal pricing" ? (
-        <SeasonalPricingView canUpdate={canUpdate} navigation={sectionTabs} />
+        <SeasonalPricingView
+          canUpdate={canUpdate}
+          toolbarTarget={toolbarTarget}
+        />
       ) : (
         <>
           {notice && (

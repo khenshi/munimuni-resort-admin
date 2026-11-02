@@ -4,6 +4,19 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Dashboard interaction audit (2026-11-02): shared dialogs isolate Escape/Tab
+  handling to the top visible modal, respect Escape consumed by inner controls,
+  exclude hidden/collapsed/disabled controls from focus wrapping, retain input
+  autofocus and restore the opener. Package tab navigation stays mounted across
+  views, preserving arrow-key focus. Five controlled material editors retain row
+  identity when selecting materials. Staff search ignores obsolete responses.
+  Focused tests reproduce these failures against the pre-audit source. The live
+  preview is signed out; authenticated browser walkthrough remains unverified.
+  Focused interaction checks, TypeScript, lint and build pass. The full suite
+  reports 626 passing tests and three failures also reproduced before the audit
+  (rental navigation expectations and password-recovery UI). Formatting still
+  flags five pre-existing pricing files.
+
 - Team schedule and attendance hierarchy (2026-11-02): removed card headings
   that repeat Weekly schedule and Attendance tabs. Save draft/Publish and
   Correction requests now share their respective Team tab toolbars. Table column

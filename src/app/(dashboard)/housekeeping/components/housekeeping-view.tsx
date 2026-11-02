@@ -1,4 +1,5 @@
 "use client";
+import { ChevronDown } from "lucide-react";
 import {
   ActionPill,
   ActionButton,
@@ -24,6 +25,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -232,7 +234,8 @@ export function HousekeepingView() {
     page: 1,
     limit: DEFAULT_PAGE_SIZE,
   });
-  const [draft, setDraft] = useState<HousekeepingTaskListQuery>(query);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersId = useId();
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -268,18 +271,21 @@ export function HousekeepingView() {
   );
   const isAdministrator = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
 
+  const taskLoadSequence = useRef(0);
   const loadTasks = useCallback(async () => {
+    const sequence = ++taskLoadSequence.current;
     setIsLoading(true);
     setError(null);
     try {
       const result = await listHousekeepingTasks(query);
+      if (sequence !== taskLoadSequence.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (sequence === taskLoadSequence.current) setError(errorMessage(caught));
     } finally {
-      setIsLoading(false);
+      if (sequence === taskLoadSequence.current) setIsLoading(false);
     }
   }, [query]);
 
@@ -374,11 +380,15 @@ export function HousekeepingView() {
       : items.flatMap((task) => (task.taskType ? [task.taskType] : [])),
   ).map(({ id, code, name }) => ({ id, code, name }));
 
-  function updateDraft<Key extends keyof HousekeepingTaskListQuery>(
+  function updateFilter<Key extends keyof HousekeepingTaskListQuery>(
     key: Key,
     value: HousekeepingTaskListQuery[Key],
   ) {
-    setDraft((current) => ({ ...current, [key]: value }));
+    setQuery((current) => ({
+      ...current,
+      [key]: typeof value === "string" ? value.trim() || undefined : value,
+      page: 1,
+    }));
   }
 
   function assignmentFilterValue(value: HousekeepingTaskListQuery): string {
@@ -390,9 +400,10 @@ export function HousekeepingView() {
   }
 
   function updateAssignmentFilter(value: string) {
-    setDraft((current) => {
+    setQuery((current) => {
       const next: HousekeepingTaskListQuery = {
         ...current,
+        page: 1,
         assignedToStaffId: undefined,
         mine: undefined,
         unassigned: undefined,
@@ -403,18 +414,6 @@ export function HousekeepingView() {
       if (value === "unassigned") next.unassigned = true;
       if (value === "needs-reassignment") next.needsReassignment = true;
       return next;
-    });
-  }
-
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setQuery({
-      ...draft,
-      accommodationUnitId: draft.accommodationUnitId?.trim() || undefined,
-      assignedToStaffId: draft.assignedToStaffId?.trim() || undefined,
-      reservationId: draft.reservationId?.trim() || undefined,
-      page: 1,
-      limit: query.limit ?? DEFAULT_PAGE_SIZE,
     });
   }
 
@@ -456,6 +455,12 @@ export function HousekeepingView() {
     }
   }
 
+  const advancedFilterCount = [
+    query.priority,
+    query.source,
+    query.taskTypeId,
+    query.reservationId,
+  ].filter(Boolean).length;
   const page = query.page ?? 1;
   const pageSize = query.limit ?? DEFAULT_PAGE_SIZE;
   return (
@@ -463,14 +468,17 @@ export function HousekeepingView() {
       <PageHeader
         title="Rooms & tasks"
         description="Assign cleaning tasks and track room readiness."
-      >
-        {canCreate && (
-          <Button onClick={() => setAction({ type: "create" })}>
-            Create cleaning task
-          </Button>
-        )}
-      </PageHeader>
-      <HousekeepingSectionNav active="tasks" />
+      />
+      <HousekeepingSectionNav
+        active="tasks"
+        actions={
+          canCreate && (
+            <Button onClick={() => setAction({ type: "create" })}>
+              Create cleaning task
+            </Button>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"
@@ -480,147 +488,168 @@ export function HousekeepingView() {
         </p>
       )}
       <Card>
-        <form onSubmit={applyFilters} className="grid gap-3 lg:grid-cols-3">
-          <Field label="Status">
-            <select
-              value={draft.status ?? ""}
-              onChange={(event) =>
-                updateDraft(
-                  "status",
-                  (event.target.value || undefined) as
-                    HousekeepingTaskStatus | undefined,
-                )
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All statuses</option>
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Priority">
-            <select
-              value={draft.priority ?? ""}
-              onChange={(event) =>
-                updateDraft(
-                  "priority",
-                  (event.target.value || undefined) as
-                    HousekeepingTaskPriority | undefined,
-                )
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All priorities</option>
-              {Object.entries(priorityLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Source">
-            <select
-              value={draft.source ?? ""}
-              onChange={(event) =>
-                updateDraft(
-                  "source",
-                  (event.target.value || undefined) as
-                    HousekeepingTaskSource | undefined,
-                )
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All sources</option>
-              <option value="CHECKOUT">Checkout</option>
-              <option value="MANUAL">Manual</option>
-            </select>
-          </Field>
-          <Field label="Task type">
-            <select
-              value={draft.taskTypeId ?? ""}
-              onChange={(event) =>
-                updateDraft("taskTypeId", event.target.value || undefined)
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All task types</option>
-              {taskTypeOptions.map((taskType) => (
-                <option key={taskType.id} value={taskType.id}>
-                  {taskType.name} ({taskType.code})
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Unit">
-            <select
-              value={draft.accommodationUnitId ?? ""}
-              onChange={(event) =>
-                updateDraft("accommodationUnitId", event.target.value)
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All units</option>
-              {unitOptions.map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.name} ({unit.code})
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Assignment">
-            <select
-              value={assignmentFilterValue(draft)}
-              onChange={(event) => updateAssignmentFilter(event.target.value)}
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All tasks</option>
-              <option value="mine">Assigned to me</option>
-              <option value="unassigned">Unassigned</option>
-              <option value="needs-reassignment">Needs reassignment</option>
-              {staffOptions.map((staff) => (
-                <option key={staff.id} value={`staff:${staff.id}`}>
-                  {staff.firstName} {staff.lastName} ({staff.employeeNumber} ·{" "}
-                  {staff.department.name})
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Reservation">
-            <select
-              value={draft.reservationId ?? ""}
-              onChange={(event) =>
-                updateDraft("reservationId", event.target.value)
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">All reservations</option>
-              {reservationOptions.map((reservation) => (
-                <option key={reservation.id} value={reservation.id}>
-                  {reservation.bookingReference}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="flex items-end gap-2 lg:col-span-3">
-            <Button type="submit" variant="primary">
-              Search
-            </Button>
+        <div className="space-y-4 [&_label]:font-normal">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Status">
+              <select
+                value={query.status ?? ""}
+                onChange={(event) =>
+                  updateFilter(
+                    "status",
+                    (event.target.value || undefined) as
+                      HousekeepingTaskStatus | undefined,
+                  )
+                }
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">All statuses</option>
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Unit">
+              <select
+                value={query.accommodationUnitId ?? ""}
+                onChange={(event) =>
+                  updateFilter("accommodationUnitId", event.target.value)
+                }
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">All units</option>
+                {unitOptions.map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {unit.name} ({unit.code})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Assignment">
+              <select
+                value={assignmentFilterValue(query)}
+                onChange={(event) => updateAssignmentFilter(event.target.value)}
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">All tasks</option>
+                <option value="mine">Assigned to me</option>
+                <option value="unassigned">Unassigned</option>
+                <option value="needs-reassignment">Needs reassignment</option>
+                {staffOptions.map((staff) => (
+                  <option key={staff.id} value={`staff:${staff.id}`}>
+                    {staff.firstName} {staff.lastName} ({staff.employeeNumber} ·{" "}
+                    {staff.department.name})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div id={moreFiltersId} hidden={!moreFiltersOpen}>
+            <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Priority">
+                <select
+                  value={query.priority ?? ""}
+                  onChange={(event) =>
+                    updateFilter(
+                      "priority",
+                      (event.target.value || undefined) as
+                        HousekeepingTaskPriority | undefined,
+                    )
+                  }
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  <option value="">All priorities</option>
+                  {Object.entries(priorityLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Source">
+                <select
+                  value={query.source ?? ""}
+                  onChange={(event) =>
+                    updateFilter(
+                      "source",
+                      (event.target.value || undefined) as
+                        HousekeepingTaskSource | undefined,
+                    )
+                  }
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  <option value="">All sources</option>
+                  <option value="CHECKOUT">Checkout</option>
+                  <option value="MANUAL">Manual</option>
+                </select>
+              </Field>
+              <Field label="Task type">
+                <select
+                  value={query.taskTypeId ?? ""}
+                  onChange={(event) =>
+                    updateFilter("taskTypeId", event.target.value || undefined)
+                  }
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  <option value="">All task types</option>
+                  {taskTypeOptions.map((taskType) => (
+                    <option key={taskType.id} value={taskType.id}>
+                      {taskType.name} ({taskType.code})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Reservation">
+                <select
+                  value={query.reservationId ?? ""}
+                  onChange={(event) =>
+                    updateFilter("reservationId", event.target.value)
+                  }
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                >
+                  <option value="">All reservations</option>
+                  {reservationOptions.map((reservation) => (
+                    <option key={reservation.id} value={reservation.id}>
+                      {reservation.bookingReference}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
-              variant="ghost"
-              onClick={() => {
-                const reset = { page: 1, limit: pageSize };
-                setDraft(reset);
-                setQuery(reset);
-              }}
+              variant="secondary"
+              size="sm"
+              className="font-normal"
+              aria-expanded={moreFiltersOpen}
+              aria-controls={moreFiltersId}
+              onClick={() => setMoreFiltersOpen((open) => !open)}
             >
-              Clear filters
+              More filters
+              {advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ""}
+              <ChevronDown
+                aria-hidden="true"
+                size={14}
+                className={`transition-transform duration-150 motion-reduce:transition-none ${moreFiltersOpen ? "rotate-180" : ""}`}
+              />
             </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const reset = { page: 1, limit: pageSize };
+                  setQuery(reset);
+                }}
+              >
+                Clear filters
+              </Button>
+            </div>
           </div>
-        </form>
+        </div>
         {lookupNotice && (
           <p className="mt-3 text-xs text-muted-foreground">{lookupNotice}</p>
         )}
@@ -749,7 +778,6 @@ export function HousekeepingView() {
             pageSize={pageSize}
             onPageSizeChange={(size) => {
               setQuery((current) => ({ ...current, page: 1, limit: size }));
-              setDraft((current) => ({ ...current, page: 1, limit: size }));
             }}
             page={page}
             totalPages={totalPages}

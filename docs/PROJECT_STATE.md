@@ -1,8 +1,64 @@
 # Project State
 
-Last updated: 2026-10-30
+Last updated: 2026-11-02
 
 ## Current status
+
+- Dashboard interaction audit (2026-11-02): shared dialogs isolate Escape/Tab
+  handling to the top visible modal, respect Escape consumed by inner controls,
+  exclude hidden/collapsed/disabled controls from focus wrapping, retain input
+  autofocus and restore the opener. Package tab navigation stays mounted across
+  views, preserving arrow-key focus. Five controlled material editors retain row
+  identity when selecting materials. Staff search ignores obsolete responses.
+  Focused tests reproduce these failures against the pre-audit source. The live
+  preview is signed out; authenticated browser walkthrough remains unverified.
+  Focused interaction checks, TypeScript, lint and build pass. The full suite
+  reports 626 passing tests and three failures also reproduced before the audit
+  (rental navigation expectations and password-recovery UI). Formatting still
+  flags five pre-existing pricing files.
+
+- Team schedule and attendance hierarchy (2026-11-02): removed card headings
+  that repeat Weekly schedule and Attendance tabs. Save draft/Publish and
+  Correction requests now share their respective Team tab toolbars. Table column
+  labels, roster navigation guards and attendance workflows remain unchanged.
+
+- Team staff-profile toolbar (2026-11-02): removed the card's repeated Staff
+  profiles heading. Add staff profile shares a responsive row with the Team tabs;
+  the card starts with filters and the staff table. Existing management
+  permissions, navigation guards and profile dialogs remain unchanged.
+
+- Accommodation editor hierarchy (2026-11-02): wider responsive editor separates
+  accommodation details and amenities from physical-unit provisioning and room
+  material standards. Images remain full-width below the form; long material
+  lists scroll within a bounded region. Existing submission, provisioning,
+  validation, inactive amenities and gallery retry behavior remain unchanged.
+
+- Accommodation toolbar alignment (2026-11-02): retains the shared Accommodation
+  administration header and description across Types, Physical units and
+  Amenities. Each tab's Add action sits inline with section navigation and wraps
+  on mobile; existing creation permissions and unit-availability gates remain.
+
+- Package section headers (2026-11-02): Packages and Seasonal pricing use
+  distinct page titles/descriptions. Removed the redundant Seasonal pricing
+  introduction card; each tab's Add action aligns with the section tabs in one
+  responsive toolbar. Existing pricing operations and permission gates remain.
+
+- Dialog typing focus fix (2026-11-02): focus setup and restoration now follow
+  mount/unmount rather than close-callback identity. Controlled voucher inputs
+  retain focus while typing; Escape still uses the latest close callback,
+  including submission guards. Regression tests reproduce the one-character
+  failure before the fix and cover continuous typing and opener restoration.
+
+- Voucher modal organization (2026-11-02): View presents a discount summary,
+  readable eligibility/validity labels, shared status pills, and redemption/history
+  details. Add/Edit group voucher details, discount, package targeting, validity
+  and change reason. Shared dialog footers keep actions and save errors visible;
+  immutable codes, package selections and API payloads remain unchanged.
+
+- Inventory and Housekeeping headers (2026-11-02): module titles stay fixed
+  across tabs, with descriptions tailored to Movements/Materials and
+  Tasks/Configuration. Housekeeping now uses its module name instead of
+  Rooms & tasks; existing tab-specific action toolbars remain in place.
 
 - Voucher integration (2026-10-30): `/vouchers` uses the verified staff catalog
   contract with independent read/create/update permissions, immutable uppercase
@@ -15,9 +71,60 @@ Last updated: 2026-10-30
   Contract read from the running local OpenAPI and updated backend source; no live
   financial mutations were used. See `docs/VOUCHER_VERIFICATION.md` for checks,
   manual release steps and external customer-frontend handoff.
-Last updated: 2026-11-02
 
-## Current status
+- Housekeeping configuration overview (2026-11-02): Team-style cards replace
+  nested configuration tabs. Cleaning templates show at most five
+  previews; room material cards now show saved requirements per room type/room,
+  three room previews per card and up to three material quantities per target.
+  Each room card has a permission-gated Configure requirements action to select
+  any existing room type or room, including targets outside its preview.
+  Cards size independently; full room lists open in searchable dialogs with
+  five targets per page and compact icon actions. Direct
+  Edit/View requirements opens the selected target, View all reveals long lists,
+  and successful saves refresh the card. Empty, loading and failed reads are
+  represented separately; failed reads never appear as an empty configuration.
+  View all task types opens searchable/status-filtered management with
+  fixed five-row pagination. Room standards and Unit additions open one-target
+  editors with bounded, scrollable material rows and Save outside the row list.
+  Full catalogs load across pages; selection changes discard stale reads and
+  failed requirement reads cannot be saved as an empty configuration.
+
+- Housekeeping task toolbar and filters (2026-11-02): Create cleaning task now
+  aligns with Tasks/Configuration tabs and wraps below them on mobile. Status,
+  Unit and Assignment stay visible; More filters reveals Priority, Source, Task
+  type and Reservation with a selected-count indicator. Collapsing retains selected
+  values. Filters now apply immediately and reset to page one; Clear filters
+  resets immediately, and stale task responses cannot overwrite newer results.
+
+- Inventory header consistency (2026-11-02): Movements and Materials share one
+  Inventory header and description. Removed the repeated Material movements
+  heading; tabs and permission-gated tab actions share one toolbar above filters,
+  with actions wrapping below tabs on mobile. Read-only users see only tabs.
+
+- Material unit configuration (2026-11-02): Materials now exposes a Manage units
+  modal only with housekeeping configuration permission. The permanent units card
+  is removed; its pagination and Add/Edit flows remain available in the modal,
+  returning to the list after save or dismissal. Unit list reads are deferred
+  until management opens, with explicit errors and Retry. Material unit values
+  and Add/Edit material choices remain available through the existing catalog.
+
+- Inventory movement filter cleanup (2026-11-02): Material, Movement type and
+  From/To dates remain visible. More filters reveals Location, Room, Stock holding,
+  Recorded by and Housekeeping task ID, with an active advanced-filter count.
+  Collapsing preserves criteria; Clear filters resets all criteria and pagination.
+  Existing movement queries, permission checks and Manila date boundaries remain.
+  Movement details uses a compact material list with quantity and source/destination
+  context. Each material has a collapsed Stock changes disclosure for before/after
+  balances, replacing the wide table and tall expanded cards inside the modal.
+
+- Rental navigation consolidation (2026-11-02): one Rental Equipment sidebar
+  entry groups Types, Assets and Rentals. All equipment routes retain that
+  sidebar selection, including Assets. The entry is visible with either catalog
+  or rental read permission; the landing route opens Types for catalog readers
+  and Rentals for rental-only readers. Existing section permissions are unchanged.
+  Focused navigation/landing tests, TypeScript and lint pass. Authenticated
+  browser verification requires login; full formatting still reports unrelated
+  issues in ten existing catalog/booking/pricing files.
 
 - Protected booking-management contract alignment (2026-11-02): protected
   Settings now reads and updates booking cutoff days and payment-window

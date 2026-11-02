@@ -1,4 +1,5 @@
 "use client";
+import { HrisToolbarActions } from "./hris-toolbar-actions";
 import {
   useCallback,
   useEffect,
@@ -124,10 +125,12 @@ export function RostersPanel({
   departments,
   templates,
   canManage,
+  toolbarTarget,
 }: {
   departments: HrisDepartment[];
   templates: HrisShiftTemplate[];
   canManage: boolean;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const { registerNavigationGuard } = useNavigationGuard();
   const weekInputId = useId();
@@ -805,34 +808,31 @@ export function RostersPanel({
   }
   return (
     <section>
-      <Card
-        title="Weekly schedule"
-        className="[&>header]:flex-wrap"
-        action={
-          canManage ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!editable || !dirty}
-                title="Save without making changes visible to staff"
-                onClick={() => void persist(false)}
-              >
-                Save draft
-              </Button>
-              <Button
-                size="sm"
-                disabled={!editable || !canPublish || (!dirty && !unpublished)}
-                loading={saving}
-                title="Save current changes and publish them to staff"
-                onClick={() => void persist(true)}
-              >
-                Publish
-              </Button>
-            </div>
-          ) : undefined
-        }
-      >
+      {canManage && (
+        <HrisToolbarActions target={toolbarTarget}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!editable || !dirty}
+              title="Save without making changes visible to staff"
+              onClick={() => void persist(false)}
+            >
+              Save draft
+            </Button>
+            <Button
+              size="sm"
+              disabled={!editable || !canPublish || (!dirty && !unpublished)}
+              loading={saving}
+              title="Save current changes and publish them to staff"
+              onClick={() => void persist(true)}
+            >
+              Publish
+            </Button>
+          </div>
+        </HrisToolbarActions>
+      )}
+      <Card>
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[minmax(160px,220px)_auto]">
             <Field label="Department">

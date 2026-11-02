@@ -152,12 +152,18 @@ export function RentalOperationsView() {
   }
   return (
     <div>
-      <PageHeader title="Equipment rentals">
-        {canIssue && (
-          <Button onClick={() => setIssueOpen(true)}>Issue equipment</Button>
-        )}
-      </PageHeader>
-      <EquipmentSectionNav active="rentals" />
+      <PageHeader
+        title="Rental Equipment"
+        description="Issue equipment, track active rentals, and manage returns and payments."
+      />
+      <EquipmentSectionNav
+        active="rentals"
+        actions={
+          canIssue && (
+            <Button onClick={() => setIssueOpen(true)}>Issue equipment</Button>
+          )
+        }
+      />
       <Card className="mb-4">
         <form
           className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_auto]"

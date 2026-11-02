@@ -24,10 +24,12 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
 } from "react";
+import { InventorySectionNav } from "./inventory-section-nav";
 import { useAuth } from "@/components/auth/auth-provider";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
 
@@ -193,6 +195,17 @@ function holdingOptionLabel(
   ].join(" · ");
 }
 
+function compactHoldingLabel(
+  holding: HousekeepingMaterial["holdings"][number],
+  unit: HousekeepingMaterial["unit"],
+): string {
+  return [
+    holding.accommodationUnit?.code ?? locationLabels[holding.location],
+    `${holding.quantity} ${materialUnitLabel(unit)}`,
+    `#${holding.id.slice(0, 8)}`,
+  ].join(" · ");
+}
+
 export function MaterialMovementsView({
   materials,
   onMovementRecorded,
@@ -213,6 +226,8 @@ export function MaterialMovementsView({
   const [sourceHoldingId, setSourceHoldingId] = useState("");
   const [housekeepingTaskId, setHousekeepingTaskId] = useState("");
   const [createdByName, setCreatedByName] = useState("");
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersId = useId();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -332,7 +347,8 @@ export function MaterialMovementsView({
   const holdingOptions = materials.flatMap((material) =>
     material.holdings.map((holding) => ({
       id: holding.id,
-      label: `${material.name} · ${holdingOptionLabel(holding, material.unit)}`,
+      label: `${material.name} · ${compactHoldingLabel(holding, material.unit)}`,
+      details: `${material.name} · ${holdingOptionLabel(holding, material.unit)}`,
     })),
   );
   const roomOptions = materials.flatMap((material) =>
@@ -370,194 +386,281 @@ export function MaterialMovementsView({
     return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   }, [actionsOpen]);
 
+  const advancedFilterCount = [
+    location,
+    accommodationUnitId,
+    sourceHoldingId,
+    housekeepingTaskId.trim(),
+    createdByName.trim(),
+  ].filter(Boolean).length;
+  const activeFilterCount =
+    advancedFilterCount + [type, materialId, from, to].filter(Boolean).length;
+
+  function clearFilters() {
+    setPage(1);
+    setType("");
+    setMaterialId("");
+    setLocation("");
+    setAccommodationUnitId("");
+    setSourceHoldingId("");
+    setHousekeepingTaskId("");
+    setCreatedByName("");
+    setFrom("");
+    setTo("");
+  }
+
   const movementFilters = (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <select
-        aria-label="Filter material movements by type"
-        value={type}
-        onChange={(event) => {
-          setPage(1);
-          setType(event.target.value as "" | HousekeepingMaterialMovementType);
-        }}
-        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-      >
-        <option value="">All movement types</option>
-        {Object.entries(movementLabels).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter material movements by material"
-        value={materialId}
-        onChange={(event) => {
-          setPage(1);
-          setMaterialId(event.target.value);
-        }}
-        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-      >
-        <option value="">All materials</option>
-        {materials.map((material) => (
-          <option key={material.id} value={material.id}>
-            {material.name} ({material.sku})
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter material movements by location"
-        value={location}
-        onChange={(event) => {
-          setPage(1);
-          setLocation(event.target.value as "" | HousekeepingMaterialLocation);
-        }}
-        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-      >
-        <option value="">All locations</option>
-        {locationOptions.map((value) => (
-          <option key={value} value={value}>
-            {locationLabels[value]}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter material movements by room"
-        value={accommodationUnitId}
-        onChange={(event) => {
-          setPage(1);
-          setAccommodationUnitId(event.target.value);
-        }}
-        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-      >
-        <option value="">All rooms</option>
-        {uniqueRooms.map((room) => (
-          <option key={room.id} value={room.id}>
-            {room.name} ({room.code})
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Filter material movements by holding"
-        value={sourceHoldingId}
-        onChange={(event) => {
-          setPage(1);
-          setSourceHoldingId(event.target.value);
-        }}
-        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-      >
-        <option value="">All current material locations</option>
-        {holdingOptions.map((holding) => (
-          <option key={holding.id} value={holding.id}>
-            {holding.label}
-          </option>
-        ))}
-      </select>
-      <Input
-        aria-label="Filter material movements by housekeeping task"
-        value={housekeepingTaskId}
-        onChange={(event) => {
-          setPage(1);
-          setHousekeepingTaskId(event.target.value);
-        }}
-        placeholder="Housekeeping task ID"
-      />
-      <Input
-        aria-label="Filter material movements by created by user name"
-        value={createdByName}
-        onChange={(event) => {
-          setPage(1);
-          setCreatedByName(event.target.value);
-        }}
-        placeholder="Created by user name"
-      />
-      <Input
-        aria-label="Filter material movements from date"
-        type="date"
-        value={from}
-        onChange={(event) => {
-          setPage(1);
-          setFrom(event.target.value);
-        }}
-      />
-      <Input
-        aria-label="Filter material movements to date"
-        type="date"
-        value={to}
-        onChange={(event) => {
-          setPage(1);
-          setTo(event.target.value);
-        }}
-      />
+    <div className="space-y-4 [&_button]:font-normal [&_label]:font-normal">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Field label="Material">
+          <select
+            aria-label="Filter material movements by material"
+            value={materialId}
+            onChange={(event) => {
+              setPage(1);
+              setMaterialId(event.target.value);
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All materials</option>
+            {materials.map((material) => (
+              <option key={material.id} value={material.id}>
+                {material.name} ({material.sku})
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Movement type">
+          <select
+            aria-label="Filter material movements by type"
+            value={type}
+            onChange={(event) => {
+              setPage(1);
+              setType(
+                event.target.value as "" | HousekeepingMaterialMovementType,
+              );
+            }}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">All movement types</option>
+            {Object.entries(movementLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="From date">
+          <Input
+            aria-label="Filter material movements from date"
+            type="date"
+            value={from}
+            onChange={(event) => {
+              setPage(1);
+              setFrom(event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="To date">
+          <Input
+            aria-label="Filter material movements to date"
+            type="date"
+            value={to}
+            onChange={(event) => {
+              setPage(1);
+              setTo(event.target.value);
+            }}
+          />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-expanded={moreFiltersOpen}
+          aria-controls={moreFiltersId}
+          onClick={() => setMoreFiltersOpen((open) => !open)}
+        >
+          More filters
+          {advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ""}
+          <ChevronDown
+            aria-hidden="true"
+            size={14}
+            className={`transition-transform duration-150 ${moreFiltersOpen ? "rotate-180" : ""}`}
+          />
+        </Button>
+        <div className="flex items-center gap-3">
+          {activeFilterCount > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {activeFilterCount} active{" "}
+              {activeFilterCount === 1 ? "filter" : "filters"}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={activeFilterCount === 0}
+            onClick={clearFilters}
+          >
+            Clear filters
+          </Button>
+        </div>
+      </div>
+      <div id={moreFiltersId} hidden={!moreFiltersOpen}>
+        <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Location">
+            <select
+              aria-label="Filter material movements by location"
+              value={location}
+              onChange={(event) => {
+                setPage(1);
+                setLocation(
+                  event.target.value as "" | HousekeepingMaterialLocation,
+                );
+              }}
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All locations</option>
+              {locationOptions.map((value) => (
+                <option key={value} value={value}>
+                  {locationLabels[value]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Room">
+            <select
+              aria-label="Filter material movements by room"
+              value={accommodationUnitId}
+              onChange={(event) => {
+                setPage(1);
+                setAccommodationUnitId(event.target.value);
+              }}
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All rooms</option>
+              {uniqueRooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name} ({room.code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Stock holding">
+            <select
+              aria-label="Filter material movements by stock holding"
+              value={sourceHoldingId}
+              onChange={(event) => {
+                setPage(1);
+                setSourceHoldingId(event.target.value);
+              }}
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All stock holdings</option>
+              {holdingOptions.map((holding) => (
+                <option
+                  key={holding.id}
+                  value={holding.id}
+                  title={holding.details}
+                >
+                  {holding.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Recorded by">
+            <Input
+              aria-label="Filter material movements by created by user name"
+              value={createdByName}
+              onChange={(event) => {
+                setPage(1);
+                setCreatedByName(event.target.value);
+              }}
+              placeholder="User name"
+            />
+          </Field>
+          <Field label="Housekeeping task ID">
+            <Input
+              aria-label="Filter material movements by housekeeping task"
+              value={housekeepingTaskId}
+              onChange={(event) => {
+                setPage(1);
+                setHousekeepingTaskId(event.target.value);
+              }}
+              placeholder="Housekeeping task ID"
+            />
+          </Field>
+        </div>
+      </div>
     </div>
   );
 
   return (
-    <section className="mt-8">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-[-0.02em] text-foreground">
-            Material movements
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Immutable inventory history. Quantities are changed only through
-            authorized movements.
-          </p>
-        </div>
-        <div ref={actionMenuRef} className="relative flex flex-wrap gap-2">
-          {stockInAction && (
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!hasActiveMaterials}
-              onClick={() => setAction("stock-in")}
+    <section aria-label="Inventory movements">
+      <InventorySectionNav
+        active="movements"
+        actions={
+          visibleActions.length > 0 && (
+            <div
+              ref={actionMenuRef}
+              className="relative flex flex-wrap items-center gap-2"
             >
-              {stockInAction.label}
-            </Button>
-          )}
-          {otherActions.length > 0 && (
-            <>
-              <Button
-                size={stockInAction ? "icon" : "sm"}
-                variant="secondary"
-                aria-label={
-                  stockInAction
-                    ? "Show other movement actions"
-                    : "Movement actions"
-                }
-                aria-haspopup="menu"
-                aria-expanded={actionsOpen}
-                disabled={!hasActiveMaterials}
-                onClick={() => setActionsOpen((open) => !open)}
-              >
-                {!stockInAction && "Actions"}
-                <ChevronDown aria-hidden="true" className="h-4 w-4" />
-              </Button>
-              {actionsOpen && (
-                <div
-                  role="menu"
-                  aria-label="Other movement actions"
-                  className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+              {stockInAction && (
+                <Button
+                  size="md"
+                  variant="primary"
+                  disabled={!hasActiveMaterials}
+                  onClick={() => setAction("stock-in")}
                 >
-                  {otherActions.map(({ action: nextAction, label }) => (
-                    <Button
-                      key={nextAction}
-                      role="menuitem"
-                      size="sm"
-                      variant="action-menu"
-                      onClick={() => {
-                        setActionsOpen(false);
-                        setAction(nextAction);
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
+                  {stockInAction.label}
+                </Button>
               )}
-            </>
-          )}
-        </div>
-      </div>
+              {otherActions.length > 0 && (
+                <>
+                  <Button
+                    size={stockInAction ? "icon" : "md"}
+                    variant="secondary"
+                    aria-label={
+                      stockInAction
+                        ? "Show other movement actions"
+                        : "Movement actions"
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={actionsOpen}
+                    disabled={!hasActiveMaterials}
+                    onClick={() => setActionsOpen((open) => !open)}
+                  >
+                    {!stockInAction && "Actions"}
+                    <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                  </Button>
+                  {actionsOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Other movement actions"
+                      className="absolute right-0 top-full z-20 mt-2 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+                    >
+                      {otherActions.map(({ action: nextAction, label }) => (
+                        <Button
+                          key={nextAction}
+                          role="menuitem"
+                          size="sm"
+                          variant="action-menu"
+                          onClick={() => {
+                            setActionsOpen(false);
+                            setAction(nextAction);
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"
@@ -757,62 +860,72 @@ function MovementDetailsDialog({
           value={movement.sourceMovementId || "None"}
         />
       </dl>
-      <div className="mt-6 min-w-0">
-        <Table
-          label="Material movements details"
-          columns={[
-            { width: 220 },
-            { width: 120 },
-            { width: 120 },
-            { width: 120 },
-            { width: 120 },
-            { width: 120 },
-            { width: 260 },
-          ]}
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>Material</TableHead>
-              <TableHead numeric>Quantity</TableHead>
-              <TableHead numeric>Available before</TableHead>
-              <TableHead numeric>Available after</TableHead>
-              <TableHead numeric>In use before</TableHead>
-              <TableHead numeric>In use after</TableHead>
-              <TableHead>Holding context</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {movement.lines.map((line) => (
-              <TableRow key={line.id}>
-                <TableCell>
-                  <TruncatedText>{line.material.name}</TruncatedText>
-                  <span className="block text-xs text-muted-foreground">
-                    <TruncatedText>{line.material.sku}</TruncatedText>
-                  </span>
-                </TableCell>
-                <TableCell numeric>
+      <section className="mt-6 space-y-3" aria-label="Materials moved">
+        <h3 className="text-sm font-semibold">Materials moved</h3>
+        <ul className="divide-y divide-border rounded-xl border border-border px-4">
+          {movement.lines.map((line) => (
+            <li key={line.id} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="break-words text-sm font-semibold">
+                    {line.material.name}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {line.material.sku}
+                    </span>
+                  </h4>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
+                    {line.sourceHolding && line.destinationHolding ? (
+                      <>
+                        From {holdingLabel(line.sourceHolding)} → To{" "}
+                        {holdingLabel(line.destinationHolding)}
+                      </>
+                    ) : line.sourceHolding ? (
+                      <>From {holdingLabel(line.sourceHolding)}</>
+                    ) : line.destinationHolding ? (
+                      <>To {holdingLabel(line.destinationHolding)}</>
+                    ) : (
+                      "No holding context"
+                    )}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">
+                  <span className="sr-only">Quantity moved: </span>
                   {line.quantity} {materialUnitLabel(line.material.unit)}
-                </TableCell>
-                <TableCell numeric>{line.beforeQuantity}</TableCell>
-                <TableCell numeric>{line.afterQuantity}</TableCell>
-                <TableCell numeric>{line.beforeInUseQuantity}</TableCell>
-                <TableCell numeric>{line.afterInUseQuantity}</TableCell>
-                <TableCell>
-                  <div className="text-xs text-muted-foreground">
-                    {line.sourceHolding && (
-                      <p>From {holdingLabel(line.sourceHolding)}</p>
-                    )}
-                    {line.destinationHolding && (
-                      <p>To {holdingLabel(line.destinationHolding)}</p>
-                    )}
-                    {!line.sourceHolding && !line.destinationHolding && "None"}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                </span>
+              </div>
+              <details className="group mt-2">
+                <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  Stock changes
+                  <span className="sr-only"> for {line.material.name}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    size={13}
+                    className="transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-background p-3">
+                  <MovementDetail
+                    label="Available before"
+                    value={line.beforeQuantity}
+                  />
+                  <MovementDetail
+                    label="Available after"
+                    value={line.afterQuantity}
+                  />
+                  <MovementDetail
+                    label="In use before"
+                    value={line.beforeInUseQuantity}
+                  />
+                  <MovementDetail
+                    label="In use after"
+                    value={line.afterInUseQuantity}
+                  />
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
     </Dialog>
   );
 }
@@ -1234,28 +1347,34 @@ function MovementDialog({
                     Remove
                   </Button>
                   {holdingAction && (
-                    <Field
-                      label="Current material location"
-                      required
-                      error={lineError("sourceHoldingId")}
-                    >
-                      <select
-                        value={line.sourceHoldingId}
-                        onChange={(event) =>
-                          updateLine(line.id, {
-                            sourceHoldingId: event.target.value,
-                          })
-                        }
-                        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 sm:col-span-2"
+                    <div className="min-w-0 sm:col-span-full">
+                      <Field
+                        label="Stock holding"
+                        required
+                        error={lineError("sourceHoldingId")}
                       >
-                        <option value="">Select holding</option>
-                        {material?.holdings.map((holding) => (
-                          <option key={holding.id} value={holding.id}>
-                            {holdingOptionLabel(holding, material.unit)}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
+                        <select
+                          value={line.sourceHoldingId}
+                          onChange={(event) =>
+                            updateLine(line.id, {
+                              sourceHoldingId: event.target.value,
+                            })
+                          }
+                          className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                        >
+                          <option value="">Select stock holding</option>
+                          {material?.holdings.map((holding) => (
+                            <option
+                              key={holding.id}
+                              value={holding.id}
+                              title={holdingOptionLabel(holding, material.unit)}
+                            >
+                              {compactHoldingLabel(holding, material.unit)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
                   )}
                 </div>
               );

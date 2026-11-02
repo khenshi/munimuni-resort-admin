@@ -1,4 +1,5 @@
 "use client";
+import { HrisToolbarActions } from "./hris-toolbar-actions";
 import {
   ActionPill,
   ActionButton,
@@ -21,7 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -78,11 +79,13 @@ export function StaffProfilesPanel({
   jobTitles,
   users,
   canManage,
+  toolbarTarget,
 }: {
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
   users: HrisUserOption[];
   canManage: boolean;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const [profiles, setProfiles] = useState<StaffProfile[]>([]);
   const [page, setPage] = useState(1);
@@ -108,7 +111,9 @@ export function StaffProfilesPanel({
     | null
   >(null);
 
+  const loadSequence = useRef(0);
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError(null);
     try {
@@ -119,10 +124,12 @@ export function StaffProfilesPanel({
         departmentId: departmentId || undefined,
         status: status || undefined,
       });
+      if (sequence !== loadSequence.current) return;
       setProfiles(response.data);
       setTotal(response.pagination.total);
       setTotalPages(Math.max(1, response.pagination.totalPages));
     } catch (caught) {
+      if (sequence !== loadSequence.current) return;
       setError(
         hrisErrorMessage(
           caught,
@@ -131,12 +138,15 @@ export function StaffProfilesPanel({
         ),
       );
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [departmentId, page, pageSize, search, status]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadSequence.current += 1;
+    };
   }, [load]);
 
   async function perform(
@@ -182,6 +192,20 @@ export function StaffProfilesPanel({
 
   return (
     <section className="space-y-4">
+      {canManage && (
+        <HrisToolbarActions target={toolbarTarget}>
+          <Button
+            onClick={() => {
+              setDialogError(null);
+              setDialogFieldErrors({});
+              setDialog({ kind: "create" });
+            }}
+          >
+            Add staff profile
+          </Button>
+        </HrisToolbarActions>
+      )}
+
       {notice && (
         <p
           role="status"
@@ -201,23 +225,7 @@ export function StaffProfilesPanel({
           </Button>
         </div>
       )}
-      <Card
-        title="Staff profiles"
-        action={
-          canManage ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setDialogError(null);
-                setDialogFieldErrors({});
-                setDialog({ kind: "create" });
-              }}
-            >
-              Add staff profile
-            </Button>
-          ) : undefined
-        }
-      >
+      <Card>
         <div className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.75fr)_auto]">
           <Field label="Search staff">
             <Input

@@ -4,7 +4,6 @@ import {
   FileClock,
   ClipboardCheck,
   CreditCard,
-  HandCoins,
   House,
   LayoutDashboard,
   LifeBuoy,
@@ -30,7 +29,6 @@ export interface NavigationItem {
     | "payments"
     | "payment-management"
     | "equipment"
-    | "rentals"
     | "accommodations"
     | "packages"
     | "booking-extras"
@@ -150,16 +148,9 @@ export const navigation: NavigationGroup[] = [
       {
         key: "equipment",
         label: "Rental Equipment",
-        href: "/equipment/types",
+        href: "/equipment",
         icon: LifeBuoy,
-        permission: permissions.equipmentRead,
-      },
-      {
-        key: "rentals",
-        label: "Rentals",
-        href: "/equipment/rentals",
-        icon: HandCoins,
-        permission: permissions.rentalsRead,
+        anyOf: [permissions.equipmentRead, permissions.rentalsRead],
       },
       {
         key: "inventory",
@@ -229,7 +220,7 @@ export type Page = NavigationItem["key"];
 export function pathToPage(pathname: string): Page {
   const item = navigation
     .flatMap((group) => group.items)
-    .filter(({ href }) => pathname.startsWith(href))
+    .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
     .sort((first, second) => second.href.length - first.href.length)[0];
 
   return item?.key ?? "dashboard";

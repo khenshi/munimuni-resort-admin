@@ -152,7 +152,7 @@ export function RentalOperationsView() {
   }
   return (
     <div>
-      <PageHeader title="Equipment rentals">
+      <PageHeader title="Rental Equipment">
         {canIssue && (
           <Button onClick={() => setIssueOpen(true)}>Issue equipment</Button>
         )}

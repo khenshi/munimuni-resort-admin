@@ -314,3 +314,9 @@ next to Review Refunds, with a compact title badge, scope tooltip, and neutral
 zero state. Review Refunds uses normal client navigation to the refund queue;
 its existing payment-review permission gate and financial calculation remain
 unchanged.
+
+Rental Equipment uses one `/equipment` sidebar destination for Types, Assets and
+Rentals. Route matching uses complete path segments so each nested equipment
+route selects that destination. The authenticated landing route redirects catalog
+readers to Types and rental-only readers to Rentals; section navigation retains
+its existing independent read-permission checks and deep links.

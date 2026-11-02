@@ -4,6 +4,15 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Rental navigation consolidation (2026-11-02): one Rental Equipment sidebar
+  entry groups Types, Assets and Rentals. All equipment routes retain that
+  sidebar selection, including Assets. The entry is visible with either catalog
+  or rental read permission; the landing route opens Types for catalog readers
+  and Rentals for rental-only readers. Existing section permissions are unchanged.
+  Focused navigation/landing tests, TypeScript and lint pass. Authenticated
+  browser verification requires login; full formatting still reports unrelated
+  issues in ten existing catalog/booking/pricing files.
+
 - Protected booking-management contract alignment (2026-11-02): protected
   Settings now reads and updates booking cutoff days and payment-window
   minutes. Protected booking-change parsers and review surfaces accept fee

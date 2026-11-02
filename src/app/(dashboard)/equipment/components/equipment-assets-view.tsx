@@ -125,17 +125,20 @@ export function EquipmentAssetsView() {
       <PageHeader
         title="Rental Equipment"
         description="Manage physical assets for individually tracked rental types. Quantity-tracked stock is managed from Types."
-      >
-        {canCreate && (
-          <Button
-            disabled={!types.length}
-            onClick={() => setDialog({ type: "create" })}
-          >
-            Add individual asset
-          </Button>
-        )}
-      </PageHeader>
-      <EquipmentSectionNav active="assets" />
+      />
+      <EquipmentSectionNav
+        active="assets"
+        actions={
+          canCreate && (
+            <Button
+              disabled={!types.length}
+              onClick={() => setDialog({ type: "create" })}
+            >
+              Add individual asset
+            </Button>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"

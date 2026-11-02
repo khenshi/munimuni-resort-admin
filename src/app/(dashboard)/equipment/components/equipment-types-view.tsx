@@ -145,14 +145,17 @@ export function EquipmentTypesView() {
       <PageHeader
         title="Rental Equipment"
         description="Types define tracking, capacity, rental pricing, and calculated inventory."
-      >
-        {canCreate && (
-          <Button onClick={() => setDialog({ type: "create" })}>
-            Add rental type
-          </Button>
-        )}
-      </PageHeader>
-      <EquipmentSectionNav active="types" />
+      />
+      <EquipmentSectionNav
+        active="types"
+        actions={
+          canCreate && (
+            <Button onClick={() => setDialog({ type: "create" })}>
+              Add rental type
+            </Button>
+          )
+        }
+      />
       {notice && (
         <p
           role="status"

@@ -4,6 +4,16 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Accommodation toolbar alignment (2026-11-02): retains the shared Accommodation
+  administration header and description across Types, Physical units and
+  Amenities. Each tab's Add action sits inline with section navigation and wraps
+  on mobile; existing creation permissions and unit-availability gates remain.
+
+- Package section headers (2026-11-02): Packages and Seasonal pricing use
+  distinct page titles/descriptions. Removed the redundant Seasonal pricing
+  introduction card; each tab's Add action aligns with the section tabs in one
+  responsive toolbar. Existing pricing operations and permission gates remain.
+
 - Dialog typing focus fix (2026-11-02): focus setup and restoration now follow
   mount/unmount rather than close-callback identity. Controlled voucher inputs
   retain focus while typing; Escape still uses the latest close callback,

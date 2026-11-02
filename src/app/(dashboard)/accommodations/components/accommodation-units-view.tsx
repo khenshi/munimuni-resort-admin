@@ -187,17 +187,20 @@ export function AccommodationUnitsView() {
       <PageHeader
         title="Accommodation administration"
         description="Manage accommodation types, physical units, and amenities."
-      >
-        {canCreate && (
-          <Button
-            disabled={Boolean(typeOptionsError) || typeOptions.length === 0}
-            onClick={() => setDialog({ type: "create" })}
-          >
-            Add physical unit
-          </Button>
-        )}
-      </PageHeader>
-      <AccommodationSectionNav active="units" />
+      />
+      <AccommodationSectionNav
+        active="units"
+        actions={
+          canCreate && (
+            <Button
+              disabled={Boolean(typeOptionsError) || typeOptions.length === 0}
+              onClick={() => setDialog({ type: "create" })}
+            >
+              Add physical unit
+            </Button>
+          )
+        }
+      />
 
       {notice && (
         <p

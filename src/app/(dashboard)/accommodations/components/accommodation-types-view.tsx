@@ -196,15 +196,17 @@ export function AccommodationTypesView() {
       <PageHeader
         title="Accommodation administration"
         description="Manage accommodation types, physical units, and amenities."
-      >
-        {canCreate && (
-          <Button onClick={() => setDialog({ type: "create" })}>
-            Add accommodation type
-          </Button>
-        )}
-      </PageHeader>
-
-      <AccommodationSectionNav active="types" />
+      />
+      <AccommodationSectionNav
+        active="types"
+        actions={
+          canCreate && (
+            <Button onClick={() => setDialog({ type: "create" })}>
+              Add accommodation type
+            </Button>
+          )
+        }
+      />
 
       {notice && (
         <p

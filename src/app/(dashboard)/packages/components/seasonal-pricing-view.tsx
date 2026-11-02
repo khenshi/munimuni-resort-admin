@@ -6,7 +6,9 @@ import {
   useMemo,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
+import { PackageSectionToolbar } from "./package-section-toolbar";
 import { ApiRequestError } from "@/lib/api";
 import {
   Button,
@@ -303,7 +305,13 @@ function scopeLabel(group: SeasonalPricingGroup): string {
   return dates;
 }
 
-export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
+export function SeasonalPricingView({
+  canUpdate,
+  navigation,
+}: {
+  canUpdate: boolean;
+  navigation?: ReactNode;
+}) {
   const [packages, setPackages] = useState<StaffPackage[]>([]);
   const [groups, setGroups] = useState<SeasonalPricingGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -738,16 +746,9 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
 
   return (
     <>
-      <Card className="mb-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold">Seasonal pricing</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-foreground-muted">
-              Set server-resolved prices for selected packages, dates, and
-              weekdays. The regular package price remains the fallback.
-            </p>
-          </div>
-          {canUpdate && (
+      <PackageSectionToolbar
+        actions={
+          canUpdate && (
             <Button
               type="button"
               onClick={openCreate}
@@ -755,9 +756,11 @@ export function SeasonalPricingView({ canUpdate }: { canUpdate: boolean }) {
             >
               Add seasonal pricing
             </Button>
-          )}
-        </div>
-      </Card>
+          )
+        }
+      >
+        {navigation}
+      </PackageSectionToolbar>
 
       {notice && (
         <p

@@ -59,6 +59,7 @@ import type {
 } from "@/lib/packages/types";
 import { selectPackageCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
+import { PackageSectionToolbar } from "./package-section-toolbar";
 import { SeasonalPricingView } from "./seasonal-pricing-view";
 
 type DialogState =
@@ -209,24 +210,40 @@ export function PackagesView() {
     void loadPackages();
   }
 
+  const sectionTabs = (
+    <Tabs
+      tabs={["Packages", "Seasonal pricing"]}
+      active={activeTab}
+      onChange={setActiveTab}
+      ariaLabel="Package administration sections"
+    />
+  );
+
   return (
     <div>
       <PageHeader
-        title="Package administration"
-        description="Manage customer-facing day-tour and overnight offers. Reservations and date availability are not part of this workflow."
-      >
-        {activeTab === "Packages" && canCreate && (
-          <Button onClick={() => setDialog({ type: "create" })}>
-            Add package
-          </Button>
-        )}
-      </PageHeader>
-      <Tabs
-        tabs={["Packages", "Seasonal pricing"]}
-        active={activeTab}
-        onChange={setActiveTab}
-        ariaLabel="Package administration sections"
+        title={
+          activeTab === "Seasonal pricing" ? "Seasonal pricing" : "Packages"
+        }
+        description={
+          activeTab === "Seasonal pricing"
+            ? "Set package prices for selected dates and weekdays. Regular prices apply when no seasonal rule matches."
+            : "Manage day-tour and overnight packages, pricing, and inclusions."
+        }
       />
+      {activeTab === "Packages" && (
+        <PackageSectionToolbar
+          actions={
+            canCreate && (
+              <Button onClick={() => setDialog({ type: "create" })}>
+                Add package
+              </Button>
+            )
+          }
+        >
+          {sectionTabs}
+        </PackageSectionToolbar>
+      )}
       {dialog?.type === "edit-loading" && (
         <Dialog title="Edit package" onClose={() => setDialog(null)} size="xl">
           <p
@@ -238,7 +255,7 @@ export function PackagesView() {
         </Dialog>
       )}
       {activeTab === "Seasonal pricing" ? (
-        <SeasonalPricingView canUpdate={canUpdate} />
+        <SeasonalPricingView canUpdate={canUpdate} navigation={sectionTabs} />
       ) : (
         <>
           {notice && (

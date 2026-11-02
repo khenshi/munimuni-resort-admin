@@ -4,6 +4,30 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Housekeeping configuration overview (2026-11-02): Team-style cards replace
+  nested configuration tabs. Cleaning templates show at most five
+  previews; room material cards now show saved requirements per room type/room,
+  three room previews per card and up to three material quantities per target.
+  Each room card has a permission-gated Configure requirements action to select
+  any existing room type or room, including targets outside its preview.
+  Cards size independently; full room lists open in searchable dialogs with
+  five targets per page and compact icon actions. Direct
+  Edit/View requirements opens the selected target, View all reveals long lists,
+  and successful saves refresh the card. Empty, loading and failed reads are
+  represented separately; failed reads never appear as an empty configuration.
+  View all task types opens searchable/status-filtered management with
+  fixed five-row pagination. Room standards and Unit additions open one-target
+  editors with bounded, scrollable material rows and Save outside the row list.
+  Full catalogs load across pages; selection changes discard stale reads and
+  failed requirement reads cannot be saved as an empty configuration.
+
+- Housekeeping task toolbar and filters (2026-11-02): Create cleaning task now
+  aligns with Tasks/Configuration tabs and wraps below them on mobile. Status,
+  Unit and Assignment stay visible; More filters reveals Priority, Source, Task
+  type and Reservation with a selected-count indicator. Collapsing retains selected
+  values. Filters now apply immediately and reset to page one; Clear filters
+  resets immediately, and stale task responses cannot overwrite newer results.
+
 - Inventory header consistency (2026-11-02): Movements and Materials share one
   Inventory header and description. Removed the repeated Material movements
   heading; tabs and permission-gated tab actions share one toolbar above filters,

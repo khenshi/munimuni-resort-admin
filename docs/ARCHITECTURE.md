@@ -325,3 +325,11 @@ Inventory routes share the route-local `InventoryHeader` above section navigatio
 Section navigation accepts tab-specific actions in the same responsive toolbar,
 wrapping below the tabs on mobile and staying above filters;
 the Movements view does not repeat the selected tab as a content heading.
+
+Housekeeping configuration separates cleaning-template previews (up to five)
+from saved-requirement cards for room-type materials and room-specific extras.
+These cards preview three targets and three materials per row, with independent
+heights. View all opens searchable five-target pages. Only visible requirements
+are read, and saves refresh summaries; row actions select that target in the editor. Task type management filters the complete catalog and paginates five
+records at a time. Requirements editors live in dialogs and bound material-row
+height while preserving the entire replacement payload and existing permissions.

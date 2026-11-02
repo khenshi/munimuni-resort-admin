@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ActionButton,
   Button,
   Card,
   Dialog,
@@ -9,12 +10,7 @@ import {
   Input,
   PageHeader,
   StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  TablePagination,
 } from "@/components/ui";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -48,7 +44,7 @@ import type {
 } from "@/lib/accommodations/types";
 import { HousekeepingSectionNav } from "./housekeeping-section-nav";
 
-type Tab = "task-types" | "standards" | "additions";
+type RequirementsSection = "standards" | "additions";
 type TaskTypeDialog =
   { mode: "create" } | { mode: "edit"; taskType: HousekeepingTaskType };
 type Requirement = { materialId: string; quantity: string };
@@ -67,6 +63,21 @@ function materialUnitLabel(unit: {
   symbol: string | null;
 }): string {
   return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
+}
+
+async function allPages<T>(
+  fetchPage: (
+    page: number,
+  ) => Promise<{ data: T[]; pagination: { totalPages: number } }>,
+): Promise<T[]> {
+  const first = await fetchPage(1);
+  const rest = await Promise.all(
+    Array.from(
+      { length: Math.max(0, first.pagination.totalPages - 1) },
+      (_, index) => fetchPage(index + 2),
+    ),
+  );
+  return [first, ...rest].flatMap((page) => page.data);
 }
 
 async function allMaterials(): Promise<HousekeepingMaterial[]> {
@@ -95,7 +106,20 @@ export function HousekeepingConfigurationView() {
     user,
     permissions.accommodationsRead,
   );
-  const [tab, setTab] = useState<Tab>("task-types");
+  const [requirementsSection, setRequirementsSection] =
+    useState<RequirementsSection | null>(null);
+  const [requirementsTarget, setRequirementsTarget] = useState<
+    string | undefined
+  >();
+  const [requirementsRevision, setRequirementsRevision] = useState({
+    standards: 0,
+    additions: 0,
+  });
+  function openRequirements(section: RequirementsSection, targetId?: string) {
+    setRequirementsTarget(targetId);
+    setRequirementsSection(section);
+  }
+  const [taskTypesOpen, setTaskTypesOpen] = useState(false);
   const [taskTypes, setTaskTypes] = useState<HousekeepingTaskType[]>([]);
   const [materials, setMaterials] = useState<HousekeepingMaterial[]>([]);
   const [accommodationTypes, setAccommodationTypes] = useState<
@@ -121,19 +145,23 @@ export function HousekeepingConfigurationView() {
         accommodationTypeRows,
         accommodationUnitRows,
       ] = await Promise.all([
-        listHousekeepingTaskTypes({ page: 1, limit: 100 }),
+        allPages((page) => listHousekeepingTaskTypes({ page, limit: 100 })),
         canReadInventory ? allMaterials() : Promise.resolve([]),
         canReadAccommodations
-          ? listAccommodationTypes({ status: "ACTIVE", page: 1, limit: 100 })
-          : Promise.resolve({ data: [] as AccommodationType[] }),
+          ? allPages((page) =>
+              listAccommodationTypes({ status: "ACTIVE", page, limit: 100 }),
+            )
+          : Promise.resolve([] as AccommodationType[]),
         canReadAccommodations
-          ? listAccommodationUnits({ status: "ACTIVE", page: 1, limit: 100 })
-          : Promise.resolve({ data: [] as AccommodationUnit[] }),
+          ? allPages((page) =>
+              listAccommodationUnits({ status: "ACTIVE", page, limit: 100 }),
+            )
+          : Promise.resolve([] as AccommodationUnit[]),
       ]);
-      setTaskTypes(types.data);
+      setTaskTypes(types);
       setMaterials(materialRows);
-      setAccommodationTypes(accommodationTypeRows.data);
-      setAccommodationUnits(accommodationUnitRows.data);
+      setAccommodationTypes(accommodationTypeRows);
+      setAccommodationUnits(accommodationUnitRows);
     } catch {
       setError(configurationError());
     } finally {
@@ -154,8 +182,8 @@ export function HousekeepingConfigurationView() {
   return (
     <div>
       <PageHeader
-        title="Housekeeping configuration"
-        description="Configure task templates and room material requirements. Saving configuration never changes stock."
+        title="Rooms & tasks"
+        description="Assign cleaning tasks and track room readiness."
       />
       <HousekeepingSectionNav active="configuration" />
       {notice && (
@@ -183,43 +211,109 @@ export function HousekeepingConfigurationView() {
           Loading configuration…
         </p>
       ) : (
-        <>
-          <div
-            className="mb-4 flex flex-wrap gap-2"
-            role="tablist"
-            aria-label="Housekeeping configuration"
+        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Card
+            title="Cleaning task templates"
+            className="flex flex-col [&>header]:min-h-16"
+            bodyClassName="flex flex-1 flex-col gap-4"
+            action={
+              canConfigure ? (
+                <Button
+                  size="sm"
+                  onClick={() => setTaskTypeDialog({ mode: "create" })}
+                >
+                  Add task type
+                </Button>
+              ) : undefined
+            }
           >
-            {[
-              ["task-types", "Task types"],
-              ["standards", "Room standards"],
-              ["additions", "Unit additions"],
-            ].map(([value, label]) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={tab === value ? "primary" : "secondary"}
-                role="tab"
-                aria-selected={tab === value}
-                onClick={() => setTab(value as Tab)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {tab === "task-types" && (
-            <TaskTypesPanel
-              taskTypes={taskTypes}
+            <p className="text-sm leading-6 text-muted-foreground">
+              Choose a cleaning job, its priority, and whether it uses room
+              materials or task-specific supplies.
+            </p>
+            <TaskTypeList
+              taskTypes={taskTypes.slice(0, 5)}
+              compact
               canConfigure={canConfigure}
-              onCreate={() => setTaskTypeDialog({ mode: "create" })}
               onEdit={(taskType) =>
                 setTaskTypeDialog({ mode: "edit", taskType })
               }
             />
-          )}
-          {tab === "standards" && (
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
+              <p className="text-xs text-muted-foreground">
+                {Math.min(5, taskTypes.length)} of {taskTypes.length} shown
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setTaskTypesOpen(true)}
+              >
+                View all ({taskTypes.length})
+              </Button>
+            </div>
+          </Card>
+          <RequirementsOverview
+            title="Room-type materials"
+            description="Set the materials every room of the same type should have."
+            targets={accommodationTypes.map((item) => ({
+              id: item.id,
+              label: item.name,
+            }))}
+            targetLabel="active room types"
+            editorOpen={requirementsSection !== null}
+            canConfigure={canConfigure}
+            loadRequirements={getAccommodationTypeMaterialStandards}
+            refreshVersion={requirementsRevision.standards}
+            onManage={(targetId) => openRequirements("standards", targetId)}
+          />
+          <RequirementsOverview
+            title="Room-specific extras"
+            description="Add materials for one specific room, on top of its room-type list."
+            targets={accommodationUnits.map((item) => ({
+              id: item.id,
+              label: `${item.name} (${item.code})`,
+            }))}
+            targetLabel="active rooms"
+            editorOpen={requirementsSection !== null}
+            canConfigure={canConfigure}
+            loadRequirements={getAccommodationUnitMaterialAdditions}
+            refreshVersion={requirementsRevision.additions}
+            onManage={(targetId) => openRequirements("additions", targetId)}
+          />
+        </div>
+      )}
+      {taskTypesOpen && !taskTypeDialog && (
+        <TaskTypesManagement
+          taskTypes={taskTypes}
+          canConfigure={canConfigure}
+          onClose={() => setTaskTypesOpen(false)}
+          onCreate={() => setTaskTypeDialog({ mode: "create" })}
+          onEdit={(taskType) => setTaskTypeDialog({ mode: "edit", taskType })}
+        />
+      )}
+      {requirementsSection && (
+        <Dialog
+          title={
+            requirementsSection === "standards"
+              ? "Room-type materials"
+              : "Room-specific extras"
+          }
+          size="lg"
+          onClose={() => setRequirementsSection(null)}
+        >
+          {requirementsSection === "standards" ? (
             <RequirementsPanel
+              key={`standards-${requirementsTarget ?? "first"}`}
+              initialTargetId={requirementsTarget}
+              onSaved={() =>
+                setRequirementsRevision((current) => ({
+                  ...current,
+                  standards: current.standards + 1,
+                }))
+              }
               title="Room-type material standards"
-              description="Default materials applied to rooms of the selected accommodation type."
+              targetLabel="Room type"
+              description="Default materials applied to rooms of the selected accommodation type. Saving configuration does not change stock."
               targets={accommodationTypes.map((item) => ({
                 id: item.id,
                 label: item.name,
@@ -229,11 +323,19 @@ export function HousekeepingConfigurationView() {
               loadRequirements={getAccommodationTypeMaterialStandards}
               saveRequirements={replaceAccommodationTypeMaterialStandards}
             />
-          )}
-          {tab === "additions" && (
+          ) : (
             <RequirementsPanel
+              key={`additions-${requirementsTarget ?? "first"}`}
+              initialTargetId={requirementsTarget}
+              onSaved={() =>
+                setRequirementsRevision((current) => ({
+                  ...current,
+                  additions: current.additions + 1,
+                }))
+              }
               title="Physical-unit material additions"
-              description="Extra materials for one physical accommodation unit."
+              targetLabel="Room"
+              description="Extra materials for the selected physical unit. Saving configuration does not change stock."
               targets={accommodationUnits.map((item) => ({
                 id: item.id,
                 label: `${item.name} (${item.code})`,
@@ -244,7 +346,7 @@ export function HousekeepingConfigurationView() {
               saveRequirements={replaceAccommodationUnitMaterialAdditions}
             />
           )}
-        </>
+        </Dialog>
       )}
       {taskTypeDialog && (
         <TaskTypeDialog
@@ -258,102 +360,402 @@ export function HousekeepingConfigurationView() {
   );
 }
 
-function TaskTypesPanel({
+function TaskTypeList({
   taskTypes,
   canConfigure,
+  onEdit,
+  compact = false,
+}: {
+  taskTypes: HousekeepingTaskType[];
+  canConfigure: boolean;
+  onEdit: (taskType: HousekeepingTaskType) => void;
+  compact?: boolean;
+}) {
+  return taskTypes.length ? (
+    <ul className="divide-y divide-border-soft" aria-label="Task types">
+      {taskTypes.map((taskType) => (
+        <li
+          key={taskType.id}
+          className="flex min-h-14 flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+        >
+          <div className="min-w-0 flex-1 basis-36">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="break-words text-sm font-medium">{taskType.name}</p>
+              <StatusBadge tone={taskType.isActive ? "success" : "neutral"}>
+                {taskType.isActive ? "Active" : "Inactive"}
+              </StatusBadge>
+            </div>
+            <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">
+              {!compact && (
+                <>
+                  {taskType.code} · {taskType.defaultPriority} priority ·{" "}
+                </>
+              )}
+              {taskType.materials.length} task-specific{" "}
+              {taskType.materials.length === 1 ? "material" : "materials"}
+              {" · "}
+              {taskType.includeRoomMaterials
+                ? "Includes room materials"
+                : "Does not include room materials"}
+            </p>
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {canConfigure && (
+              <ActionButton
+                action="edit"
+                size="sm"
+                onClick={() => onEdit(taskType)}
+              >
+                Edit
+              </ActionButton>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <EmptyState
+      title="No task types"
+      description="No task types match this view."
+    />
+  );
+}
+
+function TaskTypesManagement({
+  taskTypes,
+  canConfigure,
+  onClose,
   onCreate,
   onEdit,
 }: {
   taskTypes: HousekeepingTaskType[];
   canConfigure: boolean;
+  onClose: () => void;
   onCreate: () => void;
   onEdit: (taskType: HousekeepingTaskType) => void;
 }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const filtered = taskTypes.filter(
+    (item) =>
+      (status === "all" || item.isActive === (status === "active")) &&
+      `${item.name} ${item.code}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const totalPages = Math.ceil(filtered.length / 5);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const visible = filtered.slice((currentPage - 1) * 5, currentPage * 5);
   return (
-    <Card title="Task types and templates">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          A task type controls the materials issued when work starts.
-        </p>
+    <Dialog
+      title="Task types"
+      size="lg"
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
+    >
+      <div className="mb-4 flex flex-wrap gap-3">
+        <Input
+          aria-label="Search task types"
+          placeholder="Search name or code"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+          className="min-w-0 flex-1"
+        />
+        <select
+          aria-label="Task type status"
+          className={selectClass + " sm:w-auto"}
+          value={status}
+          onChange={(event) => {
+            setStatus(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
         {canConfigure && (
           <Button size="sm" onClick={onCreate}>
             Add task type
           </Button>
         )}
       </div>
-      {taskTypes.length ? (
-        <div className="overflow-x-auto">
-          <Table
-            label="Housekeeping task types"
-            columns={[
-              { width: 220 },
-              { width: 140 },
-              { width: 140 },
-              { width: 120 },
-              { width: 120 },
-              { width: 100, fixed: true },
-            ]}
+      <TaskTypeList
+        taskTypes={visible}
+        canConfigure={canConfigure}
+        onEdit={onEdit}
+      />
+      <TablePagination
+        pageSize={5}
+        page={currentPage}
+        totalPages={totalPages}
+        total={filtered.length}
+        count={visible.length}
+        onPageChange={setPage}
+      />
+    </Dialog>
+  );
+}
+
+type SavedRequirements =
+  AccommodationTypeMaterialStandards | AccommodationUnitMaterialAdditions;
+type RequirementsPreview =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; materials: SavedRequirements["materials"] };
+
+type RequirementsListProps = {
+  title: string;
+  targets: Array<{ id: string; label: string }>;
+  targetLabel: string;
+  onManage: (targetId?: string) => void;
+  canConfigure: boolean;
+  loadRequirements: (id: string) => Promise<SavedRequirements>;
+  refreshVersion: number;
+};
+
+function RequirementsOverview({
+  description,
+  editorOpen,
+  ...props
+}: RequirementsListProps & { description: string; editorOpen: boolean }) {
+  const [managementOpen, setManagementOpen] = useState(false);
+  return (
+    <>
+      <Card
+        title={props.title}
+        action={
+          props.canConfigure ? (
+            <Button
+              size="sm"
+              aria-label={`Configure ${props.title.toLowerCase()}`}
+              disabled={!props.targets.length}
+              onClick={() => props.onManage()}
+            >
+              Configure requirements
+            </Button>
+          ) : undefined
+        }
+        className="flex flex-col [&>header]:min-h-16 [&>header]:flex-wrap"
+        bodyClassName="flex flex-col gap-4"
+      >
+        <p className="text-sm leading-6 text-muted-foreground">{description}</p>
+        <RequirementsList {...props} pageSize={3} paginate={false} />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
+          <p className="text-xs text-muted-foreground">
+            {Math.min(3, props.targets.length)} of {props.targets.length} shown
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`View all ${props.title.toLowerCase()}`}
+            onClick={() => setManagementOpen(true)}
           >
-            <TableHeader>
-              <TableRow>
-                <TableHead>Task type</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Room materials</TableHead>
-                <TableHead>Template lines</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead sticky>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {taskTypes.map((taskType) => (
-                <TableRow key={taskType.id}>
-                  <TableCell>
-                    <p className="font-semibold">{taskType.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {taskType.code}
-                    </p>
-                  </TableCell>
-                  <TableCell>{taskType.defaultPriority}</TableCell>
-                  <TableCell>
-                    {taskType.includeRoomMaterials
-                      ? "Included"
-                      : "Not included"}
-                  </TableCell>
-                  <TableCell>{taskType.materials.length}</TableCell>
-                  <TableCell>
-                    <StatusBadge
-                      tone={taskType.isActive ? "success" : "neutral"}
-                    >
-                      {taskType.isActive ? "Active" : "Inactive"}
-                    </StatusBadge>
-                  </TableCell>
-                  <TableCell sticky>
-                    {canConfigure && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onEdit(taskType)}
-                      >
-                        Edit
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+            View all ({props.targets.length})
+          </Button>
         </div>
-      ) : (
-        <EmptyState
-          title="No task types"
-          description="Create a task type to define a reusable material template."
+      </Card>
+      {managementOpen && !editorOpen && (
+        <RequirementsManagement
+          {...props}
+          onClose={() => setManagementOpen(false)}
         />
       )}
-      <p className="mt-4 text-xs text-muted-foreground">
-        Materials come from the Inventory catalog. Manage units and catalog
-        records in Inventory → Materials.
-      </p>
-    </Card>
+    </>
+  );
+}
+
+function RequirementsManagement({
+  onClose,
+  ...props
+}: RequirementsListProps & { onClose: () => void }) {
+  const [search, setSearch] = useState("");
+  const targets = props.targets.filter((target) =>
+    target.label.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  return (
+    <Dialog
+      title={`All ${props.title.toLowerCase()}`}
+      size="lg"
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
+    >
+      <Input
+        className="mb-4"
+        aria-label="Search rooms"
+        placeholder="Search room name or code"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <RequirementsList
+        key={search}
+        {...props}
+        targets={targets}
+        pageSize={5}
+        paginate
+      />
+    </Dialog>
+  );
+}
+
+function RequirementsList({
+  title,
+  targets,
+  targetLabel,
+  onManage,
+  canConfigure,
+  loadRequirements,
+  refreshVersion,
+  pageSize,
+  paginate,
+}: RequirementsListProps & { pageSize: number; paginate: boolean }) {
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [previews, setPreviews] = useState<Record<string, RequirementsPreview>>(
+    {},
+  );
+  const totalPages = Math.ceil(targets.length / pageSize);
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const visible = targets.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+
+  useEffect(() => {
+    let active = true;
+    const currentTargets = targets.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    );
+    setPreviews(
+      Object.fromEntries(
+        currentTargets.map((target) => [target.id, { status: "loading" }]),
+      ),
+    );
+    // Read only this preview or management page.
+    for (const target of currentTargets) {
+      void loadRequirements(target.id)
+        .then((result) => {
+          if (active)
+            setPreviews((current) => ({
+              ...current,
+              [target.id]: { status: "ready", materials: result.materials },
+            }));
+        })
+        .catch(() => {
+          if (active)
+            setPreviews((current) => ({
+              ...current,
+              [target.id]: { status: "error" },
+            }));
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [
+    targets,
+    currentPage,
+    loadRequirements,
+    refreshVersion,
+    reload,
+    pageSize,
+  ]);
+
+  return (
+    <>
+      {visible.length ? (
+        <ul aria-label={title} className="divide-y divide-border-soft">
+          {visible.map((target) => {
+            const preview = previews[target.id];
+            return (
+              <li
+                key={target.id}
+                className="flex items-start gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <h4 className="break-words text-sm font-medium">
+                    {target.label}
+                  </h4>
+                  {!preview || preview.status === "loading" ? (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      Loading requirements…
+                    </p>
+                  ) : preview.status === "error" ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p role="alert" className="text-xs text-destructive">
+                        Requirements unavailable.
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setReload((value) => value + 1)}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : preview.materials.length ? (
+                    <p className="mt-1 line-clamp-2 break-words text-xs leading-5 text-muted-foreground">
+                      {preview.materials
+                        .slice(0, 3)
+                        .map(
+                          ({ material, quantity }) =>
+                            `${material.name} × ${quantity} ${material.unit.symbol ?? material.unit.code}`,
+                        )
+                        .join(" · ")}
+                      {preview.materials.length > 3 &&
+                        ` · +${preview.materials.length - 3} more`}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No requirements configured
+                    </p>
+                  )}
+                </div>
+                <ActionButton
+                  action={canConfigure ? "edit" : "view"}
+                  size="sm"
+                  aria-label={`${canConfigure ? "Edit" : "View"} requirements for ${target.label}`}
+                  onClick={() => onManage(target.id)}
+                >
+                  {canConfigure ? "Edit requirements" : "View requirements"}
+                </ActionButton>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No {targetLabel} available.
+        </p>
+      )}
+      {paginate && targets.length > pageSize && (
+        <TablePagination
+          pageSize={pageSize}
+          page={currentPage}
+          totalPages={totalPages}
+          total={targets.length}
+          count={visible.length}
+          onPageChange={setPage}
+        />
+      )}
+    </>
   );
 }
 
@@ -570,7 +972,7 @@ function TaskTypeDialog({
             </Button>
           </div>
           {lines.length ? (
-            <div className="space-y-2">
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-2">
               {lines.map((line, index) => (
                 <div
                   key={`${index}-${line.materialId}`}
@@ -630,6 +1032,9 @@ function TaskTypeDialog({
 
 function RequirementsPanel({
   title,
+  initialTargetId,
+  onSaved,
+  targetLabel,
   description,
   targets,
   materials,
@@ -638,6 +1043,9 @@ function RequirementsPanel({
   saveRequirements,
 }: {
   title: string;
+  initialTargetId?: string;
+  onSaved: () => void;
+  targetLabel: string;
   description: string;
   targets: Array<{ id: string; label: string }>;
   materials: HousekeepingMaterial[];
@@ -654,32 +1062,49 @@ function RequirementsPanel({
     AccommodationTypeMaterialStandards | AccommodationUnitMaterialAdditions
   >;
 }) {
-  const [targetId, setTargetId] = useState(targets[0]?.id ?? "");
+  const [targetId, setTargetId] = useState(
+    initialTargetId ?? targets[0]?.id ?? "",
+  );
   const [lines, setLines] = useState<Requirement[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [requirementsLoaded, setRequirementsLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!targetId) return;
+    let active = true;
     setLoading(true);
+    setRequirementsLoaded(false);
     setError(null);
+    setNotice(null);
     void loadRequirements(targetId)
-      .then((result) =>
+      .then((result) => {
+        if (!active) return;
         setLines(
           result.materials.map(({ material, quantity }) => ({
             materialId: material.id,
             quantity,
           })),
-        ),
-      )
-      .catch(() => setError("Requirements could not be loaded."))
-      .finally(() => setLoading(false));
-  }, [loadRequirements, targetId]);
+        );
+        setRequirementsLoaded(true);
+      })
+      .catch(() => {
+        if (active)
+          setError("Requirements could not be loaded. Please try again.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadRequirements, targetId, reload]);
 
   async function save() {
-    if (!targetId) return;
+    if (!targetId || !requirementsLoaded || saving) return;
     if (
       lines.some(
         (line) =>
@@ -702,6 +1127,7 @@ function RequirementsPanel({
     try {
       await saveRequirements(targetId, { materials: lines });
       setNotice("Requirements saved successfully.");
+      onSaved();
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -714,7 +1140,7 @@ function RequirementsPanel({
   }
 
   return (
-    <Card title={title}>
+    <section aria-label={title}>
       <p className="mb-4 text-sm text-muted-foreground">{description}</p>
       {!targets.length ? (
         <EmptyState
@@ -723,9 +1149,10 @@ function RequirementsPanel({
         />
       ) : (
         <>
-          <Field label="Target">
+          <Field label={targetLabel}>
             <select
               value={targetId}
+              disabled={saving}
               onChange={(event) => setTargetId(event.target.value)}
               className={selectClass}
             >
@@ -744,13 +1171,23 @@ function RequirementsPanel({
           {error && (
             <p role="alert" className="mt-3 text-sm text-destructive">
               {error}
+              {!requirementsLoaded && (
+                <Button
+                  className="ml-3"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReload((value) => value + 1)}
+                >
+                  Retry
+                </Button>
+              )}
             </p>
           )}
           {loading ? (
             <p className="py-8 text-sm text-muted-foreground">
               Loading requirements…
             </p>
-          ) : (
+          ) : requirementsLoaded ? (
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Materials</h3>
@@ -771,7 +1208,12 @@ function RequirementsPanel({
                 )}
               </div>
               {lines.length ? (
-                <div className="space-y-2">
+                <div
+                  className="max-h-72 space-y-2 overflow-y-auto pr-2"
+                  role="region"
+                  aria-label="Requirement materials"
+                  tabIndex={0}
+                >
                   {lines.map((line, index) => (
                     <div
                       key={`${index}-${line.materialId}`}
@@ -855,9 +1297,9 @@ function RequirementsPanel({
                 </div>
               )}
             </div>
-          )}
+          ) : null}
         </>
       )}
-    </Card>
+    </section>
   );
 }

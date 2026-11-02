@@ -4,6 +4,12 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Accommodation editor hierarchy (2026-11-02): wider responsive editor separates
+  accommodation details and amenities from physical-unit provisioning and room
+  material standards. Images remain full-width below the form; long material
+  lists scroll within a bounded region. Existing submission, provisioning,
+  validation, inactive amenities and gallery retry behavior remain unchanged.
+
 - Accommodation toolbar alignment (2026-11-02): retains the shared Accommodation
   administration header and description across Types, Physical units and
   Amenities. Each tab's Add action sits inline with section navigation and wraps

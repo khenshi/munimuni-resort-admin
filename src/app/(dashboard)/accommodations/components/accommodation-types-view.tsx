@@ -766,7 +766,12 @@ export function AccommodationTypeFormDialog({
     <Dialog
       title={title}
       onClose={onClose}
-      size="lg"
+      size="xl"
+      description={
+        item
+          ? "Update room details, physical units, amenities, and housekeeping requirements."
+          : "Define an accommodation type and its physical rooms."
+      }
       footer={
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
@@ -815,187 +820,203 @@ export function AccommodationTypeFormDialog({
           )}
           <fieldset
             disabled={Boolean(createdItem) || isSubmitting}
-            className="space-y-6"
+            className="grid items-start gap-6 lg:grid-cols-2"
           >
-            <FormSection title="Accommodation details">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Name" required>
-                  <Input
-                    name="name"
-                    value={name}
-                    onChange={(event) => {
-                      const nextName = event.target.value;
-                      setName(nextName);
-                      if (!prefixWasEdited) {
-                        setUnitCodePrefix(suggestUnitCodePrefix(nextName));
-                      }
-                    }}
-                    minLength={1}
-                    maxLength={100}
-                    required
+            <div className="min-w-0 space-y-6">
+              <FormSection
+                title="Accommodation details"
+                description="Guest-facing information for this accommodation type."
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Name" required>
+                    <Input
+                      name="name"
+                      value={name}
+                      onChange={(event) => {
+                        const nextName = event.target.value;
+                        setName(nextName);
+                        if (!prefixWasEdited) {
+                          setUnitCodePrefix(suggestUnitCodePrefix(nextName));
+                        }
+                      }}
+                      minLength={1}
+                      maxLength={100}
+                      required
+                    />
+                    <FieldError message={fieldErrors.name} />
+                  </Field>
+                  <Field label="Maximum guests" required>
+                    <Input
+                      name="maxGuests"
+                      type="number"
+                      defaultValue={item?.maxGuests}
+                      min={1}
+                      max={100}
+                      onInput={(event) => {
+                        if (event.currentTarget.valueAsNumber > 100) {
+                          event.currentTarget.value = "100";
+                        }
+                      }}
+                      step={1}
+                      required
+                    />
+                    <FieldError message={fieldErrors.maxGuests} />
+                  </Field>
+                </div>
+                <Field label="Description">
+                  <textarea
+                    name="description"
+                    defaultValue={item?.description ?? ""}
+                    maxLength={1000}
+                    rows={3}
+                    className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
                   />
-                  <FieldError message={fieldErrors.name} />
+                  <FieldError message={fieldErrors.description} />
                 </Field>
-                <Field label="Maximum guests" required>
-                  <Input
-                    name="maxGuests"
-                    type="number"
-                    defaultValue={item?.maxGuests}
-                    min={1}
-                    max={100}
-                    onInput={(event) => {
-                      if (event.currentTarget.valueAsNumber > 100) {
-                        event.currentTarget.value = "100";
-                      }
-                    }}
-                    step={1}
-                    required
-                  />
-                  <FieldError message={fieldErrors.maxGuests} />
-                </Field>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Number of Physical Units" required>
-                  <Input
-                    name="physicalUnitCount"
-                    type="number"
-                    value={physicalUnitCount}
-                    min={1}
-                    max={100}
-                    step={1}
-                    required
-                    onChange={(event) => {
-                      const nextValue = event.target.value;
-                      if (Number(nextValue) > 100) {
-                        setPhysicalUnitCount("100");
-                      } else {
-                        setPhysicalUnitCount(nextValue);
-                      }
-                    }}
-                  />
-                  <FieldError message={fieldErrors.physicalUnitCount} />
-                </Field>
-                <Field label="Unit code prefix" required>
-                  <Input
-                    name="unitCodePrefix"
-                    value={unitCodePrefix}
-                    onChange={(event) => {
-                      setPrefixWasEdited(true);
-                      setUnitCodePrefix(event.target.value.toUpperCase());
-                    }}
-                    minLength={1}
-                    maxLength={46}
-                    pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
-                    required
-                  />
-                  <FieldError message={fieldErrors.unitCodePrefix} />
-                </Field>
-              </div>
-              {isDecrease ? (
-                <p
-                  role="alert"
-                  className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-                >
-                  The total cannot be reduced automatically. Existing units may
-                  be linked to bookings, availability, maintenance, or audit
-                  history. Manage or deactivate excess units in the Physical
-                  Units tab.
-                </p>
-              ) : requestedAdditionalUnits > 0 ? (
-                <div className="rounded-lg border border-border-soft bg-background px-3 py-3 text-xs">
-                  <p className="font-semibold text-foreground-soft">
-                    Generated-unit preview
+                {!item && (
+                  <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
+                    New accommodation types are created as inactive. Their
+                    generated physical units are active by default, so the type
+                    can be activated after its configuration is reviewed.
                   </p>
-                  <ul className="mt-1.5 space-y-1 text-muted-foreground">
-                    {unitPreview.map((unit) => (
-                      <li key={unit.code}>
-                        {unit.code} — {unit.name}
-                      </li>
-                    ))}
-                  </ul>
-                  {requestedAdditionalUnits > unitPreview.length && (
-                    <p className="mt-1 text-muted-foreground">
-                      And {requestedAdditionalUnits - unitPreview.length} more.
+                )}
+              </FormSection>
+              <FormSection
+                title="Amenities"
+                description="Choose the features included with this accommodation type."
+              >
+                <fieldset>
+                  <legend className="sr-only">Active amenities</legend>
+                  {amenityError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {amenityError}
+                    </p>
+                  ) : amenities.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No active amenities are available.
+                    </p>
+                  ) : (
+                    <div className="grid max-h-48 gap-1 overflow-y-auto rounded-lg border border-border bg-surface p-2 sm:grid-cols-2">
+                      {amenities.map((amenity) => (
+                        <label
+                          key={amenity.id}
+                          className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-background"
+                        >
+                          <input
+                            name="amenityIds"
+                            type="checkbox"
+                            value={amenity.id}
+                            defaultChecked={item?.amenities.some(
+                              (assigned) => assigned.id === amenity.id,
+                            )}
+                          />
+                          {amenity.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {inactiveAssigned.length > 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Inactive assignments are preserved unless you change the
+                      amenity selection:{" "}
+                      {inactiveAssigned.map(({ name }) => name).join(", ")}.
                     </p>
                   )}
-                  <p className="mt-1.5 text-muted-foreground">
-                    Final numbering is confirmed by the backend from current
-                    physical-unit records.
-                  </p>
+                  <FieldError message={fieldErrors.amenityIds} />
+                </fieldset>
+              </FormSection>
+            </div>
+            <div className="min-w-0 space-y-6">
+              <FormSection
+                title="Physical units"
+                description="Set the total room count and the codes used for newly generated units."
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Number of Physical Units" required>
+                    <Input
+                      name="physicalUnitCount"
+                      type="number"
+                      value={physicalUnitCount}
+                      min={1}
+                      max={100}
+                      step={1}
+                      required
+                      onChange={(event) => {
+                        const nextValue = event.target.value;
+                        if (Number(nextValue) > 100) {
+                          setPhysicalUnitCount("100");
+                        } else {
+                          setPhysicalUnitCount(nextValue);
+                        }
+                      }}
+                    />
+                    <FieldError message={fieldErrors.physicalUnitCount} />
+                  </Field>
+                  <Field label="Unit code prefix" required>
+                    <Input
+                      name="unitCodePrefix"
+                      value={unitCodePrefix}
+                      onChange={(event) => {
+                        setPrefixWasEdited(true);
+                        setUnitCodePrefix(event.target.value.toUpperCase());
+                      }}
+                      minLength={1}
+                      maxLength={46}
+                      pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
+                      required
+                    />
+                    <FieldError message={fieldErrors.unitCodePrefix} />
+                  </Field>
                 </div>
-              ) : null}
-              <Field label="Description">
-                <textarea
-                  name="description"
-                  defaultValue={item?.description ?? ""}
-                  maxLength={1000}
-                  rows={3}
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-                <FieldError message={fieldErrors.description} />
-              </Field>
-              {!item && (
-                <p className="rounded-lg bg-surface px-3 py-2 text-xs text-muted-foreground">
-                  New accommodation types are created as inactive. Their
-                  generated physical units are active by default, so the type
-                  can be activated after its configuration is reviewed.
-                </p>
-              )}
-            </FormSection>
-            <FormSection title="Amenities">
-              <fieldset>
-                <legend className="sr-only">Active amenities</legend>
-                {amenityError ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {amenityError}
+                {isDecrease ? (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                  >
+                    The total cannot be reduced automatically. Existing units
+                    may be linked to bookings, availability, maintenance, or
+                    audit history. Manage or deactivate excess units in the
+                    Physical Units tab.
                   </p>
-                ) : amenities.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No active amenities are available.
-                  </p>
-                ) : (
-                  <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-border bg-surface p-3 sm:grid-cols-2">
-                    {amenities.map((amenity) => (
-                      <label
-                        key={amenity.id}
-                        className="flex items-center gap-2 text-sm"
-                      >
-                        <input
-                          name="amenityIds"
-                          type="checkbox"
-                          value={amenity.id}
-                          defaultChecked={item?.amenities.some(
-                            (assigned) => assigned.id === amenity.id,
-                          )}
-                        />
-                        {amenity.name}
-                      </label>
-                    ))}
+                ) : requestedAdditionalUnits > 0 ? (
+                  <div className="rounded-lg border border-border-soft bg-background px-3 py-3 text-xs">
+                    <p className="font-semibold text-foreground-soft">
+                      Generated-unit preview
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-muted-foreground">
+                      {unitPreview.map((unit) => (
+                        <li key={unit.code}>
+                          {unit.code} — {unit.name}
+                        </li>
+                      ))}
+                    </ul>
+                    {requestedAdditionalUnits > unitPreview.length && (
+                      <p className="mt-1 text-muted-foreground">
+                        And {requestedAdditionalUnits - unitPreview.length}{" "}
+                        more.
+                      </p>
+                    )}
+                    <p className="mt-1.5 text-muted-foreground">
+                      Final numbering is confirmed by the backend from current
+                      physical-unit records.
+                    </p>
                   </div>
-                )}
-                {inactiveAssigned.length > 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Inactive assignments are preserved unless you change the
-                    amenity selection:{" "}
-                    {inactiveAssigned.map(({ name }) => name).join(", ")}.
-                  </p>
-                )}
-                <FieldError message={fieldErrors.amenityIds} />
-              </fieldset>
-            </FormSection>
-            <FormSection title="Room standard materials">
-              <RoomStandardMaterialsSection
-                materials={standardMaterials}
-                lines={standardLines}
-                canConfigure={hasPermission(
-                  user,
-                  permissions.housekeepingConfigure,
-                )}
-                loading={!standardsLoaded}
-                error={standardsError}
-                onChange={setStandardLines}
-              />
-            </FormSection>
+                ) : null}
+              </FormSection>
+              <FormSection title="Room standard materials">
+                <RoomStandardMaterialsSection
+                  materials={standardMaterials}
+                  lines={standardLines}
+                  canConfigure={hasPermission(
+                    user,
+                    permissions.housekeepingConfigure,
+                  )}
+                  loading={!standardsLoaded}
+                  error={standardsError}
+                  onChange={setStandardLines}
+                />
+              </FormSection>
+            </div>
           </fieldset>
           {!item && (
             <FormSection title="Images">
@@ -1009,15 +1030,17 @@ export function AccommodationTypeFormDialog({
           )}
         </form>
         {item && (
-          <GalleryManager
-            title="Images"
-            embedded
-            resource="accommodation-types"
-            resourceId={item.id}
-            initialImages={item.images}
-            maxImages={10}
-            onChanged={onGalleryChanged}
-          />
+          <section className="border-t border-border-soft pt-6">
+            <GalleryManager
+              title="Images"
+              embedded
+              resource="accommodation-types"
+              resourceId={item.id}
+              initialImages={item.images}
+              maxImages={10}
+              onChanged={onGalleryChanged}
+            />
+          </section>
         )}
       </div>
     </Dialog>
@@ -1270,15 +1293,22 @@ function AccommodationTypeStatusDialog({
 
 function FormSection({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: ReactNode;
 }) {
   return (
     <section className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold">{title}</h3>
+        {description && (
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {description}
+          </p>
+        )}
       </div>
       {children}
     </section>
@@ -1334,11 +1364,16 @@ function RoomStandardMaterialsSection({
         additions workflow.
       </p>
       {lines.length ? (
-        <div className="space-y-2">
+        <div
+          className="max-h-64 space-y-2 overflow-y-auto pr-2"
+          role="region"
+          aria-label="Room standard material lines"
+          tabIndex={0}
+        >
           {lines.map((line, index) => (
             <div
               key={`${index}-${line.materialId}`}
-              className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
+              className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_88px_auto]"
             >
               <select
                 aria-label={`Room standard material ${index + 1}`}

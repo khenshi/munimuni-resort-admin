@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -179,9 +180,7 @@ describe("voucher contracts", () => {
     fireEvent.change(screen.getByLabelText(/^Reason/), {
       target: { value: "Correct name" },
     });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save voucher" }).closest("form")!,
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Save voucher" }));
     await screen.findByText(/Voucher changed/);
     expect(screen.getByLabelText(/^Name/)).toHaveValue("Updated promotion");
     expect(screen.getByLabelText(/^Reason/)).toHaveValue("Correct name");
@@ -302,6 +301,37 @@ describe("voucher contracts", () => {
       ),
     ).toBeNull();
   });
+  it("organizes voucher details with readable pricing and eligibility labels", async () => {
+    mocks.apiRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.includes("?")
+          ? {
+              data: [voucher],
+              pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+            }
+          : voucher,
+      ),
+    );
+    render(<VouchersView />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Voucher details",
+    });
+    expect(within(dialog).getByText("10.00% off")).toBeVisible();
+    expect(within(dialog).getByText("Applied to the subtotal")).toBeVisible();
+    expect(
+      within(dialog).getByText("Package, entrance and eligible extras"),
+    ).toBeVisible();
+    expect(within(dialog).getByText("No end date")).toBeVisible();
+    expect(within(dialog).getByText("Consumed")).toBeVisible();
+    expect(
+      within(dialog).queryByRole("button", { name: "Save voucher" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText("PACKAGE_AND_EXTRAS"),
+    ).not.toBeInTheDocument();
+  });
+
   it("gates the catalog and write actions by separate permissions", async () => {
     mocks.apiRequest.mockResolvedValue({
       data: [voucher],
@@ -312,7 +342,7 @@ describe("voucher contracts", () => {
         <VouchersView />
       </PermissionGuard>,
     );
-    await screen.findByText("CONSUMED");
+    await screen.findByText("Consumed");
     expect(
       screen.queryByRole("button", { name: "Add voucher" }),
     ).not.toBeInTheDocument();

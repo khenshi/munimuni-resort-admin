@@ -10,6 +10,7 @@ import {
   Hotel,
   Package,
   Tags,
+  TicketPercent,
   ScrollText,
   ShieldCheck,
   SlidersHorizontal,
@@ -143,7 +144,7 @@ export const navigation: NavigationGroup[] = [
         key: "vouchers",
         label: "Vouchers",
         href: "/vouchers",
-        icon: Tags,
+        icon: TicketPercent,
         permission: permissions.vouchersRead,
       },
       {

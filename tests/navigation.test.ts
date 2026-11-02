@@ -31,5 +31,8 @@ describe("navigation route matching", () => {
     expect(items.find((item) => item.key === "inventory")?.permission).toBe(
       permissions.housekeepingInventoryRead,
     );
+    expect(pathToPage("/housekeeping/configuration")).toBe("housekeeping");
+    expect(pathToPage("/inventory/movements")).toBe("inventory");
+    expect(pathToPage("/inventory/materials")).toBe("inventory");
   });
 });

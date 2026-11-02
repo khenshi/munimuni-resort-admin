@@ -15,6 +15,9 @@ import type {
   BookingChangeSource,
   BookingChangeStatus,
   BookingHoldInput,
+  BookingPaymentOption,
+  BookingRefundTiming,
+  BookingSubmissionEligibility,
   BookingRevisionList,
   DirectBookingChangeInput,
   RejectBookingChangeInput,
@@ -40,6 +43,14 @@ function isNullableString(value: unknown): value is string | null {
   return typeof value === "string" || value === null;
 }
 
+function isPaymentOption(value: unknown): value is BookingPaymentOption | null {
+  return value === null || value === "FULL" || value === "DOWNPAYMENT";
+}
+
+function isRefundTiming(value: unknown): value is BookingRefundTiming | null {
+  return value === null || value === "NOW" || value === "CHECK_IN_DAY";
+}
+
 function isKind(value: unknown): value is BookingChangeKind {
   return ["AMENDMENT", "CANCELLATION", "REVISION_HOLD"].includes(String(value));
 }
@@ -48,10 +59,12 @@ function isStatus(value: unknown): value is BookingChangeStatus {
   return [
     "PENDING",
     "AWAITING_CONTACT",
+    "AWAITING_PAYMENT",
     "APPROVED",
     "REJECTED",
     "WITHDRAWN",
     "SUPERSEDED",
+    "EXPIRED",
   ].includes(String(value));
 }
 
@@ -140,7 +153,7 @@ function isProposal(value: unknown): value is BookingChangeProposal {
 function isFeeQuote(value: unknown): value is BookingChangeFeeQuote {
   return (
     isRecord(value) &&
-    value.version === 1 &&
+    value.version === 2 &&
     isMoney(value.configuredFee) &&
     isMoney(value.appliedFee) &&
     isMoney(value.refundableBeforeFee) &&
@@ -148,7 +161,20 @@ function isFeeQuote(value: unknown): value is BookingChangeFeeQuote {
     isMoney(value.revisedPayable) &&
     isMoney(value.netRefund) &&
     isMoney(value.balanceDue) &&
-    isMoney(value.availablePayments)
+    isMoney(value.availablePayments) &&
+    isPaymentOption(value.paymentOption) &&
+    (value.depositPercentage === null ||
+      (typeof value.depositPercentage === "number" &&
+        Number.isInteger(value.depositPercentage) &&
+        value.depositPercentage >= 1 &&
+        value.depositPercentage <= 100)) &&
+    isMoney(value.proposedDownpayment) &&
+    isMoney(value.requiredPayment) &&
+    isMoney(value.paymentShortfall) &&
+    isMoney(value.fullPaymentAmount) &&
+    Array.isArray(value.acceptedPaymentAmounts) &&
+    value.acceptedPaymentAmounts.length <= 2 &&
+    value.acceptedPaymentAmounts.every(isMoney)
   );
 }
 
@@ -167,8 +193,22 @@ function isSettlement(value: unknown): value is BookingChangeSettlement {
     (value.waivedFee === undefined ||
       value.waivedFee === null ||
       isMoney(value.waivedFee)) &&
+    isRefundTiming(value.refundTiming) &&
+    isNullableString(value.refundDueAt) &&
     isMoney(value.refundedAmount) &&
     isMoney(value.remainingAmount)
+  );
+}
+
+function isSubmissionEligibility(
+  value: unknown,
+): value is BookingSubmissionEligibility {
+  return (
+    isRecord(value) &&
+    typeof value.canSubmit === "boolean" &&
+    (value.reason === "OPEN" || value.reason === "CUTOFF_PASSED") &&
+    isNullableString(value.cutoffAt) &&
+    typeof value.serverNow === "string"
   );
 }
 
@@ -190,6 +230,23 @@ export function parseBookingChange(value: unknown): StaffBookingChange {
     !isSource(value.source) ||
     typeof value.bookingVersion !== "number" ||
     !Number.isInteger(value.bookingVersion) ||
+    !isPaymentOption(value.paymentOption) ||
+    !isRefundTiming(value.refundTiming) ||
+    !(
+      value.paymentRequiredAmount === null ||
+      isMoney(value.paymentRequiredAmount)
+    ) ||
+    !(value.paymentFullAmount === null || isMoney(value.paymentFullAmount)) ||
+    !isNullableString(value.paymentDueAt) ||
+    !(
+      value.cutoffDays === null ||
+      (typeof value.cutoffDays === "number" &&
+        Number.isInteger(value.cutoffDays) &&
+        value.cutoffDays >= 0 &&
+        value.cutoffDays <= 365)
+    ) ||
+    !isNullableString(value.cutoffAt) ||
+    !isNullableString(value.approvedAt) ||
     !(value.proposal === null || isProposal(value.proposal)) ||
     !(
       value.feeQuote === null ||
@@ -203,6 +260,7 @@ export function parseBookingChange(value: unknown): StaffBookingChange {
     !(value.settlement === null || isSettlement(value.settlement)) ||
     !isNullableString(value.internalReason) ||
     !isNullableString(value.actorUserId) ||
+    !isNullableString(value.approvedByUserId) ||
     !(value.waiverReason === undefined || isNullableString(value.waiverReason))
   )
     invalidResponse();
@@ -218,6 +276,8 @@ export function parseBookingChange(value: unknown): StaffBookingChange {
             configuredFee: settlement.configuredFee ?? null,
             appliedFee: settlement.appliedFee ?? null,
             waivedFee: settlement.waivedFee ?? null,
+            refundTiming: settlement.refundTiming ?? null,
+            refundDueAt: settlement.refundDueAt ?? null,
           },
     waiverReason: value.waiverReason ?? null,
   } as unknown as StaffBookingChange;
@@ -253,7 +313,27 @@ export function parseBookingChangePreview(
     !(value.proposal === null || isProposal(value.proposal)) ||
     !isFeeQuote(value.feeQuote) ||
     !isMoney(value.maximumRefund) ||
-    !isMoney(value.balanceDue)
+    !isMoney(value.balanceDue) ||
+    !isPaymentOption(value.paymentOption) ||
+    !(
+      value.depositPercentage === null ||
+      (typeof value.depositPercentage === "number" &&
+        Number.isInteger(value.depositPercentage) &&
+        value.depositPercentage >= 1 &&
+        value.depositPercentage <= 100)
+    ) ||
+    !isMoney(value.requiredPayment) ||
+    !isMoney(value.paymentShortfall) ||
+    !isMoney(value.fullPaymentAmount) ||
+    !Array.isArray(value.acceptedPaymentAmounts) ||
+    value.acceptedPaymentAmounts.length > 2 ||
+    !value.acceptedPaymentAmounts.every(isMoney) ||
+    !Array.isArray(value.refundTimingOptions) ||
+    !value.refundTimingOptions.every(
+      (item) => item === "NOW" || item === "CHECK_IN_DAY",
+    ) ||
+    !isRefundTiming(value.refundTiming) ||
+    !isSubmissionEligibility(value.submissionEligibility)
   )
     invalidResponse();
   return value as unknown as BookingChangePreview;

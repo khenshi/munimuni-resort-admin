@@ -68,6 +68,15 @@ export function BookingChangeSummary({
           ...(request.decidedAt
             ? [["Decided · Manila", timestamp(request.decidedAt)]]
             : []),
+          ...(request.cutoffAt
+            ? [["Cutoff · Manila", timestamp(request.cutoffAt)]]
+            : []),
+          ...(request.paymentDueAt
+            ? [["Payment due · Manila", timestamp(request.paymentDueAt)]]
+            : []),
+          ...(request.approvedAt
+            ? [["Approved · Manila", timestamp(request.approvedAt)]]
+            : []),
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-muted-foreground">{label}</dt>
@@ -227,6 +236,18 @@ export function BookingChangeSummary({
               <p className="mt-1 text-xs text-muted-foreground">
                 Saved backend quote
               </p>
+              {request.paymentOption || feeQuote.paymentOption ? (
+                <p className="mt-3 rounded-lg bg-primary-soft px-3 py-2 text-sm">
+                  Payment option:{" "}
+                  <b>{request.paymentOption ?? feeQuote.paymentOption}</b>
+                  {request.paymentRequiredAmount !== null ? (
+                    <>
+                      {" · "}required now:{" "}
+                      {money(request.paymentRequiredAmount)}
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
               <dl className="mt-4 grid grid-cols-2 gap-2">
                 {request.kind !== "CANCELLATION" ? (
                   <>
@@ -261,6 +282,27 @@ export function BookingChangeSummary({
                 <Row label="Configured fee">
                   {money(feeQuote.configuredFee)}
                 </Row>
+                {feeQuote.requiredPayment !== undefined ? (
+                  <Row label="Required payment">
+                    {money(feeQuote.requiredPayment)}
+                  </Row>
+                ) : null}
+                {feeQuote.paymentShortfall !== undefined ? (
+                  <Row label="Payment shortfall">
+                    {money(feeQuote.paymentShortfall)}
+                  </Row>
+                ) : null}
+                {feeQuote.fullPaymentAmount !== undefined ? (
+                  <Row label="Full payment amount">
+                    {money(feeQuote.fullPaymentAmount)}
+                  </Row>
+                ) : null}
+                {request.cutoffDays !== null ? (
+                  <Row label="Cutoff window">
+                    {request.cutoffDays}{" "}
+                    {request.cutoffDays === 1 ? "day" : "days"}
+                  </Row>
+                ) : null}
               </dl>
             </>
           ) : (
@@ -286,6 +328,22 @@ export function BookingChangeSummary({
             />
             <Metric label="Retained fee" amount={settlement.retainedFee} />
           </dl>
+          {settlement.refundTiming || settlement.refundDueAt ? (
+            <dl className="mt-4 space-y-3 border-t border-border pt-4">
+              {settlement.refundTiming ? (
+                <Row label="Refund timing">
+                  {settlement.refundTiming === "CHECK_IN_DAY"
+                    ? "Check-in day"
+                    : "Now"}
+                </Row>
+              ) : null}
+              {settlement.refundDueAt ? (
+                <Row label="Refund due · Manila">
+                  {timestamp(settlement.refundDueAt)}
+                </Row>
+              ) : null}
+            </dl>
+          ) : null}
         </section>
       ) : null}
     </div>

@@ -55,10 +55,12 @@ import {
 const statusLabels: Record<BookingChangeStatus, string> = {
   PENDING: "Pending review",
   AWAITING_CONTACT: "Awaiting guest contact",
+  AWAITING_PAYMENT: "Awaiting payment",
   APPROVED: "Approved",
   REJECTED: "Rejected",
   WITHDRAWN: "Withdrawn",
   SUPERSEDED: "Superseded",
+  EXPIRED: "Expired",
 };
 const kindLabels: Record<BookingChangeKind, string> = {
   AMENDMENT: "Amendment",
@@ -484,7 +486,11 @@ function BookingChangeRequestDialog({
         setMode(null);
         setWaiveFee(false);
         setWaiverReason("");
-        setNotice("Booking change approved.");
+        setNotice(
+          updated.status === "AWAITING_PAYMENT"
+            ? "Booking change approved and is awaiting payment."
+            : "Booking change approved.",
+        );
       } else if (mode === "reject") {
         const updated = await rejectBookingChangeRequest(request.id, {
           internalReason: internal,

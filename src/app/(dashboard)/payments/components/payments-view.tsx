@@ -44,10 +44,12 @@ import {
   listPaymentSubmissions,
   rejectPaymentSubmission,
 } from "@/lib/payments/payment-submissions-api";
+import { getBookingChangeRequest } from "@/lib/booking-changes/booking-changes-api";
 import type {
   PaymentSubmissionStatus,
   StaffPaymentSubmission,
 } from "@/lib/payments/types";
+import type { StaffBookingChange } from "@/lib/booking-changes/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { RefundReviewView } from "./refund-review-view";
@@ -78,6 +80,12 @@ const methodLabels = {
   E_WALLET: "E-wallet",
   CARD: "Card",
   OTHER: "Other",
+} as const;
+const purposeLabels = {
+  RESERVATION_INITIAL: "Reservation initial payment",
+  RESERVATION_BALANCE: "Reservation balance",
+  RESERVATION_ADDITIONAL: "Reservation additional payment",
+  EQUIPMENT_RENTAL: "Equipment rental",
 } as const;
 
 function money(value: string): string {
@@ -259,10 +267,26 @@ function PaymentProofReviewView({
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [selected, setSelected] = useState<StaffPaymentSubmission | null>(null);
+  const [linkedChange, setLinkedChange] = useState<StaffBookingChange | null>(
+    null,
+  );
   const [outcome, setOutcome] = useState<StaffReservation | null>(null);
   const [loading, setLoading] = useState(canReview);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadSubmissionDetails = useCallback(async (id: string) => {
+    const submission = await getPaymentSubmission(id);
+    setSelected(submission);
+    if (submission.bookingChangeId) {
+      setLinkedChange(
+        await getBookingChangeRequest(submission.bookingChangeId),
+      );
+    } else {
+      setLinkedChange(null);
+    }
+    return submission;
+  }, []);
 
   const load = useCallback(async () => {
     if (!canReview) return;
@@ -299,10 +323,8 @@ function PaymentProofReviewView({
     let active = true;
     setLoadingId(notificationId);
     setOutcome(null);
-    void getPaymentSubmission(notificationId)
-      .then((submission) => {
-        if (active) setSelected(submission);
-      })
+    void loadSubmissionDetails(notificationId)
+      .then(() => undefined)
       .catch((caught) => {
         if (active) setError(errorMessage(caught));
       })
@@ -312,14 +334,14 @@ function PaymentProofReviewView({
     return () => {
       active = false;
     };
-  }, [canReview, notificationId]);
+  }, [canReview, loadSubmissionDetails, notificationId]);
 
   async function openDetails(item: StaffPaymentSubmission) {
     setLoadingId(item.id);
     setError(null);
     setOutcome(null);
     try {
-      setSelected(await getPaymentSubmission(item.id));
+      await loadSubmissionDetails(item.id);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -330,6 +352,13 @@ function PaymentProofReviewView({
     setSelected(submission);
     try {
       setOutcome(await getReservation(submission.reservation.id));
+      if (submission.bookingChangeId) {
+        setLinkedChange(
+          await getBookingChangeRequest(submission.bookingChangeId),
+        );
+      } else {
+        setLinkedChange(null);
+      }
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -407,6 +436,11 @@ function PaymentProofReviewView({
                         <span className="[overflow-wrap:anywhere]">
                           {item.reservation.bookingReference}
                         </span>
+                        {item.bookingChangeId ? (
+                          <p className="mt-1 text-xs font-medium text-primary">
+                            Booking change payment
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <p>
@@ -474,11 +508,13 @@ function PaymentProofReviewView({
           outcome={outcome}
           onClose={() => {
             setSelected(null);
+            setLinkedChange(null);
             setOutcome(null);
           }}
-          onReload={async () =>
-            setSelected(await getPaymentSubmission(selected.id))
-          }
+          linkedChange={linkedChange}
+          onReload={async () => {
+            await loadSubmissionDetails(selected.id);
+          }}
           onReviewed={afterReview}
         />
       )}
@@ -489,6 +525,7 @@ function PaymentProofReviewView({
 export function ProofDialog({
   submission,
   outcome,
+  linkedChange,
   onClose,
   onReload,
   onReviewed,
@@ -497,6 +534,7 @@ export function ProofDialog({
 }: {
   submission: StaffPaymentSubmission;
   outcome: StaffReservation | null;
+  linkedChange: StaffBookingChange | null;
   onClose: () => void;
   onReload: () => Promise<void>;
   onReviewed: (submission: StaffPaymentSubmission) => Promise<void>;
@@ -512,6 +550,14 @@ export function ProofDialog({
   const accountChoice = usePaymentAccountChoice(
     canReview && submission.status === "PENDING",
   );
+  const linkedChangeReady =
+    !submission.bookingChangeId || linkedChange?.status === "AWAITING_PAYMENT";
+  const linkedAmountMatches =
+    !submission.bookingChangeId ||
+    (linkedChange !== null &&
+      [linkedChange.paymentRequiredAmount, linkedChange.paymentFullAmount].some(
+        (amount) => amount !== null && amount === submission.amount,
+      ));
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
@@ -607,6 +653,9 @@ export function ProofDialog({
           label="External reference"
           value={submission.externalReference ?? "None"}
         />
+        {submission.purpose ? (
+          <Detail label="Purpose" value={purposeLabels[submission.purpose]} />
+        ) : null}
         <Detail
           label="Required deposit"
           value={money(submission.reservation.requiredDepositAmount)}
@@ -620,6 +669,61 @@ export function ProofDialog({
           </dd>
         </div>
       </dl>
+      {submission.bookingChangeId ? (
+        <section className="mt-5 rounded-lg border border-primary/20 bg-primary-soft p-4">
+          <h3 className="text-sm font-semibold">Linked booking change</h3>
+          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+            <Detail label="Change ID" value={submission.bookingChangeId} />
+            {linkedChange ? (
+              <>
+                <Detail label="Change status" value={linkedChange.status} />
+                <Detail
+                  label="Payment due"
+                  value={
+                    linkedChange.paymentDueAt
+                      ? dateTime(linkedChange.paymentDueAt)
+                      : "No payment deadline"
+                  }
+                />
+                <Detail
+                  label="Required amount"
+                  value={
+                    linkedChange.paymentRequiredAmount
+                      ? money(linkedChange.paymentRequiredAmount)
+                      : "Not available"
+                  }
+                />
+                <Detail
+                  label="Full amount"
+                  value={
+                    linkedChange.paymentFullAmount
+                      ? money(linkedChange.paymentFullAmount)
+                      : "Not available"
+                  }
+                />
+              </>
+            ) : (
+              <p className="text-sm text-destructive sm:col-span-2">
+                The linked booking change could not be refreshed. Refresh before
+                reviewing this proof.
+              </p>
+            )}
+          </dl>
+          {linkedChange && (!linkedChangeReady || !linkedAmountMatches) && (
+            <p className="mt-3 text-sm text-destructive">
+              Approval is unavailable because the linked change is no longer
+              awaiting payment or the submitted amount does not match its saved
+              payment amounts.
+            </p>
+          )}
+          {linkedChange?.paymentDueAt ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              The server rechecks the payment deadline and change state when
+              approval is submitted.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
       <ReceivingAccountHistory snapshot={submission.receivingAccountSnapshot} />
       <section className="mt-5 border-t border-border-soft pt-5">
         <div className="flex items-center justify-between gap-3">
@@ -670,7 +774,12 @@ export function ProofDialog({
             Reject
           </Button>
           <Button
-            disabled={busy || !accountChoice.ready}
+            disabled={
+              busy ||
+              !accountChoice.ready ||
+              !linkedChangeReady ||
+              !linkedAmountMatches
+            }
             onClick={() =>
               void review(
                 () =>

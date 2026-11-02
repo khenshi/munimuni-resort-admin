@@ -27,6 +27,7 @@ export const permissions = {
   housekeepingUpdate: "housekeeping:update",
   housekeepingAssign: "housekeeping:assign",
   housekeepingCancel: "housekeeping:cancel",
+  housekeepingConfigure: "housekeeping:configure",
   housekeepingInventoryRead: "housekeeping-inventory:read",
   housekeepingInventoryManage: "housekeeping-inventory:manage",
   housekeepingInventoryStockIn: "housekeeping-inventory:stock-in",

@@ -99,7 +99,10 @@ function parseLine(value: unknown): HousekeepingMaterialMovementLine {
     typeof value.material.sku !== "string" ||
     typeof value.material.name !== "string" ||
     !["CONSUMABLE", "REUSABLE"].includes(String(value.material.kind)) ||
-    typeof value.material.unitOfMeasure !== "string" ||
+    !isRecord(value.material.unit) ||
+    typeof value.material.unit.id !== "string" ||
+    typeof value.material.unit.code !== "string" ||
+    !nullableString(value.material.unit.symbol) ||
     !quantity(value.quantity) ||
     !quantity(value.beforeQuantity) ||
     !quantity(value.afterQuantity) ||

@@ -9,7 +9,9 @@ import {
   getPaymentSubmission,
   listPaymentSubmissions,
 } from "@/lib/payments/payment-submissions-api";
+import { getBookingChangeRequest } from "@/lib/booking-changes/booking-changes-api";
 import type { StaffPaymentSubmission } from "@/lib/payments/types";
+import type { StaffBookingChange } from "@/lib/booking-changes/types";
 import { getReservation } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { ProofDialog } from "../../payments/components/payments-view";
@@ -27,6 +29,9 @@ export function ReservationPaymentProofs({
   const canReview = hasPermission(user, permissions.paymentsReview);
   const [items, setItems] = useState<StaffPaymentSubmission[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [linkedChange, setLinkedChange] = useState<StaffBookingChange | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +115,27 @@ export function ReservationPaymentProofs({
   }
 
   const selected = items.find((item) => item.id === selectedId);
+
+  useEffect(() => {
+    let active = true;
+    if (!selected?.bookingChangeId) {
+      setLinkedChange(null);
+      return () => {
+        active = false;
+      };
+    }
+    void getBookingChangeRequest(selected.bookingChangeId)
+      .then((change) => {
+        if (active) setLinkedChange(change);
+      })
+      .catch(() => {
+        if (active) setLinkedChange(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected?.bookingChangeId]);
+
   if (!canReview) return null;
 
   return (
@@ -172,6 +198,7 @@ export function ReservationPaymentProofs({
             embedded
             submission={selected}
             outcome={null}
+            linkedChange={linkedChange}
             onClose={() => undefined}
             onBusyChange={handleBusyChange}
             onReload={async () => {
@@ -181,6 +208,11 @@ export function ReservationPaymentProofs({
                   item.id === refreshed.id ? refreshed : item,
                 ),
               );
+              if (refreshed.bookingChangeId)
+                setLinkedChange(
+                  await getBookingChangeRequest(refreshed.bookingChangeId),
+                );
+              else setLinkedChange(null);
               await refreshReservation();
             }}
             onReviewed={reviewed}

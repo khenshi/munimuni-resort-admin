@@ -7,14 +7,19 @@ export type BookingChangeKind = "AMENDMENT" | "CANCELLATION" | "REVISION_HOLD";
 export type BookingChangeStatus =
   | "PENDING"
   | "AWAITING_CONTACT"
+  | "AWAITING_PAYMENT"
   | "APPROVED"
   | "REJECTED"
   | "WITHDRAWN"
-  | "SUPERSEDED";
+  | "SUPERSEDED"
+  | "EXPIRED";
 export type BookingChangeSource = "GUEST" | "STAFF";
+export type BookingPaymentOption = "FULL" | "DOWNPAYMENT";
+export type BookingRefundTiming = "NOW" | "CHECK_IN_DAY";
+export type BookingSubmissionEligibilityReason = "OPEN" | "CUTOFF_PASSED";
 
 export interface BookingChangeFeeQuote {
-  version: 1;
+  version: 1 | 2;
   configuredFee: string;
   appliedFee: string;
   refundableBeforeFee: string;
@@ -23,6 +28,13 @@ export interface BookingChangeFeeQuote {
   netRefund: string;
   balanceDue: string;
   availablePayments: string;
+  paymentOption?: BookingPaymentOption | null;
+  depositPercentage?: number | null;
+  proposedDownpayment?: string;
+  requiredPayment?: string;
+  paymentShortfall?: string;
+  fullPaymentAmount?: string;
+  acceptedPaymentAmounts?: string[];
 }
 
 export interface BookingChangeProposal {
@@ -80,6 +92,8 @@ export interface BookingChangeSettlement {
   configuredFee: string | null;
   appliedFee: string | null;
   waivedFee: string | null;
+  refundTiming?: BookingRefundTiming | null;
+  refundDueAt?: string | null;
   refundedAmount: string;
   remainingAmount: string;
 }
@@ -91,6 +105,14 @@ export interface StaffBookingChange {
   status: BookingChangeStatus;
   source: BookingChangeSource;
   bookingVersion: number;
+  paymentOption: BookingPaymentOption | null;
+  refundTiming: BookingRefundTiming | null;
+  paymentRequiredAmount: string | null;
+  paymentFullAmount: string | null;
+  paymentDueAt: string | null;
+  cutoffDays: number | null;
+  cutoffAt: string | null;
+  approvedAt: string | null;
   proposal: BookingChangeProposal | null;
   feeQuote: BookingChangeFeeQuote | null;
   guestReason: string | null;
@@ -100,6 +122,7 @@ export interface StaffBookingChange {
   settlement: BookingChangeSettlement | null;
   internalReason: string | null;
   actorUserId: string | null;
+  approvedByUserId: string | null;
   waiverReason: string | null;
 }
 
@@ -141,12 +164,22 @@ export interface BookingChangeDetailsInput {
   email: string | null;
   phone: string;
   specialRequests?: string | null;
+  voucherCode?: string | null;
   selectedExtras: Array<{ extraId: string; quantity?: number }>;
 }
 
 export interface BookingChangePreviewInput {
   kind: "AMENDMENT" | "CANCELLATION";
   details?: BookingChangeDetailsInput;
+  paymentOption?: BookingPaymentOption;
+  refundTiming?: BookingRefundTiming;
+}
+
+export interface BookingSubmissionEligibility {
+  canSubmit: boolean;
+  reason: BookingSubmissionEligibilityReason;
+  cutoffAt: string | null;
+  serverNow: string;
 }
 
 export interface BookingChangePreview {
@@ -158,10 +191,20 @@ export interface BookingChangePreview {
   feeQuote: BookingChangeFeeQuote;
   maximumRefund: string;
   balanceDue: string;
+  paymentOption: BookingPaymentOption | null;
+  depositPercentage: number | null;
+  requiredPayment: string;
+  paymentShortfall: string;
+  fullPaymentAmount: string;
+  acceptedPaymentAmounts: string[];
+  refundTimingOptions: BookingRefundTiming[];
+  refundTiming: BookingRefundTiming | null;
+  submissionEligibility: BookingSubmissionEligibility;
 }
 
 export interface DirectBookingChangeInput extends ApproveBookingChangeInput {
   previewToken: string;
+  refundTiming?: BookingRefundTiming;
 }
 
 export interface BookingHoldInput {

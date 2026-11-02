@@ -28,22 +28,30 @@ import { getValidationErrorMessage, ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createHousekeepingMaterial,
+  createHousekeepingMaterialUnit,
   getHousekeepingMaterial,
   listHousekeepingMaterials,
+  listHousekeepingMaterialUnits,
   updateHousekeepingMaterial,
+  updateHousekeepingMaterialUnit,
   type CreateHousekeepingMaterialInput,
   type HousekeepingMaterial,
   type HousekeepingMaterialKind,
   type HousekeepingMaterialStatus,
   type HousekeepingMaterialStockState,
+  type HousekeepingMaterialUnit,
+  type CreateHousekeepingMaterialUnitInput,
+  type UpdateHousekeepingMaterialUnitInput,
   type UpdateHousekeepingMaterialInput,
 } from "@/lib/housekeeping";
-import { MaterialMovementsView } from "./material-movements-view";
+import { InventorySectionNav } from "./inventory-section-nav";
 
 type MaterialDialog =
   | { mode: "create" }
   | { mode: "details"; material: HousekeepingMaterial }
   | { mode: "edit"; material: HousekeepingMaterial };
+type UnitDialog =
+  { mode: "create" } | { mode: "edit"; unit: HousekeepingMaterialUnit };
 type StatusFilter = "" | HousekeepingMaterialStatus;
 type KindFilter = "" | HousekeepingMaterialKind;
 type StockStateFilter = "" | HousekeepingMaterialStockState;
@@ -63,6 +71,13 @@ const locationLabels = {
 
 function materialKindLabel(kind: HousekeepingMaterialKind): string {
   return kind === "REUSABLE" ? "Reusable" : "Consumable";
+}
+
+function materialUnitLabel(unit: {
+  code: string;
+  symbol: string | null;
+}): string {
+  return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
 }
 
 function errorMessage(error: unknown, mutation = false): string {
@@ -106,6 +121,10 @@ function stockTone(state: HousekeepingMaterialStockState) {
 export function InventoryView() {
   const { user } = useAuth();
   const [materials, setMaterials] = useState<HousekeepingMaterial[]>([]);
+  const [units, setUnits] = useState<HousekeepingMaterialUnit[]>([]);
+  const [unitOptions, setUnitOptions] = useState<HousekeepingMaterialUnit[]>(
+    [],
+  );
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<KindFilter>("");
@@ -115,15 +134,22 @@ export function InventoryView() {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [unitPage, setUnitPage] = useState(1);
+  const [unitPageSize, setUnitPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [unitTotal, setUnitTotal] = useState(0);
+  const [unitTotalPages, setUnitTotalPages] = useState(0);
+  const [unitLoading, setUnitLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<MaterialDialog | null>(null);
+  const [unitDialog, setUnitDialog] = useState<UnitDialog | null>(null);
   const canManage = hasPermission(
     user,
     permissions.housekeepingInventoryManage,
   );
+  const canConfigure = hasPermission(user, permissions.housekeepingConfigure);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,9 +173,59 @@ export function InventoryView() {
     }
   }, [kind, page, pageSize, search, status, stockState]);
 
+  const loadUnits = useCallback(async () => {
+    setUnitLoading(true);
+    try {
+      const result = await listHousekeepingMaterialUnits({
+        isActive: undefined,
+        page: unitPage,
+        limit: unitPageSize,
+      });
+      setUnits(result.data);
+      setUnitTotal(result.pagination.total);
+      setUnitTotalPages(result.pagination.totalPages);
+    } catch {
+      setUnits([]);
+      setUnitTotal(0);
+      setUnitTotalPages(0);
+    } finally {
+      setUnitLoading(false);
+    }
+  }, [unitPage, unitPageSize]);
+
+  const loadUnitOptions = useCallback(async () => {
+    try {
+      const first = await listHousekeepingMaterialUnits({
+        isActive: undefined,
+        page: 1,
+        limit: 100,
+      });
+      const remaining = await Promise.all(
+        Array.from(
+          { length: Math.max(0, first.pagination.totalPages - 1) },
+          (_, index) =>
+            listHousekeepingMaterialUnits({
+              isActive: undefined,
+              page: index + 2,
+              limit: 100,
+            }),
+        ),
+      );
+      setUnitOptions([first, ...remaining].flatMap((page) => page.data));
+    } catch {
+      setUnitOptions([]);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    void loadUnits();
+  }, [loadUnits]);
+  useEffect(() => {
+    void loadUnitOptions();
+  }, [loadUnitOptions]);
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -184,6 +260,7 @@ export function InventoryView() {
           </Button>
         )}
       </PageHeader>
+      <InventorySectionNav active="materials" />
 
       {notice && (
         <p
@@ -252,7 +329,7 @@ export function InventoryView() {
         </form>
       </Card>
 
-      <Card>
+      <Card className="mb-4">
         {error ? (
           <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">
             <p role="alert" className="text-sm text-destructive">
@@ -317,10 +394,12 @@ export function InventoryView() {
                       </TableCell>
                       <TableCell>{materialKindLabel(material.kind)}</TableCell>
                       <TableCell numeric className="font-medium tabular-nums">
-                        {material.onHandQuantity} {material.unitOfMeasure}
+                        {material.onHandQuantity}{" "}
+                        {materialUnitLabel(material.unit)}
                       </TableCell>
                       <TableCell numeric className="font-medium tabular-nums">
-                        {material.inUseQuantity} {material.unitOfMeasure}
+                        {material.inUseQuantity}{" "}
+                        {materialUnitLabel(material.unit)}
                       </TableCell>
                       <TableCell>
                         <StatusBadge tone={stockTone(material.stockState)}>
@@ -382,7 +461,92 @@ export function InventoryView() {
           />
         )}
       </Card>
-      <MaterialMovementsView materials={materials} onMovementRecorded={load} />
+
+      <Card className="mb-4" title="Material units">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Units are catalog records used by every material quantity.
+          </p>
+          {canConfigure && (
+            <Button size="sm" onClick={() => setUnitDialog({ mode: "create" })}>
+              Add unit
+            </Button>
+          )}
+        </div>
+        {unitLoading ? (
+          <p role="status" className="mt-4 text-sm text-muted-foreground">
+            Loading material units…
+          </p>
+        ) : units.length ? (
+          <div className="mt-4 overflow-x-auto">
+            <Table
+              label="Material units"
+              columns={[
+                { width: 180 },
+                { width: 120 },
+                { width: 120 },
+                { width: 104, fixed: true },
+              ]}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Code</TableHead>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead sticky>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {units.map((unit) => (
+                  <TableRow key={unit.id}>
+                    <TableCell>{unit.code}</TableCell>
+                    <TableCell>{unit.symbol ?? "—"}</TableCell>
+                    <TableCell>
+                      <StatusBadge tone={unit.isActive ? "success" : "neutral"}>
+                        {unit.isActive ? "Active" : "Inactive"}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell sticky>
+                      {canConfigure && (
+                        <ActionPill name={unit.code}>
+                          <ActionButton
+                            action="edit"
+                            size="sm"
+                            onClick={() =>
+                              setUnitDialog({ mode: "edit", unit })
+                            }
+                          >
+                            Edit
+                          </ActionButton>
+                        </ActionPill>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-muted-foreground">
+            No material units are available in your configuration scope.
+          </p>
+        )}
+        {!unitLoading && unitTotal > 0 && (
+          <TablePagination
+            pageSize={unitPageSize}
+            onPageSizeChange={(size) => {
+              setUnitPage(1);
+              setUnitPageSize(size);
+            }}
+            page={unitPage}
+            totalPages={unitTotalPages}
+            total={unitTotal}
+            count={units.length}
+            disabled={unitLoading}
+            onPageChange={setUnitPage}
+          />
+        )}
+      </Card>
 
       {dialog?.mode === "details" && (
         <MaterialDetailsDialog
@@ -397,6 +561,7 @@ export function InventoryView() {
           onSubmit={(input) =>
             createHousekeepingMaterial(input as CreateHousekeepingMaterialInput)
           }
+          units={unitOptions}
           onConflict={load}
           onSaved={() => {
             setDialog(null);
@@ -414,10 +579,38 @@ export function InventoryView() {
           onSubmit={(input) =>
             updateHousekeepingMaterial(dialog.material.id, input)
           }
+          units={unitOptions}
           onConflict={load}
           onSaved={() => {
             setDialog(null);
             setNotice("Material updated successfully.");
+            void load();
+          }}
+        />
+      )}
+      {unitDialog && (
+        <MaterialUnitDialog
+          title={
+            unitDialog.mode === "create"
+              ? "Add material unit"
+              : "Edit material unit"
+          }
+          unit={unitDialog.mode === "edit" ? unitDialog.unit : undefined}
+          onClose={() => setUnitDialog(null)}
+          onSubmit={(input) =>
+            unitDialog.mode === "create"
+              ? createHousekeepingMaterialUnit(
+                  input as CreateHousekeepingMaterialUnitInput,
+                )
+              : updateHousekeepingMaterialUnit(
+                  unitDialog.unit.id,
+                  input as UpdateHousekeepingMaterialUnitInput,
+                )
+          }
+          onSaved={() => {
+            setUnitDialog(null);
+            void loadUnits();
+            void loadUnitOptions();
             void load();
           }}
         />
@@ -449,14 +642,17 @@ function MaterialDetailsDialog({
         <Detail label="Name" value={material.name} />
         <Detail label="SKU" value={material.sku} />
         <Detail label="Kind" value={materialKindLabel(material.kind)} />
-        <Detail label="Unit of measure" value={material.unitOfMeasure} />
+        <Detail
+          label="Unit of measure"
+          value={materialUnitLabel(material.unit)}
+        />
         <Detail
           label="On hand"
-          value={`${material.onHandQuantity} ${material.unitOfMeasure}`}
+          value={`${material.onHandQuantity} ${materialUnitLabel(material.unit)}`}
         />
         <Detail
           label="In use"
-          value={`${material.inUseQuantity} ${material.unitOfMeasure}`}
+          value={`${material.inUseQuantity} ${materialUnitLabel(material.unit)}`}
         />
         <Detail
           label="Low-stock threshold"
@@ -492,7 +688,7 @@ function MaterialDetailsDialog({
                       locationLabels[holding.location]}
                   </span>
                   <span className="font-medium tabular-nums">
-                    {holding.quantity} {material.unitOfMeasure}
+                    {holding.quantity} {materialUnitLabel(material.unit)}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -527,6 +723,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 interface MaterialFormDialogProps {
   title: string;
   material?: HousekeepingMaterial;
+  units: HousekeepingMaterialUnit[];
   onClose: () => void;
   onSubmit: (
     input: CreateHousekeepingMaterialInput | UpdateHousekeepingMaterialInput,
@@ -538,6 +735,7 @@ interface MaterialFormDialogProps {
 function MaterialFormDialog({
   title,
   material,
+  units,
   onClose,
   onSubmit,
   onConflict,
@@ -549,9 +747,7 @@ function MaterialFormDialog({
   const [kind, setKind] = useState<HousekeepingMaterialKind>(
     material?.kind ?? "CONSUMABLE",
   );
-  const [unitOfMeasure, setUnitOfMeasure] = useState(
-    material?.unitOfMeasure ?? "",
-  );
+  const [unitId, setUnitId] = useState(material?.unit.id ?? "");
   const [lowStockThreshold, setLowStockThreshold] = useState(
     material?.lowStockThreshold ?? "0",
   );
@@ -568,11 +764,9 @@ function MaterialFormDialog({
     else if (!material && sku.trim().length > 64)
       next.sku = "SKU must be 64 characters or fewer.";
     if (!name.trim()) next.name = "Name is required.";
-    if (!unitOfMeasure.trim())
-      next.unitOfMeasure = "Unit of measure is required.";
-    else if (!/^[A-Za-z0-9 _-]+$/.test(unitOfMeasure.trim()))
-      next.unitOfMeasure =
-        "Use letters, numbers, spaces, underscores, or hyphens only.";
+    const selectedUnit = units.find((unit) => unit.id === unitId);
+    if (!selectedUnit || !selectedUnit.isActive)
+      next.unitId = "Select an active unit of measure.";
     if (!/^\d{1,11}(\.\d{1,3})?$/.test(lowStockThreshold.trim()))
       next.lowStockThreshold =
         "Enter a non-negative amount with up to three decimals.";
@@ -591,7 +785,7 @@ function MaterialFormDialog({
         ? {
             name: name.trim(),
             description: description.trim() || null,
-            unitOfMeasure: unitOfMeasure.trim(),
+            unitId,
             lowStockThreshold: lowStockThreshold.trim(),
             status,
           }
@@ -600,7 +794,7 @@ function MaterialFormDialog({
             name: name.trim(),
             description: description.trim() || null,
             kind,
-            unitOfMeasure: unitOfMeasure.trim(),
+            unitId,
             lowStockThreshold: lowStockThreshold.trim(),
           };
       await onSubmit(input);
@@ -676,13 +870,21 @@ function MaterialFormDialog({
             maxLength={150}
           />
         </Field>
-        <Field label="Unit of measure" required error={errors.unitOfMeasure}>
-          <Input
-            value={unitOfMeasure}
-            onChange={(event) => setUnitOfMeasure(event.target.value)}
-            maxLength={32}
-            placeholder="piece, bottle, or set"
-          />
+        <Field label="Unit of measure" required error={errors.unitId}>
+          <select
+            aria-label="Unit of measure"
+            value={unitId}
+            onChange={(event) => setUnitId(event.target.value)}
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="">Select a unit</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id} disabled={!unit.isActive}>
+                {materialUnitLabel(unit)}
+                {unit.isActive ? "" : " — inactive"}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field
           label="Low-stock threshold"
@@ -721,6 +923,107 @@ function MaterialFormDialog({
             />
           </Field>
         </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function MaterialUnitDialog({
+  title,
+  unit,
+  onClose,
+  onSubmit,
+  onSaved,
+}: {
+  title: string;
+  unit?: HousekeepingMaterialUnit;
+  onClose: () => void;
+  onSubmit: (
+    input:
+      CreateHousekeepingMaterialUnitInput | UpdateHousekeepingMaterialUnitInput,
+  ) => Promise<HousekeepingMaterialUnit>;
+  onSaved: () => void;
+}) {
+  const [code, setCode] = useState(unit?.code ?? "");
+  const [symbol, setSymbol] = useState(unit?.symbol ?? "");
+  const [isActive, setIsActive] = useState(unit?.isActive ?? true);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next: Record<string, string> = {};
+    if (!unit && !/^[A-Za-z0-9 _-]{1,32}$/.test(code.trim()))
+      next.code = "Use 1–32 letters, numbers, spaces, underscores, or hyphens.";
+    setErrors(next);
+    setError(null);
+    if (Object.keys(next).length) return;
+    setSaving(true);
+    try {
+      await onSubmit(
+        unit
+          ? { symbol: symbol.trim() || null, isActive }
+          : { code: code.trim(), symbol: symbol.trim() || null },
+      );
+      onSaved();
+    } catch (caught) {
+      setError(errorMessage(caught, true));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title={title}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" form="material-unit-form" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      }
+    >
+      <form id="material-unit-form" onSubmit={submit} className="grid gap-4">
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {unit ? (
+          <Detail label="Code" value={unit.code} />
+        ) : (
+          <Field label="Code" required error={errors.code}>
+            <Input
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              maxLength={32}
+            />
+          </Field>
+        )}
+        <Field label="Symbol" error={errors.symbol}>
+          <Input
+            value={symbol}
+            onChange={(event) => setSymbol(event.target.value)}
+            maxLength={16}
+            placeholder="pcs"
+          />
+        </Field>
+        {unit && (
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(event) => setIsActive(event.target.checked)}
+            />
+            Active
+          </label>
+        )}
       </form>
     </Dialog>
   );

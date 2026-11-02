@@ -62,10 +62,24 @@ import { selectCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
+import {
+  getAccommodationTypeMaterialStandards,
+  listHousekeepingMaterials,
+  replaceAccommodationTypeMaterialStandards,
+  type HousekeepingMaterial,
+} from "@/lib/housekeeping";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
 import { DescriptionPreview } from "./description-preview";
 
 type StatusFilter = "" | AccommodationTypeStatus;
+type MaterialRequirement = { materialId: string; quantity: string };
+
+function materialUnitLabel(unit: {
+  code: string;
+  symbol: string | null;
+}): string {
+  return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
+}
 type DialogState =
   | { type: "create" }
   | { type: "details" | "edit" | "status" | "delete"; item: AccommodationType };
@@ -471,6 +485,7 @@ export function AccommodationTypeFormDialog({
   onGalleryChanged?: (images: MediaImage[]) => void;
   onSaved: (result: AccommodationTypeMutationResponse) => void;
 }) {
+  const { user } = useAuth();
   const [amenities, setAmenities] = useState<Amenity[]>([]);
   const [amenityError, setAmenityError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -479,6 +494,14 @@ export function AccommodationTypeFormDialog({
   const [createdItem, setCreatedItem] =
     useState<AccommodationTypeMutationResponse | null>(null);
   const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const [standardMaterials, setStandardMaterials] = useState<
+    HousekeepingMaterial[]
+  >([]);
+  const [standardLines, setStandardLines] = useState<MaterialRequirement[]>([]);
+  const [standardsError, setStandardsError] = useState<string | null>(null);
+  const [standardsLoaded, setStandardsLoaded] = useState(!item);
+  const initialStandards = useRef("");
+  const [standardsSaved, setStandardsSaved] = useState(false);
   const [name, setName] = useState(item?.name ?? "");
   const [physicalUnitCount, setPhysicalUnitCount] = useState(
     String(item?.unitCount ?? 1),
@@ -495,6 +518,42 @@ export function AccommodationTypeFormDialog({
       .then((result) => setAmenities(result.data))
       .catch((caught: unknown) => setAmenityError(getErrorMessage(caught)));
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadStandards() {
+      if (!item) return;
+      setStandardsLoaded(false);
+      setStandardsError(null);
+      try {
+        const result = await getAccommodationTypeMaterialStandards(item.id);
+        if (!active) return;
+        const lines = result.materials.map(({ material, quantity }) => ({
+          materialId: material.id,
+          quantity,
+        }));
+        setStandardLines(lines);
+        initialStandards.current = JSON.stringify(lines);
+      } catch (caught) {
+        if (active) setStandardsError(getErrorMessage(caught));
+      } finally {
+        if (active) setStandardsLoaded(true);
+      }
+    }
+    void loadStandards();
+    return () => {
+      active = false;
+    };
+  }, [item]);
+
+  useEffect(() => {
+    if (!hasPermission(user, permissions.housekeepingInventoryRead)) return;
+    void listHousekeepingMaterials({ page: 1, limit: 100 })
+      .then((result) => setStandardMaterials(result.data))
+      .catch((caught: unknown) => {
+        setStandardsError(getErrorMessage(caught));
+      });
+  }, [user]);
 
   function updateImage(id: string, change: Partial<InitialImageUpload>): void {
     setInitialImages((current) =>
@@ -536,6 +595,53 @@ export function AccommodationTypeFormDialog({
     return true;
   }
 
+  function validateStandards(): string | null {
+    if (!hasPermission(user, permissions.housekeepingConfigure)) return null;
+    if (!standardsLoaded) return "Room standard materials are still loading.";
+    if (standardsError) return "Room standard materials could not be loaded.";
+    if (
+      standardLines.some(
+        (line) =>
+          !line.materialId ||
+          standardMaterials.find((material) => material.id === line.materialId)
+            ?.status !== "ACTIVE" ||
+          !/^\d{1,11}(?:\.\d{1,3})?$/.test(line.quantity) ||
+          Number(line.quantity) <= 0,
+      )
+    )
+      return "Each room-standard line needs an active material and a positive quantity.";
+    if (
+      new Set(standardLines.map((line) => line.materialId)).size !==
+      standardLines.length
+    )
+      return "A material can appear only once in room standards.";
+    return null;
+  }
+
+  async function saveStandards(owner: AccommodationTypeMutationResponse) {
+    if (!hasPermission(user, permissions.housekeepingConfigure)) return true;
+    if (item && JSON.stringify(standardLines) === initialStandards.current)
+      return true;
+    try {
+      await replaceAccommodationTypeMaterialStandards(owner.id, {
+        materials: standardLines,
+      });
+      setStandardsSaved(true);
+      return true;
+    } catch (caught) {
+      setStandardsError(getErrorMessage(caught));
+      setError(
+        `The accommodation type was saved, but its room-standard materials could not be saved. ${getErrorMessage(caught)}`,
+      );
+      return false;
+    }
+  }
+
+  async function finalize(owner: AccommodationTypeMutationResponse) {
+    if (!standardsSaved && !(await saveStandards(owner))) return;
+    if (await uploadInitialImages(owner)) onSaved(owner);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -545,7 +651,7 @@ export function AccommodationTypeFormDialog({
       submissionInFlight.current = true;
       setIsSubmitting(true);
       try {
-        if (await uploadInitialImages(createdItem)) onSaved(createdItem);
+        await finalize(createdItem);
       } finally {
         submissionInFlight.current = false;
         setIsSubmitting(false);
@@ -553,6 +659,12 @@ export function AccommodationTypeFormDialog({
       return;
     }
     const data = new FormData(event.currentTarget);
+    const standardsValidationError = validateStandards();
+    if (standardsValidationError) {
+      setStandardsError(standardsValidationError);
+      setError(standardsValidationError);
+      return;
+    }
     const name = String(data.get("name") || "").trim();
     const description = String(data.get("description") || "").trim() || null;
     const maxGuests = Number(data.get("maxGuests"));
@@ -618,7 +730,7 @@ export function AccommodationTypeFormDialog({
       const owner = await onSubmit(input);
       setCreatedItem(owner);
       onRecordCreated?.();
-      if (await uploadInitialImages(owner)) onSaved(owner);
+      await finalize(owner);
     } catch (caught: unknown) {
       const fields = getFieldErrors(caught);
       setFieldErrors(fields);
@@ -868,6 +980,19 @@ export function AccommodationTypeFormDialog({
                 )}
                 <FieldError message={fieldErrors.amenityIds} />
               </fieldset>
+            </FormSection>
+            <FormSection title="Room standard materials">
+              <RoomStandardMaterialsSection
+                materials={standardMaterials}
+                lines={standardLines}
+                canConfigure={hasPermission(
+                  user,
+                  permissions.housekeepingConfigure,
+                )}
+                loading={!standardsLoaded}
+                error={standardsError}
+                onChange={setStandardLines}
+              />
             </FormSection>
           </fieldset>
           {!item && (
@@ -1155,6 +1280,136 @@ function FormSection({
       </div>
       {children}
     </section>
+  );
+}
+
+function RoomStandardMaterialsSection({
+  materials,
+  lines,
+  canConfigure,
+  loading,
+  error,
+  onChange,
+}: {
+  materials: HousekeepingMaterial[];
+  lines: MaterialRequirement[];
+  canConfigure: boolean;
+  loading: boolean;
+  error: string | null;
+  onChange: (lines: MaterialRequirement[]) => void;
+}) {
+  if (!canConfigure)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Room-standard materials require housekeeping configuration permission.
+      </p>
+    );
+  if (loading)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading room-standard materials…
+      </p>
+    );
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    );
+  if (!materials.length)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No material catalog records are available. Create an active material in
+        Inventory first.
+      </p>
+    );
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        These materials are the baseline for every physical unit of this
+        accommodation type. Add only unit-specific extras in the physical-unit
+        additions workflow.
+      </p>
+      {lines.length ? (
+        <div className="space-y-2">
+          {lines.map((line, index) => (
+            <div
+              key={`${index}-${line.materialId}`}
+              className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]"
+            >
+              <select
+                aria-label={`Room standard material ${index + 1}`}
+                value={line.materialId}
+                onChange={(event) =>
+                  onChange(
+                    lines.map((current, currentIndex) =>
+                      currentIndex === index
+                        ? { ...current, materialId: event.target.value }
+                        : current,
+                    ),
+                  )
+                }
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              >
+                <option value="">Select material</option>
+                {materials.map((material) => (
+                  <option
+                    key={material.id}
+                    value={material.id}
+                    disabled={
+                      material.status !== "ACTIVE" &&
+                      material.id !== line.materialId
+                    }
+                  >
+                    {material.name} ({materialUnitLabel(material.unit)})
+                    {material.status === "ACTIVE" ? "" : " — inactive"}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label={`Room standard quantity ${index + 1}`}
+                value={line.quantity}
+                onChange={(event) =>
+                  onChange(
+                    lines.map((current, currentIndex) =>
+                      currentIndex === index
+                        ? { ...current, quantity: event.target.value }
+                        : current,
+                    ),
+                  )
+                }
+                inputMode="decimal"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  onChange(
+                    lines.filter((_, currentIndex) => currentIndex !== index),
+                  )
+                }
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          No room-standard materials configured.
+        </p>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        onClick={() => onChange([...lines, { materialId: "", quantity: "1" }])}
+      >
+        Add standard material
+      </Button>
+    </div>
   );
 }
 

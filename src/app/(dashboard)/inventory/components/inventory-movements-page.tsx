@@ -41,7 +41,7 @@ export function InventoryMovementsPage() {
 
   return (
     <div>
-      <InventoryHeader />
+      <InventoryHeader tab="movements" />
       {(error || loading) && <InventorySectionNav active="movements" />}
       {error ? (
         <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">

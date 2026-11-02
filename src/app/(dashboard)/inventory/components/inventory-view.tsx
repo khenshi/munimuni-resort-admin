@@ -251,7 +251,7 @@ export function InventoryView() {
 
   return (
     <div>
-      <InventoryHeader />
+      <InventoryHeader tab="materials" />
       <InventorySectionNav
         active="materials"
         actions={

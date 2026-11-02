@@ -27,6 +27,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useState,
   type FormEvent,
   type ReactNode,
@@ -412,6 +413,7 @@ function TypeForm({
   onGalleryChanged?: () => void;
   onSaved: () => void;
 }) {
+  const formId = useId();
   const [trackingMode, setTrackingMode] = useState<EquipmentTrackingMode>(
     item?.trackingMode ?? "QUANTITY",
   );
@@ -470,162 +472,168 @@ function TypeForm({
     <Dialog
       title={item ? "Edit rental type" : "Add rental type"}
       onClose={onClose}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="rounded-xl border border-border-soft bg-background/50 p-4">
-          <div className="mb-4">
-            <h3 className="text-sm font-semibold">Basic information</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Fields marked with <span className="text-destructive">*</span> are
-              required.
-            </p>
+      size="xl"
+      footer={
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {error && (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {error}
+              </p>
+            )}
           </div>
-          {error && (
-            <p role="alert" className="mb-4 text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="space-y-4">
-            <Field label="Name" required>
-              <Input
-                name="name"
-                defaultValue={item?.name}
-                maxLength={150}
-                required
-              />
-              <Err value={fieldErrors.name} />
-            </Field>
-            <Field label="Description">
-              <textarea
-                name="description"
-                defaultValue={item?.description ?? ""}
-                maxLength={1000}
-                rows={3}
-                className={selectClass}
-              />
-            </Field>
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button form={formId} type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save rental type"}
+            </Button>
           </div>
         </div>
-        {!item && (
-          <Field label="Tracking mode" required>
-            <div
-              className="grid gap-2"
-              role="radiogroup"
-              aria-label="Tracking mode"
-            >
-              <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                <input
-                  type="radio"
-                  name="trackingMode"
-                  value="QUANTITY"
-                  checked={trackingMode === "QUANTITY"}
-                  onChange={() => setTrackingMode("QUANTITY")}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block text-sm font-medium">Quantity</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Track total available count only.
-                  </span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                <input
-                  type="radio"
-                  name="trackingMode"
-                  value="INDIVIDUAL"
-                  checked={trackingMode === "INDIVIDUAL"}
-                  onChange={() => setTrackingMode("INDIVIDUAL")}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block text-sm font-medium">
-                    Individual assets
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Track specific units, maintenance history, and serial/asset
-                    numbers.
-                  </span>
-                </span>
-              </label>
-            </div>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              Tracking mode cannot be changed later.
-            </span>
-          </Field>
-        )}
-        <div className="rounded-xl border border-border-soft bg-background/50 p-4">
-          <h3 className="mb-4 text-sm font-semibold">Inventory and rental</h3>
-          <div className="space-y-4">
-            <Field label="Capacity per item">
-              <Input
-                name="capacity"
-                type="number"
-                min={1}
-                max={1000}
-                defaultValue={item?.capacity ?? ""}
-              />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Rental price" required>
+      }
+    >
+      <form id={formId} onSubmit={submit}>
+        <div className="grid items-start gap-6 md:grid-cols-2">
+          <section className="min-w-0 space-y-4">
+            <h3 className="text-sm font-semibold">Basic information</h3>
+            <div className="space-y-4">
+              <Field label="Name" required>
                 <Input
-                  name="rentalPrice"
-                  inputMode="decimal"
-                  defaultValue={item?.rentalPrice ?? ""}
-                  pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
+                  name="name"
+                  defaultValue={item?.name}
+                  maxLength={150}
                   required
                 />
-                <Err value={fieldErrors.rentalPrice} />
+                <Err value={fieldErrors.name} />
               </Field>
-              <Field label="Pricing mode" required>
-                <select
-                  name="pricingMode"
-                  value={pricingMode}
-                  onChange={(event) =>
-                    setPricingMode(event.target.value as EquipmentPricingMode)
-                  }
+              <Field label="Description">
+                <textarea
+                  name="description"
+                  defaultValue={item?.description ?? ""}
+                  maxLength={1000}
+                  rows={5}
                   className={selectClass}
-                  required
-                >
-                  <option value="PER_USE">Per use</option>
-                  <option value="PER_HOUR">Per hour</option>
-                  <option value="PER_DAY">Per day</option>
-                  <option value="PER_INTERVAL">Per interval</option>
-                </select>
-                <Err value={fieldErrors.pricingMode} />
+                />
               </Field>
-              {pricingMode === "PER_INTERVAL" && (
-                <Field label="Interval length" required>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      name="rentalIntervalMinutes"
-                      type="number"
-                      min={1}
-                      max={1440}
-                      step={1}
-                      defaultValue={item?.rentalIntervalMinutes ?? ""}
-                      required
-                    />
-                    <span className="text-sm text-muted-foreground">
-                      minutes
-                    </span>
+            </div>
+          </section>
+          <section className="min-w-0 space-y-4">
+            <h3 className="text-sm font-semibold">Inventory and rental</h3>
+            <div className="space-y-4">
+              {!item && (
+                <Field label="Tracking mode" required>
+                  <div
+                    className="grid gap-2"
+                    role="radiogroup"
+                    aria-label="Tracking mode"
+                  >
+                    <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                      <input
+                        type="radio"
+                        name="trackingMode"
+                        value="QUANTITY"
+                        checked={trackingMode === "QUANTITY"}
+                        onChange={() => setTrackingMode("QUANTITY")}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">
+                          Quantity
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          Track total available count only.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                      <input
+                        type="radio"
+                        name="trackingMode"
+                        value="INDIVIDUAL"
+                        checked={trackingMode === "INDIVIDUAL"}
+                        onChange={() => setTrackingMode("INDIVIDUAL")}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">
+                          Individual assets
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          Track specific units, maintenance history, and
+                          serial/asset numbers.
+                        </span>
+                      </span>
+                    </label>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    One prepaid block uses this whole-minute duration.
-                  </p>
-                  <Err value={fieldErrors.rentalIntervalMinutes} />
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    Tracking mode cannot be changed later.
+                  </span>
                 </Field>
               )}
+
+              <Field label="Capacity per item">
+                <Input
+                  name="capacity"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  defaultValue={item?.capacity ?? ""}
+                />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Rental price" required>
+                  <Input
+                    name="rentalPrice"
+                    inputMode="decimal"
+                    defaultValue={item?.rentalPrice ?? ""}
+                    pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
+                    required
+                  />
+                  <Err value={fieldErrors.rentalPrice} />
+                </Field>
+                <Field label="Pricing mode" required>
+                  <select
+                    name="pricingMode"
+                    value={pricingMode}
+                    onChange={(event) =>
+                      setPricingMode(event.target.value as EquipmentPricingMode)
+                    }
+                    className={selectClass}
+                    required
+                  >
+                    <option value="PER_USE">Per use</option>
+                    <option value="PER_HOUR">Per hour</option>
+                    <option value="PER_DAY">Per day</option>
+                    <option value="PER_INTERVAL">Per interval</option>
+                  </select>
+                  <Err value={fieldErrors.pricingMode} />
+                </Field>
+                {pricingMode === "PER_INTERVAL" && (
+                  <Field label="Interval length" required>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        name="rentalIntervalMinutes"
+                        type="number"
+                        min={1}
+                        max={1440}
+                        step={1}
+                        defaultValue={item?.rentalIntervalMinutes ?? ""}
+                        required
+                      />
+                      <span className="text-sm text-muted-foreground">
+                        minutes
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      One prepaid block uses this whole-minute duration.
+                    </p>
+                    <Err value={fieldErrors.rentalIntervalMinutes} />
+                  </Field>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save rental type"}
-          </Button>
+          </section>
         </div>
       </form>
       {item && (

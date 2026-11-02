@@ -4,6 +4,27 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Inventory header consistency (2026-11-02): Movements and Materials share one
+  Inventory header and description. Removed the repeated Material movements
+  heading; tabs and permission-gated tab actions share one toolbar above filters,
+  with actions wrapping below tabs on mobile. Read-only users see only tabs.
+
+- Material unit configuration (2026-11-02): Materials now exposes a Manage units
+  modal only with housekeeping configuration permission. The permanent units card
+  is removed; its pagination and Add/Edit flows remain available in the modal,
+  returning to the list after save or dismissal. Unit list reads are deferred
+  until management opens, with explicit errors and Retry. Material unit values
+  and Add/Edit material choices remain available through the existing catalog.
+
+- Inventory movement filter cleanup (2026-11-02): Material, Movement type and
+  From/To dates remain visible. More filters reveals Location, Room, Stock holding,
+  Recorded by and Housekeeping task ID, with an active advanced-filter count.
+  Collapsing preserves criteria; Clear filters resets all criteria and pagination.
+  Existing movement queries, permission checks and Manila date boundaries remain.
+  Movement details uses a compact material list with quantity and source/destination
+  context. Each material has a collapsed Stock changes disclosure for before/after
+  balances, replacing the wide table and tall expanded cards inside the modal.
+
 - Rental navigation consolidation (2026-11-02): one Rental Equipment sidebar
   entry groups Types, Assets and Rentals. All equipment routes retain that
   sidebar selection, including Assets. The entry is visible with either catalog

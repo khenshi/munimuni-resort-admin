@@ -17,7 +17,6 @@ import {
   EmptyState,
   Field,
   Input,
-  PageHeader,
   StatusBadge,
 } from "@/components/ui";
 
@@ -44,6 +43,7 @@ import {
   type UpdateHousekeepingMaterialUnitInput,
   type UpdateHousekeepingMaterialInput,
 } from "@/lib/housekeeping";
+import { InventoryHeader } from "./inventory-header";
 import { InventorySectionNav } from "./inventory-section-nav";
 
 type MaterialDialog =
@@ -144,6 +144,8 @@ export function InventoryView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<MaterialDialog | null>(null);
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const [unitError, setUnitError] = useState<string | null>(null);
   const [unitDialog, setUnitDialog] = useState<UnitDialog | null>(null);
   const canManage = hasPermission(
     user,
@@ -175,6 +177,7 @@ export function InventoryView() {
 
   const loadUnits = useCallback(async () => {
     setUnitLoading(true);
+    setUnitError(null);
     try {
       const result = await listHousekeepingMaterialUnits({
         isActive: undefined,
@@ -184,10 +187,8 @@ export function InventoryView() {
       setUnits(result.data);
       setUnitTotal(result.pagination.total);
       setUnitTotalPages(result.pagination.totalPages);
-    } catch {
-      setUnits([]);
-      setUnitTotal(0);
-      setUnitTotalPages(0);
+    } catch (caught) {
+      setUnitError(errorMessage(caught));
     } finally {
       setUnitLoading(false);
     }
@@ -221,8 +222,8 @@ export function InventoryView() {
     void load();
   }, [load]);
   useEffect(() => {
-    void loadUnits();
-  }, [loadUnits]);
+    if (unitsOpen && canConfigure) void loadUnits();
+  }, [canConfigure, loadUnits, unitsOpen]);
   useEffect(() => {
     void loadUnitOptions();
   }, [loadUnitOptions]);
@@ -250,17 +251,26 @@ export function InventoryView() {
 
   return (
     <div>
-      <PageHeader
-        title="Inventory"
-        description="Manage housekeeping consumables, reusable supplies, and authorized stock movements."
-      >
-        {canManage && (
-          <Button onClick={() => setDialog({ mode: "create" })}>
-            Add material
-          </Button>
-        )}
-      </PageHeader>
-      <InventorySectionNav active="materials" />
+      <InventoryHeader />
+      <InventorySectionNav
+        active="materials"
+        actions={
+          (canConfigure || canManage) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {canConfigure && (
+                <Button variant="secondary" onClick={() => setUnitsOpen(true)}>
+                  Manage units
+                </Button>
+              )}
+              {canManage && (
+                <Button onClick={() => setDialog({ mode: "create" })}>
+                  Add material
+                </Button>
+              )}
+            </div>
+          )
+        }
+      />
 
       {notice && (
         <p
@@ -462,91 +472,120 @@ export function InventoryView() {
         )}
       </Card>
 
-      <Card className="mb-4" title="Material units">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Units are catalog records used by every material quantity.
-          </p>
-          {canConfigure && (
-            <Button size="sm" onClick={() => setUnitDialog({ mode: "create" })}>
-              Add unit
-            </Button>
-          )}
-        </div>
-        {unitLoading ? (
-          <p role="status" className="mt-4 text-sm text-muted-foreground">
-            Loading material units…
-          </p>
-        ) : units.length ? (
-          <div className="mt-4 overflow-x-auto">
-            <Table
-              label="Material units"
-              columns={[
-                { width: 180 },
-                { width: 120 },
-                { width: 120 },
-                { width: 104, fixed: true },
-              ]}
-            >
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Code</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead sticky>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {units.map((unit) => (
-                  <TableRow key={unit.id}>
-                    <TableCell>{unit.code}</TableCell>
-                    <TableCell>{unit.symbol ?? "—"}</TableCell>
-                    <TableCell>
-                      <StatusBadge tone={unit.isActive ? "success" : "neutral"}>
-                        {unit.isActive ? "Active" : "Inactive"}
-                      </StatusBadge>
-                    </TableCell>
-                    <TableCell sticky>
-                      {canConfigure && (
-                        <ActionPill name={unit.code}>
-                          <ActionButton
-                            action="edit"
-                            size="sm"
-                            onClick={() =>
-                              setUnitDialog({ mode: "edit", unit })
-                            }
-                          >
-                            Edit
-                          </ActionButton>
-                        </ActionPill>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+      {canConfigure && unitsOpen && !unitDialog && (
+        <Dialog
+          title="Material units"
+          description="Configure the units used for material quantities."
+          size="lg"
+          onClose={() => setUnitsOpen(false)}
+          footer={
+            <div className="flex justify-end">
+              <Button variant="secondary" onClick={() => setUnitsOpen(false)}>
+                Close
+              </Button>
+            </div>
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {canConfigure && (
+              <Button
+                size="sm"
+                onClick={() => setUnitDialog({ mode: "create" })}
+              >
+                Add unit
+              </Button>
+            )}
           </div>
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">
-            No material units are available in your configuration scope.
-          </p>
-        )}
-        {!unitLoading && unitTotal > 0 && (
-          <TablePagination
-            pageSize={unitPageSize}
-            onPageSizeChange={(size) => {
-              setUnitPage(1);
-              setUnitPageSize(size);
-            }}
-            page={unitPage}
-            totalPages={unitTotalPages}
-            total={unitTotal}
-            count={units.length}
-            disabled={unitLoading}
-            onPageChange={setUnitPage}
-          />
-        )}
-      </Card>
+          {unitError ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <p role="alert" className="text-sm text-destructive">
+                {unitError}
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void loadUnits()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : unitLoading ? (
+            <p role="status" className="mt-4 text-sm text-muted-foreground">
+              Loading material units…
+            </p>
+          ) : units.length ? (
+            <div className="mt-4 overflow-x-auto">
+              <Table
+                label="Material units"
+                columns={[
+                  { width: 180 },
+                  { width: 120 },
+                  { width: 120 },
+                  { width: 104, fixed: true },
+                ]}
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Symbol</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead sticky>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {units.map((unit) => (
+                    <TableRow key={unit.id}>
+                      <TableCell>{unit.code}</TableCell>
+                      <TableCell>{unit.symbol ?? "—"}</TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          tone={unit.isActive ? "success" : "neutral"}
+                        >
+                          {unit.isActive ? "Active" : "Inactive"}
+                        </StatusBadge>
+                      </TableCell>
+                      <TableCell sticky>
+                        {canConfigure && (
+                          <ActionPill name={unit.code}>
+                            <ActionButton
+                              action="edit"
+                              size="sm"
+                              onClick={() =>
+                                setUnitDialog({ mode: "edit", unit })
+                              }
+                            >
+                              Edit
+                            </ActionButton>
+                          </ActionPill>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">
+              No material units are available in your configuration scope.
+            </p>
+          )}
+          {!unitLoading && !unitError && unitTotal > 0 && (
+            <TablePagination
+              pageSize={unitPageSize}
+              onPageSizeChange={(size) => {
+                setUnitPage(1);
+                setUnitPageSize(size);
+              }}
+              page={unitPage}
+              totalPages={unitTotalPages}
+              total={unitTotal}
+              count={units.length}
+              disabled={unitLoading}
+              onPageChange={setUnitPage}
+            />
+          )}
+        </Dialog>
+      )}
 
       {dialog?.mode === "details" && (
         <MaterialDetailsDialog
@@ -588,7 +627,7 @@ export function InventoryView() {
           }}
         />
       )}
-      {unitDialog && (
+      {canConfigure && unitsOpen && unitDialog && (
         <MaterialUnitDialog
           title={
             unitDialog.mode === "create"

@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, PageHeader } from "@/components/ui";
+import { Button } from "@/components/ui";
 import {
   listHousekeepingMaterials,
   type HousekeepingMaterial,
 } from "@/lib/housekeeping";
 import { MaterialMovementsView } from "./material-movements-view";
+import { InventoryHeader } from "./inventory-header";
 import { InventorySectionNav } from "./inventory-section-nav";
 
 export function InventoryMovementsPage() {
@@ -40,11 +41,8 @@ export function InventoryMovementsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Inventory movements"
-        description="Record and audit authorized housekeeping stock movements."
-      />
-      <InventorySectionNav active="movements" />
+      <InventoryHeader />
+      {(error || loading) && <InventorySectionNav active="movements" />}
       {error ? (
         <div className="flex min-h-52 flex-col items-center justify-center gap-4 text-center">
           <p role="alert" className="text-sm text-destructive">

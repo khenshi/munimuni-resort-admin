@@ -320,3 +320,8 @@ Rentals. Route matching uses complete path segments so each nested equipment
 route selects that destination. The authenticated landing route redirects catalog
 readers to Types and rental-only readers to Rentals; section navigation retains
 its existing independent read-permission checks and deep links.
+
+Inventory routes share the route-local `InventoryHeader` above section navigation.
+Section navigation accepts tab-specific actions in the same responsive toolbar,
+wrapping below the tabs on mobile and staying above filters;
+the Movements view does not repeat the selected tab as a content heading.

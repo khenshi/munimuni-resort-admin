@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  voucherConflictMessage,
+  isVoucherConflict,
+} from "@/lib/vouchers/conflicts";
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -259,6 +264,8 @@ function money(value: string): string {
 }
 
 function requestError(error: unknown): string {
+  const conflict = voucherConflictMessage(error);
+  if (conflict) return conflict;
   if (!(error instanceof ApiRequestError))
     return "Availability and pricing could not be checked. Please try again.";
   if (error.status === 404)
@@ -279,6 +286,7 @@ function QuoteCard({ item }: { item: PublicPackage }) {
   const [availability, setAvailability] = useState<PackageAvailability | null>(
     null,
   );
+  const [voucherCode, setVoucherCode] = useState("");
   const [quote, setQuote] = useState<PublicReservationQuote | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -348,6 +356,7 @@ function QuoteCard({ item }: { item: PublicPackage }) {
             packageId: item.id,
             ...input,
             selectedExtras,
+            voucherCode: voucherCode.trim().toUpperCase() || undefined,
           }),
         );
       }
@@ -380,6 +389,16 @@ function QuoteCard({ item }: { item: PublicPackage }) {
         inventory or creates a booking.
       </p>
       <form className="grid gap-4 md:grid-cols-3" onSubmit={submit}>
+        <Field label="Voucher code">
+          <Input
+            value={voucherCode}
+            disabled={loading || !!restoredHold}
+            onChange={(e) => {
+              changed();
+              setVoucherCode(e.target.value.toUpperCase());
+            }}
+          />
+        </Field>
         <Field label="Arrival date" required>
           <Input
             type="date"
@@ -480,9 +499,17 @@ function QuoteCard({ item }: { item: PublicPackage }) {
         <CheckoutForm
           quote={quote}
           selectedExtras={selectedExtras}
+          onQuoteInvalidated={(message) => {
+            setRestoredHold(null);
+            setQuote(null);
+            setError(message);
+          }}
           restoredHold={restoredHold}
           onHoldCreated={setRestoredHold}
-          onHoldCleared={() => setRestoredHold(null)}
+          onHoldCleared={() => {
+            setRestoredHold(null);
+            setQuote(null);
+          }}
         />
       )}
     </Card>
@@ -538,6 +565,8 @@ const maximumProofSize = 5 * 1024 * 1024;
 const acceptedProofTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function checkoutError(error: unknown): string {
+  const conflict = voucherConflictMessage(error);
+  if (conflict) return conflict;
   if (!(error instanceof ApiRequestError))
     return "Checkout could not be started. Please try again.";
   if (error.status === 404)
@@ -552,12 +581,14 @@ function checkoutError(error: unknown): string {
 }
 
 function CheckoutForm({
+  onQuoteInvalidated,
   quote,
   selectedExtras,
   restoredHold,
   onHoldCreated,
   onHoldCleared,
 }: {
+  onQuoteInvalidated: (message: string) => void;
   quote: PublicReservationQuote | null;
   selectedExtras: BookingExtraSelection[];
   restoredHold: CheckoutHold | null;
@@ -697,6 +728,7 @@ function CheckoutForm({
       }),
       guestCount: quote.stay.guestCount,
       selectedExtras,
+      voucherCode: quote.pricing.voucher?.code,
       paymentOption: quote.payment.fullPaymentRequired ? "FULL" : paymentOption,
       firstName: String(data.get("firstName") ?? "").trim(),
       lastName: String(data.get("lastName") ?? "").trim(),
@@ -721,6 +753,10 @@ function CheckoutForm({
         }),
       );
     } catch (caught: unknown) {
+      if (isVoucherConflict(caught)) {
+        onQuoteInvalidated(voucherConflictMessage(caught)!);
+        return;
+      }
       if (caught instanceof ApiRequestError) {
         const fieldErrors = Object.fromEntries(
           (caught.body?.errors ?? [])
@@ -826,7 +862,29 @@ function CheckoutForm({
     onHoldCleared();
   }
 
-  if (receipt) return <PaymentRequestReceipt receipt={receipt} />;
+  if (receipt)
+    return (
+      <>
+        <PaymentRequestReceipt receipt={receipt} />
+        {receipt.status === "REJECTED" && !receipt.inventoryHeld && (
+          <div className="mt-4">
+            <p className="mb-3 text-sm">
+              This request no longer holds inventory or a voucher. Request a
+              fresh quote and a new checkout hold before submitting another
+              proof.
+            </p>
+            <Button
+              onClick={() => {
+                setReceipt(null);
+                clearHold();
+              }}
+            >
+              Request a fresh quote
+            </Button>
+          </div>
+        )}
+      </>
+    );
 
   const secondsRemaining = hold
     ? Math.max(0, Math.ceil((Date.parse(hold.expiresAt) - now) / 1000))
@@ -1068,7 +1126,11 @@ function CheckoutHoldSummary({
           value={hold.inventoryHeld ? "Yes" : "No"}
         />
       </dl>
-      <PricingBreakdownList breakdown={hold.booking.pricing?.breakdown} title="Saved server pricing breakdown" />
+      <VoucherPricingEvidence pricing={hold.booking.pricing} />
+      <PricingBreakdownList
+        breakdown={hold.booking.pricing?.breakdown}
+        title="Saved server pricing breakdown"
+      />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={onRefresh} disabled={!usable}>
           Refresh payment window
@@ -1193,8 +1255,9 @@ function PaymentRequestReceipt({
   const copy = {
     PENDING_REVIEW: {
       title: "Payment request submitted",
-      message:
-        "Your private proof is awaiting staff review. Inventory is currently held, but no booking is confirmed yet.",
+      message: receipt.inventoryHeld
+        ? "Your private proof is awaiting staff review. Inventory is currently held, but no booking is confirmed yet."
+        : "Your private proof is awaiting staff review. The server reports no inventory hold; no booking is confirmed yet.",
     },
     APPROVED: {
       title: "Payment request approved",

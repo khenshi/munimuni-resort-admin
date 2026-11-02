@@ -189,7 +189,9 @@ function RequestDetails({ request }: { request: PublicBookingPaymentRequest }) {
       >
         <h2 className="text-lg font-bold">{copy.title}</h2>
         <p className="mt-2 text-sm leading-6 text-foreground-muted">
-          {copy.message}
+          {request.status === "PENDING_REVIEW" && !request.inventoryHeld
+            ? "Your proof is awaiting staff review. The server reports no inventory hold; no booking is confirmed yet."
+            : copy.message}
         </p>
         {request.rejectionCode && (
           <p className="mt-2 text-sm font-medium text-destructive">

@@ -144,9 +144,11 @@ describe("staff creation contract", () => {
     await quotePublicReservation({
       ...input,
       selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+      voucherCode: "STAY10",
     });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
       selectedExtras: [{ extraId: "extra-1", quantity: 2 }],
+      voucherCode: "STAY10",
     });
     fetchMock.mockResolvedValue(
       new Response(

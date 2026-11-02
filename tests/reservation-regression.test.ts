@@ -136,6 +136,7 @@ describe("reservation compatibility", () => {
       amount: "1000.00",
       method: "CASH",
       idempotencyKey: "test-key",
+      voucherCode: "STAY10",
     });
     expect(result.bookingType).toBe("WALK_IN");
     expect(fetchMock).toHaveBeenCalledWith(
@@ -145,6 +146,7 @@ describe("reservation compatibility", () => {
     const request = fetchMock.mock.calls[0][1] as RequestInit;
     const form = request.body as FormData;
     expect(form.get("amount")).toBe("1000.00");
+    expect(form.get("voucherCode")).toBe("STAY10");
     expect(form.get("selectedExtras")).toBe(
       JSON.stringify([{ extraId: "extra-1", quantity: 2 }]),
     );
@@ -178,6 +180,7 @@ describe("reservation compatibility", () => {
       method: "BANK_TRANSFER",
       externalReference: " TRANSFER-1 ",
       idempotencyKey: "test-key",
+      voucherCode: "STAY10",
       file,
     });
     const request = fetchMock.mock.calls[0][1] as RequestInit;

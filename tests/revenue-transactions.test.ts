@@ -92,6 +92,8 @@ const sales = {
   timezone: "Asia/Manila",
   generatedAt: "2026-10-05T00:00:00.000Z",
   filters: { from: "2026-10-01", to: "2026-10-05" },
+  bookingGrossSales: "5500.00",
+  bookingDiscounts: "500.00",
   bookingSales: "5000.00",
   rentalSales: "1000.00",
   completedSales: "6000.00",
@@ -172,6 +174,9 @@ describe("Revenue transaction contracts", () => {
     expect(summaryResult.totals.netRevenue).toBe("4000.00");
     expect(trendsResult.groupBy).toBe("MONTH");
     expect(salesResult.completedSales).toBe("6000.00");
+    expect(salesResult.bookingGrossSales).toBe("5500.00");
+    expect(salesResult.bookingDiscounts).toBe("500.00");
+    expect(salesResult.bookingSales).toBe("5000.00");
     expect(
       mocks.apiRequest.mock.calls.map(([path]) => {
         const url = new URL(path, "https://test.local");

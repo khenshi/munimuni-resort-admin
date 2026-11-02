@@ -32,9 +32,19 @@ export function SalesSummary({ sales }: { sales: RevenueSalesResponse }) {
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ReportMetric
-          label="Booking Sales"
+          label="Gross Booking Sales"
+          value={money(sales.bookingGrossSales)}
+          help="Completed net booking sales plus saved voucher discounts, including extras and approved financial adjustments."
+        />
+        <ReportMetric
+          label="Voucher Discounts"
+          value={money(sales.bookingDiscounts)}
+          help="Saved voucher discounts for completed stays. Reporting only; these are not collections, refunds or cash movements."
+        />
+        <ReportMetric
+          label="Net Booking Sales"
           value={money(sales.bookingSales)}
-          help="Saved booking sales recognized when stays were completed during the selected period."
+          help="Completed net booking sales after saved voucher discounts."
         />
         <ReportMetric
           label="Rental Sales"

@@ -1,3 +1,4 @@
+import { hasValidVoucherPricing } from "@/lib/pricing/voucher-evidence";
 import { filterReviewList } from "@/lib/payments/filter-review-list";
 import type { PaymentListFilters } from "@/lib/payments/types";
 import { ApiRequestError, apiRequest } from "@/lib/api";
@@ -108,6 +109,7 @@ export function parseBookingPaymentRequest(
     !nullableString(value.booking.specialRequests) ||
     !Array.isArray(value.booking.extras) ||
     !value.booking.extras.every(isBookingExtraSnapshot) ||
+    !hasValidVoucherPricing(value.booking.pricing) ||
     typeof value.booking.pricing.chargedEntranceGuestCount !== "number" ||
     typeof value.booking.pricing.packageSubtotal !== "string" ||
     typeof value.booking.pricing.entranceSubtotal !== "string" ||

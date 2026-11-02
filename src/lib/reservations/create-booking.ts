@@ -1,9 +1,12 @@
+import { voucherConflictMessage } from "@/lib/vouchers/conflicts";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
 import type { PaymentMethod } from "@/lib/payments/types";
 import { parseReservation } from "./reservations-api";
 
 export function bookingQuoteError(error: unknown): string {
+  const conflict = voucherConflictMessage(error, true);
+  if (conflict) return conflict;
   if (!(error instanceof ApiRequestError))
     return "Availability could not be checked. Refresh and try again.";
   if (
@@ -21,6 +24,7 @@ export function bookingQuoteError(error: unknown): string {
 }
 
 export interface WalkInBookingInput {
+  voucherCode?: string | null;
   packageId: string;
   startDate: string;
   endDate?: string;

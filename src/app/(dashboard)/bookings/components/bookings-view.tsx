@@ -1,4 +1,5 @@
 "use client";
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import {
   ActionPill,
   ActionButton,
@@ -1287,6 +1288,7 @@ export function ReservationDialog({
             onUpdated={handleUpdated}
             onBusyChange={setReviewingPayment}
           />
+          <VoucherPricingEvidence pricing={reservation.pricing} />
           <PricingBreakdownList
             breakdown={reservation.pricing.breakdown}
             title="Saved server pricing breakdown"

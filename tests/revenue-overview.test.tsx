@@ -79,6 +79,8 @@ const sales = {
   timezone: "Asia/Manila",
   generatedAt: "2026-10-05T00:00:00.000Z",
   filters: { from: "2026-10-01", to: "2026-10-05" },
+  bookingGrossSales: "5500.00",
+  bookingDiscounts: "500.00",
   bookingSales: "5000.00",
   rentalSales: "1000.00",
   completedSales: "6000.00",
@@ -266,7 +268,10 @@ it("preserves recognized service totals and separate cancellation fees in Sales 
   render(<RevenueOverview section="sales" />);
   await screen.findByText("Total Recognized Sales");
   expect(screen.getByText("\u20b16,000.00")).toBeVisible();
-  expect(screen.getByText("\u20b1500.00")).toBeVisible();
+  expect(screen.getAllByText("\u20b1500.00")).toHaveLength(2);
+  expect(screen.getByText("Gross Booking Sales")).toBeVisible();
+  expect(screen.getByText("\u20b15,500.00")).toBeVisible();
+  expect(screen.getByText("Net Booking Sales")).toBeVisible();
   expect(screen.queryByText("\u20b16,500.00")).not.toBeInTheDocument();
   expect(screen.queryByText("Cumulative collection")).not.toBeInTheDocument();
   expect(screen.queryByText("Pending Guest Refunds")).not.toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { hasValidVoucherPricing } from "@/lib/pricing/voucher-evidence";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type {
@@ -176,8 +177,10 @@ function isProposal(value: unknown): value is BookingManagementProposal {
     (contact.email === null || isEmail(contact.email)) &&
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
+    hasValidVoucherPricing(pricing) &&
     isNonNegativeInteger(pricing.chargedEntranceGuestCount) &&
-    (pricing.breakdown === undefined || isPricingBreakdown(pricing.breakdown)) &&
+    (pricing.breakdown === undefined ||
+      isPricingBreakdown(pricing.breakdown)) &&
     isMoney(pricing.packageSubtotal) &&
     isMoney(pricing.entranceSubtotal) &&
     isMoney(pricing.extrasSubtotal) &&
@@ -298,6 +301,9 @@ function projectProposal(
       }),
     ),
     pricing: {
+      voucher: value.pricing.voucher,
+      discountAmount: value.pricing.discountAmount,
+      discountAllocations: value.pricing.discountAllocations,
       ...(value.pricing.breakdown !== undefined
         ? { breakdown: value.pricing.breakdown }
         : {}),

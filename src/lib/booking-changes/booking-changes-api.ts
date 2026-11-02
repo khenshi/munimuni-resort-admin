@@ -1,3 +1,4 @@
+import { hasValidVoucherPricing } from "@/lib/pricing/voucher-evidence";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import { ApiRequestError, apiRequest } from "@/lib/api";
@@ -137,6 +138,7 @@ function isProposal(value: unknown): value is BookingChangeProposal {
     isNullableString(contact.email) &&
     typeof contact.phone === "string" &&
     isNullableString(value.specialRequests) &&
+    hasValidVoucherPricing(pricing) &&
     typeof pricing.chargedEntranceGuestCount === "number" &&
     (pricing.breakdown === undefined ||
       isPricingBreakdown(pricing.breakdown)) &&

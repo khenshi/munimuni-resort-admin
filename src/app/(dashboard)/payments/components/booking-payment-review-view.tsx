@@ -1,4 +1,5 @@
 "use client";
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import {
   ActionPill,
   ActionButton,
@@ -373,6 +374,7 @@ export function BookingPaymentReviewDialog({
   const accountChoice = usePaymentAccountChoice(
     hasPermission(user, permissions.paymentsReview) &&
       request.status === "PENDING_REVIEW" &&
+      request.inventoryHeld &&
       !request.rejectionCode,
   );
   const reviewing = useRef(false);
@@ -423,12 +425,14 @@ export function BookingPaymentReviewDialog({
   const canApprove =
     canReviewPayment &&
     request.status === "PENDING_REVIEW" &&
+    request.inventoryHeld &&
     !request.rejectionCode;
   const canReject = canReviewPayment && request.status === "PENDING_REVIEW";
   const canAssign =
     canReviewPayment &&
     hasPermission(user, permissions.reservationsAssign) &&
     request.status === "PENDING_REVIEW" &&
+    request.inventoryHeld &&
     !request.rejectionCode &&
     request.booking.package.accommodationRequirements.length > 0;
 
@@ -707,7 +711,11 @@ export function BookingPaymentReviewDialog({
       )}
       {request.heldUnits.length > 0 && (
         <section className="mt-5 border-t border-border-soft pt-4">
-          <h3 className="text-sm font-semibold">Held physical units</h3>
+          <h3 className="text-sm font-semibold">
+            {request.inventoryHeld
+              ? "Held physical units"
+              : "Previously selected physical units"}
+          </h3>
           <p className="mt-2 text-sm text-foreground-muted">
             {request.heldUnits.map((unit) => unit.code).join(", ")}
           </p>
@@ -874,6 +882,7 @@ export function BookingPaymentReviewDialog({
           </p>
         </section>
       )}
+      <VoucherPricingEvidence pricing={request.booking.pricing} />
       {request.rejectionReason && (
         <section className="mt-5 border-t border-border-soft pt-4">
           <h3 className="text-sm font-semibold">Rejection reason</h3>

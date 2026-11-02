@@ -219,6 +219,8 @@ function parseSales(value: unknown): RevenueSalesResponse {
     !record(value.filters) ||
     typeof value.filters.from !== "string" ||
     typeof value.filters.to !== "string" ||
+    !money(value.bookingGrossSales) ||
+    !money(value.bookingDiscounts) ||
     !money(value.bookingSales) ||
     !money(value.rentalSales) ||
     !money(value.completedSales) ||

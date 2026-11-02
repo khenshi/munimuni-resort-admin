@@ -1,5 +1,7 @@
 "use client";
 
+import { voucherConflictMessage } from "@/lib/vouchers/conflicts";
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import { useEffect, useState, type FormEvent } from "react";
 import { BookingExtrasPicker } from "@/components/booking/booking-extras-picker";
 import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
@@ -33,6 +35,8 @@ function dateTime(value: string): string {
 }
 
 function actionError(error: unknown): string {
+  const conflict = voucherConflictMessage(error, true);
+  if (conflict) return conflict;
   if (!(error instanceof ApiRequestError))
     return "The booking amendment could not be completed. Please try again.";
   if (error.status === 403)
@@ -87,6 +91,9 @@ export function ReservationAmendmentDialog({
     phone: reservation.contact.phone,
     specialRequests: reservation.specialRequests ?? "",
   });
+  const [voucherCode, setVoucherCode] = useState(
+    reservation.pricing.voucher?.code ?? "",
+  );
   const [preview, setPreview] = useState<BookingChangePreview | null>(null);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
@@ -176,6 +183,7 @@ export function ReservationAmendmentDialog({
       phone: guest.phone.trim(),
       specialRequests: guest.specialRequests.trim() || null,
       selectedExtras,
+      voucherCode: voucherCode.trim().toUpperCase() || null,
     };
   }
 
@@ -188,6 +196,9 @@ export function ReservationAmendmentDialog({
       );
       return;
     }
+    if (submitting) return;
+    setPreview(null);
+    setConfirmedQuote(false);
     setSubmitting(true);
     setError(null);
     try {
@@ -208,7 +219,7 @@ export function ReservationAmendmentDialog({
 
   async function submitAmendment(event: FormEvent) {
     event.preventDefault();
-    if (!preview || !confirmedQuote) return;
+    if (submitting || !preview || !confirmedQuote) return;
     const internal = internalReason.trim();
     const message = guestMessage.trim();
     setSubmitting(true);
@@ -368,6 +379,16 @@ export function ReservationAmendmentDialog({
                 />
               </Field>
             </div>
+            <Field label="Voucher code">
+              <Input
+                value={voucherCode}
+                disabled={submitting}
+                onChange={(event) => {
+                  resetPreview();
+                  setVoucherCode(event.target.value.toUpperCase());
+                }}
+              />
+            </Field>
             <BookingExtrasPicker
               extras={extraOptions.extras}
               selected={selectedExtras}
@@ -520,6 +541,7 @@ export function ReservationAmendmentDialog({
                   </dd>
                 </div>
               </dl>
+              <VoucherPricingEvidence pricing={preview.proposal.pricing} />
               <PricingBreakdownList
                 breakdown={preview.proposal.pricing.breakdown}
                 title="Proposed server pricing breakdown"

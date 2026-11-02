@@ -314,3 +314,14 @@ next to Review Refunds, with a compact title badge, scope tooltip, and neutral
 zero state. Review Refunds uses normal client navigation to the refund queue;
 its existing payment-review permission gate and financial calculation remain
 unchanged.
+
+Voucher definitions and mutations live in `src/lib/vouchers`; `/vouchers` owns
+catalog/form state and permission-based actions. Pricing boundaries share
+`hasValidVoucherPricing`, preserving optional historical evidence while rejecting
+malformed present fields. `VoucherPricingEvidence` renders immutable server
+snapshots without consulting the current voucher or package catalogs. Discount
+allocations retain their returned dates and decimal strings; legacy rows without
+line identity remain aggregate evidence. Conflict messages distinguish staff
+and customer contexts. Existing quote/preview identity and payload-bound
+idempotency lifecycles include voucher input. A staff hold replaces advisory
+quote pricing with the returned frozen evidence before the payment review step.

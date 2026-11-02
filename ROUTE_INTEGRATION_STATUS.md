@@ -724,3 +724,19 @@ No dedicated bulk refund queue endpoint exists: complete queue loads traverse
 approved change pages, and guest metadata uses bounded per-reservation reads.
 Staff without booking-change review access see an explicit access limitation.
 No API route, contract, financial calculation, or backend file is changed.
+
+## October 30 voucher integration
+
+- `/vouchers`: GET `/vouchers`, GET `/vouchers/:id`, POST `/vouchers` and PATCH
+  `/vouchers/:id` are connected with `vouchers:read`, `vouchers:create` and
+  `vouchers:update`. All writes require a reason; no deletion/bulk generation.
+- Existing staff/public quote, hold, walk-in and amendment-preview flows send
+  voucher codes. Saved pricing boundaries validate line and legacy evidence.
+- `/payments` Sales Summary reads server gross, discount and net booking sales;
+  ledger routes and cash movements are unchanged. This supersedes earlier notes
+  calling the already-connected revenue report unimplemented.
+- Existing public proof rejection recovery requires a fresh quote/hold and new
+  proof intent. No failed mutation is automatically retried with a new key.
+
+Authenticated runtime mutation verification remains manual. See
+`docs/VOUCHER_VERIFICATION.md` for contract findings and release steps.

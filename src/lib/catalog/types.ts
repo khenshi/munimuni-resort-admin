@@ -1,3 +1,4 @@
+import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
 import type { MediaImage } from "@/lib/media/types";
 import type {
   BookingExtraSelection,
@@ -93,6 +94,7 @@ export interface PackageAvailability {
 }
 
 export interface PublicReservationQuoteInput {
+  voucherCode?: string | null;
   packageId: string;
   startDate: string;
   endDate?: string;
@@ -117,7 +119,7 @@ export interface PublicReservationQuote {
     PackageAvailability,
     "package" | "startDate" | "endDate" | "requestedGuests"
   >;
-  pricing: {
+  pricing: VoucherPricing & {
     basePricePerNight: string | null;
     breakdown: PricingBreakdown;
     chargedEntranceGuestCount: number;

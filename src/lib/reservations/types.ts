@@ -1,3 +1,4 @@
+import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { PricingBreakdown } from "@/lib/pricing/types";
 
@@ -81,7 +82,7 @@ export interface StaffReservation {
     registeredCount: number;
     complete: boolean;
   };
-  pricing: {
+  pricing: VoucherPricing & {
     breakdown: PricingBreakdown | null;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;

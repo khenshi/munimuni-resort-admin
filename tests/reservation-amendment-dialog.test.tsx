@@ -1,3 +1,4 @@
+import { ApiRequestError } from "@/lib/api";
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import {
@@ -58,6 +59,7 @@ const reservation = {
     phone: "09171234567",
   },
   specialRequests: "Late arrival",
+  pricing: {},
   extras: [],
 } as never;
 
@@ -128,6 +130,41 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ReservationAmendmentDialog", () => {
+  it("keeps the voucher after a conflict and requires another preview", async () => {
+    mocks.preview.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 409,
+        message: "Voucher unavailable",
+        body: {
+          statusCode: 409,
+          message: "Voucher unavailable",
+          code: "VOUCHER_UNAVAILABLE",
+        },
+      }),
+    );
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+    const code = screen.getByLabelText("Voucher code");
+    fireEvent.change(code, { target: { value: "stay10" } });
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Preview amendment/ }),
+    );
+    await screen.findByText(/Voucher code is unavailable/);
+    expect(code).toHaveValue("STAY10");
+    expect(mocks.amend).not.toHaveBeenCalled();
+    expect(mocks.preview).toHaveBeenCalledWith(
+      "booking-1",
+      expect.objectContaining({
+        details: expect.objectContaining({ voucherCode: "STAY10" }),
+      }),
+    );
+  });
+
   it("previews and submits against the exact server quote", async () => {
     const onClose = vi.fn();
     const onUpdated = vi.fn();
@@ -155,6 +192,7 @@ describe("ReservationAmendmentDialog", () => {
           email: "ana@example.com",
           phone: "09171234567",
           specialRequests: "Late arrival",
+          voucherCode: null,
           selectedExtras: [],
         },
       }),

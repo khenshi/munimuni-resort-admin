@@ -1,3 +1,4 @@
+import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
@@ -58,7 +59,7 @@ export interface BookingPaymentRequest {
     };
     specialRequests: string | null;
     extras: BookingExtraSnapshot[];
-    pricing: {
+    pricing: VoucherPricing & {
       chargedEntranceGuestCount: number;
       packageSubtotal: string;
       entranceSubtotal: string;

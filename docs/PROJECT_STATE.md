@@ -4,6 +4,23 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Dialog typing focus fix (2026-11-02): focus setup and restoration now follow
+  mount/unmount rather than close-callback identity. Controlled voucher inputs
+  retain focus while typing; Escape still uses the latest close callback,
+  including submission guards. Regression tests reproduce the one-character
+  failure before the fix and cover continuous typing and opener restoration.
+
+- Voucher modal organization (2026-11-02): View presents a discount summary,
+  readable eligibility/validity labels, shared status pills, and redemption/history
+  details. Add/Edit group voucher details, discount, package targeting, validity
+  and change reason. Shared dialog footers keep actions and save errors visible;
+  immutable codes, package selections and API payloads remain unchanged.
+
+- Inventory and Housekeeping headers (2026-11-02): module titles stay fixed
+  across tabs, with descriptions tailored to Movements/Materials and
+  Tasks/Configuration. Housekeeping now uses its module name instead of
+  Rooms & tasks; existing tab-specific action toolbars remain in place.
+
 - Voucher integration (2026-10-30): `/vouchers` uses the verified staff catalog
   contract with independent read/create/update permissions, immutable uppercase
   codes, reason-required mutations, package-ID/type targeting and server redemption

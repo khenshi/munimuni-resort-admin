@@ -182,8 +182,8 @@ export function HousekeepingConfigurationView() {
   return (
     <div>
       <PageHeader
-        title="Rooms & tasks"
-        description="Assign cleaning tasks and track room readiness."
+        title="Housekeeping"
+        description="Configure cleaning templates and material requirements for rooms."
       />
       <HousekeepingSectionNav active="configuration" />
       {notice && (

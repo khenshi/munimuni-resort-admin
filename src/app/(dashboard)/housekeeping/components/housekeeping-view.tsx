@@ -466,7 +466,7 @@ export function HousekeepingView() {
   return (
     <div>
       <PageHeader
-        title="Rooms & tasks"
+        title="Housekeeping"
         description="Assign cleaning tasks and track room readiness."
       />
       <HousekeepingSectionNav

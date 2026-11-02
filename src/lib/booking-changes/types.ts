@@ -164,7 +164,6 @@ export interface BookingChangeDetailsInput {
   email: string | null;
   phone: string;
   specialRequests?: string | null;
-  voucherCode?: string | null;
   selectedExtras: Array<{ extraId: string; quantity?: number }>;
 }
 

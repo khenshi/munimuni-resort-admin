@@ -1,5 +1,7 @@
 "use client";
 
+import { voucherConflictMessage } from "@/lib/vouchers/conflicts";
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -49,6 +51,7 @@ type AmendmentDraft = {
   email: string;
   phone: string;
   specialRequests: string;
+  voucherCode: string;
 };
 
 type SubmitRetrySnapshot = {
@@ -70,6 +73,8 @@ function dateTime(value: string): string {
 }
 
 function requestError(error: unknown, fallback: string): string {
+  const conflict = voucherConflictMessage(error);
+  if (conflict) return conflict;
   if (!(error instanceof ApiRequestError)) return fallback;
   if (error.status === 400)
     return "Check the booking details and one-time code, then try again.";
@@ -102,6 +107,7 @@ function draftFromReservation(reservation: PublicReservation): AmendmentDraft {
     email: reservation.contact.email ?? "",
     phone: reservation.contact.phone,
     specialRequests: reservation.specialRequests ?? "",
+    voucherCode: reservation.pricing.voucher?.code ?? "",
   };
 }
 
@@ -378,6 +384,7 @@ export function BookingManagementView() {
         email: draft.email.trim() || null,
         phone: draft.phone,
         specialRequests: draft.specialRequests.trim() || null,
+        voucherCode: draft.voucherCode.trim().toUpperCase() || null,
         selectedExtras: reservation.extras.map(({ id, quantity }) => ({
           extraId: id,
           quantity,
@@ -947,6 +954,18 @@ function ChangeRequestCard({
               )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Voucher code">
+                <Input
+                  value={draft.voucherCode}
+                  disabled={inputsDisabled}
+                  onChange={(event) =>
+                    onDraftChange(
+                      "voucherCode",
+                      event.target.value.toUpperCase(),
+                    )
+                  }
+                />
+              </Field>
               <Field label="New start date" required>
                 <Input
                   type="date"
@@ -1256,7 +1275,10 @@ function ProposalSummary({
         {proposal.contact.email ?? "No email recorded"}
       </p>
       <p className="mt-1">
-        Proposed total: <span className="font-semibold">{money(proposal.pricing.totalAmount)}</span>
+        Proposed total:{" "}
+        <span className="font-semibold">
+          {money(proposal.pricing.totalAmount)}
+        </span>
       </p>
       {proposal.extras.length > 0 && (
         <p className="mt-1">
@@ -1266,6 +1288,7 @@ function ProposalSummary({
             .join(", ")}
         </p>
       )}
+      <VoucherPricingEvidence pricing={proposal.pricing} />
       <PricingBreakdownList
         breakdown={proposal.pricing.breakdown}
         title="Proposed server pricing breakdown"

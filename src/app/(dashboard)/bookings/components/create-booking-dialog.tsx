@@ -1,6 +1,10 @@
 "use client";
 
 import {
+  isVoucherConflict,
+  voucherConflictMessage,
+} from "@/lib/vouchers/conflicts";
+import {
   useCallback,
   useEffect,
   useId,
@@ -133,6 +137,7 @@ export function CreateBookingDialog({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [guestCount, setGuestCount] = useState("1");
+  const [voucherCode, setVoucherCode] = useState("");
   const [quote, setQuote] = useState<PublicReservationQuote | null>(null);
   const [guest, setGuest] = useState({
     firstName: "",
@@ -203,6 +208,7 @@ export function CreateBookingDialog({
           packageId,
           ...availabilityInput,
           selectedExtras,
+          voucherCode: voucherCode.trim().toUpperCase() || undefined,
           availabilityRetry,
         })
       : "";
@@ -218,11 +224,16 @@ export function CreateBookingDialog({
   const selectionRequest = useRef<
     | (NonNullable<typeof availabilityInput> & {
         selectedExtras: BookingExtraSelection[];
+        voucherCode?: string;
       })
     | null
   >(null);
   selectionRequest.current = availabilityInput
-    ? { ...availabilityInput, selectedExtras }
+    ? {
+        ...availabilityInput,
+        selectedExtras,
+        voucherCode: voucherCode.trim().toUpperCase() || undefined,
+      }
     : null;
   useEffect(() => {
     if (!selectionKey || !selectionRequest.current) return;
@@ -368,7 +379,8 @@ export function CreateBookingDialog({
         resetSelection();
         setAvailabilityRetry((value) => value + 1);
         setError(
-          "Price or availability changed. Check the booking again before collecting or resubmitting payment.",
+          voucherConflictMessage(caught, true) ??
+            "Price or availability changed. Check the booking again before collecting or resubmitting payment.",
         );
       } else
         setError(
@@ -409,6 +421,7 @@ export function CreateBookingDialog({
             packageId,
             ...availabilityInput!,
             selectedExtras,
+            voucherCode: voucherCode.trim().toUpperCase() || undefined,
           },
           undefined,
         );
@@ -441,6 +454,7 @@ export function CreateBookingDialog({
       }),
       guestCount: currentQuote.stay.guestCount,
       selectedExtras,
+      voucherCode: voucherCode.trim().toUpperCase() || undefined,
       firstName: guest.firstName.trim(),
       lastName: guest.lastName.trim(),
       email: guest.email.trim().toLowerCase(),
@@ -481,6 +495,15 @@ export function CreateBookingDialog({
       setPaymentAccounts(accounts);
       setPaymentAccountId(accounts[0].id);
       setStaffHold(hold);
+      setQuote((current) =>
+        current
+          ? {
+              ...current,
+              pricing: { ...current.pricing, ...hold.booking.pricing },
+              extras: hold.booking.extras,
+            }
+          : current,
+      );
       setHoldNow(Date.now());
       setStep("payment");
     } catch (caught) {
@@ -616,17 +639,21 @@ export function CreateBookingDialog({
         setStep("guest");
         setError("The payment window expired. Start the payment step again.");
       } else if (
-        (phase === "start" || phase === "walk-in") &&
+        (phase === "start" ||
+          phase === "walk-in" ||
+          isVoucherConflict(caught)) &&
         caught.status === 409
       ) {
+        if (isVoucherConflict(caught)) clearStaffHold();
         setQuote(null);
         resetSelection();
         setStep("booking");
         setAvailabilityRetry((value) => value + 1);
         setError(
-          phase === "start"
-            ? "Price or availability changed. Check the booking again before starting payment."
-            : "Price or availability changed. Check the booking again before submitting.",
+          voucherConflictMessage(caught, true) ??
+            (phase === "start"
+              ? "Price or availability changed. Check the booking again before starting payment."
+              : "Price or availability changed. Check the booking again before submitting."),
         );
       } else {
         setError(
@@ -871,6 +898,15 @@ export function CreateBookingDialog({
                   />
                 </Field>
               </div>
+              <Field label="Voucher code">
+                <Input
+                  value={voucherCode}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setVoucherCode(event.target.value.toUpperCase());
+                  }}
+                />
+              </Field>
               {packageType && (
                 <BookingExtrasPicker
                   extras={extraOptions.extras}

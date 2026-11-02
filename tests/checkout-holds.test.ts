@@ -81,6 +81,7 @@ describe("checkout hold contract", () => {
       email: "maria@example.com",
       phone: "+639171234567",
       selectedExtras: [{ extraId: "11111111-1111-4111-8111-111111111111" }],
+      voucherCode: "STAY10",
       paymentOption: "DOWNPAYMENT",
       idempotencyKey: "22222222-2222-4222-8222-222222222222",
     });
@@ -99,6 +100,7 @@ describe("checkout hold contract", () => {
           email: "maria@example.com",
           phone: "+639171234567",
           selectedExtras: [{ extraId: "11111111-1111-4111-8111-111111111111" }],
+          voucherCode: "STAY10",
           paymentOption: "DOWNPAYMENT",
           idempotencyKey: "22222222-2222-4222-8222-222222222222",
         }),
@@ -138,12 +140,16 @@ describe("checkout hold contract", () => {
       lastName: "Santos",
       email: "maria@example.com",
       phone: "+639171234567",
+      voucherCode: "STAY10",
       paymentOption: "DOWNPAYMENT",
       idempotencyKey: "22222222-2222-4222-8222-222222222222",
     });
     expect(mocks.apiRequest).toHaveBeenCalledWith(
       "/checkout-holds/staff",
       expect.objectContaining({ method: "POST", body: expect.any(String) }),
+    );
+    expect(JSON.parse(mocks.apiRequest.mock.calls[0][1].body).voucherCode).toBe(
+      "STAY10",
     );
     expect(mocks.apiRequest.mock.calls[0][1].authenticated).not.toBe(false);
 

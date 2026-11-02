@@ -330,6 +330,17 @@ Housekeeping configuration separates cleaning-template previews (up to five)
 from saved-requirement cards for room-type materials and room-specific extras.
 These cards preview three targets and three materials per row, with independent
 heights. View all opens searchable five-target pages. Only visible requirements
-are read, and saves refresh summaries; row actions select that target in the editor. Task type management filters the complete catalog and paginates five
-records at a time. Requirements editors live in dialogs and bound material-row
+are read, and saves refresh summaries; row actions select that target in the editor.
+Task type management filters the complete catalog and paginates five records at a time. Requirements editors live in dialogs and bound material-row
 height while preserving the entire replacement payload and existing permissions.
+
+Voucher definitions and mutations live in `src/lib/vouchers`; `/vouchers` owns
+catalog/form state and permission-based actions. Pricing boundaries share
+`hasValidVoucherPricing`, preserving optional historical evidence while rejecting
+malformed present fields. `VoucherPricingEvidence` renders immutable server
+snapshots without consulting the current voucher or package catalogs. Discount
+allocations retain their returned dates and decimal strings; legacy rows without
+line identity remain aggregate evidence. Conflict messages distinguish staff
+and customer contexts. Existing quote/preview identity and payload-bound
+idempotency lifecycles include voucher input. A staff hold replaces advisory
+quote pricing with the returned frozen evidence before the payment review step.

@@ -1,3 +1,7 @@
+import {
+  type VoucherPricing,
+  hasValidVoucherPricing,
+} from "@/lib/pricing/voucher-evidence";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
 import type {
@@ -191,6 +195,7 @@ function parseReservation(value: unknown): PublicReservation {
     !isPositiveInteger(registration.expectedCount) ||
     !isNonNegativeInteger(registration.registeredCount) ||
     typeof registration.complete !== "boolean" ||
+    !hasValidVoucherPricing(pricing) ||
     !isNonNegativeInteger(pricing.chargedEntranceGuestCount) ||
     !(
       pricing.breakdown === undefined ||
@@ -287,6 +292,9 @@ function parseReservation(value: unknown): PublicReservation {
       complete: registration.complete,
     },
     pricing: {
+      voucher: (pricing as VoucherPricing).voucher,
+      discountAmount: (pricing as VoucherPricing).discountAmount,
+      discountAllocations: (pricing as VoucherPricing).discountAllocations,
       breakdown: pricing.breakdown ?? null,
       chargedEntranceGuestCount: pricing.chargedEntranceGuestCount,
       packageSubtotal: pricing.packageSubtotal,

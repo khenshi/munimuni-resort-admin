@@ -118,6 +118,7 @@ beforeEach(() => {
   mocks.quote.mockResolvedValue(quote);
   mocks.availability.mockResolvedValue({ available: true });
   mocks.staffHold.mockResolvedValue({
+    booking: { pricing: quote.pricing, extras: quote.extras },
     reference: "STAFF-HOLD-AAAAAAAAAAAAAAAA",
     status: "ACTIVE",
     expiresAt: "2099-01-01T00:10:00.000Z",
@@ -185,6 +186,57 @@ async function nextStep(walkIn = true) {
   });
 }
 describe("staff booking creation", () => {
+  it("invalidates a voucher quote until its replacement resolves", async () => {
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await chooseStay(true);
+    fireEvent.click(await screen.findByRole("option", { name: /Day tour/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled(),
+    );
+    let finish!: (value: typeof quote) => void;
+    mocks.quote.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fireEvent.change(screen.getByLabelText("Voucher code"), {
+      target: { value: "stay10" },
+    });
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await waitFor(() =>
+      expect(mocks.quote).toHaveBeenLastCalledWith(
+        expect.objectContaining({ voucherCode: "STAY10" }),
+        expect.any(AbortSignal),
+      ),
+    );
+    finish(quote);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText(/^First name/), {
+      target: { value: "Ana" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Last name/), {
+      target: { value: "Guest" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Phone/), {
+      target: { value: "+639171234567" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create paid booking" }),
+    );
+    await waitFor(() =>
+      expect(mocks.walkIn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          voucherCode: "STAY10",
+          amount: quote.pricing.totalAmount,
+        }),
+      ),
+    );
+  });
+
   it("automatically checks availability and waits for availability and pricing", async () => {
     let finishAvailability!: (value: { available: boolean }) => void;
     let finishQuote!: (value: typeof quote) => void;
@@ -522,6 +574,46 @@ describe("staff booking creation", () => {
     expect(submit).toBeDisabled();
     finish({ id: "booking-1" });
     await waitFor(() => expect(submit).toBeEnabled());
+  });
+
+  it("clears a conflicted staff hold without automatically retrying completion", async () => {
+    mocks.staffComplete.mockRejectedValue(
+      new ApiRequestError({
+        status: 409,
+        message: "Voucher unavailable",
+        body: {
+          statusCode: 409,
+          message: "Voucher unavailable",
+          code: "VOUCHER_ALREADY_HELD",
+        },
+      }),
+    );
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await nextStep(false);
+    fireEvent.change(screen.getByLabelText(/^Email/), {
+      target: { value: "ana@example.com" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue to payment" }),
+    );
+    await screen.findByText("Payment window");
+    fireEvent.change(screen.getByLabelText(/^Payment reference/), {
+      target: { value: "REF123" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Payment proof/), {
+      target: {
+        files: [new File(["proof"], "payment.png", { type: "image/png" })],
+      },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create confirmed booking" }),
+    );
+    await screen.findByText(/This voucher is held by another checkout/);
+    expect(mocks.staffComplete).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("button", { name: "Create confirmed booking" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
   it("requires another availability check after a creation conflict", async () => {
     mocks.walkIn.mockRejectedValue(

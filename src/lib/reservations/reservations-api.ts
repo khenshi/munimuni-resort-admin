@@ -1,3 +1,4 @@
+import { hasValidVoucherPricing } from "@/lib/pricing/voucher-evidence";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { isBookingExtraSnapshot } from "@/lib/booking-extras";
 import { isPricingBreakdown } from "@/lib/pricing/pricing-breakdown";
@@ -145,6 +146,7 @@ export function parseReservation(value: unknown): StaffReservation {
     typeof registration.expectedCount === "number" &&
     typeof registration.registeredCount === "number" &&
     typeof registration.complete === "boolean" &&
+    hasValidVoucherPricing(pricing) &&
     typeof pricing.chargedEntranceGuestCount === "number" &&
     (pricing.breakdown === undefined ||
       pricing.breakdown === null ||

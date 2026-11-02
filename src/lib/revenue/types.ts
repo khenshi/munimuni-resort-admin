@@ -53,6 +53,8 @@ export interface RevenueSalesResponse {
   timezone: "Asia/Manila";
   generatedAt: string;
   filters: { from: string; to: string };
+  bookingGrossSales: string;
+  bookingDiscounts: string;
   bookingSales: string;
   rentalSales: string;
   completedSales: string;

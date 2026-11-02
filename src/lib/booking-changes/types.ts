@@ -1,3 +1,4 @@
+import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
 import type { BookingExtraSnapshot } from "@/lib/booking-extras";
 import type { PackagePricingMode, PackageType } from "@/lib/catalog/types";
 import type { PricingBreakdown } from "@/lib/pricing/types";
@@ -67,7 +68,7 @@ export interface BookingChangeProposal {
   };
   specialRequests: string | null;
   extras: BookingExtraSnapshot[];
-  pricing: {
+  pricing: VoucherPricing & {
     breakdown?: PricingBreakdown;
     chargedEntranceGuestCount: number;
     packageSubtotal: string;
@@ -153,6 +154,7 @@ export interface RejectBookingChangeInput {
 }
 
 export interface BookingChangeDetailsInput {
+  voucherCode?: string | null;
   packageId: string;
   startDate: string;
   endDate?: string;
@@ -162,7 +164,6 @@ export interface BookingChangeDetailsInput {
   email: string | null;
   phone: string;
   specialRequests?: string | null;
-  voucherCode?: string | null;
   selectedExtras: Array<{ extraId: string; quantity?: number }>;
 }
 

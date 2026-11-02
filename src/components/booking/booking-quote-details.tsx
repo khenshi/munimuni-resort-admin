@@ -1,3 +1,4 @@
+import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import type { PublicReservationQuote } from "@/lib/catalog/types";
 import { PricingBreakdownList } from "./pricing-breakdown";
 
@@ -54,6 +55,7 @@ export function BookingQuoteDetails({
           value={`${dateLabel(quote.stay.endDate)} at ${quote.schedule.checkOutTime}`}
         />
       </dl>
+      <VoucherPricingEvidence pricing={quote.pricing} />
       <PricingBreakdownList breakdown={quote.pricing.breakdown} />
       <div className="mt-4 border-t border-border-soft pt-4">
         <p className="text-xs font-semibold text-muted-foreground">

@@ -66,6 +66,19 @@ const workflowTabs = [
   "Leave",
 ] as const;
 
+const tabDescriptions: Record<
+  (typeof workflowTabs)[number] | "Configuration",
+  string
+> = {
+  "Staff profiles":
+    "Manage employee profiles, employment details, and linked user accounts.",
+  "Weekly schedule": "Plan staff shifts and publish weekly schedules.",
+  Attendance:
+    "Record attendance, review corrections, and track attendance history.",
+  Leave: "Review leave requests and track staff absences.",
+  Configuration: "Manage departments, job titles, and shift templates.",
+};
+
 function isHrisAdministrator(role: string | undefined): boolean {
   return role === "SUPERADMIN" || role === "ADMIN" || role === "HR";
 }
@@ -91,6 +104,9 @@ export function HrisView({
   const canConfigure =
     hasPermission(user, permissions.staffManage) &&
     isHrisAdministrator(user?.role);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [selectedTab, setSelectedTab] = useState<
     (typeof workflowTabs)[number] | "Configuration"
   >(initialTab);
@@ -213,9 +229,26 @@ export function HrisView({
       </Card>
     );
 
+  const sectionTabs = (
+    <Tabs
+      tabs={[...availableTabs]}
+      active={activeTab}
+      onChange={(tab) => {
+        const nextTab = tab as typeof selectedTab;
+        if (nextTab === activeTab) return;
+        if (requestNavigation(() => setSelectedTab(nextTab))) return;
+        setSelectedTab(nextTab);
+      }}
+      ariaLabel="Human resources sections"
+    />
+  );
+
   return (
     <div>
-      <PageHeader title="Human resources" />
+      <PageHeader
+        title="Human resources"
+        description={tabDescriptions[activeTab]}
+      />
       {notice && (
         <p
           role="status"
@@ -235,17 +268,13 @@ export function HrisView({
           </Button>
         </div>
       )}
-      <Tabs
-        tabs={[...availableTabs]}
-        active={activeTab}
-        onChange={(tab) => {
-          const nextTab = tab as typeof selectedTab;
-          if (nextTab === activeTab) return;
-          if (requestNavigation(() => setSelectedTab(nextTab))) return;
-          setSelectedTab(nextTab);
-        }}
-        ariaLabel="Human resources sections"
-      />
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between [&_[role=tablist]]:mb-0">
+        {sectionTabs}
+        <div
+          ref={setToolbarTarget}
+          className="flex flex-wrap items-center gap-2"
+        />
+      </div>
       <div>
         <div
           className={
@@ -257,6 +286,7 @@ export function HrisView({
           {active === "Staff profiles" ? (
             canReadStaff ? (
               <StaffProfilesPanel
+                toolbarTarget={toolbarTarget}
                 departments={departments}
                 jobTitles={jobTitles}
                 users={users}
@@ -273,6 +303,7 @@ export function HrisView({
           ) : active === "Weekly schedule" ? (
             canSchedule ? (
               <RostersPanel
+                toolbarTarget={toolbarTarget}
                 departments={departments}
                 templates={shiftTemplates}
                 canManage={canSchedule}
@@ -288,6 +319,7 @@ export function HrisView({
           ) : active === "Attendance" ? (
             canAttendance ? (
               <AttendancePanel
+                toolbarTarget={toolbarTarget}
                 departments={departments}
                 canRecord={canAttendance}
                 canApprove={canApprove}

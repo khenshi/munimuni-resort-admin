@@ -1,4 +1,5 @@
 "use client";
+import { HrisToolbarActions } from "./hris-toolbar-actions";
 
 import { ChevronDown } from "lucide-react";
 import { isOwnStaffProfile, isSelfReview } from "@/lib/hris/ownership";
@@ -66,6 +67,7 @@ export function AttendancePanel({
   canReadHistory = false,
   currentActor,
   canReadActors = false,
+  toolbarTarget,
 }: {
   departments: HrisDepartment[];
   canRecord: boolean;
@@ -74,6 +76,7 @@ export function AttendancePanel({
   canReadHistory?: boolean;
   currentActor?: { id: string; name: string };
   canReadActors?: boolean;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const initialDate = manilaToday();
   const initialRange = dateRangeForPreset("today", initialDate);
@@ -295,6 +298,16 @@ export function AttendancePanel({
     customTo !== to;
   return (
     <section className="space-y-4">
+      <HrisToolbarActions target={toolbarTarget}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => setCorrectionsOpen(true)}
+        >
+          Correction requests ({loading || loadError ? "—" : corrections.length}
+          )
+        </Button>
+      </HrisToolbarActions>
       <Card>
         <HrisFilterControls
           datePreset={datePreset}
@@ -366,19 +379,7 @@ export function AttendancePanel({
           {message}
         </p>
       )}
-      <Card
-        title="Attendance"
-        action={
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setCorrectionsOpen(true)}
-          >
-            Correction requests (
-            {loading || loadError ? "—" : corrections.length})
-          </Button>
-        }
-      >
+      <Card>
         <Table
           label="Attendance"
           columns={[

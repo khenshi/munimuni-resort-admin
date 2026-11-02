@@ -4,6 +4,16 @@ Last updated: 2026-11-02
 
 ## Current status
 
+- Team schedule and attendance hierarchy (2026-11-02): removed card headings
+  that repeat Weekly schedule and Attendance tabs. Save draft/Publish and
+  Correction requests now share their respective Team tab toolbars. Table column
+  labels, roster navigation guards and attendance workflows remain unchanged.
+
+- Team staff-profile toolbar (2026-11-02): removed the card's repeated Staff
+  profiles heading. Add staff profile shares a responsive row with the Team tabs;
+  the card starts with filters and the staff table. Existing management
+  permissions, navigation guards and profile dialogs remain unchanged.
+
 - Accommodation editor hierarchy (2026-11-02): wider responsive editor separates
   accommodation details and amenities from physical-unit provisioning and room
   material standards. Images remain full-width below the form; long material

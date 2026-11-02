@@ -1,4 +1,5 @@
 "use client";
+import { HrisToolbarActions } from "./hris-toolbar-actions";
 import {
   ActionPill,
   ActionButton,
@@ -78,11 +79,13 @@ export function StaffProfilesPanel({
   jobTitles,
   users,
   canManage,
+  toolbarTarget,
 }: {
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
   users: HrisUserOption[];
   canManage: boolean;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const [profiles, setProfiles] = useState<StaffProfile[]>([]);
   const [page, setPage] = useState(1);
@@ -182,6 +185,20 @@ export function StaffProfilesPanel({
 
   return (
     <section className="space-y-4">
+      {canManage && (
+        <HrisToolbarActions target={toolbarTarget}>
+          <Button
+            onClick={() => {
+              setDialogError(null);
+              setDialogFieldErrors({});
+              setDialog({ kind: "create" });
+            }}
+          >
+            Add staff profile
+          </Button>
+        </HrisToolbarActions>
+      )}
+
       {notice && (
         <p
           role="status"
@@ -201,23 +218,7 @@ export function StaffProfilesPanel({
           </Button>
         </div>
       )}
-      <Card
-        title="Staff profiles"
-        action={
-          canManage ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setDialogError(null);
-                setDialogFieldErrors({});
-                setDialog({ kind: "create" });
-              }}
-            >
-              Add staff profile
-            </Button>
-          ) : undefined
-        }
-      >
+      <Card>
         <div className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.75fr)_auto]">
           <Field label="Search staff">
             <Input

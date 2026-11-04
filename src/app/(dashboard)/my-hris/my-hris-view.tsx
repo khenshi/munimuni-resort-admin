@@ -32,6 +32,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   Clock3,
 } from "lucide-react";
 import { HrisStatus, hrisLabel } from "../hris/components/hris-status";
@@ -44,10 +45,12 @@ import {
   getMySummary,
   listMyAttendanceCorrections,
   listMyDuties,
+  listMyLeaves,
 } from "@/lib/hris";
 import type {
   AttendanceCorrection,
   HrisDuty,
+  HrisLeave,
   HrisSummary,
   StaffProfile,
 } from "@/lib/hris";
@@ -90,6 +93,7 @@ export function MyHrisView() {
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [summary, setSummary] = useState<HrisSummary | null>(null);
   const [duties, setDuties] = useState<HrisDuty[]>([]);
+  const [leaves, setLeaves] = useState<HrisLeave[]>([]);
   const [corrections, setCorrections] = useState<AttendanceCorrection[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -107,18 +111,25 @@ export function MyHrisView() {
     setLoading(true);
     setError(null);
     try {
-      const [nextProfile, nextSummary, nextDuties, nextCorrections] =
-        await Promise.all([
-          getMyProfile(),
-          getMySummary({ from, to }),
-          listMyDuties({ from, to }),
-          listMyAttendanceCorrections({ from, to }),
-        ]);
+      const [
+        nextProfile,
+        nextSummary,
+        nextDuties,
+        nextCorrections,
+        nextLeaves,
+      ] = await Promise.all([
+        getMyProfile(),
+        getMySummary({ from, to }),
+        listMyDuties({ from, to }),
+        listMyAttendanceCorrections({ from, to }),
+        listMyLeaves({ from, to }),
+      ]);
       if (request !== latestRequest.current) return;
       setProfile(nextProfile);
       setSummary(nextSummary);
       setDuties(nextDuties);
       setCorrections(nextCorrections);
+      setLeaves(nextLeaves);
       setPage(1);
     } catch (caught) {
       if (request === latestRequest.current) setError(errorMessage(caught));
@@ -284,6 +295,7 @@ export function MyHrisView() {
         <>
           <PublishedDuties
             duties={validRange ? duties : []}
+            corrections={corrections}
             loading={loading}
             page={page}
             pageSize={pageSize}
@@ -303,7 +315,14 @@ export function MyHrisView() {
             }
             calendar={
               view === "Week" ? (
-                <ScheduleWeek from={from} duties={duties} loading={loading} />
+                <ScheduleWeek
+                  from={from}
+                  duties={duties}
+                  approvedLeaves={leaves.filter(
+                    (leave) => leave.status === "APPROVED",
+                  )}
+                  loading={loading}
+                />
               ) : undefined
             }
             validRange={validRange}
@@ -453,7 +472,7 @@ function ShiftHighlight({
         <p className="mb-2 text-xs font-semibold text-primary">
           {current ? "Current shift" : "Next shift in this range"}
         </p>
-        <p className="flex items-center gap-2 text-xl font-semibold tracking-[-0.02em] text-foreground tabular-nums">
+        <p className="flex min-w-0 flex-wrap items-center gap-2 text-xl font-semibold tracking-[-0.02em] text-foreground tabular-nums wrap-anywhere">
           <Clock3 size={19} aria-hidden="true" className="text-primary" />
           {hours(duty)}
         </p>
@@ -516,6 +535,7 @@ function endsNextDay(duty: HrisDuty) {
 
 function PublishedDuties({
   duties,
+  corrections,
   loading,
   page,
   pageSize,
@@ -532,6 +552,7 @@ function PublishedDuties({
   calendar?: ReactNode;
   validRange: boolean;
   duties: HrisDuty[];
+  corrections: AttendanceCorrection[];
   loading: boolean;
   page: number;
   pageSize: number;
@@ -540,6 +561,11 @@ function PublishedDuties({
   onRequestCorrection: (duty: HrisDuty) => void;
 }) {
   const visible = duties.slice((page - 1) * pageSize, page * pageSize);
+  const pendingCorrectionIds = new Set(
+    corrections
+      .filter((correction) => correction.status === "PENDING")
+      .map((correction) => correction.attendanceId),
+  );
   return (
     <Card title="Your schedule">
       {toolbar}
@@ -628,15 +654,25 @@ function PublishedDuties({
                           />
                         </TableCell>
                         <TableCell sticky>
-                          {duty.attendance && (
+                          {duty.attendance &&
+                          pendingCorrectionIds.has(duty.attendance.id) ? (
+                            <div className="space-y-1">
+                              <StatusBadge tone="warning">
+                                Correction pending
+                              </StatusBadge>
+                              <p className="max-w-36 text-xs text-muted-foreground">
+                                Wait for review before requesting another.
+                              </p>
+                            </div>
+                          ) : duty.attendance ? (
                             <ActionButton
                               action="correction"
+                              iconOnly
+                              aria-label="Request correction"
                               size="sm"
                               onClick={() => onRequestCorrection(duty)}
-                            >
-                              Request correction
-                            </ActionButton>
-                          )}
+                            />
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     );
@@ -663,10 +699,12 @@ function PublishedDuties({
 function ScheduleWeek({
   from,
   duties,
+  approvedLeaves,
   loading,
 }: {
   from: string;
   duties: HrisDuty[];
+  approvedLeaves: HrisLeave[];
   loading: boolean;
 }) {
   const days = Array.from({ length: 7 }, (_, index) => addDays(from, index));
@@ -681,6 +719,9 @@ function ScheduleWeek({
         {days.map((date) => {
           const isToday = date === today();
           const entries = duties.filter((duty) => duty.date === date);
+          const isApprovedLeave = approvedLeaves.some(
+            (leave) => leave.from <= date && date <= leave.to,
+          );
           return (
             <li
               key={date}
@@ -712,6 +753,18 @@ function ScheduleWeek({
                 </div>
               </div>
               <div className="min-w-0 space-y-2 p-3">
+                {isApprovedLeave && (
+                  <div className="flex min-h-16 min-w-0 items-center justify-center gap-2 rounded-md border border-success-border bg-success-soft px-3 py-2.5">
+                    <CircleCheck
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-success"
+                    />
+                    <span className="text-xs font-semibold uppercase tracking-wide text-success">
+                      Approved Leave
+                    </span>
+                  </div>
+                )}
                 {loading ? (
                   <span
                     aria-hidden="true"
@@ -721,14 +774,14 @@ function ScheduleWeek({
                   entries.map((duty) => (
                     <div
                       key={duty.id}
-                      className={`space-y-2 rounded-md border p-2.5 ${duty.released ? "border-border bg-background" : duty.kind === "SHIFT" ? "border-primary/20 bg-primary-soft" : "border-border bg-background"}`}
+                      className={`min-w-0 space-y-2 rounded-md border p-2.5 ${duty.released ? "border-border bg-background" : duty.kind === "SHIFT" ? "border-primary/20 bg-primary-soft" : "border-border bg-background"}`}
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <HrisStatus value={duty.kind} />
                         {duty.released && <StatusBadge>Released</StatusBadge>}
                       </div>
                       {duty.startsAt && (
-                        <p className="text-[13px] font-semibold tabular-nums">
+                        <p className="min-w-0 text-[13px] font-semibold tabular-nums wrap-anywhere">
                           {hours(duty)}
                         </p>
                       )}
@@ -738,20 +791,24 @@ function ScheduleWeek({
                         </p>
                       )}
                       {!duty.released && duty.kind === "SHIFT" && (
-                        <p className="text-[11px] text-muted-foreground">
-                          Attendance:{" "}
-                          {hrisLabel(
-                            duty.attendance?.outcome ?? duty.attendanceState,
-                          )}
-                        </p>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="text-muted-foreground">
+                            Attendance
+                          </span>
+                          <HrisStatus
+                            value={
+                              duty.attendance?.outcome ?? duty.attendanceState
+                            }
+                          />
+                        </div>
                       )}
                     </div>
                   ))
-                ) : (
+                ) : !isApprovedLeave ? (
                   <p className="py-2 text-xs text-muted-foreground">
                     No published duty
                   </p>
-                )}
+                ) : null}
               </div>
             </li>
           );

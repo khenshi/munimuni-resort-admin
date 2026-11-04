@@ -11,6 +11,7 @@ import {
   isHrisConcurrencyConflict,
 } from "@/lib/hris/error-messages";
 import type { HrisDuty, HrisLeave, StaffProfile } from "@/lib/hris";
+import { formatHrisDateRange } from "./hris-date";
 
 const dateTime = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
@@ -165,7 +166,7 @@ export function LeaveReviewDialog({
               : leave.staffId}
           </p>
           <p className="mt-1 text-foreground-soft">
-            {leave.from} – {leave.to}
+            {formatHrisDateRange(leave.from, leave.to)}
           </p>
           <p className="mt-2 whitespace-pre-wrap break-words text-foreground-soft">
             {leave.reason}

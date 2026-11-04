@@ -37,9 +37,20 @@ import {
 import { HrisStatus, hrisLabel } from "../hris/components/hris-status";
 import { AttendanceDialog } from "../hris/components/attendance-dialog";
 import { LeavePanel } from "../hris/components/leave-panel";
+import { useAutoDismissNotice } from "../hris/components/use-auto-dismiss-notice";
 import { ApiRequestError } from "@/lib/api";
-import { getMyProfile, getMySummary, listMyDuties } from "@/lib/hris";
-import type { HrisDuty, HrisSummary, StaffProfile } from "@/lib/hris";
+import {
+  getMyProfile,
+  getMySummary,
+  listMyAttendanceCorrections,
+  listMyDuties,
+} from "@/lib/hris";
+import type {
+  AttendanceCorrection,
+  HrisDuty,
+  HrisSummary,
+  StaffProfile,
+} from "@/lib/hris";
 
 function today() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -79,11 +90,14 @@ export function MyHrisView() {
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [summary, setSummary] = useState<HrisSummary | null>(null);
   const [duties, setDuties] = useState<HrisDuty[]>([]);
+  const [corrections, setCorrections] = useState<AttendanceCorrection[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [correctionDuty, setCorrectionDuty] = useState<HrisDuty | null>(null);
+  useAutoDismissNotice(notice, () => setNotice(null));
   const load = useCallback(async () => {
     const request = ++latestRequest.current;
     if (!from || !to || from > to) {
@@ -93,15 +107,18 @@ export function MyHrisView() {
     setLoading(true);
     setError(null);
     try {
-      const [nextProfile, nextSummary, nextDuties] = await Promise.all([
-        getMyProfile(),
-        getMySummary({ from, to }),
-        listMyDuties({ from, to }),
-      ]);
+      const [nextProfile, nextSummary, nextDuties, nextCorrections] =
+        await Promise.all([
+          getMyProfile(),
+          getMySummary({ from, to }),
+          listMyDuties({ from, to }),
+          listMyAttendanceCorrections({ from, to }),
+        ]);
       if (request !== latestRequest.current) return;
       setProfile(nextProfile);
       setSummary(nextSummary);
       setDuties(nextDuties);
+      setCorrections(nextCorrections);
       setPage(1);
     } catch (caught) {
       if (request === latestRequest.current) setError(errorMessage(caught));
@@ -241,6 +258,14 @@ export function MyHrisView() {
           Refresh
         </Button>
       </PageHeader>
+      {notice && (
+        <p
+          role="status"
+          className="rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+        >
+          {notice}
+        </p>
+      )}
       {error ? (
         <Card>
           {toolbar}
@@ -334,14 +359,74 @@ export function MyHrisView() {
               />
             </section>
           )}
+          {!loading && validRange && (
+            <section
+              aria-label="Your attendance correction requests"
+              className="mt-6"
+            >
+              <h2 className="mb-3 text-lg font-semibold">
+                Your correction requests
+              </h2>
+              {corrections.length ? (
+                <div className="space-y-3">
+                  {corrections.map((correction) => {
+                    const duty = duties.find(
+                      (item) => item.attendance?.id === correction.attendanceId,
+                    );
+                    return (
+                      <article
+                        key={correction.id}
+                        className="rounded-xl border border-border bg-surface p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <h3 className="font-semibold">
+                            {duty
+                              ? displayDate(duty.date)
+                              : "Attendance correction"}
+                          </h3>
+                          <StatusBadge
+                            tone={
+                              correction.status === "APPROVED"
+                                ? "success"
+                                : correction.status === "REJECTED"
+                                  ? "danger"
+                                  : "warning"
+                            }
+                          >
+                            {hrisLabel(correction.status)}
+                          </StatusBadge>
+                        </div>
+                        <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm text-foreground-soft">
+                          Your reason: {correction.reason}
+                        </p>
+                        {correction.reviewReason && (
+                          <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm text-foreground-soft">
+                            {correction.status === "REJECTED"
+                              ? "Reviewer’s reason:"
+                              : "Reviewer’s note:"}{" "}
+                            {correction.reviewReason}
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="rounded-xl border border-border bg-surface px-4 py-6 text-sm text-muted-foreground">
+                  No correction requests for this week.
+                </p>
+              )}
+            </section>
+          )}
           {correctionDuty && (
             <AttendanceDialog
               duty={correctionDuty}
               selfService
               onClose={() => setCorrectionDuty(null)}
-              onSaved={() => {
+              onSaved={(message) => {
                 setCorrectionDuty(null);
                 setError(null);
+                setNotice(message);
                 void load();
               }}
             />

@@ -1,5 +1,6 @@
 "use client";
 import { HrisToolbarActions } from "./hris-toolbar-actions";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   ActionPill,
   ActionButton,
@@ -112,6 +113,7 @@ export function StaffProfilesPanel({
   >(null);
 
   const loadSequence = useRef(0);
+  useAutoDismissNotice(notice, () => setNotice(null));
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     setLoading(true);

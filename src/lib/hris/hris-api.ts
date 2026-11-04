@@ -702,6 +702,17 @@ export async function listAttendanceCorrections(query: {
   if (!Array.isArray(value)) invalidResponse();
   return value.map(parseCorrection);
 }
+export async function listMyAttendanceCorrections(query: {
+  from: string;
+  to: string;
+}): Promise<AttendanceCorrection[]> {
+  const params = new URLSearchParams({ from: query.from, to: query.to });
+  const value = await apiRequest<unknown>(
+    `/hris/me/corrections?${params.toString()}`,
+  );
+  if (!Array.isArray(value)) invalidResponse();
+  return value.map(parseCorrection);
+}
 export async function reviewAttendanceCorrection(
   id: string,
   input: { decision: "APPROVED" | "REJECTED"; reason?: string },

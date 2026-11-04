@@ -1,5 +1,6 @@
 "use client";
 import { HrisToolbarActions } from "./hris-toolbar-actions";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   useCallback,
   useEffect,
@@ -263,6 +264,7 @@ export function RostersPanel({
     [hasOutstandingChanges, registerNavigationGuard, requestLeave, saving],
   );
   useBeforeUnloadWarning(saving || hasOutstandingChanges);
+  useAutoDismissNotice(notice, () => setNotice(null));
   const load = useCallback(async () => {
     const request = ++latest.current;
     setLoading(true);

@@ -29,6 +29,7 @@ import {
 import { LeaveCancelDialog } from "./leave-cancel-dialog";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import { listLeaves, listMyLeaves, listStaffProfiles } from "@/lib/hris";
 import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type { HrisDepartment, HrisLeave, StaffProfile } from "@/lib/hris";
@@ -78,14 +79,14 @@ export function LeavePanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeDetail, setNoticeDetail] = useState<string | null>(null);
   const [noticeSequence, setNoticeSequence] = useState(0);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => {
+  useAutoDismissNotice(
+    notice,
+    () => {
       setNotice(null);
       setNoticeDetail(null);
-    }, 8000);
-    return () => window.clearTimeout(timer);
-  }, [notice, noticeSequence]);
+    },
+    noticeSequence,
+  );
   useEffect(() => {
     setNotice(null);
     setNoticeDetail(null);
@@ -237,9 +238,9 @@ export function LeavePanel({
       {notice && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+          className="relative flex min-h-12 items-center rounded-lg border border-primary/20 bg-primary-soft px-12 py-3 text-sm"
         >
-          <div>
+          <div className="w-full text-center">
             <p>{notice}</p>
             {noticeDetail && (
               <p className="mt-1 text-xs leading-5 text-foreground-soft">
@@ -251,6 +252,7 @@ export function LeavePanel({
             size="icon"
             variant="ghost"
             aria-label="Dismiss notification"
+            className="absolute right-2 top-1/2 -translate-y-1/2"
             onClick={() => {
               setNotice(null);
               setNoticeDetail(null);
@@ -320,7 +322,22 @@ export function LeavePanel({
                       </TruncatedText>
                     </TableCell>
                     <TableCell>
-                      <TruncatedText>{item.reason}</TruncatedText>
+                      <div className="space-y-1">
+                        <TruncatedText>{item.reason}</TruncatedText>
+                        {item.reviewReason &&
+                          ["REJECTED", "CANCELLED", "WITHDRAWN"].includes(
+                            item.status,
+                          ) && (
+                            <p className="whitespace-pre-wrap wrap-anywhere text-xs text-muted-foreground">
+                              {item.status === "REJECTED"
+                                ? "Rejection reason"
+                                : item.status === "WITHDRAWN"
+                                  ? "Withdrawal reason"
+                                  : "Cancellation reason"}
+                              : {item.reviewReason}
+                            </p>
+                          )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {item.from}–{item.to}

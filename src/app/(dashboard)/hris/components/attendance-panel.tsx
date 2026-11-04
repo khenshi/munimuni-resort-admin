@@ -24,6 +24,7 @@ import {
 import { HrisStatus, hrisLabel } from "./hris-status";
 import { AttendanceDialog } from "./attendance-dialog";
 import { AttendanceHistoryDialog } from "./attendance-history-dialog";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   dateRangeForPreset,
   HrisFilterControls,
@@ -112,6 +113,7 @@ export function AttendancePanel({
   const [reviewBusy, setReviewBusy] = useState(false);
   const busy = useRef(false);
   const generation = useRef(0);
+  useAutoDismissNotice(message, () => setMessage(null));
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true);

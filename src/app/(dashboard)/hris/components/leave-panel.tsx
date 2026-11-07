@@ -13,6 +13,7 @@ import {
   Card,
   Select,
   EmptyState,
+  Dialog,
 } from "@/components/ui";
 
 import { X } from "lucide-react";
@@ -29,9 +30,11 @@ import {
 import { LeaveCancelDialog } from "./leave-cancel-dialog";
 import { LeaveRequestDialog } from "./leave-request-dialog";
 import { LeaveReviewDialog } from "./leave-review-dialog";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import { listLeaves, listMyLeaves, listStaffProfiles } from "@/lib/hris";
 import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type { HrisDepartment, HrisLeave, StaffProfile } from "@/lib/hris";
+import { formatHrisDateRange } from "./hris-date";
 const msg = (e: unknown, context: "leave requests" | "leave request") =>
   hrisErrorMessage(
     e,
@@ -59,6 +62,7 @@ export function LeavePanel({
     item: HrisLeave;
     decision: "APPROVED" | "REJECTED";
   } | null>(null);
+  const [viewingDetails, setViewingDetails] = useState<HrisLeave | null>(null);
   const closeReview = useCallback(() => setReview(null), []);
   const initialDate = manilaToday();
   const initialRange = leaveDateRangeForPreset("next-90-days", initialDate);
@@ -78,14 +82,14 @@ export function LeavePanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeDetail, setNoticeDetail] = useState<string | null>(null);
   const [noticeSequence, setNoticeSequence] = useState(0);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => {
+  useAutoDismissNotice(
+    notice,
+    () => {
       setNotice(null);
       setNoticeDetail(null);
-    }, 8000);
-    return () => window.clearTimeout(timer);
-  }, [notice, noticeSequence]);
+    },
+    noticeSequence,
+  );
   useEffect(() => {
     setNotice(null);
     setNoticeDetail(null);
@@ -237,9 +241,9 @@ export function LeavePanel({
       {notice && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
+          className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary-soft px-4 py-3 text-sm"
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <p>{notice}</p>
             {noticeDetail && (
               <p className="mt-1 text-xs leading-5 text-foreground-soft">
@@ -251,6 +255,7 @@ export function LeavePanel({
             size="icon"
             variant="ghost"
             aria-label="Dismiss notification"
+            className="shrink-0"
             onClick={() => {
               setNotice(null);
               setNoticeDetail(null);
@@ -289,12 +294,13 @@ export function LeavePanel({
           <div className="min-w-0">
             <Table
               label="Leave requests"
+              className="[&_tbody_td]:py-4"
               columns={[
-                { width: 280 },
-                { width: 180 },
+                { width: 250 },
+                { width: 190 },
                 { width: 220 },
                 { width: 120 },
-                { width: 148, fixed: true },
+                { width: 170, fixed: true },
               ]}
             >
               <TableHeader>
@@ -323,13 +329,22 @@ export function LeavePanel({
                       <TruncatedText>{item.reason}</TruncatedText>
                     </TableCell>
                     <TableCell>
-                      {item.from}–{item.to}
+                      {formatHrisDateRange(item.from, item.to)}
                     </TableCell>
                     <TableCell>
                       <HrisStatus value={item.status} />
                     </TableCell>
                     <TableCell sticky>
                       <ActionPill>
+                        {item.reviewReason && (
+                          <ActionButton
+                            action="details"
+                            iconOnly
+                            size="sm"
+                            aria-label="View request details"
+                            onClick={() => setViewingDetails(item)}
+                          />
+                        )}
                         {item.status === "PENDING" &&
                           canApprove &&
                           !isSelfReview(
@@ -439,6 +454,51 @@ export function LeavePanel({
             void load();
           }}
         />
+      )}
+      {viewingDetails && (
+        <Dialog
+          title="Leave request details"
+          description={formatHrisDateRange(
+            viewingDetails.from,
+            viewingDetails.to,
+          )}
+          onClose={() => setViewingDetails(null)}
+          footer={
+            <div className="flex justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => setViewingDetails(null)}
+              >
+                Close
+              </Button>
+            </div>
+          }
+        >
+          <dl className="space-y-4 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">Request reason</dt>
+              <dd className="mt-1 whitespace-pre-wrap wrap-anywhere">
+                {viewingDetails.reason}
+              </dd>
+            </div>
+            {viewingDetails.reviewReason && (
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {viewingDetails.status === "REJECTED"
+                    ? "Rejection reason"
+                    : viewingDetails.status === "WITHDRAWN"
+                      ? "Withdrawal reason"
+                      : viewingDetails.status === "CANCELLED"
+                        ? "Cancellation reason"
+                        : "Review note"}
+                </dt>
+                <dd className="mt-1 whitespace-pre-wrap wrap-anywhere">
+                  {viewingDetails.reviewReason}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </Dialog>
       )}
     </section>
   );

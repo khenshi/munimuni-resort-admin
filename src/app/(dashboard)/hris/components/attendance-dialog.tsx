@@ -295,7 +295,7 @@ export function AttendanceDialog({
                 >
                   <Input
                     type="time"
-                    step="any"
+                    step={60}
                     value={start}
                     onChange={(e) => {
                       setStart(e.target.value);
@@ -306,7 +306,7 @@ export function AttendanceDialog({
                 <Field label="End time (Manila)" error={fieldErrors.actualEnd}>
                   <Input
                     type="time"
-                    step="any"
+                    step={60}
                     value={end}
                     onChange={(e) => setEnd(e.target.value)}
                   />

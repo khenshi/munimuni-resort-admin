@@ -134,7 +134,7 @@ export function HrisFilterControls({
     (Date.parse(customTo) - Date.parse(customFrom)) / 86400000 > 92;
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
         <Select
           aria-label="Date range"
           value={datePreset}

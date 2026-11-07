@@ -1,8 +1,24 @@
 # Project State
 
-Last updated: 2026-11-02
+Last updated: 2026-11-04
 
 ## Current status
+
+- HRIS tables, filters and correction requests (2026-11-04): staff, attendance,
+  leave and roster tables use roomier rows and readable Manila dates; staff
+  accounts show the linked login email and suspended state when available. Leave review details
+  open from Actions, and approval decisions have explicit confirmation prompts.
+  HRIS filters fill available width. A second pending attendance correction is
+  blocked in the backend and visible in the attendance UI with a wait-for-review
+  explanation. TypeScript, focused lint, formatting and `git diff --check` pass.
+
+- HRIS schedule and attendance readability (2026-11-04): leave requests cannot
+  start in the past, and moving From forward advances To when it would precede
+  the new start date. Attendance time fields use the native time picker at
+  minute precision. My schedule marks approved leave with a clear status badge,
+  highlights attendance states, and wraps shift details on narrow screens.
+  TypeScript, focused lint, formatting and `git diff --check` pass; authenticated
+  browser walkthrough and tests were not run.
 
 - Dashboard interaction audit (2026-11-02): shared dialogs isolate Escape/Tab
   handling to the top visible modal, respect Escape consumed by inner controls,

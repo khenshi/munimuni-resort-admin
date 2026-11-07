@@ -1,5 +1,7 @@
 "use client";
 import { HrisToolbarActions } from "./hris-toolbar-actions";
+import { formatHrisDate } from "./hris-date";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   useCallback,
   useEffect,
@@ -263,6 +265,7 @@ export function RostersPanel({
     [hasOutstandingChanges, registerNavigationGuard, requestLeave, saving],
   );
   useBeforeUnloadWarning(saving || hasOutstandingChanges);
+  useAutoDismissNotice(notice, () => setNotice(null));
   const load = useCallback(async () => {
     const request = ++latest.current;
     setLoading(true);
@@ -1042,6 +1045,7 @@ export function RostersPanel({
         ) : (
           <Table
             label="Roster entries"
+            className="[&_tbody_td]:py-4"
             columns={[
               { width: 230 },
               ...(overviewMode ? [{ width: 170 }] : []),
@@ -1079,7 +1083,7 @@ export function RostersPanel({
                           "Unknown department"}
                       </TableCell>
                     )}
-                    <TableCell>{entry.date}</TableCell>
+                    <TableCell>{formatHrisDate(entry.date)}</TableCell>
                     <TableCell>
                       {entry.kind === "DAY_OFF" ? "Day off" : "Shift"}
                     </TableCell>

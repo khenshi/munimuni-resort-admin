@@ -30,6 +30,7 @@ import { StaffProfilesPanel } from "./staff-profiles-panel";
 import { RostersPanel } from "./rosters-panel";
 import { AttendancePanel } from "./attendance-panel";
 import { LeavePanel } from "./leave-panel";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import { formatShiftTime } from "./shift-time";
 import {
   createDepartment,
@@ -148,6 +149,8 @@ export function HrisView({
   >(null);
   const [managerDepartment, setManagerDepartment] =
     useState<HrisDepartment | null>(null);
+
+  useAutoDismissNotice(notice, () => setNotice(null));
 
   const closeManagementDialog = useCallback(
     () => setManagementDialog(null),

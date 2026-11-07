@@ -1,5 +1,6 @@
 "use client";
 import { HrisToolbarActions } from "./hris-toolbar-actions";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   ActionPill,
   ActionButton,
@@ -35,6 +36,7 @@ import {
   updateStaffProfile,
 } from "@/lib/hris";
 import { hrisErrorMessage, hrisFieldErrors } from "@/lib/hris/error-messages";
+import { formatHrisDate } from "./hris-date";
 import type {
   CreateStaffProfileInput,
   EmploymentStatus,
@@ -112,6 +114,7 @@ export function StaffProfilesPanel({
   >(null);
 
   const loadSequence = useRef(0);
+  useAutoDismissNotice(notice, () => setNotice(null));
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     setLoading(true);
@@ -287,11 +290,12 @@ export function StaffProfilesPanel({
           <div className="min-w-0">
             <Table
               label="Staff profiles"
+              className="[&_tbody_td]:py-4"
               columns={[
                 { width: 270 },
                 { width: 200 },
                 { width: 140 },
-                { width: 120 },
+                { width: 220 },
                 { width: 148, fixed: true },
               ]}
             >
@@ -305,104 +309,126 @@ export function StaffProfilesPanel({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {profiles.map((profile) => (
-                  <TableRow key={profile.id}>
-                    <TableCell>
-                      <p className="font-medium">
-                        <TruncatedText>
-                          {profile.firstName} {profile.lastName}
-                        </TruncatedText>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        <TruncatedText>{profile.employeeNumber}</TruncatedText>
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      <TruncatedText>
-                        {labelFor(departments, profile.departmentId)}
-                      </TruncatedText>
-                      <p className="text-xs text-muted-foreground">
-                        <TruncatedText>
-                          {labelFor(jobTitles, profile.jobTitleId)}
-                        </TruncatedText>
-                      </p>
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        tone={
-                          profile.status === "ACTIVE" ? "success" : "neutral"
-                        }
-                      >
-                        {profile.status === "ACTIVE" ? "Active" : "Ended"}
-                      </StatusBadge>
-                      {profile.status === "ENDED" && profile.endDate && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {profile.endDate}
+                {profiles.map((profile) => {
+                  const account = users.find(
+                    (user) => user.id === profile.userId,
+                  );
+                  return (
+                    <TableRow key={profile.id}>
+                      <TableCell>
+                        <p className="font-medium">
+                          <TruncatedText>
+                            {profile.firstName} {profile.lastName}
+                          </TruncatedText>
                         </p>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {profile.userId ? "Linked" : "Not linked"}
-                    </TableCell>
-                    <TableCell sticky>
-                      <ActionPill
-                        name={`${profile.firstName} ${profile.lastName}`}
-                      >
-                        <ActionButton
-                          action="details"
-                          size="sm"
-                          onClick={() => {
-                            setDialogError(null);
-                            setDialogFieldErrors({});
-                            setDialog({ kind: "history", profile });
-                          }}
+                        <p className="text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {profile.employeeNumber}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <TruncatedText>
+                          {labelFor(departments, profile.departmentId)}
+                        </TruncatedText>
+                        <p className="text-xs text-muted-foreground">
+                          <TruncatedText>
+                            {labelFor(jobTitles, profile.jobTitleId)}
+                          </TruncatedText>
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          tone={
+                            profile.status === "ACTIVE" ? "success" : "neutral"
+                          }
                         >
-                          Details
-                        </ActionButton>
-                        {canManage && (
-                          <>
-                            <ActionButton
-                              action="edit"
-                              size="sm"
-                              onClick={() => {
-                                setDialogError(null);
-                                setDialogFieldErrors({});
-                                setDialog({ kind: "edit", profile });
-                              }}
-                            >
-                              Edit
-                            </ActionButton>
-                            <ActionButton
-                              action="account"
-                              size="sm"
-                              onClick={() => {
-                                setDialogError(null);
-                                setDialogFieldErrors({});
-                                setDialog({ kind: "account", profile });
-                              }}
-                            >
-                              Account
-                            </ActionButton>
-                            <ActionButton
-                              action={
-                                profile.status === "ACTIVE" ? "end" : "rehire"
-                              }
-                              size="sm"
-                              className="min-w-18 justify-center"
-                              onClick={() => {
-                                setDialogError(null);
-                                setDialogFieldErrors({});
-                                setDialog({ kind: "employment", profile });
-                              }}
-                            >
-                              {profile.status === "ACTIVE" ? "End" : "Rehire"}
-                            </ActionButton>
-                          </>
+                          {profile.status === "ACTIVE" ? "Active" : "Ended"}
+                        </StatusBadge>
+                        {profile.status === "ENDED" && profile.endDate && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {formatHrisDate(profile.endDate)}
+                          </p>
                         )}
-                      </ActionPill>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        {!profile.userId ? (
+                          <StatusBadge>Not linked</StatusBadge>
+                        ) : account ? (
+                          <div className="space-y-1">
+                            <p className="font-medium">
+                              <TruncatedText>{account.email}</TruncatedText>
+                            </p>
+                            {account.status === "SUSPENDED" && (
+                              <StatusBadge tone="danger">Suspended</StatusBadge>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            Linked account unavailable
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell sticky>
+                        <ActionPill
+                          name={`${profile.firstName} ${profile.lastName}`}
+                        >
+                          <ActionButton
+                            action="details"
+                            size="sm"
+                            onClick={() => {
+                              setDialogError(null);
+                              setDialogFieldErrors({});
+                              setDialog({ kind: "history", profile });
+                            }}
+                          >
+                            Details
+                          </ActionButton>
+                          {canManage && (
+                            <>
+                              <ActionButton
+                                action="edit"
+                                size="sm"
+                                onClick={() => {
+                                  setDialogError(null);
+                                  setDialogFieldErrors({});
+                                  setDialog({ kind: "edit", profile });
+                                }}
+                              >
+                                Edit
+                              </ActionButton>
+                              <ActionButton
+                                action="account"
+                                size="sm"
+                                onClick={() => {
+                                  setDialogError(null);
+                                  setDialogFieldErrors({});
+                                  setDialog({ kind: "account", profile });
+                                }}
+                              >
+                                Account
+                              </ActionButton>
+                              <ActionButton
+                                action={
+                                  profile.status === "ACTIVE" ? "end" : "rehire"
+                                }
+                                size="sm"
+                                className="min-w-18 justify-center"
+                                onClick={() => {
+                                  setDialogError(null);
+                                  setDialogFieldErrors({});
+                                  setDialog({ kind: "employment", profile });
+                                }}
+                              >
+                                {profile.status === "ACTIVE" ? "End" : "Rehire"}
+                              </ActionButton>
+                            </>
+                          )}
+                        </ActionPill>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>

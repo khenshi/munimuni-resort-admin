@@ -20,10 +20,12 @@ import {
   Dialog,
   TablePagination,
   DEFAULT_PAGE_SIZE,
+  StatusBadge,
 } from "@/components/ui";
 import { HrisStatus, hrisLabel } from "./hris-status";
 import { AttendanceDialog } from "./attendance-dialog";
 import { AttendanceHistoryDialog } from "./attendance-history-dialog";
+import { useAutoDismissNotice } from "./use-auto-dismiss-notice";
 import {
   dateRangeForPreset,
   HrisFilterControls,
@@ -39,6 +41,7 @@ import {
 } from "@/lib/hris";
 import { hrisErrorMessage } from "@/lib/hris/error-messages";
 import type { HrisDepartment, HrisDuty, StaffProfile } from "@/lib/hris";
+import { formatHrisDate, formatHrisDateRange } from "./hris-date";
 
 function error(e: unknown) {
   return hrisErrorMessage(
@@ -51,12 +54,6 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Manila",
   hour: "2-digit",
   minute: "2-digit",
-});
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila",
-  month: "short",
-  day: "numeric",
-  year: "numeric",
 });
 
 export function AttendancePanel({
@@ -112,6 +109,7 @@ export function AttendancePanel({
   const [reviewBusy, setReviewBusy] = useState(false);
   const busy = useRef(false);
   const generation = useRef(0);
+  useAutoDismissNotice(message, () => setMessage(null));
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true);
@@ -229,6 +227,11 @@ export function AttendancePanel({
   };
   const visible = duties.filter((d) => !d.released && matchesStatus(d));
   const rows = visible.slice((page - 1) * pageSize, page * pageSize);
+  const pendingCorrectionIds = new Set(
+    corrections
+      .filter((correction) => correction.status === "PENDING")
+      .map((correction) => correction.attendanceId),
+  );
   const closeReview = useCallback(() => {
     if (!busy.current) setReviewing(null);
   }, []);
@@ -382,13 +385,14 @@ export function AttendancePanel({
       <Card>
         <Table
           label="Attendance"
+          className="[&_tbody_td]:py-4"
           columns={[
             { width: 140 },
             ...(canReadStaff ? [{ width: 210 }] : []),
             { width: 190 },
             { width: 140 },
             { width: 140 },
-            { width: 110, fixed: true },
+            { width: 170, fixed: true },
           ]}
         >
           <TableHeader>
@@ -420,9 +424,7 @@ export function AttendancePanel({
             ) : (
               rows.map((d) => (
                 <TableRow key={d.id}>
-                  <TableCell>
-                    {dateFormat.format(new Date(`${d.date}T00:00:00+08:00`))}
-                  </TableCell>
+                  <TableCell>{formatHrisDate(d.date)}</TableCell>
                   {canReadStaff && (
                     <TableCell>{staffName(d.staffId)}</TableCell>
                   )}
@@ -453,21 +455,36 @@ export function AttendancePanel({
                     {d.kind === "SHIFT" &&
                       (canRecord || (canReadHistory && d.attendance)) && (
                         <div className="flex flex-wrap items-center gap-2">
-                          {canRecord && (
-                            <ActionPill name={`attendance for ${d.date}`}>
-                              <ActionButton
-                                action={d.attendance ? "correction" : "record"}
-                                size="sm"
-                                onClick={() => setSelected(d)}
-                                disabled={
-                                  !d.startsAt ||
-                                  Date.parse(d.startsAt) > Date.now()
-                                }
-                              >
-                                {d.attendance ? "Request correction" : "Record"}
-                              </ActionButton>
-                            </ActionPill>
-                          )}
+                          {canRecord &&
+                            (d.attendance &&
+                            pendingCorrectionIds.has(d.attendance.id) ? (
+                              <div className="space-y-1">
+                                <StatusBadge tone="warning">
+                                  Correction pending
+                                </StatusBadge>
+                                <p className="max-w-36 text-xs text-muted-foreground">
+                                  Wait for review before requesting another.
+                                </p>
+                              </div>
+                            ) : (
+                              <ActionPill name={`attendance for ${d.date}`}>
+                                <ActionButton
+                                  action={
+                                    d.attendance ? "correction" : "record"
+                                  }
+                                  size="sm"
+                                  onClick={() => setSelected(d)}
+                                  disabled={
+                                    !d.startsAt ||
+                                    Date.parse(d.startsAt) > Date.now()
+                                  }
+                                >
+                                  {d.attendance
+                                    ? "Request correction"
+                                    : "Record"}
+                                </ActionButton>
+                              </ActionPill>
+                            ))}
                           {canReadHistory && d.attendance && (
                             <AttendanceHistoryDialog
                               key={d.attendance.id}
@@ -505,7 +522,7 @@ export function AttendancePanel({
       {correctionsOpen && !reviewing && (
         <Dialog
           title="Correction requests"
-          description={`Attendance dates ${from} – ${to} · ${loading || loadError ? "—" : corrections.length} requests`}
+          description={`Attendance dates ${formatHrisDateRange(from, to)} · ${loading || loadError ? "—" : corrections.length} requests`}
           size="lg"
           onClose={closeCorrections}
           footer={
@@ -590,6 +607,12 @@ export function AttendancePanel({
                           This request needs a different authorized reviewer
                           because you submitted it or it concerns your own
                           attendance.
+                        </p>
+                      )}
+                      {c.status === "PENDING" && !selfReview && (
+                        <p className="text-xs text-muted-foreground">
+                          Only one correction request can be pending per
+                          attendance record.
                         </p>
                       )}
                       {canApprove && c.status === "PENDING" && !selfReview && (

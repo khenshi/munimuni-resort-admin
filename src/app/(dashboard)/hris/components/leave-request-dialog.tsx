@@ -27,8 +27,9 @@ export function LeaveRequestDialog({
 }) {
   const formId = useId();
   const [staffId, setStaffId] = useState("");
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [minimumDate] = useState(today);
+  const [from, setFrom] = useState(minimumDate);
+  const [to, setTo] = useState(minimumDate);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -42,6 +43,8 @@ export function LeaveRequestDialog({
     (!selfService && !staffId) ||
     !from ||
     !to ||
+    from < minimumDate ||
+    to < minimumDate ||
     !reason.trim() ||
     to < from;
 
@@ -129,16 +132,23 @@ export function LeaveRequestDialog({
           <Input
             required
             type="date"
+            min={minimumDate}
             value={from}
             disabled={saving}
-            onChange={(event) => setFrom(event.target.value)}
+            onChange={(event) => {
+              const nextFrom = event.target.value;
+              setFrom(nextFrom);
+              setTo((currentTo) =>
+                !currentTo || currentTo < nextFrom ? nextFrom : currentTo,
+              );
+            }}
           />
         </Field>
         <Field label="To" required error={fieldErrors.to}>
           <Input
             required
             type="date"
-            min={from}
+            min={from < minimumDate ? minimumDate : from}
             value={to}
             disabled={saving}
             onChange={(event) => setTo(event.target.value)}

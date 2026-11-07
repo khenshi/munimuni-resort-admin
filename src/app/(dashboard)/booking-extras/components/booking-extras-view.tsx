@@ -442,7 +442,7 @@ interface BookingExtraFormDialogProps {
   onSaved: () => void;
 }
 
-function BookingExtraFormDialog({
+export function BookingExtraFormDialog({
   title,
   extra,
   onClose,
@@ -489,9 +489,11 @@ function BookingExtraFormDialog({
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Name is required.";
-    if (!slug.trim()) next.slug = "Slug is required.";
-    else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim()))
-      next.slug = "Use lowercase letters, numbers, and single hyphens only.";
+    if (extra) {
+      if (!slug.trim()) next.slug = "Slug is required.";
+      else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim()))
+        next.slug = "Use lowercase letters, numbers, and single hyphens only.";
+    }
     if (!applicablePackageTypes.length)
       next.applicablePackageTypes = "Select at least one package type.";
     if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(price.trim()))
@@ -528,7 +530,6 @@ function BookingExtraFormDialog({
 
     const input: CreateBookingExtraInput | UpdateBookingExtraInput = {
       name: name.trim(),
-      slug: slug.trim(),
       description: description.trim() || null,
       status,
       applicablePackageTypes,
@@ -537,6 +538,7 @@ function BookingExtraFormDialog({
       maxQuantity: pricingMode === "PER_QUANTITY" ? Number(maxQuantity) : null,
       effect,
       earlyCheckInTime: effect === "EARLY_CHECK_IN" ? earlyCheckInTime : null,
+      ...(extra ? { slug: slug.trim() } : {}),
     };
 
     setSaving(true);
@@ -573,16 +575,18 @@ function BookingExtraFormDialog({
               required
             />
           </Field>
-          <Field label="Slug" required error={errors.slug}>
-            <Input
-              value={slug}
-              onChange={(event) => setSlug(event.target.value.toLowerCase())}
-              maxLength={160}
-              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-              placeholder="early-check-in"
-              required
-            />
-          </Field>
+          {extra && (
+            <Field label="Slug" required error={errors.slug}>
+              <Input
+                value={slug}
+                onChange={(event) => setSlug(event.target.value.toLowerCase())}
+                maxLength={160}
+                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                placeholder="early-check-in"
+                required
+              />
+            </Field>
+          )}
         </div>
 
         <Field label="Description" error={errors.description}>
@@ -646,7 +650,14 @@ function BookingExtraFormDialog({
           <Field label="Price" required error={errors.price}>
             <Input
               value={price}
-              onChange={(event) => setPrice(event.target.value)}
+              onChange={(event) => {
+                const [whole, ...fraction] = event.target.value
+                  .replace(/[^\d.]/g, "")
+                  .split(".");
+                setPrice(
+                  fraction.length ? `${whole}.${fraction.join("")}` : whole,
+                );
+              }}
               inputMode="decimal"
               placeholder="500.00"
               required

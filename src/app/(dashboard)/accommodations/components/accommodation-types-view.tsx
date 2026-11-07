@@ -39,7 +39,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 
 import {
   createAccommodationType,
-  deleteAccommodationType,
   getAccommodationValidationFieldErrors,
   getAccommodationType,
   listAccommodationTypes,
@@ -66,6 +65,7 @@ import {
   getAccommodationTypeMaterialStandards,
   listHousekeepingMaterials,
   replaceAccommodationTypeMaterialStandards,
+  type AccommodationTypeMaterialStandards,
   type HousekeepingMaterial,
 } from "@/lib/housekeeping";
 import { AccommodationSectionNav } from "./accommodation-section-nav";
@@ -82,7 +82,7 @@ function materialUnitLabel(unit: {
 }
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status" | "delete"; item: AccommodationType };
+  | { type: "details" | "edit" | "status"; item: AccommodationType };
 
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -109,10 +109,20 @@ function getFieldErrors(error: unknown): Record<string, string> {
   return getAccommodationValidationFieldErrors(error);
 }
 
-function describeGeneratedUnits(
+const MAX_NOTICE_UNIT_NAMES = 5;
+const PHYSICAL_UNIT_REDUCTION_ERROR =
+  "Physical units cannot be removed automatically because they may have booking, availability, maintenance, or audit history. Deactivate excess units manually in the Physical Units tab.";
+
+export function describeGeneratedUnits(
   units: AccommodationTypeMutationResponse["generatedUnits"],
 ) {
-  return units.map(({ name, code }) => `${name} (${code})`).join(", ");
+  const visibleUnits = units
+    .slice(0, MAX_NOTICE_UNIT_NAMES)
+    .map(({ name, code }) => `${name} (${code})`);
+  const remainingCount = units.length - visibleUnits.length;
+  return remainingCount > 0
+    ? `${visibleUnits.join(", ")}, and ${remainingCount} more`
+    : visibleUnits.join(", ");
 }
 
 export function AccommodationTypesView() {
@@ -182,7 +192,6 @@ export function AccommodationTypesView() {
       if (
         !current ||
         current.type === "create" ||
-        current.type === "delete" ||
         current.type === "status"
       )
         return current;
@@ -439,7 +448,6 @@ export function AccommodationTypesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", item: dialog.item })}
-          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
         />
       )}
       {dialog?.type === "status" && (
@@ -452,15 +460,6 @@ export function AccommodationTypesView() {
                 ? "Accommodation type deactivated."
                 : "Accommodation type activated.",
             )
-          }
-        />
-      )}
-      {dialog?.type === "delete" && (
-        <AccommodationTypeDeleteDialog
-          item={dialog.item}
-          onClose={() => setDialog(null)}
-          onSaved={() =>
-            afterMutation("Accommodation type deleted permanently.")
           }
         />
       )}
@@ -663,7 +662,6 @@ export function AccommodationTypeFormDialog({
     const data = new FormData(event.currentTarget);
     const standardsValidationError = validateStandards();
     if (standardsValidationError) {
-      setStandardsError(standardsValidationError);
       setError(standardsValidationError);
       return;
     }
@@ -694,8 +692,7 @@ export function AccommodationTypeFormDialog({
     }
     if (item && requestedUnitCount < item.unitCount) {
       setFieldErrors({
-        physicalUnitCount:
-          "Physical units cannot be removed automatically because they may have booking, availability, maintenance, or audit history. Deactivate excess units manually in the Physical Units tab.",
+        physicalUnitCount: PHYSICAL_UNIT_REDUCTION_ERROR,
       });
       return;
     }
@@ -721,7 +718,10 @@ export function AccommodationTypeFormDialog({
             unitGeneration: { count: requestedUnitCount, codePrefix },
           };
 
-    if (item && Object.keys(input).length === 0) {
+    const detailsChanged = Object.keys(input).length > 0;
+    const standardsChanged =
+      JSON.stringify(standardLines) !== initialStandards.current;
+    if (item && !detailsChanged && !standardsChanged) {
       setError("No accommodation type details were changed.");
       return;
     }
@@ -729,7 +729,10 @@ export function AccommodationTypeFormDialog({
     submissionInFlight.current = true;
     setIsSubmitting(true);
     try {
-      const owner = await onSubmit(input);
+      const owner =
+        item && !detailsChanged
+          ? { ...item, generatedUnits: [] }
+          : await onSubmit(input);
       setCreatedItem(owner);
       onRecordCreated?.();
       await finalize(owner);
@@ -950,7 +953,14 @@ export function AccommodationTypeFormDialog({
                         }
                       }}
                     />
-                    <FieldError message={fieldErrors.physicalUnitCount} />
+                    <FieldError
+                      message={
+                        fieldErrors.physicalUnitCount ===
+                        PHYSICAL_UNIT_REDUCTION_ERROR
+                          ? undefined
+                          : fieldErrors.physicalUnitCount
+                      }
+                    />
                   </Field>
                   <Field label="Unit code prefix" required>
                     <Input
@@ -1052,14 +1062,33 @@ function AccommodationTypeDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
-  onDelete,
 }: {
   item: AccommodationType;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
+  const [standards, setStandards] = useState<
+    AccommodationTypeMaterialStandards | null
+  >(null);
+  const [standardsError, setStandardsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setStandards(null);
+    setStandardsError(null);
+    void getAccommodationTypeMaterialStandards(item.id)
+      .then((result) => {
+        if (active) setStandards(result);
+      })
+      .catch((caught: unknown) => {
+        if (active) setStandardsError(getErrorMessage(caught));
+      });
+    return () => {
+      active = false;
+    };
+  }, [item.id]);
+
   return (
     <Dialog
       title="Accommodation type details"
@@ -1072,16 +1101,6 @@ function AccommodationTypeDetailsDialog({
           </Button>
           {canUpdate && (
             <div className="flex items-center gap-2">
-              {item.status === "INACTIVE" && (
-                <ActionButton
-                  action="delete"
-                  size="md"
-                  type="button"
-                  onClick={onDelete}
-                >
-                  Delete permanently
-                </ActionButton>
-              )}
               <Button type="button" onClick={onEdit}>
                 Edit type
               </Button>
@@ -1129,65 +1148,63 @@ function AccommodationTypeDetailsDialog({
             )}
           </dd>
         </div>
+        <RoomStandardMaterialsSummary
+          standards={standards}
+          loading={!standards && !standardsError}
+          error={standardsError}
+        />
       </dl>
       <GalleryView images={item.images} />
     </Dialog>
   );
 }
 
-function AccommodationTypeDeleteDialog({
-  item,
-  onClose,
-  onSaved,
+function RoomStandardMaterialsSummary({
+  standards,
+  loading,
+  error,
 }: {
-  item: AccommodationType;
-  onClose: () => void;
-  onSaved: () => void;
+  standards: AccommodationTypeMaterialStandards | null;
+  loading: boolean;
+  error: string | null;
 }) {
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  async function submit() {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await deleteAccommodationType(item.id);
-      onSaved();
-    } catch (caught: unknown) {
-      setError(getErrorMessage(caught));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
   return (
-    <Dialog title="Delete accommodation type" onClose={onClose}>
-      <p className="text-sm leading-6 text-muted-foreground">
-        Permanently delete <span className="font-semibold">{item.name}</span>?
-        This cannot be undone. The accommodation type should already be inactive
-        before you remove it.
-      </p>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <ActionButton
-          action="delete"
-          size="md"
-          type="button"
-
-          onClick={() => void submit()}
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </ActionButton>
-      </div>
-    </Dialog>
+    <div className="sm:col-span-2">
+      <dt className="text-xs font-semibold text-muted-foreground">
+        Room standard materials
+      </dt>
+      <dd className="mt-2">
+        {loading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading room-standard materials…
+          </p>
+        ) : error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : standards?.materials.length ? (
+          <ul className="space-y-2 text-sm">
+            {standards.materials.map(({ material, quantity }) => (
+              <li
+                key={material.id}
+                className="flex items-center justify-between gap-3 rounded-lg bg-background px-3 py-2"
+              >
+                <span>
+                  {material.name} ({materialUnitLabel(material.unit)})
+                </span>
+                <span className="shrink-0 font-semibold text-foreground-soft">
+                  {quantity}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No room-standard materials configured.
+          </p>
+        )}
+      </dd>
+    </div>
   );
 }
 
@@ -1342,12 +1359,6 @@ function RoomStandardMaterialsSection({
         Loading room-standard materials…
       </p>
     );
-  if (error)
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {error}
-      </p>
-    );
   if (!materials.length)
     return (
       <p className="text-sm text-muted-foreground">
@@ -1358,6 +1369,11 @@ function RoomStandardMaterialsSection({
 
   return (
     <div className="space-y-3">
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         These materials are the baseline for every physical unit of this
         accommodation type. Add only unit-specific extras in the physical-unit
@@ -1407,15 +1423,21 @@ function RoomStandardMaterialsSection({
               <Input
                 aria-label={`Room standard quantity ${index + 1}`}
                 value={line.quantity}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const [whole, ...fraction] = event.target.value
+                    .replace(/[^\d.]/g, "")
+                    .split(".");
+                  const quantity = fraction.length
+                    ? `${whole}.${fraction.join("")}`
+                    : whole;
                   onChange(
                     lines.map((current, currentIndex) =>
                       currentIndex === index
-                        ? { ...current, quantity: event.target.value }
+                        ? { ...current, quantity }
                         : current,
                     ),
-                  )
-                }
+                  );
+                }}
                 inputMode="decimal"
               />
               <Button

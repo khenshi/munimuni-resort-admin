@@ -10,7 +10,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PackagesView } from "@/app/(dashboard)/packages/components/packages-view";
-import { AccommodationTypesView } from "@/app/(dashboard)/accommodations/components/accommodation-types-view";
+import {
+  AccommodationTypesView,
+  describeGeneratedUnits,
+} from "@/app/(dashboard)/accommodations/components/accommodation-types-view";
 
 const mocks = vi.hoisted(() => ({
   listPackages: vi.fn(),
@@ -88,6 +91,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("catalog deactivation reasons", () => {
+  it("limits generated unit names in the success notice", () => {
+    const units = Array.from({ length: 8 }, (_, index) => ({
+      id: `unit-${index + 1}`,
+      code: `SEASIDE-${String(index + 1).padStart(2, "0")}`,
+      name: `Seaside ${index + 1}`,
+      status: "ACTIVE" as const,
+    }));
+
+    expect(describeGeneratedUnits(units)).toBe(
+      "Seaside 1 (SEASIDE-01), Seaside 2 (SEASIDE-02), Seaside 3 (SEASIDE-03), Seaside 4 (SEASIDE-04), Seaside 5 (SEASIDE-05), and 3 more",
+    );
+  });
+
   it("requires a nonblank package reason and sends its trimmed value", async () => {
     render(<PackagesView />);
     fireEvent.click(

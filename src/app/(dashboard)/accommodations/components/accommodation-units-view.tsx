@@ -83,14 +83,13 @@ const housekeepingStatusTones: Record<
   CLEANING: "warning",
 };
 
-function getErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed. Please try again.";
   if (error.status === 403) return "You do not have permission to do that.";
   if (error.status === 404)
     return "This accommodation unit no longer exists. Refresh the list and try again.";
-  if (error.status === 409)
-    return "An accommodation unit with this code already exists.";
+  if (error.status === 409) return error.message;
   if (error.status === 429)
     return "Too many requests. Please wait before trying again.";
   if (error.status === 503)

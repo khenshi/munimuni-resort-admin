@@ -385,7 +385,7 @@ source in the test record.
 | EXTRA-002 | Search exact, partial, mixed-case, and whitespace names. | Results match the list contract and no-match state is clear. |
 | EXTRA-003 | Filter active/inactive and day-tour/overnight applicability. | Rows match the requested server filters; changing filters resets pagination. |
 | EXTRA-004 | With X-B, create a valid flat, per-guest, per-night, and per-quantity extra. | Each saved row preserves its pricing mode and price; the mode is visible in details/list. |
-| EXTRA-005 | Submit blank, over-limit, malformed, duplicate, and invalid slug values. | Validation blocks invalid values; slugs use lowercase letters, numbers, and single hyphens and conflicts do not create duplicates. |
+| EXTRA-005 | Create with blank, over-limit, malformed, and duplicate names; edit with blank, malformed, duplicate, and invalid slug values. | Create does not require a slug and the server derives one from the name; edit validation keeps slugs lowercase with single hyphens, and conflicts do not create duplicates. |
 | EXTRA-006 | Use neither package type, one type, and both types. | At least one package type is required; saved applicability matches exactly what was selected. |
 | EXTRA-007 | Create `PER_QUANTITY` with maximum quantity 1, 100, 0, decimal, and 101. | Only integer limits 1–100 save; other values are rejected with a field error. |
 | EXTRA-008 | Switch away from `PER_QUANTITY` after entering a maximum quantity. | The quantity field clears/is not submitted, and details do not show a stale limit for another pricing mode. |

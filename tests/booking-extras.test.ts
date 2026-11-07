@@ -80,7 +80,7 @@ describe("booking extras contract", () => {
     ).toThrow("Something went wrong. Try again.");
   });
 
-  it("submits decimal-string catalog fields to the create route", async () => {
+  it("submits decimal-string catalog fields without a slug to the create route", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify(extra), {
         status: 201,
@@ -91,7 +91,6 @@ describe("booking extras contract", () => {
 
     await createBookingExtra({
       name: "Early Check-in",
-      slug: "early-check-in",
       applicablePackageTypes: ["OVERNIGHT"],
       pricingMode: "FLAT",
       price: "500.00",
@@ -107,6 +106,24 @@ describe("booking extras contract", () => {
     expect(JSON.parse(String(request.body))).toMatchObject({
       price: "500.00",
       effect: "EARLY_CHECK_IN",
+    });
+    expect(JSON.parse(String(request.body))).not.toHaveProperty("slug");
+  });
+
+  it("keeps editable slugs on update requests", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ...extra, slug: "early-arrival" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await updateBookingExtra(extra.id, { slug: "early-arrival" });
+
+    const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toEqual({
+      slug: "early-arrival",
     });
   });
 

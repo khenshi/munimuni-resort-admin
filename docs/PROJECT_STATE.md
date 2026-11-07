@@ -1,8 +1,15 @@
 # Project State
 
-Last updated: 2026-11-04
+Last updated: 2026-11-08
 
 ## Current status
+
+- Booking Extra create contract alignment (2026-11-07): create forms and
+  request types no longer require or send a slug; the backend derives it from
+  the name. Edit forms retain editable slug validation and send the saved or
+  changed slug on update. Focused contract and form regressions cover both
+  paths. Create and edit Price inputs accept digits and one decimal separator
+  only.
 
 - HRIS tables, filters and correction requests (2026-11-04): staff, attendance,
   leave and roster tables use roomier rows and readable Manila dates; staff
@@ -48,11 +55,17 @@ Last updated: 2026-11-04
   material standards. Images remain full-width below the form; long material
   lists scroll within a bounded region. Existing submission, provisioning,
   validation, inactive amenities and gallery retry behavior remain unchanged.
+  Physical-unit reduction guidance is shown once in the Physical units section;
+  other form errors remain in their field or the dialog footer.
 
 - Accommodation toolbar alignment (2026-11-02): retains the shared Accommodation
   administration header and description across Types, Physical units and
   Amenities. Each tab's Add action sits inline with section navigation and wraps
   on mobile; existing creation permissions and unit-availability gates remain.
+
+- Physical-unit reassignment conflicts (2026-11-08): the unit edit modal now
+  preserves the backend's safe 409 reason, including booking-related reassignment
+  blockers, instead of labeling every conflict as a duplicate code.
 
 - Package section headers (2026-11-02): Packages and Seasonal pricing use
   distinct page titles/descriptions. Removed the redundant Seasonal pricing
@@ -222,8 +235,10 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
   the current backend catalog contract with a regular decimal-string
   `basePrice`, exposes permission-gated seasonal price-rule management in the
   package details workflow, and supports create/edit/deactivate/reactivate
-  without deleting rules. Public quotes, checkout holds, saved reservations,
-  staff and guest amendment previews, and change-request review preserve and
+  without deleting rules. Quick price adjustments use dropdowns for direction
+  and type, support flat or percentage increases and decreases, and keep the
+  Apply action visible responsively. Public quotes, checkout holds, saved
+  reservations, staff and guest amendment previews, and change-request review preserve and
   display the backend's dated pricing breakdown. All payable totals and
   balance-due values remain server-provided; the frontend does not calculate
   them from catalog prices. Historical reservations without saved breakdown
@@ -287,9 +302,9 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
   controls, authoritative quote inputs, quote breakdowns, effective schedules,
   multipart serialization and retry identity
 - Synchronized accommodation/package gallery state, clarified cover-image selection, Amenities route aliases, custom 404 page, and physical-unit grouping by accommodation type
-- Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and generated unit names/codes in success feedback. The Physical Units route continues to load its inventory directly from the backend.
+- Integrated accommodation auto-provisioning through the API boundary and type form, including typed create/update requests, explicit generated-unit response validation, strict authoritative unit counts, prefix suggestions and previews, safe increase-only editing, nested validation-field mapping, refreshed type totals after success, and at most five generated unit names/codes plus a remaining count in success feedback. The Physical Units route continues to load its inventory directly from the backend.
 - Added accommodation provisioning regressions for request construction, response parsing, validation/conflict/permission/request-ID feedback, duplicate-submit prevention, image-only retry, keyboard dismissal, responsive dialog constraints, and reduced-motion behavior.
-- Restored physical-unit permanent deletion end to end: inactive, unreferenced units now have a guarded backend DELETE route, audit event, and refreshed frontend list after success.
+- Accommodation types remain retained for history and have no deletion action. Physical-unit permanent deletion remains available end to end only for inactive, unreferenced units through a guarded backend DELETE route, audit event, and refreshed frontend list after success.
 - Reordered edit galleries before primary actions, active-unit package requirement limits, and Lucide sidebar collapse toggle
 - Documented the dashboard visual system and added a development-only component reference at `/design-system`
 - Neutral accommodation and package image fallbacks, a dedicated reservation guest-name column, and stable booking-detail table actions
@@ -560,9 +575,14 @@ completion requires a disposition for every positive task holding before the
 backend transaction can settle the task.
 
 Accommodation-type create and edit forms now also expose the room-standard
-material list. The form saves the standard after the accommodation type exists,
-validates active catalog materials and decimal quantities, and keeps a failed
-standard save retryable without duplicating the accommodation type.
+material list, and the accommodation-type details modal displays the saved
+configuration read-only. The form saves the standard after the accommodation
+type exists,
+including standards-only edits, validates active catalog materials and decimal
+quantities, and keeps a failed standard save retryable without duplicating the
+accommodation type. Validation
+feedback remains alongside editable material rows, and quantity inputs filter
+non-numeric characters before submission.
 
 Housekeeping Phase 6 regression reconciliation is complete. Focused tests
 cover independent task and inventory permissions, validated response

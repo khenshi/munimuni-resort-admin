@@ -69,7 +69,6 @@ export interface BookingExtraListQuery {
 
 export interface CreateBookingExtraInput {
   name: string;
-  slug: string;
   description?: string | null;
   status?: BookingExtraStatus;
   applicablePackageTypes: BookingExtraPackageType[];
@@ -80,4 +79,6 @@ export interface CreateBookingExtraInput {
   earlyCheckInTime?: string | null;
 }
 
-export type UpdateBookingExtraInput = Partial<CreateBookingExtraInput>;
+export type UpdateBookingExtraInput = Partial<CreateBookingExtraInput> & {
+  slug?: string;
+};

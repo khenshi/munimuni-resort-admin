@@ -17,6 +17,23 @@ describe("seasonal pricing quick adjustments", () => {
     );
   });
 
+  it("supports flat and percentage decreases", () => {
+    expect(
+      calculateAdjustedSeasonalPrice("125.00", "flat", "25.50", "decrease"),
+    ).toBe("99.50");
+    expect(
+      calculateAdjustedSeasonalPrice(
+        "125.00",
+        "percentage",
+        "10",
+        "decrease",
+      ),
+    ).toBe("112.50");
+    expect(
+      calculateAdjustedSeasonalPrice("100.00", "flat", "100.01", "decrease"),
+    ).toBeNull();
+  });
+
   it("keeps currency precision and rejects invalid or overflowing values", () => {
     expect(calculateAdjustedSeasonalPrice("99.99", "flat", "0.01")).toBe(
       "100.00",

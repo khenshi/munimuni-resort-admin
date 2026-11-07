@@ -315,12 +315,6 @@ export async function updateAccommodationType(
   );
 }
 
-export async function deleteAccommodationType(id: string): Promise<void> {
-  await apiRequest<unknown>(`/accommodation-types/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
-}
-
 export async function listAccommodationUnits(
   query: AccommodationUnitListQuery = {},
 ): Promise<AccommodationUnitList> {

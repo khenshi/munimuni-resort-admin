@@ -77,20 +77,20 @@ describe("seasonal pricing quick adjustment", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Add seasonal pricing" }),
     );
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
+    fireEvent.change(screen.getByLabelText("Package 1"), {
       target: { value: "package-1" },
     });
     fireEvent.click(
       screen.getByRole("button", { name: "Add another package" }),
     );
-    fireEvent.change(screen.getAllByRole("combobox")[1], {
+    fireEvent.change(screen.getByLabelText("Package 2"), {
       target: { value: "package-2" },
     });
 
     fireEvent.change(screen.getByLabelText(/Increase amount/), {
       target: { value: "25" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply Adjustment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(screen.getAllByLabelText("New seasonal price")).toHaveLength(2);
     expect(screen.getAllByLabelText("New seasonal price")[0]).toHaveValue(
@@ -115,16 +115,39 @@ describe("seasonal pricing quick adjustment", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Add seasonal pricing" }),
     );
-    fireEvent.change(screen.getAllByRole("combobox")[0], {
+    fireEvent.change(screen.getByLabelText("Package 1"), {
       target: { value: "package-1" },
     });
-    fireEvent.click(screen.getByLabelText("Percentage (%)"));
+    fireEvent.change(screen.getByLabelText("Adjustment type"), {
+      target: { value: "percentage" },
+    });
     fireEvent.change(screen.getByLabelText(/Increase percentage/), {
       target: { value: "10" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply Adjustment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
     expect(screen.getByLabelText("New seasonal price")).toHaveValue("110.00");
+    expect(mocks.createPackagePriceRule).not.toHaveBeenCalled();
+  });
+
+  it("applies a decrease to the selected package price", async () => {
+    render(<SeasonalPricingView canUpdate />);
+    await screen.findByRole("button", { name: "Add seasonal pricing" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add seasonal pricing" }),
+    );
+    fireEvent.change(screen.getByLabelText("Package 1"), {
+      target: { value: "package-1" },
+    });
+    fireEvent.change(screen.getByLabelText("Adjustment direction"), {
+      target: { value: "decrease" },
+    });
+    fireEvent.change(screen.getByLabelText(/Decrease amount/), {
+      target: { value: "25" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByLabelText("New seasonal price")).toHaveValue("75.00");
     expect(mocks.createPackagePriceRule).not.toHaveBeenCalled();
   });
 

@@ -86,6 +86,7 @@ type SeasonalPricingGroup = {
 };
 
 type QuickAdjustmentMode = "flat" | "percentage";
+type QuickAdjustmentDirection = "increase" | "decrease";
 
 type SeasonalPackageEntry = {
   packageId: string;
@@ -166,16 +167,18 @@ export function calculateAdjustedSeasonalPrice(
   originalPrice: string,
   mode: QuickAdjustmentMode,
   adjustmentAmount: string,
+  direction: QuickAdjustmentDirection = "increase",
 ): string | null {
   const originalCents = parseScaledDecimal(originalPrice, 2);
   const adjustment = parseScaledDecimal(adjustmentAmount, 2);
   if (originalCents === null || adjustment === null) return null;
+  const signedAdjustment = direction === "decrease" ? -adjustment : adjustment;
 
-  if (mode === "flat") return formatCents(originalCents + adjustment);
+  if (mode === "flat") return formatCents(originalCents + signedAdjustment);
 
   const percentageScale = BigInt(10000);
   const adjustedCents =
-    (originalCents * (percentageScale + adjustment) + BigInt(5000)) /
+    (originalCents * (percentageScale + signedAdjustment) + BigInt(5000)) /
     percentageScale;
   return formatCents(adjustedCents);
 }
@@ -324,6 +327,8 @@ export function SeasonalPricingView({
   const [saving, setSaving] = useState(false);
   const [adjustmentMode, setAdjustmentMode] =
     useState<QuickAdjustmentMode>("flat");
+  const [adjustmentDirection, setAdjustmentDirection] =
+    useState<QuickAdjustmentDirection>("increase");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
   const [overlapConfirmation, setOverlapConfirmation] = useState<{
@@ -375,6 +380,7 @@ export function SeasonalPricingView({
     setNotice(null);
     setForm(emptyForm());
     setAdjustmentMode("flat");
+    setAdjustmentDirection("increase");
     setAdjustmentAmount("");
     setAdjustmentError(null);
     setEditor("create");
@@ -386,6 +392,7 @@ export function SeasonalPricingView({
     setNotice(null);
     setForm(formFromGroup(group));
     setAdjustmentMode("flat");
+    setAdjustmentDirection("increase");
     setAdjustmentAmount("");
     setAdjustmentError(null);
     setEditor(group);
@@ -464,6 +471,7 @@ export function SeasonalPricingView({
             selectedPackage.basePrice,
             adjustmentMode,
             amount,
+            adjustmentDirection,
           )
         : null;
       if (!nextAmount) {
@@ -942,55 +950,51 @@ export function SeasonalPricingView({
                   action persists seasonal pricing.
                 </p>
               </div>
-              <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-end">
-                <fieldset
-                  disabled={saving}
-                  className="min-w-0 lg:w-72 lg:shrink-0"
-                >
-                  <legend className="mb-1.5 text-xs font-medium text-foreground-soft">
-                    Adjustment type
-                  </legend>
-                  <div className="grid h-10 grid-cols-2 gap-1 rounded-lg border border-border-soft bg-background p-1">
-                    <label
-                      className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${adjustmentMode === "flat" ? "bg-primary-soft text-primary" : "text-foreground-muted hover:text-foreground"}`}
+              <div className="mt-3 flex flex-col flex-wrap gap-3 lg:flex-row lg:flex-nowrap lg:items-end">
+                <div className="min-w-0 lg:w-40 lg:shrink-0">
+                  <Field label="Adjustment direction" required>
+                    <Select
+                      aria-label="Adjustment direction"
+                      className="h-10"
+                      disabled={saving}
+                      value={adjustmentDirection}
+                      onChange={(event) => {
+                        setAdjustmentDirection(
+                          event.target.value as QuickAdjustmentDirection,
+                        );
+                        setAdjustmentError(null);
+                      }}
                     >
-                      <input
-                        type="radio"
-                        name="seasonal-adjustment-mode"
-                        value="flat"
-                        checked={adjustmentMode === "flat"}
-                        onChange={() => {
-                          setAdjustmentMode("flat");
-                          setAdjustmentError(null);
-                        }}
-                        className="sr-only"
-                      />
-                      Flat (₱)
-                    </label>
-                    <label
-                      className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-primary/30 ${adjustmentMode === "percentage" ? "bg-primary-soft text-primary" : "text-foreground-muted hover:text-foreground"}`}
+                      <option value="increase">Increase</option>
+                      <option value="decrease">Decrease</option>
+                    </Select>
+                  </Field>
+                </div>
+                <div className="min-w-0 lg:w-40 lg:shrink-0">
+                  <Field label="Adjustment type" required>
+                    <Select
+                      aria-label="Adjustment type"
+                      className="h-10"
+                      disabled={saving}
+                      value={adjustmentMode}
+                      onChange={(event) => {
+                        setAdjustmentMode(
+                          event.target.value as QuickAdjustmentMode,
+                        );
+                        setAdjustmentError(null);
+                      }}
                     >
-                      <input
-                        type="radio"
-                        name="seasonal-adjustment-mode"
-                        value="percentage"
-                        checked={adjustmentMode === "percentage"}
-                        onChange={() => {
-                          setAdjustmentMode("percentage");
-                          setAdjustmentError(null);
-                        }}
-                        className="sr-only"
-                      />
-                      Percentage (%)
-                    </label>
-                  </div>
-                </fieldset>
-                <div className="min-w-0 lg:w-52 lg:shrink-0">
+                      <option value="flat">Flat (₱)</option>
+                      <option value="percentage">Percentage (%)</option>
+                    </Select>
+                  </Field>
+                </div>
+                <div className="min-w-0 lg:w-48 lg:shrink-0">
                   <Field
                     label={
                       adjustmentMode === "flat"
-                        ? "Increase amount (₱)"
-                        : "Increase percentage (%)"
+                        ? `${adjustmentDirection === "increase" ? "Increase" : "Decrease"} amount (₱)`
+                        : `${adjustmentDirection === "increase" ? "Increase" : "Decrease"} percentage (%)`
                     }
                   >
                     <Input
@@ -1020,7 +1024,7 @@ export function SeasonalPricingView({
                   onClick={applyAdjustment}
                   disabled={saving || !adjustmentAmount.trim()}
                 >
-                  Apply Adjustment
+                  Apply
                 </Button>
               </div>
               {adjustmentError && (

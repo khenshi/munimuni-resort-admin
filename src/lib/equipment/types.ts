@@ -36,6 +36,14 @@ export interface EquipmentTypeInput {
   rentalPrice: string;
   pricingMode: EquipmentPricingMode;
   rentalIntervalMinutes?: number | null;
+  initialStock?: {
+    totalQuantity: number;
+    unavailableQuantity: number;
+  };
+  assetGeneration?: {
+    count: number;
+    codePrefix: string;
+  };
 }
 
 export type EquipmentAssetCondition =
@@ -52,6 +60,10 @@ export interface EquipmentAsset {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface EquipmentTypeCreateResponse extends EquipmentType {
+  generatedAssets: Array<Pick<EquipmentAsset, "id" | "code">>;
 }
 
 export interface EquipmentTypeList {

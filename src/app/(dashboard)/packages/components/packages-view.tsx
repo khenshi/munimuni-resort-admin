@@ -1,6 +1,5 @@
 "use client";
 
-import { ActionButton } from "@/components/ui";
 import {
   Table,
   TableHeader,
@@ -45,7 +44,6 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { formatPackagePricing } from "@/lib/catalog/public-catalog-api";
 import {
   createPackage,
-  deletePackage,
   getPackage,
   listPackages,
   updatePackage,
@@ -65,7 +63,7 @@ import { SeasonalPricingView } from "./seasonal-pricing-view";
 type DialogState =
   | { type: "create" }
   | { type: "edit-loading"; item: StaffPackage }
-  | { type: "details" | "edit" | "status" | "delete"; item: StaffPackage };
+  | { type: "details" | "edit" | "status"; item: StaffPackage };
 
 const statusLabels: Record<PackageStatus, string> = {
   DRAFT: "Draft",
@@ -113,6 +111,46 @@ function getFieldErrors(error: unknown): Record<string, string> {
         String(issue.path[0]),
         getValidationErrorMessage(issue),
       ]),
+  );
+}
+
+function hasPackageChanges(
+  item: StaffPackage,
+  input: UpdatePackageInput,
+): boolean {
+  const inputRequirements = [...(input.requirements ?? [])].sort((left, right) =>
+    left.accommodationTypeId.localeCompare(right.accommodationTypeId),
+  );
+  const savedRequirements = item.requirements
+    .map(({ accommodationType, quantity }) => ({
+      accommodationTypeId: accommodationType.id,
+      quantity,
+    }))
+    .sort((left, right) =>
+      left.accommodationTypeId.localeCompare(right.accommodationTypeId),
+    );
+
+  return !(
+    input.name === item.name &&
+    input.slug === item.slug &&
+    input.shortDescription === item.shortDescription &&
+    input.description === item.description &&
+    input.type === item.type &&
+    input.pricingMode === item.pricingMode &&
+    input.basePrice === item.basePrice &&
+    input.includedGuests === item.includedGuests &&
+    input.maxGuests === item.maxGuests &&
+    inputRequirements.length === savedRequirements.length &&
+    inputRequirements.every(
+      (requirement, index) =>
+        requirement.accommodationTypeId ===
+          savedRequirements[index].accommodationTypeId &&
+        requirement.quantity === savedRequirements[index].quantity,
+    ) &&
+    input.inclusions?.length === item.inclusions.length &&
+    input.inclusions?.every(
+      (inclusion, index) => inclusion === item.inclusions[index],
+    )
   );
 }
 
@@ -204,7 +242,6 @@ export function PackagesView() {
       if (
         !current ||
         current.type === "create" ||
-        current.type === "delete" ||
         current.type === "status"
       )
         return current;
@@ -482,7 +519,6 @@ export function PackagesView() {
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => void openEdit(dialog.item)}
-          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
         />
       )}
       {dialog?.type === "status" && (
@@ -494,13 +530,6 @@ export function PackagesView() {
               `Package status changed to ${statusLabels[next].toLowerCase()}.`,
             )
           }
-        />
-      )}
-      {dialog?.type === "delete" && (
-        <PackageDeleteDialog
-          item={dialog.item}
-          onClose={() => setDialog(null)}
-          onSaved={() => afterMutation("Package deleted permanently.")}
         />
       )}
     </div>
@@ -707,6 +736,10 @@ export function PackageFormDialog({
             maxGuests: Number(data.get("maxGuests")),
           }),
         };
+    if (item && !hasPackageChanges(item, input)) {
+      setError("No changes were made.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       let owner = createdItem;
@@ -1114,152 +1147,97 @@ function PackageDetailsDialog({
   canUpdate,
   onClose,
   onEdit,
-  onDelete,
 }: {
   item: StaffPackage;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   return (
-    <Dialog title="Package details" onClose={onClose}>
-      <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <Detail label="Name" value={item.name} />
-        <Detail
-          label="Status"
-          value={
-            <StatusBadge
-              tone={item.status === "ACTIVE" ? "success" : "neutral"}
-            >
-              {statusLabels[item.status]}
-            </StatusBadge>
-          }
-        />
-        <Detail label="Package code" value={item.slug} />
-        <Detail
-          label="Type"
-          value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
-        />
-        <Detail label="Price" value={formatPackagePricing(item)} />
-        {item.maxGuests !== null && (
-          <Detail label="Maximum guests" value={String(item.maxGuests)} />
-        )}
-        {item.includedGuests !== null && (
-          <Detail label="Included guests" value={String(item.includedGuests)} />
-        )}
-        <div className="sm:col-span-2">
-          <Detail
-            label="Description"
-            value={
-              item.description || item.shortDescription || "No description"
-            }
-          />
+    <Dialog title="Package details" onClose={onClose} size="2xl">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.85fr)]">
+        <div>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <Detail label="Name" value={item.name} />
+            <Detail
+              label="Status"
+              value={
+                <StatusBadge
+                  tone={item.status === "ACTIVE" ? "success" : "neutral"}
+                >
+                  {statusLabels[item.status]}
+                </StatusBadge>
+              }
+            />
+            <Detail label="Package code" value={item.slug} />
+            <Detail
+              label="Type"
+              value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
+            />
+            <Detail label="Price" value={formatPackagePricing(item)} />
+            {item.maxGuests !== null && (
+              <Detail label="Maximum guests" value={String(item.maxGuests)} />
+            )}
+            {item.includedGuests !== null && (
+              <Detail
+                label="Included guests"
+                value={String(item.includedGuests)}
+              />
+            )}
+            <div className="sm:col-span-2">
+              <Detail
+                label="Description"
+                value={
+                  item.description || item.shortDescription || "No description"
+                }
+              />
+            </div>
+          </dl>
+          <section className="mt-5">
+            <h3 className="text-sm font-semibold">
+              Accommodation requirements
+            </h3>
+            {item.requirements.length ? (
+              <ul className="mt-2 space-y-1 text-sm text-foreground-muted">
+                {item.requirements.map((requirement) => (
+                  <li key={requirement.accommodationType.id}>
+                    {requirement.quantity} ×{" "}
+                    {requirement.accommodationType.name} (
+                    {requirement.accommodationType.status.toLowerCase()})
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">None</p>
+            )}
+          </section>
+          <section className="mt-5">
+            <h3 className="text-sm font-semibold">Inclusions</h3>
+            {item.inclusions.length ? (
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
+                {item.inclusions.map((inclusion, index) => (
+                  <li key={`${index}-${inclusion}`}>{inclusion}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">None</p>
+            )}
+          </section>
         </div>
-      </dl>
-      <section className="mt-5">
-        <h3 className="text-sm font-semibold">Accommodation requirements</h3>
-        {item.requirements.length ? (
-          <ul className="mt-2 space-y-1 text-sm text-foreground-muted">
-            {item.requirements.map((requirement) => (
-              <li key={requirement.accommodationType.id}>
-                {requirement.quantity} × {requirement.accommodationType.name} (
-                {requirement.accommodationType.status.toLowerCase()})
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">None</p>
-        )}
-      </section>
-      <section className="mt-5">
-        <h3 className="text-sm font-semibold">Inclusions</h3>
-        {item.inclusions.length ? (
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
-            {item.inclusions.map((inclusion, index) => (
-              <li key={`${index}-${inclusion}`}>{inclusion}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">None</p>
-        )}
-      </section>
-      <GalleryView images={item.images} />
+        <GalleryView
+          images={item.images}
+          className="lg:mt-0 lg:border-t-0 lg:pt-0"
+        />
+      </div>
       {canUpdate && (
         <div className="mt-6 flex justify-end border-t border-border-soft pt-4">
           <div className="flex flex-wrap gap-2">
-            {item.status !== "ACTIVE" && (
-              <ActionButton
-                action="delete"
-                size="md"
-                type="button"
-                onClick={onDelete}
-              >
-                Delete permanently
-              </ActionButton>
-            )}
             <Button type="button" onClick={onEdit}>
               Edit package
             </Button>
           </div>
         </div>
       )}
-    </Dialog>
-  );
-}
-
-function PackageDeleteDialog({
-  item,
-  onClose,
-  onSaved,
-}: {
-  item: StaffPackage;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  async function submit() {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await deletePackage(item.id);
-      onSaved();
-    } catch (caught: unknown) {
-      setError(getErrorMessage(caught));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog title="Delete package" onClose={onClose}>
-      <p className="text-sm leading-6 text-muted-foreground">
-        Permanently delete <span className="font-semibold">{item.name}</span>?
-        This cannot be undone. If the package is still active, deactivate it
-        first.
-      </p>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <ActionButton
-          action="delete"
-          size="md"
-          type="button"
-
-          disabled={isSubmitting}
-          onClick={() => void submit()}
-        >
-          {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </ActionButton>
-      </div>
     </Dialog>
   );
 }

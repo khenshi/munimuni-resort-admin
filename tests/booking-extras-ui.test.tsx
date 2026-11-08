@@ -88,6 +88,15 @@ describe("booking extra form", () => {
     );
   });
 
+  it("shows a no-changes message without submitting an unchanged edit", () => {
+    const { onSubmit } = renderForm(extra);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("No changes were made.");
+  });
+
   it.each([
     ["creating", undefined],
     ["editing", extra],

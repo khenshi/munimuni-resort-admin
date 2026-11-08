@@ -86,6 +86,21 @@ function fieldErrors(error: unknown): Record<string, string> {
   );
 }
 
+function sanitizeMoneyInput(value: string): string {
+  const [whole = "", decimals] = value.replace(/[^\d.]/g, "").split(".");
+  return decimals === undefined
+    ? whole
+    : `${whole}.${decimals.slice(0, 2)}`;
+}
+
+function formatMoneyInput(value: string): string {
+  const sanitized = sanitizeMoneyInput(value);
+  if (!sanitized) return "";
+  const [whole = "", decimals = ""] = sanitized.split(".");
+  const normalizedWhole = whole.replace(/^0+(?=\d)/, "") || "0";
+  return `${normalizedWhole}.${decimals.padEnd(2, "0")}`;
+}
+
 export function ResortSettingsView() {
   const { user } = useAuth();
   const canUpdate = hasPermission(user, permissions.settingsUpdate);
@@ -135,12 +150,16 @@ export function ResortSettingsView() {
     const bookingChangePaymentWindowMinutes = Number(
       formValues.bookingChangePaymentWindowMinutes,
     );
+    const bookingChangeFee = formatMoneyInput(formValues.bookingChangeFee);
+    const bookingCancellationFee = formatMoneyInput(
+      formValues.bookingCancellationFee,
+    );
     const nextErrors: Record<string, string> = {};
-    if (!moneyPattern.test(formValues.bookingChangeFee)) {
+    if (!moneyPattern.test(bookingChangeFee)) {
       nextErrors.bookingChangeFee =
         "Enter a non-negative amount with exactly 2 decimal places.";
     }
-    if (!moneyPattern.test(formValues.bookingCancellationFee)) {
+    if (!moneyPattern.test(bookingCancellationFee)) {
       nextErrors.bookingCancellationFee =
         "Enter a non-negative amount with exactly 2 decimal places.";
     }
@@ -196,10 +215,10 @@ export function ResortSettingsView() {
     }
     if (capacity !== settings.dayTourDailyCapacity)
       input.dayTourDailyCapacity = capacity;
-    if (formValues.bookingChangeFee !== settings.bookingChangeFee)
-      input.bookingChangeFee = formValues.bookingChangeFee;
-    if (formValues.bookingCancellationFee !== settings.bookingCancellationFee)
-      input.bookingCancellationFee = formValues.bookingCancellationFee;
+    if (bookingChangeFee !== settings.bookingChangeFee)
+      input.bookingChangeFee = bookingChangeFee;
+    if (bookingCancellationFee !== settings.bookingCancellationFee)
+      input.bookingCancellationFee = bookingCancellationFee;
     if (downpaymentPercentage !== settings.reservationDownpaymentPercentage)
       input.reservationDownpaymentPercentage = downpaymentPercentage;
     if (checkoutHoldMinutes !== settings.checkoutHoldMinutes)
@@ -499,7 +518,8 @@ function MoneyField({
         value={value}
         required
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(sanitizeMoneyInput(event.target.value))}
+        onBlur={(event) => onChange(formatMoneyInput(event.target.value))}
       />
       <p className="mt-1 text-xs text-muted-foreground">{help}</p>
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}

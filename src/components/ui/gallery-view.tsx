@@ -4,18 +4,20 @@ import { MediaImageView } from "./media-image";
 interface GalleryViewProps {
   images: readonly MediaImage[];
   emptyLabel?: string;
+  className?: string;
 }
 
 export function GalleryView({
   images,
   emptyLabel = "No gallery images have been added.",
+  className = "",
 }: GalleryViewProps) {
   const orderedImages = [...images].sort(
     (left, right) => left.position - right.position,
   );
 
   return (
-    <section className="mt-5 border-t border-border-soft pt-5">
+    <section className={`mt-5 border-t border-border-soft pt-5 ${className}`}>
       <h3 className="text-sm font-semibold">Gallery</h3>
       {orderedImages.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{emptyLabel}</p>

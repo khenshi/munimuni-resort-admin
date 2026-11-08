@@ -45,7 +45,11 @@ const settings = {
   updatedAt: "2026-10-14T00:00:00.000Z",
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mocks.get.mockReset();
+  mocks.update.mockReset();
+});
 
 describe("resort settings editing", () => {
   it("sends only changed booking policy fields with exact fee strings", async () => {
@@ -71,7 +75,7 @@ describe("resort settings editing", () => {
     render(<ResortSettingsView />);
     await screen.findByDisplayValue("125.00");
     fireEvent.change(screen.getByDisplayValue("250.00"), {
-      target: { value: "12.5" },
+      target: { value: "abc" },
     });
     fireEvent.change(screen.getByDisplayValue("50"), {
       target: { value: "100" },
@@ -87,6 +91,24 @@ describe("resort settings editing", () => {
       screen.getByText("Enter a whole percentage from 1 to 99."),
     ).toBeInTheDocument();
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("filters fee input and formats both fees to two decimal places", async () => {
+    mocks.get.mockResolvedValue(settings);
+
+    render(<ResortSettingsView />);
+    const changeFee = await screen.findByDisplayValue("125.00");
+    const cancellationFee = screen.getByDisplayValue("250.00");
+
+    fireEvent.change(changeFee, { target: { value: "12abc5.7xyz" } });
+    expect(changeFee).toHaveValue("125.7");
+    fireEvent.blur(changeFee);
+    expect(changeFee).toHaveValue("125.70");
+
+    fireEvent.change(cancellationFee, { target: { value: "x300" } });
+    expect(cancellationFee).toHaveValue("300");
+    fireEvent.blur(cancellationFee);
+    expect(cancellationFee).toHaveValue("300.00");
   });
 
   it("sends a changed checkout hold duration in minutes", async () => {

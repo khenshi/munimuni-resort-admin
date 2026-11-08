@@ -8,6 +8,7 @@ import type {
   EquipmentPagination,
   EquipmentTrackingMode,
   EquipmentType,
+  EquipmentTypeCreateResponse,
   EquipmentTypeList,
   EquipmentTypeInput,
   EquipmentTypeStatus,
@@ -91,6 +92,25 @@ function parseAsset(value: unknown): EquipmentAsset {
     invalidResponse();
   return value as unknown as EquipmentAsset;
 }
+function parseGeneratedAsset(
+  value: unknown,
+): Pick<EquipmentAsset, "id" | "code"> {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.code !== "string"
+  )
+    invalidResponse();
+  return { id: value.id, code: value.code };
+}
+function parseTypeCreateResponse(value: unknown): EquipmentTypeCreateResponse {
+  if (!isRecord(value) || !Array.isArray(value.generatedAssets))
+    invalidResponse();
+  return {
+    ...parseType(value),
+    generatedAssets: value.generatedAssets.map(parseGeneratedAsset),
+  };
+}
 function parsePaged<T>(
   value: unknown,
   parser: (item: unknown) => T,
@@ -134,7 +154,7 @@ export async function getEquipmentType(id: string) {
   );
 }
 export async function createEquipmentType(input: EquipmentTypeInput) {
-  return parseType(
+  return parseTypeCreateResponse(
     await apiRequest<unknown>("/equipment-types", {
       method: "POST",
       body: JSON.stringify(input),

@@ -76,15 +76,19 @@ describe("rental equipment contracts", () => {
   });
 
   it("creates a type with rental fields and no removed inputs", async () => {
-    mocks.apiRequest.mockResolvedValue(type);
+    mocks.apiRequest.mockResolvedValue({
+      ...type,
+      generatedAssets: [{ id: "asset-1", code: "KAYAK-01" }],
+    });
 
-    await createEquipmentType({
+    const result = await createEquipmentType({
       name: "Single Kayak",
       trackingMode: "INDIVIDUAL",
       capacity: 1,
       rentalPrice: "350.00",
       pricingMode: "PER_HOUR",
       rentalIntervalMinutes: null,
+      assetGeneration: { count: 3, codePrefix: "KAYAK" },
     });
 
     const body = JSON.parse(mocks.apiRequest.mock.calls[0][1].body);
@@ -95,9 +99,36 @@ describe("rental equipment contracts", () => {
       rentalPrice: "350.00",
       pricingMode: "PER_HOUR",
       rentalIntervalMinutes: null,
+      assetGeneration: { count: 3, codePrefix: "KAYAK" },
     });
     expect(body).not.toHaveProperty("categoryId");
     expect(body).not.toHaveProperty("isRentable");
+    expect(result.generatedAssets).toEqual([
+      { id: "asset-1", code: "KAYAK-01" },
+    ]);
+  });
+
+  it("creates a quantity type with optional initial stock", async () => {
+    mocks.apiRequest.mockResolvedValue({
+      ...type,
+      trackingMode: "QUANTITY",
+      generatedAssets: [],
+    });
+
+    await createEquipmentType({
+      name: "Pool lounger",
+      trackingMode: "QUANTITY",
+      rentalPrice: "250.00",
+      pricingMode: "PER_DAY",
+      initialStock: { totalQuantity: 8, unavailableQuantity: 1 },
+    });
+
+    const body = JSON.parse(mocks.apiRequest.mock.calls[0][1].body);
+    expect(body.initialStock).toEqual({
+      totalQuantity: 8,
+      unavailableQuantity: 1,
+    });
+    expect(body).not.toHaveProperty("assetGeneration");
   });
 
   it("updates rental fields without sending removed inputs", async () => {

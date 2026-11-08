@@ -48,18 +48,19 @@ const item: StaffPackage = {
 
 function renderForm(onSubmit = vi.fn().mockResolvedValue(item)) {
   const onSaved = vi.fn();
+  const onClose = vi.fn();
   render(
     <PackageFormDialog
       title="Edit package"
       item={item}
       typeOptions={[room]}
       typeOptionsError={null}
-      onClose={vi.fn()}
+      onClose={onClose}
       onSubmit={onSubmit}
       onSaved={onSaved}
     />,
   );
-  return { onSubmit, onSaved };
+  return { onSubmit, onSaved, onClose };
 }
 afterEach(cleanup);
 
@@ -108,8 +109,21 @@ describe("simplified package form", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("preserves saved optional fields and room quantities when submitting the collapsed form", async () => {
+  it("shows a no-changes message without submitting or closing", () => {
+    const { onSubmit, onSaved, onClose } = renderForm();
+    fireEvent.click(screen.getByRole("button", { name: "Save package" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("No changes were made.");
+  });
+
+  it("preserves saved optional fields and room quantities when submitting an edit", async () => {
     const { onSubmit, onSaved } = renderForm();
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: "Maximum guests" }),
+      { target: { value: "7" } },
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save package" }));
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -120,7 +134,7 @@ describe("simplified package form", () => {
           shortDescription: item.shortDescription,
           inclusions: item.inclusions,
           requirements: [{ accommodationTypeId: room.id, quantity: 2 }],
-          maxGuests: 6,
+          maxGuests: 7,
           basePrice: "5000.00",
         }),
       ),
@@ -165,6 +179,9 @@ describe("simplified package form", () => {
       }),
     );
     renderForm(onSubmit);
+    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
+      target: { value: "Updated description" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save package" }));
     expect(
       await screen.findByText("Please revise the description"),

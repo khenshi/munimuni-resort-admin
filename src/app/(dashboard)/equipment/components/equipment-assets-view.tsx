@@ -64,6 +64,23 @@ function message(error: unknown) {
   return error.message;
 }
 
+function hasEquipmentAssetChanges(
+  asset: EquipmentAsset,
+  input: {
+    equipmentTypeId: string;
+    code: string;
+    status: EquipmentAssetStatus;
+    notes: string | null;
+  },
+): boolean {
+  return !(
+    input.equipmentTypeId === asset.equipmentType.id &&
+    input.code.toUpperCase() === asset.code &&
+    input.status === asset.status &&
+    input.notes === asset.notes
+  );
+}
+
 export function EquipmentAssetsView() {
   const { user } = useAuth();
   const canCreate = hasPermission(user, permissions.equipmentCreate);
@@ -321,6 +338,10 @@ function AssetForm({
       status: String(d.get("status")) as EquipmentAssetStatus,
       notes: String(d.get("notes") || "").trim() || null,
     };
+    if (asset && !hasEquipmentAssetChanges(asset, input)) {
+      setError("No changes were made.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -339,7 +360,11 @@ function AssetForm({
       onClose={onClose}
     >
       <form className="space-y-4" onSubmit={submit}>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <Field label="Individual rental type" required>
           <select
             name="equipmentTypeId"

@@ -17,11 +17,13 @@ import {
   EmptyState,
   Field,
   GalleryManager,
+  InitialImagePicker,
   Input,
   MediaImageView,
   PageHeader,
   StatusBadge,
   statusTone,
+  type InitialImageUpload,
 } from "@/components/ui";
 
 import {
@@ -50,6 +52,7 @@ import type {
   EquipmentType,
   EquipmentTypeInput,
 } from "@/lib/equipment/types";
+import { uploadGalleryImage } from "@/lib/media/media-api";
 import { selectCoverImage } from "@/lib/media/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
 
@@ -68,6 +71,45 @@ function message(error: unknown) {
     return "A rental type with this name already exists.";
   return error.message;
 }
+
+function suggestAssetCodePrefix(name: string): string {
+  const suggested = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 46)
+    .replace(/-+$/g, "");
+  return suggested || "ASSET";
+}
+
+function normalizeMoney(value: string): string {
+  const [whole, decimals = ""] = value.trim().split(".");
+  return `${whole}.${decimals.padEnd(2, "0")}`;
+}
+
+function hasEquipmentTypeChanges(
+  item: EquipmentType,
+  input: {
+    name: string;
+    description: string | null;
+    capacity: number | null;
+    rentalPrice: string;
+    pricingMode: EquipmentPricingMode;
+    rentalIntervalMinutes: number | null;
+  },
+): boolean {
+  return !(
+    input.name === item.name &&
+    input.description === item.description &&
+    input.capacity === item.capacity &&
+    normalizeMoney(input.rentalPrice) === normalizeMoney(item.rentalPrice) &&
+    input.pricingMode === item.pricingMode &&
+    input.rentalIntervalMinutes === item.rentalIntervalMinutes
+  );
+}
+
 function fields(error: unknown) {
   return error instanceof ApiRequestError
     ? Object.fromEntries(
@@ -426,11 +468,70 @@ function TypeForm({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [createdItem, setCreatedItem] = useState<EquipmentType | null>(null);
+  const [initialImages, setInitialImages] = useState<InitialImageUpload[]>([]);
+  const [assetCodePrefix, setAssetCodePrefix] = useState(() =>
+    suggestAssetCodePrefix(item?.name ?? ""),
+  );
+  const [assetCodePrefixEdited, setAssetCodePrefixEdited] = useState(false);
+
+  function updateImage(id: string, change: Partial<InitialImageUpload>): void {
+    setInitialImages((current) =>
+      current.map((upload) =>
+        upload.id === id ? { ...upload, ...change } : upload,
+      ),
+    );
+  }
+
+  async function uploadInitialImages(owner: EquipmentType): Promise<boolean> {
+    let failed = 0;
+    for (const upload of initialImages.filter(
+      ({ status }) => status !== "uploaded",
+    )) {
+      updateImage(upload.id, { status: "uploading", error: null });
+      try {
+        await uploadGalleryImage("equipment-types", owner.id, {
+          file: upload.file,
+          altText: upload.altText.trim() || undefined,
+          isCover: upload.isCover ? true : undefined,
+        });
+        updateImage(upload.id, { status: "uploaded", error: null });
+      } catch (caught: unknown) {
+        failed += 1;
+        updateImage(upload.id, {
+          status: "failed",
+          error: message(caught),
+        });
+      }
+    }
+    if (failed > 0) {
+      setError(
+        `The rental type was created, but ${failed} ${failed === 1 ? "image" : "images"} failed to upload. Retry to upload only the failed files.`,
+      );
+      return false;
+    }
+    return true;
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     const rentalPrice = String(d.get("rentalPrice") || "").trim();
     const intervalValue = String(d.get("rentalIntervalMinutes") || "");
+    const initialStockTotal = String(
+      d.get("initialStockTotal") || "",
+    ).trim();
+    const initialStockUnavailable = String(
+      d.get("initialStockUnavailable") || "",
+    ).trim();
+    const assetGenerationCount = String(
+      d.get("assetGenerationCount") || "",
+    ).trim();
+    const assetGenerationPrefix = String(
+      d.get("assetGenerationCodePrefix") || assetCodePrefix,
+    )
+      .trim()
+      .toUpperCase();
     const nextFieldErrors: Record<string, string> = {};
     if (!/(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(rentalPrice)) {
       nextFieldErrors.rentalPrice =
@@ -441,6 +542,40 @@ function TypeForm({
       if (!Number.isInteger(interval) || interval < 1 || interval > 1440) {
         nextFieldErrors.rentalIntervalMinutes =
           "Enter a whole number of minutes from 1 to 1440.";
+      }
+    }
+    if (!item && trackingMode === "QUANTITY") {
+      if (initialStockTotal || initialStockUnavailable) {
+        const total = Number(initialStockTotal);
+        const unavailable = initialStockUnavailable
+          ? Number(initialStockUnavailable)
+          : 0;
+        if (
+          !/^\d+$/.test(initialStockTotal) ||
+          !Number.isInteger(total) ||
+          total < 0
+        ) {
+          nextFieldErrors.initialStock =
+            "Enter a whole-number initial stock total of 0 or more.";
+        } else if (
+          !Number.isInteger(unavailable) ||
+          unavailable < 0 ||
+          unavailable > total
+        ) {
+          nextFieldErrors.initialStock =
+            "Unavailable stock must be a whole number from 0 through the total stock.";
+        }
+      }
+    }
+    if (!item && trackingMode === "INDIVIDUAL" && assetGenerationCount) {
+      const count = Number(assetGenerationCount);
+      if (!/^\d+$/.test(assetGenerationCount) || count < 1 || count > 100) {
+        nextFieldErrors.assetGeneration =
+          "Enter an asset count from 1 through 100.";
+      }
+      if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(assetGenerationPrefix)) {
+        nextFieldErrors.assetGeneration =
+          "Use letters, numbers, and single hyphens for the asset prefix.";
       }
     }
     if (Object.keys(nextFieldErrors).length) {
@@ -457,12 +592,34 @@ function TypeForm({
       pricingMode,
       rentalIntervalMinutes:
         pricingMode === "PER_INTERVAL" ? Number(intervalValue) : null,
+      ...(!item &&
+        trackingMode === "QUANTITY" &&
+        (initialStockTotal || initialStockUnavailable) && {
+          initialStock: {
+            totalQuantity: Number(initialStockTotal),
+            unavailableQuantity: initialStockUnavailable
+              ? Number(initialStockUnavailable)
+              : 0,
+          },
+        }),
+      ...(!item && trackingMode === "INDIVIDUAL" && assetGenerationCount && {
+        assetGeneration: {
+          count: Number(assetGenerationCount),
+          codePrefix: assetGenerationPrefix,
+        },
+      }),
     };
-    setSaving(true);
+    if (item && !hasEquipmentTypeChanges(item, input)) {
+      setFieldErrors({});
+      setError("No changes were made.");
+      return;
+    }
     setError(null);
+    setSaving(true);
     try {
-      await onSubmit(input);
-      onSaved();
+      const owner = createdItem ?? (await onSubmit(input));
+      if (!createdItem) setCreatedItem(owner);
+      if (await uploadInitialImages(owner)) onSaved();
     } catch (x) {
       const f = fields(x);
       setFieldErrors(f);
@@ -490,13 +647,30 @@ function TypeForm({
               Cancel
             </Button>
             <Button form={formId} type="submit" disabled={saving}>
-              {saving ? "Saving…" : "Save rental type"}
+              {saving
+                ? "Saving…"
+                : createdItem
+                  ? "Retry failed uploads"
+                  : "Save rental type"}
             </Button>
           </div>
         </div>
       }
     >
+      {createdItem && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg bg-primary-soft px-3 py-2 text-sm"
+        >
+          Rental type created. Its details will not be submitted again; retry
+          any failed image uploads below.
+        </p>
+      )}
       <form id={formId} onSubmit={submit}>
+        <fieldset
+          disabled={Boolean(createdItem) || saving}
+          className="border-0 p-0"
+        >
         <div className="grid items-start gap-6 md:grid-cols-2">
           <section className="min-w-0 space-y-4">
             <h3 className="text-sm font-semibold">Basic information</h3>
@@ -507,6 +681,12 @@ function TypeForm({
                   defaultValue={item?.name}
                   maxLength={150}
                   required
+                    onChange={(event) => {
+                      if (!item && !assetCodePrefixEdited)
+                        setAssetCodePrefix(
+                          suggestAssetCodePrefix(event.target.value),
+                        );
+                    }}
                 />
                 <Err value={fieldErrors.name} />
               </Field>
@@ -575,6 +755,67 @@ function TypeForm({
                 </Field>
               )}
 
+                {!item && trackingMode === "QUANTITY" && (
+                  <div className="space-y-2 rounded-lg border border-border-soft p-3">
+                    <p className="text-sm font-semibold">Initial stock</p>
+                    <p className="text-xs text-muted-foreground">
+                      Optional. Available stock is calculated by the backend.
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Total quantity">
+                        <Input
+                          name="initialStockTotal"
+                          type="number"
+                          min={0}
+                          step={1}
+                        />
+                      </Field>
+                      <Field label="Unavailable quantity">
+                        <Input
+                          name="initialStockUnavailable"
+                          type="number"
+                          min={0}
+                          step={1}
+                        />
+                      </Field>
+                    </div>
+                    <Err value={fieldErrors.initialStock} />
+                  </div>
+                )}
+
+                {!item && trackingMode === "INDIVIDUAL" && (
+                  <div className="space-y-2 rounded-lg border border-border-soft p-3">
+                    <p className="text-sm font-semibold">Initial assets</p>
+                    <p className="text-xs text-muted-foreground">
+                      Optional. The backend generates unique codes such as
+                      KAYAK-01 and KAYAK-02.
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Asset count">
+                        <Input
+                          name="assetGenerationCount"
+                          type="number"
+                          min={1}
+                          max={100}
+                          step={1}
+                        />
+                      </Field>
+                      <Field label="Code prefix">
+                        <Input
+                          name="assetGenerationCodePrefix"
+                          value={assetCodePrefix}
+                          maxLength={46}
+                          onChange={(event) => {
+                            setAssetCodePrefixEdited(true);
+                            setAssetCodePrefix(event.target.value.toUpperCase());
+                          }}
+                        />
+                      </Field>
+                    </div>
+                    <Err value={fieldErrors.assetGeneration} />
+                  </div>
+                )}
+
               <Field label="Capacity per item">
                 <Input
                   name="capacity"
@@ -592,6 +833,15 @@ function TypeForm({
                     defaultValue={item?.rentalPrice ?? ""}
                     pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
                     required
+                    onChange={(event) => {
+                      const [whole = "", decimals] = event.currentTarget.value
+                        .replace(/[^\d.]/g, "")
+                        .split(".");
+                      event.currentTarget.value =
+                        decimals === undefined
+                          ? whole
+                          : `${whole}.${decimals.slice(0, 2)}`;
+                    }}
                   />
                   <Err value={fieldErrors.rentalPrice} />
                 </Field>
@@ -638,6 +888,17 @@ function TypeForm({
             </div>
           </section>
         </div>
+        </fieldset>
+        {!item && (
+          <section className="mt-6 border-t border-border-soft pt-6">
+            <InitialImagePicker
+              uploads={initialImages}
+              onChange={setInitialImages}
+              maxImages={5}
+              disabled={saving}
+            />
+          </section>
+        )}
       </form>
       {item && (
         <GalleryManager

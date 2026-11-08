@@ -107,6 +107,31 @@ function normalizeMoney(value: string): string {
   return `${whole}.${decimals.padEnd(2, "0")}`;
 }
 
+function hasBookingExtraChanges(
+  extra: BookingExtra,
+  input: CreateBookingExtraInput | UpdateBookingExtraInput,
+): boolean {
+  const inputPackageTypes = [...(input.applicablePackageTypes ?? [])].sort();
+  const savedPackageTypes = [...extra.applicablePackageTypes].sort();
+  const inputSlug = "slug" in input ? input.slug : undefined;
+
+  return !(
+    input.name === extra.name &&
+    inputSlug === extra.slug &&
+    input.description === extra.description &&
+    input.status === extra.status &&
+    inputPackageTypes.length === savedPackageTypes.length &&
+    inputPackageTypes.every(
+      (packageType, index) => packageType === savedPackageTypes[index],
+    ) &&
+    input.pricingMode === extra.pricingMode &&
+    normalizeMoney(input.price ?? "") === normalizeMoney(extra.price) &&
+    input.maxQuantity === extra.maxQuantity &&
+    input.effect === extra.effect &&
+    input.earlyCheckInTime === extra.earlyCheckInTime
+  );
+}
+
 export function BookingExtrasView() {
   const { user } = useAuth();
   const [extras, setExtras] = useState<BookingExtra[]>([]);
@@ -540,6 +565,10 @@ export function BookingExtraFormDialog({
       earlyCheckInTime: effect === "EARLY_CHECK_IN" ? earlyCheckInTime : null,
       ...(extra ? { slug: slug.trim() } : {}),
     };
+    if (extra && !hasBookingExtraChanges(extra, input)) {
+      setError("No changes were made.");
+      return;
+    }
 
     setSaving(true);
     try {

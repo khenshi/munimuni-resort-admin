@@ -34,8 +34,13 @@ import {
 } from "@/lib/checkout-holds/staff-checkout-holds-api";
 import type { StaffCheckoutHold } from "@/lib/checkout-holds/staff-checkout-holds-types";
 import type { PaymentMethod } from "@/lib/payments/types";
-import { listActivePaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
-import type { PublicPaymentAccount } from "@/lib/payment-accounts/types";
+import { listActiveStaffPaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import type { StaffPaymentAccount } from "@/lib/payment-accounts/types";
+import {
+  formatMoneyInput,
+  paymentRuleErrors,
+  usesPaymentAccount,
+} from "@/lib/payments/payment-rules";
 import {
   formatPackagePrice,
   listPublicPackages,
@@ -163,9 +168,12 @@ export function CreateBookingDialog({
   const completionAttempt = useRef<IdempotencyAttempt | null>(null);
   const [staffHold, setStaffHold] = useState<StaffCheckoutHold | null>(null);
   const [paymentAccounts, setPaymentAccounts] = useState<
-    PublicPaymentAccount[]
+    StaffPaymentAccount[]
   >([]);
   const [paymentAccountId, setPaymentAccountId] = useState("");
+  const [paymentAccountsError, setPaymentAccountsError] = useState<
+    string | null
+  >(null);
   const [holdNow, setHoldNow] = useState(() => Date.now());
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const extraOptions = usePublicBookingExtras(packageType);
@@ -320,9 +328,48 @@ export function CreateBookingDialog({
       ? (staffHold?.requiredInitialAmount ?? "")
       : quote.pricing.totalAmount
     : "";
+  const normalizedPaymentAmount = formatMoneyInput(paymentAmount);
   const selectedPaymentAccount = paymentAccounts.find(
     (account) => account.id === paymentAccountId,
   );
+  const matchingPaymentAccounts = useMemo(
+    () =>
+      paymentAccounts.filter(
+        (account) => account.isActive && account.method === method,
+      ),
+    [method, paymentAccounts],
+  );
+
+  useEffect(() => {
+    if (!usesPaymentAccount(method)) setPaymentAccountId("");
+    else if (
+      !matchingPaymentAccounts.some((account) => account.id === paymentAccountId)
+    )
+      setPaymentAccountId(matchingPaymentAccounts[0]?.id ?? "");
+  }, [method, paymentAccountId, matchingPaymentAccounts]);
+
+  useEffect(() => {
+    if (step !== "guest" || !canCreate) return;
+    let alive = true;
+    void listActiveStaffPaymentAccounts()
+      .then((accounts) => {
+        if (!alive) return;
+        setPaymentAccounts(accounts);
+        setPaymentAccountsError(null);
+      })
+      .catch((caught: unknown) => {
+        if (!alive) return;
+        setPaymentAccounts([]);
+        setPaymentAccountsError(
+          caught instanceof ApiRequestError
+            ? caught.message
+            : "Payment accounts could not be loaded. Try again.",
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [canCreate, step]);
 
   useEffect(() => {
     let alive = true;
@@ -360,6 +407,22 @@ export function CreateBookingDialog({
   }, [onClose]);
   function setGuestField(key: keyof typeof guest, value: string) {
     setGuest((current) => ({ ...current, [key]: value }));
+  }
+  function changePaymentMethod(next: PaymentMethod) {
+    setMethod(next);
+    setPaymentAccountId("");
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      delete nextErrors.paymentAccountId;
+      delete nextErrors.externalReference;
+      delete nextErrors.file;
+      return nextErrors;
+    });
+    if (next === "CASH") {
+      setGuestField("externalReference", "");
+      setFile(null);
+      setFileError(null);
+    }
   }
   function handleError(caught: unknown, mutation = false) {
     setErrorReference(
@@ -472,13 +535,6 @@ export function CreateBookingDialog({
     busyRef.current = true;
     setBusy(true);
     try {
-      const accounts = await listActivePaymentAccounts();
-      if (!accounts.length) {
-        throw new ApiRequestError({
-          status: 409,
-          message: "Add an active receiving account before taking payment.",
-        });
-      }
       const input = bookingInput(quote);
       const fingerprint = JSON.stringify({
         actorId: user?.id,
@@ -492,8 +548,6 @@ export function CreateBookingDialog({
         paymentOption,
         idempotencyKey: next.key,
       });
-      setPaymentAccounts(accounts);
-      setPaymentAccountId(accounts[0].id);
       setStaffHold(hold);
       setQuote((current) =>
         current
@@ -526,33 +580,40 @@ export function CreateBookingDialog({
     setError(null);
     setErrors({});
     if (fileError) return;
-    if (mode === "advance" && !file) {
+    if (mode === "advance" && method !== "CASH" && !file) {
       setFileError("Add the guest’s payment proof.");
       return;
     }
-    if (
-      (mode === "advance" || method !== "CASH") &&
-      !guest.externalReference.trim()
-    ) {
-      setErrors({ externalReference: "Enter the payment reference." });
+    const paymentErrors = paymentRuleErrors({
+      method,
+      paymentAccountId,
+      externalReference: guest.externalReference,
+      proofRequired: mode === "advance",
+      hasProof: !!file,
+    });
+    if (Object.keys(paymentErrors).length) {
+      setErrors(paymentErrors);
+      if (paymentErrors.file) setFileError(paymentErrors.file);
       return;
     }
     busyRef.current = true;
     setBusy(true);
     try {
-      if (mode === "advance" && (!paymentAccountId || holdExpired)) {
+      if (mode === "advance" && holdExpired) {
         setError(
-          holdExpired
-            ? "The payment window expired. Start the payment step again."
-            : "Choose the receiving account used for this payment.",
+          "The payment window expired. Start the payment step again.",
         );
         return;
       }
       const input = {
         ...bookingInput(quote),
         quotedTotalAmount: quote.pricing.totalAmount,
-        amount: paymentAmount,
-        externalReference: guest.externalReference.trim(),
+        amount: normalizedPaymentAmount,
+        method,
+        ...(usesPaymentAccount(method) && { paymentAccountId }),
+        ...(method !== "CASH" && {
+          externalReference: guest.externalReference.trim(),
+        }),
       };
       const fingerprint = JSON.stringify({
         actorId: user?.id,
@@ -580,8 +641,6 @@ export function CreateBookingDialog({
       if (mode === "walk-in") {
         const booking = await createWalkInBooking({
           ...input,
-          method,
-          externalReference: input.externalReference || undefined,
           idempotencyKey: next.key,
           ...(file && { file }),
         });
@@ -590,9 +649,12 @@ export function CreateBookingDialog({
         const proofFingerprint = JSON.stringify({
           actorId: user?.id,
           holdReference: staffHold!.reference,
-          amount: staffHold!.requiredInitialAmount,
-          paymentAccountId,
-          externalReference: input.externalReference,
+          amount: formatMoneyInput(staffHold!.requiredInitialAmount),
+          method,
+          ...(usesPaymentAccount(method) && { paymentAccountId }),
+          ...(method !== "CASH" && {
+            externalReference: guest.externalReference.trim(),
+          }),
           file: await bookingFileFingerprint(file),
         });
         const proofNext = getIdempotencyAttempt(
@@ -602,11 +664,14 @@ export function CreateBookingDialog({
         completionAttempt.current = proofNext;
         const result = await completeStaffCheckoutHold({
           reference: staffHold!.reference,
-          amount: staffHold!.requiredInitialAmount,
-          paymentAccountId,
-          externalReference: input.externalReference,
+          amount: formatMoneyInput(staffHold!.requiredInitialAmount),
+          method,
+          ...(usesPaymentAccount(method) && { paymentAccountId }),
+          ...(method !== "CASH" && {
+            externalReference: guest.externalReference.trim(),
+          }),
           idempotencyKey: proofNext.key,
-          file: file!,
+          ...(file && { file }),
         });
         onCreated(result.reservation);
       }
@@ -626,6 +691,9 @@ export function CreateBookingDialog({
       caught instanceof ApiRequestError ? caught.requestId : null,
     );
     if (caught instanceof ApiRequestError) {
+      const paymentAccountConflict =
+        caught.status === 409 &&
+        /(account|payment method|bank transfer|e-wallet)/i.test(caught.message);
       setErrors(
         Object.fromEntries(
           (caught.body?.errors ?? []).map((issue) => [
@@ -640,7 +708,7 @@ export function CreateBookingDialog({
         setError("The payment window expired. Start the payment step again.");
       } else if (
         (phase === "start" ||
-          phase === "walk-in" ||
+          (phase === "walk-in" && !paymentAccountConflict) ||
           isVoucherConflict(caught)) &&
         caught.status === 409
       ) {
@@ -805,7 +873,9 @@ export function CreateBookingDialog({
                       setErrors({});
                       setSelectedExtras([]);
                       setStartDate(manilaBookingToday());
-                      setMethod(value === "walk-in" ? "CASH" : "BANK_TRANSFER");
+                      changePaymentMethod(
+                        value === "walk-in" ? "CASH" : "BANK_TRANSFER",
+                      );
                       setFile(null);
                       setFileError(null);
                     }}
@@ -1175,13 +1245,11 @@ export function CreateBookingDialog({
                       <Field label="Method" required error={errors.method}>
                         <Select
                           value={method}
-                          onChange={(event) => {
-                            setMethod(event.target.value as PaymentMethod);
-                            if (event.target.value === "CASH") {
-                              setFile(null);
-                              setFileError(null);
-                            }
-                          }}
+                          onChange={(event) =>
+                            changePaymentMethod(
+                              event.target.value as PaymentMethod,
+                            )
+                          }
                         >
                           {paymentMethods.map((entry) => (
                             <option key={entry.value} value={entry.value}>
@@ -1190,6 +1258,38 @@ export function CreateBookingDialog({
                           ))}
                         </Select>
                       </Field>
+                      {usesPaymentAccount(method) && (
+                        <Field
+                          label="Payment account"
+                          required
+                          error={errors.paymentAccountId}
+                        >
+                          <Select
+                            required
+                            value={paymentAccountId}
+                            onChange={(event) =>
+                              setPaymentAccountId(event.target.value)
+                            }
+                          >
+                            <option value="">
+                              {paymentAccountsError
+                                ? "Accounts unavailable"
+                                : "Choose an account"}
+                            </option>
+                            {matchingPaymentAccounts.map((account) => (
+                              <option key={account.id} value={account.id}>
+                                {account.institution} Â· {account.accountName} Â·{" "}
+                                {account.accountNumber}
+                              </option>
+                            ))}
+                          </Select>
+                          {paymentAccountsError && (
+                            <span className="mt-1 block text-xs text-destructive">
+                              {paymentAccountsError}
+                            </span>
+                          )}
+                        </Field>
+                      )}
                       <Field
                         label="Payment reference"
                         required={method !== "CASH"}
@@ -1262,13 +1362,31 @@ export function CreateBookingDialog({
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     The selected package and resources are held until the timer
-                    ends. Payment proof is auto-verified for staff bookings.
+                    ends. Non-cash payments require a reference and proof. Cash
+                    does not require an account, reference, or proof.
                   </p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Amount">
                     <Input readOnly value={amountLabel(paymentAmount)} />
                   </Field>
+                  <Field label="Method" required error={errors.method}>
+                    <Select
+                      value={method}
+                      onChange={(event) =>
+                        changePaymentMethod(
+                          event.target.value as PaymentMethod,
+                        )
+                      }
+                    >
+                      {paymentMethods.map((entry) => (
+                        <option key={entry.value} value={entry.value}>
+                          {entry.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {usesPaymentAccount(method) && (
                   <Field
                     label="Receiving account"
                     required
@@ -1282,7 +1400,7 @@ export function CreateBookingDialog({
                       }
                     >
                       <option value="">Choose an account</option>
-                      {paymentAccounts.map((account) => (
+                      {matchingPaymentAccounts.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.institution} · {account.accountName} ·{" "}
                           {account.method === "BANK_TRANSFER"
@@ -1292,7 +1410,8 @@ export function CreateBookingDialog({
                       ))}
                     </Select>
                   </Field>
-                  {selectedPaymentAccount && (
+                  )}
+                  {usesPaymentAccount(method) && selectedPaymentAccount && (
                     <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm sm:col-span-2">
                       <p className="font-semibold">
                         {selectedPaymentAccount.institution} ·{" "}
@@ -1313,11 +1432,11 @@ export function CreateBookingDialog({
                   )}
                   <Field
                     label="Payment reference"
-                    required
+                    required={method !== "CASH"}
                     error={errors.externalReference}
                   >
                     <Input
-                      required
+                      required={method !== "CASH"}
                       maxLength={150}
                       value={guest.externalReference}
                       onChange={(event) =>
@@ -1325,6 +1444,7 @@ export function CreateBookingDialog({
                       }
                     />
                   </Field>
+                  {method !== "CASH" && (
                   <Field
                     label="Payment proof"
                     required
@@ -1353,11 +1473,12 @@ export function CreateBookingDialog({
                       </span>
                     )}
                   </Field>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   The booking is confirmed immediately after this payment is
-                  submitted. The payment method is taken from the selected
-                  receiving account.
+                  submitted. Bank transfers and e-wallets use the selected
+                  matching payment account.
                 </p>
               </fieldset>
             )}

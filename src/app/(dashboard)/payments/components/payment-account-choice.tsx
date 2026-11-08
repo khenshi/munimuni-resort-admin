@@ -126,3 +126,20 @@ export function ReceivingAccountHistory({
     </div>
   );
 }
+
+export function PayoutAccountHistory({
+  snapshot,
+}: {
+  snapshot: ReceivingAccountSnapshot | null;
+}) {
+  return (
+    <div className="mt-3 text-sm">
+      <p className="text-xs text-muted-foreground">Saved payout account</p>
+      <p className="mt-1 wrap-anywhere">
+        {snapshot
+          ? `${snapshot.institution} Â· ${snapshot.accountName} Â· ${snapshot.accountNumber} Â· ${snapshot.method.replaceAll("_", " ")}`
+          : "Not recorded"}
+      </p>
+    </div>
+  );
+}

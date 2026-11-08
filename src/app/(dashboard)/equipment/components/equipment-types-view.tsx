@@ -72,6 +72,12 @@ function message(error: unknown) {
   return error.message;
 }
 
+function statusMessage(error: unknown) {
+  if (!(error instanceof ApiRequestError))
+    return "The rental type status could not be updated.";
+  return error.message;
+}
+
 function suggestAssetCodePrefix(name: string): string {
   const suggested = name
     .normalize("NFKD")
@@ -1109,7 +1115,7 @@ function StatusDialog({
       await updateEquipmentType(item.id, { status: next });
       onSaved();
     } catch (x) {
-      setError(message(x));
+      setError(statusMessage(x));
     }
   }
   return (

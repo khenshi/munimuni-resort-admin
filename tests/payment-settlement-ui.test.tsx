@@ -52,6 +52,10 @@ vi.mock("@/lib/reservations/reservations-api", () => ({
   listReservations: vi.fn(),
 }));
 
+vi.mock("@/lib/payment-accounts/payment-accounts-api", () => ({
+  listActiveStaffPaymentAccounts: vi.fn().mockResolvedValue([]),
+}));
+
 const refund = {
   id: "refund-1",
   reference: "REF-1",
@@ -165,7 +169,6 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
       expect(mocks.recordRefund).toHaveBeenCalledWith("payment-1", {
         amount: "200.00",
         method: "CASH",
-        externalReference: null,
         reason: "Completed payout",
         refundedAt: expect.any(String),
         settlementId: "settlement-1",

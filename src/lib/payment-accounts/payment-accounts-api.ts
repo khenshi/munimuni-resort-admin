@@ -52,6 +52,19 @@ export function hasValidReceivingAccountDetails(
   );
 }
 
+export function hasValidPayoutAccountDetails(
+  value: Record<string, unknown>,
+): boolean {
+  return (
+    (value.payoutAccountId === undefined ||
+      value.payoutAccountId === null ||
+      uuid(value.payoutAccountId)) &&
+    (value.payoutAccountSnapshot === undefined ||
+      value.payoutAccountSnapshot === null ||
+      isReceivingAccountSnapshot(value.payoutAccountSnapshot))
+  );
+}
+
 export function normalizeReceivingAccountDetails(value: {
   receivingAccountId?: unknown;
   receivingAccountSnapshot?: unknown;
@@ -65,6 +78,22 @@ export function normalizeReceivingAccountDetails(value: {
       value.receivingAccountSnapshot === undefined
         ? null
         : (value.receivingAccountSnapshot as ReceivingAccountSnapshot | null),
+  };
+}
+
+export function normalizePayoutAccountDetails(value: {
+  payoutAccountId?: unknown;
+  payoutAccountSnapshot?: unknown;
+}) {
+  return {
+    payoutAccountId:
+      value.payoutAccountId === undefined
+        ? null
+        : (value.payoutAccountId as string | null),
+    payoutAccountSnapshot:
+      value.payoutAccountSnapshot === undefined
+        ? null
+        : (value.payoutAccountSnapshot as ReceivingAccountSnapshot | null),
   };
 }
 
@@ -136,6 +165,12 @@ export async function listPaymentAccounts(): Promise<StaffPaymentAccount[]> {
     staffAccount,
     "The saved payment accounts could not be read. Please try again.",
   );
+}
+
+export async function listActiveStaffPaymentAccounts(): Promise<
+  StaffPaymentAccount[]
+> {
+  return (await listPaymentAccounts()).filter((account) => account.isActive);
 }
 
 function parseStaffAccount(value: unknown): StaffPaymentAccount {

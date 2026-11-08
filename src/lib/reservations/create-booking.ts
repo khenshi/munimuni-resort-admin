@@ -2,6 +2,10 @@ import { voucherConflictMessage } from "@/lib/vouchers/conflicts";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
 import type { PaymentMethod } from "@/lib/payments/types";
+import {
+  formatMoneyInput,
+  paymentFields,
+} from "@/lib/payments/payment-rules";
 import { parseReservation } from "./reservations-api";
 
 export function bookingQuoteError(error: unknown): string {
@@ -38,6 +42,7 @@ export interface WalkInBookingInput {
   quotedTotalAmount: string;
   amount: string;
   method: PaymentMethod;
+  paymentAccountId?: string;
   externalReference?: string;
   idempotencyKey: string;
   file?: File;
@@ -46,10 +51,27 @@ export interface WalkInBookingInput {
 export async function createWalkInBooking(input: WalkInBookingInput) {
   const form = new FormData();
   form.set("selectedExtras", JSON.stringify(input.selectedExtras ?? []));
-  for (const [key, value] of Object.entries(input)) {
+  const { paymentAccountId, externalReference, method, ...bookingInput } =
+    input;
+  const fields = paymentFields({
+    method,
+    paymentAccountId,
+    externalReference,
+  });
+  for (const [key, value] of Object.entries({
+    ...bookingInput,
+    ...fields,
+  })) {
     if (key === "selectedExtras") continue;
     if (value === undefined || value === "") continue;
-    form.set(key, value instanceof File ? value : String(value));
+    const normalizedValue =
+      key === "amount" || key === "quotedTotalAmount"
+        ? formatMoneyInput(String(value))
+        : value;
+    form.set(
+      key,
+      normalizedValue instanceof File ? normalizedValue : String(normalizedValue),
+    );
   }
   return parseReservation(
     await apiRequest<unknown>("/reservations/walk-ins", {

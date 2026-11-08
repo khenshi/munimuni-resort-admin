@@ -186,7 +186,7 @@ describe("reservation compatibility", () => {
     const request = fetchMock.mock.calls[0][1] as RequestInit;
     const form = request.body as FormData;
     expect(form.get("method")).toBe("BANK_TRANSFER");
-    expect(form.get("externalReference")).toBe(" TRANSFER-1 ");
+    expect(form.get("externalReference")).toBe("TRANSFER-1");
     expect(form.get("email")).toBe("guest@example.com");
     expect(form.get("file")).toBe(file);
   });

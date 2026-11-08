@@ -3,10 +3,11 @@ import type {
   EquipmentPricingMode,
   EquipmentTrackingMode,
 } from "@/lib/equipment/types";
+import type { ReceivingAccountSnapshot } from "@/lib/payment-accounts/types";
+import type { PaymentMethod } from "@/lib/payments/types";
 
 export type RentalStatus = "ISSUED" | "RETURNED";
-export type RentalPaymentMethod =
-  "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
+export type RentalPaymentMethod = PaymentMethod;
 export interface RentalRate {
   pricingMode: EquipmentPricingMode;
   price: string;
@@ -75,6 +76,8 @@ export interface EquipmentRental {
     reference: string;
     amount: string;
     method: RentalPaymentMethod;
+    receivingAccountId: string | null;
+    receivingAccountSnapshot: ReceivingAccountSnapshot | null;
     externalReference: string | null;
     receivedAt: string;
     voidedAt: string | null;
@@ -106,6 +109,7 @@ export interface IssueRentalInput {
   payment: {
     amount: string;
     method: RentalPaymentMethod;
+    paymentAccountId?: string;
     externalReference?: string | null;
   };
   idempotencyKey: string;

@@ -1,4 +1,7 @@
-import type { ReceivingAccountDetails } from "@/lib/payment-accounts/types";
+import type {
+  ReceivingAccountDetails,
+  ReceivingAccountSnapshot,
+} from "@/lib/payment-accounts/types";
 
 export type PaymentMethod =
   "CASH" | "BANK_TRANSFER" | "E_WALLET" | "CARD" | "OTHER";
@@ -66,6 +69,8 @@ export interface PaymentRefund {
   reference: string;
   amount: string;
   method: PaymentMethod;
+  payoutAccountId: string | null;
+  payoutAccountSnapshot: ReceivingAccountSnapshot | null;
   externalReference: string | null;
   reason: string;
   settlementId: string | null;
@@ -110,6 +115,7 @@ export interface PaymentLedger {
 export interface RecordPaymentInput {
   amount: string;
   method: PaymentMethod;
+  paymentAccountId?: string;
   externalReference?: string | null;
   note?: string | null;
   receivedAt: string;
@@ -119,6 +125,7 @@ export interface RecordRefundInput {
   settlementId?: string;
   amount: string;
   method: PaymentMethod;
+  paymentAccountId?: string;
   externalReference?: string | null;
   reason: string;
   refundedAt: string;

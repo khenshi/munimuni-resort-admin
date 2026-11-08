@@ -41,6 +41,12 @@ import {
   getReservation,
   listReservations,
 } from "@/lib/reservations/reservations-api";
+import { listActiveStaffPaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import type { StaffPaymentAccount } from "@/lib/payment-accounts/types";
+import {
+  paymentRuleErrors,
+  usesPaymentAccount,
+} from "@/lib/payments/payment-rules";
 import {
   addRentalCharge,
   extendRental,
@@ -70,6 +76,19 @@ const methods: RentalPaymentMethod[] = [
 const conditions = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
 function money(value: string) {
   return `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+}
+function sanitizeMoneyInput(value: string): string {
+  const [whole = "", decimals] = value.replace(/[^\d.]/g, "").split(".");
+  return decimals === undefined
+    ? whole
+    : `${whole}.${decimals.slice(0, 2)}`;
+}
+function formatMoneyInput(value: string): string {
+  const sanitized = sanitizeMoneyInput(value);
+  if (!sanitized) return "";
+  const [whole = "", decimals = ""] = sanitized.split(".");
+  const normalizedWhole = whole.replace(/^0+(?=\d)/, "") || "0";
+  return `${normalizedWhole}.${decimals.padEnd(2, "0")}`;
 }
 function dateTime(value: string) {
   return new Intl.DateTimeFormat("en-PH", {
@@ -353,6 +372,14 @@ function RentalDialog({
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    StaffPaymentAccount[]
+  >([]);
+  const [paymentAccountId, setPaymentAccountId] = useState("");
+  const [externalReference, setExternalReference] = useState("");
+  const [paymentAccountsError, setPaymentAccountsError] = useState<
+    string | null
+  >(null);
   const [blocks, setBlocks] = useState(1);
   const [damaged, setDamaged] = useState(0);
   const [conditionsByAsset, setConditions] = useState<Record<string, string>>(
@@ -371,12 +398,59 @@ function RentalDialog({
         : action === "void"
           ? permissions.rentalsVoidPayment
           : permissions.rentalsPayments;
+  const matchingPaymentAccounts = paymentAccounts.filter(
+    (account) => account.isActive && account.method === method,
+  );
+  useEffect(() => {
+    if (action !== "payment" && action !== "extend") return;
+    let alive = true;
+    void listActiveStaffPaymentAccounts()
+      .then((accounts) => {
+        if (!alive) return;
+        setPaymentAccounts(accounts);
+        setPaymentAccountsError(null);
+      })
+      .catch((caught: unknown) => {
+        if (!alive) return;
+        setPaymentAccounts([]);
+        setPaymentAccountsError(
+          caught instanceof ApiRequestError
+            ? caught.message
+            : "Payment accounts could not be loaded. Try again.",
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [action]);
+  function changePaymentMethod(next: RentalPaymentMethod) {
+    setMethod(next);
+    setPaymentAccountId("");
+    if (next === "CASH") setExternalReference("");
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!action) return;
+    const normalizedAmount =
+      action === "payment"
+        ? formatMoneyInput(rental.paymentSummary.balanceDue)
+        : action === "extend"
+          ? formatMoneyInput(amount)
+          : amount;
+    if (action === "payment" || action === "extend") {
+      const validation = paymentRuleErrors({
+        method,
+        paymentAccountId,
+        externalReference,
+      });
+      if (Object.keys(validation).length) {
+        setError(Object.values(validation)[0]);
+        return;
+      }
+    }
     const payload = {
       action,
-      amount,
+      amount: normalizedAmount,
       reason,
       note,
       method,
@@ -418,8 +492,10 @@ function RentalDialog({
         });
       else if (action === "payment")
         updated = await recordRentalPayment(rental.id, {
-          amount: rental.paymentSummary.balanceDue,
+          amount: normalizedAmount,
           method,
+          ...(usesPaymentAccount(method) && { paymentAccountId }),
+          ...(method !== "CASH" && { externalReference: externalReference.trim() }),
           idempotencyKey: attempt.key,
         });
       else if (action === "void")
@@ -441,7 +517,14 @@ function RentalDialog({
             price: snapshot.price,
             intervalMinutes: snapshot.intervalMinutes,
           },
-          payment: { amount, method },
+          payment: {
+            amount: normalizedAmount,
+            method,
+            ...(usesPaymentAccount(method) && { paymentAccountId }),
+            ...(method !== "CASH" && {
+              externalReference: externalReference.trim(),
+            }),
+          },
           idempotencyKey: attempt.key,
         });
       }
@@ -605,7 +688,7 @@ function RentalDialog({
           )}
           {action === "extend" && (
             <>
-              <Field label="Additional blocks" required>
+              <Field label="Additional rental periods" required>
                 <Input
                   type="number"
                   min={1}
@@ -618,26 +701,64 @@ function RentalDialog({
                 <Input
                   value={amount}
                   pattern="\d+\.\d{2}"
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(sanitizeMoneyInput(e.target.value))}
+                  onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
                   required
                 />
               </Field>
             </>
           )}
           {(action === "payment" || action === "extend") && (
-            <Field label="Payment method" required>
-              <select
-                value={method}
-                onChange={(e) =>
-                  setMethod(e.target.value as RentalPaymentMethod)
-                }
-                className="w-full rounded-lg border border-border bg-surface p-2"
-              >
-                {methods.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </Field>
+            <>
+              <Field label="Payment method" required>
+                <select
+                  value={method}
+                  onChange={(e) =>
+                    changePaymentMethod(e.target.value as RentalPaymentMethod)
+                  }
+                  className="w-full rounded-lg border border-border bg-surface p-2"
+                >
+                  {methods.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </Field>
+              {usesPaymentAccount(method) && (
+                <Field label="Payment account" required>
+                  <select
+                    value={paymentAccountId}
+                    onChange={(e) => setPaymentAccountId(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-border bg-surface p-2"
+                  >
+                    <option value="">
+                      {paymentAccountsError
+                        ? "Accounts unavailable"
+                        : "Choose an account"}
+                    </option>
+                    {matchingPaymentAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.institution} · {account.accountName} ·{" "}
+                        {account.accountNumber}
+                      </option>
+                    ))}
+                  </select>
+                  {paymentAccountsError && (
+                    <span className="mt-1 block text-xs text-destructive">
+                      {paymentAccountsError}
+                    </span>
+                  )}
+                </Field>
+              )}
+              <Field label="External reference" required={method !== "CASH"}>
+                <Input
+                  value={externalReference}
+                  onChange={(e) => setExternalReference(e.target.value)}
+                  maxLength={150}
+                  required={method !== "CASH"}
+                />
+              </Field>
+            </>
           )}
           {(action === "charge" || action === "void") && (
             <Field label="Reason" required>
@@ -679,6 +800,13 @@ function RentalDialog({
                 <span>
                   {payment.reference} · {money(payment.amount)} ·{" "}
                   {payment.method.replaceAll("_", " ")}
+                  {payment.receivingAccountSnapshot && (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      Saved account: {payment.receivingAccountSnapshot.institution} /{" "}
+                      {payment.receivingAccountSnapshot.accountName} /{" "}
+                      {payment.receivingAccountSnapshot.accountNumber}
+                    </span>
+                  )}
                   {payment.voidedAt ? " · VOID" : ""}
                 </span>
                 {!payment.voidedAt &&
@@ -719,10 +847,18 @@ function IssueDialog({
   const [availability, setAvailability] = useState<RentalAvailability | null>(
     null,
   );
-  const [quantity, setQuantity] = useState(1);
-  const [blocks, setBlocks] = useState(1);
+  const [quantity, setQuantity] = useState("1");
+  const [blocks, setBlocks] = useState("1");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    StaffPaymentAccount[]
+  >([]);
+  const [paymentAccountId, setPaymentAccountId] = useState("");
+  const [externalReference, setExternalReference] = useState("");
+  const [paymentAccountsError, setPaymentAccountsError] = useState<
+    string | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = useRef<IdempotencyAttempt | null>(null);
@@ -744,6 +880,35 @@ function IssueDialog({
       })
       .catch((caught) => setError(message(caught)));
   }, []);
+  const matchingPaymentAccounts = paymentAccounts.filter(
+    (account) => account.isActive && account.method === method,
+  );
+  useEffect(() => {
+    let alive = true;
+    void listActiveStaffPaymentAccounts()
+      .then((accounts) => {
+        if (!alive) return;
+        setPaymentAccounts(accounts);
+        setPaymentAccountsError(null);
+      })
+      .catch((caught: unknown) => {
+        if (!alive) return;
+        setPaymentAccounts([]);
+        setPaymentAccountsError(
+          caught instanceof ApiRequestError
+            ? caught.message
+            : "Payment accounts could not be loaded. Try again.",
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  function changePaymentMethod(next: RentalPaymentMethod) {
+    setMethod(next);
+    setPaymentAccountId("");
+    if (next === "CASH") setExternalReference("");
+  }
   async function chooseType(id: string) {
     setTypeId(id);
     setAvailability(null);
@@ -776,13 +941,50 @@ function IssueDialog({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!availability?.rate) return;
+    const quantityValue = Number(quantity);
+    const blocksValue =
+      availability.rate.pricingMode === "PER_USE" ? 1 : Number(blocks);
+    if (
+      !Number.isInteger(quantityValue) ||
+      quantityValue < 1 ||
+      quantityValue > availability.availableQuantity
+    ) {
+      setError("Quantity must be a whole number within available stock.");
+      return;
+    }
+    if (
+      availability.rate.pricingMode !== "PER_USE" &&
+      (!Number.isInteger(blocksValue) || blocksValue < 1 || blocksValue > 1440)
+    ) {
+      setError("Prepaid blocks must be a whole number from 1 to 1,440.");
+      return;
+    }
+    const paymentErrors = paymentRuleErrors({
+      method,
+      paymentAccountId,
+      externalReference,
+    });
+    if (Object.keys(paymentErrors).length) {
+      setError(Object.values(paymentErrors)[0]);
+      return;
+    }
+    const normalizedAmount = formatMoneyInput(amount);
+    if (!normalizedAmount || normalizedAmount === "0.00") {
+      setError("Enter a received payment greater than zero.");
+      return;
+    }
     const payload = {
       reservationId,
       equipmentTypeId: typeId,
-      quantity,
-      blocks,
+      quantity: quantityValue,
+      blocks: blocksValue,
       expectedRate: availability.rate,
-      payment: { amount, method },
+      payment: {
+        amount: normalizedAmount,
+        method,
+        ...(usesPaymentAccount(method) && { paymentAccountId }),
+        ...(method !== "CASH" && { externalReference: externalReference.trim() }),
+      },
     };
     const fingerprint = JSON.stringify(payload);
     attempt.current = getIdempotencyAttempt(attempt.current, fingerprint);
@@ -850,39 +1052,83 @@ function IssueDialog({
               type="number"
               min={1}
               max={availability?.availableQuantity}
+              step={1}
+              required
               value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
+              onChange={(e) => setQuantity(e.target.value)}
             />
           </Field>
-          <Field label="Prepaid blocks" required>
-            <Input
-              type="number"
-              min={1}
-              max={1440}
-              value={blocks}
-              onChange={(e) => setBlocks(Number(e.target.value))}
-            />
-          </Field>
+          {availability?.rate?.pricingMode !== "PER_USE" && (
+            <Field label="Rental periods" required>
+              <Input
+                type="number"
+                min={1}
+                max={1440}
+                step={1}
+                required
+                value={blocks}
+                onChange={(e) => setBlocks(e.target.value)}
+              />
+            </Field>
+          )}
         </div>
         <Field label="Full received payment" required>
           <Input
             value={amount}
             pattern="\d+\.\d{2}"
             placeholder="0.00"
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(sanitizeMoneyInput(e.target.value))}
+            onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
             required
           />
         </Field>
         <Field label="Payment method" required>
           <select
             value={method}
-            onChange={(e) => setMethod(e.target.value as RentalPaymentMethod)}
+            onChange={(e) =>
+              changePaymentMethod(e.target.value as RentalPaymentMethod)
+            }
             className="w-full rounded-lg border border-border bg-surface p-2"
           >
             {methods.map((m) => (
               <option key={m}>{m}</option>
             ))}
           </select>
+        </Field>
+        {usesPaymentAccount(method) && (
+          <Field label="Payment account" required>
+            <select
+              value={paymentAccountId}
+              onChange={(e) => setPaymentAccountId(e.target.value)}
+              required
+              className="w-full rounded-lg border border-border bg-surface p-2"
+            >
+              <option value="">
+                {paymentAccountsError
+                  ? "Accounts unavailable"
+                  : "Choose an account"}
+              </option>
+              {matchingPaymentAccounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.institution} · {account.accountName} ·{" "}
+                  {account.accountNumber}
+                </option>
+              ))}
+            </select>
+            {paymentAccountsError && (
+              <span className="mt-1 block text-xs text-destructive">
+                {paymentAccountsError}
+              </span>
+            )}
+          </Field>
+        )}
+        <Field label="External reference" required={method !== "CASH"}>
+          <Input
+            value={externalReference}
+            onChange={(e) => setExternalReference(e.target.value)}
+            maxLength={150}
+            required={method !== "CASH"}
+          />
         </Field>
         {error && (
           <p

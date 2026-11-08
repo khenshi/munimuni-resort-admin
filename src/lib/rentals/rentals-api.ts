@@ -1,4 +1,12 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
+import {
+  hasValidReceivingAccountDetails,
+  normalizeReceivingAccountDetails,
+} from "@/lib/payment-accounts/payment-accounts-api";
+import {
+  formatMoneyInput,
+  paymentFields,
+} from "@/lib/payments/payment-rules";
 import type {
   EquipmentRental,
   IssueRentalInput,
@@ -41,10 +49,19 @@ function rental(value: unknown): EquipmentRental {
     !(typeof value.returnedAt === "string" || value.returnedAt === null) ||
     typeof value.paymentSummary.chargedAmount !== "string" ||
     typeof value.paymentSummary.paidAmount !== "string" ||
-    typeof value.paymentSummary.balanceDue !== "string"
+    typeof value.paymentSummary.balanceDue !== "string" ||
+    !value.payments.every(
+      (payment) => record(payment) && hasValidReceivingAccountDetails(payment),
+    )
   )
     invalid();
-  return value as unknown as EquipmentRental;
+  return {
+    ...value,
+    payments: value.payments.map((payment) => ({
+      ...payment,
+      ...normalizeReceivingAccountDetails(payment),
+    })),
+  } as unknown as EquipmentRental;
 }
 function query(values: Record<string, unknown>) {
   const params = new URLSearchParams();
@@ -108,10 +125,17 @@ export async function getRentalAvailability(
   return value as unknown as RentalAvailability;
 }
 export async function issueRental(input: IssueRentalInput) {
+  const { payment, ...rentalInput } = input;
   return rental(
     await apiRequest<unknown>("/equipment-rentals", {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        ...rentalInput,
+        payment: {
+          amount: formatMoneyInput(payment.amount),
+          ...paymentFields(payment),
+        },
+      }),
     }),
   );
 }
@@ -130,18 +154,31 @@ export async function addRentalCharge(
   id: string,
   input: { amount: string; reason: string; idempotencyKey: string },
 ) {
-  return mutate(id, "charges", input);
+  return mutate(id, "charges", {
+    ...input,
+    amount: formatMoneyInput(input.amount),
+  });
 }
 export async function recordRentalPayment(
   id: string,
   input: {
     amount: string;
     method: RentalPaymentMethod;
+    paymentAccountId?: string;
     externalReference?: string | null;
     idempotencyKey: string;
   },
 ) {
-  return mutate(id, "payments", input);
+  const { paymentAccountId, externalReference, ...rest } = input;
+  return mutate(id, "payments", {
+    ...rest,
+    amount: formatMoneyInput(input.amount),
+    ...paymentFields({
+      method: input.method,
+      paymentAccountId,
+      externalReference,
+    }),
+  });
 }
 export async function voidRentalPayment(
   id: string,
@@ -164,12 +201,19 @@ export async function extendRental(
     payment: {
       amount: string;
       method: RentalPaymentMethod;
+      paymentAccountId?: string;
       externalReference?: string | null;
     };
     idempotencyKey: string;
   },
 ) {
-  return mutate(id, "extensions", input);
+  return mutate(id, "extensions", {
+    ...input,
+    payment: {
+      amount: formatMoneyInput(input.payment.amount),
+      ...paymentFields(input.payment),
+    },
+  });
 }
 async function mutate(id: string, action: string, input: unknown) {
   return rental(

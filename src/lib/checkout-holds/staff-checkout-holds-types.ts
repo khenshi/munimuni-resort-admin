@@ -1,5 +1,5 @@
 import type { CheckoutHold, StartCheckoutHoldInput } from "./types";
-import type { LedgerPayment } from "@/lib/payments/types";
+import type { LedgerPayment, PaymentMethod } from "@/lib/payments/types";
 import type {
   PaymentSummary,
   StaffReservation,
@@ -11,10 +11,11 @@ export type StartStaffCheckoutHoldInput = StartCheckoutHoldInput;
 export interface CompleteStaffCheckoutHoldInput {
   reference: string;
   amount: string;
-  paymentAccountId: string;
-  externalReference: string;
+  method: PaymentMethod;
+  paymentAccountId?: string;
+  externalReference?: string | null;
   idempotencyKey: string;
-  file: File;
+  file?: File;
 }
 
 export interface StaffCheckoutHoldCompletion {

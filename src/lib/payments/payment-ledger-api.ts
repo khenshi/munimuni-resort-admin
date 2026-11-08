@@ -1,8 +1,11 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import {
+  hasValidPayoutAccountDetails,
   hasValidReceivingAccountDetails,
+  normalizePayoutAccountDetails,
   normalizeReceivingAccountDetails,
 } from "@/lib/payment-accounts/payment-accounts-api";
+import { formatMoneyInput, paymentFields } from "./payment-rules";
 import type { PaymentSummary } from "@/lib/reservations/types";
 import type {
   LedgerPayment,
@@ -79,6 +82,7 @@ function refund(value: unknown): value is PaymentRefund {
     typeof value.reference === "string" &&
     typeof value.amount === "string" &&
     method(value.method) &&
+    hasValidPayoutAccountDetails(value) &&
     nullable(value.externalReference) &&
     typeof value.reason === "string" &&
     (value.settlementId === undefined ||
@@ -145,6 +149,7 @@ function parseLedger(value: unknown): PaymentLedger {
         ...item,
         settlementId: item.settlementId ?? null,
         hasEvidence: item.hasEvidence ?? false,
+        ...normalizePayoutAccountDetails(item),
       })),
       ...normalizeReceivingAccountDetails(entry),
     })),
@@ -164,17 +169,39 @@ export async function recordPayment(
   reservationId: string,
   input: RecordPaymentInput,
 ): Promise<void> {
+  const { paymentAccountId, externalReference, ...rest } = input;
   await apiRequest<unknown>(
     `/reservations/${encodeURIComponent(reservationId)}/payments`,
-    { method: "POST", body: JSON.stringify(input) },
+    {
+      method: "POST",
+      body: JSON.stringify({
+        ...rest,
+        amount: formatMoneyInput(input.amount),
+        ...paymentFields({
+          method: input.method,
+          paymentAccountId,
+          externalReference,
+        }),
+      }),
+    },
   );
 }
 export async function recordRefund(
   paymentId: string,
   input: RecordRefundInput,
 ): Promise<void> {
+  const { paymentAccountId, externalReference, ...rest } = input;
+  const fields = paymentFields({
+    method: input.method,
+    paymentAccountId,
+    externalReference,
+  });
   if (!input.file) {
-    const jsonInput = { ...input };
+    const jsonInput = {
+      ...rest,
+      amount: formatMoneyInput(input.amount),
+      ...fields,
+    };
     delete jsonInput.file;
     await apiRequest<unknown>(
       `/payments/${encodeURIComponent(paymentId)}/refunds`,
@@ -183,11 +210,13 @@ export async function recordRefund(
     return;
   }
   const body = new FormData();
-  body.append("amount", input.amount);
-  body.append("method", input.method);
+  body.append("amount", formatMoneyInput(input.amount));
+  body.append("method", fields.method);
+  if (fields.paymentAccountId)
+    body.append("paymentAccountId", fields.paymentAccountId);
   if (input.settlementId) body.append("settlementId", input.settlementId);
-  if (input.externalReference)
-    body.append("externalReference", input.externalReference);
+  if (fields.externalReference)
+    body.append("externalReference", fields.externalReference);
   body.append("reason", input.reason);
   body.append("refundedAt", input.refundedAt);
   body.append("idempotencyKey", input.idempotencyKey);

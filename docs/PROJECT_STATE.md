@@ -835,6 +835,19 @@ refund remains active. Live mutation verification remains manual.
   absent for walk-ins and guest profiles.
 - Direct unpaid advance creation remains unsupported.
 
+### Payment method and account handling (2026-11-08)
+
+- Staff advance, walk-in, reservation ledger, rental issuance/balance/extension,
+  and refund forms now use the backend payment methods `CASH`, `BANK_TRANSFER`,
+  `E_WALLET`, `CARD`, and `OTHER`.
+- Protected forms load active staff payment accounts from Settings and filter
+  bank-transfer and e-wallet choices by method. Cash, card, and other payments
+  never send an account; non-cash references are required, and advance bookings
+  additionally require proof for every non-cash method.
+- Payment and rental serializers normalize money to two decimal places and retain
+  idempotency behavior. Historical payment, refund, and rental displays use the
+  saved receiving/payout account snapshots rather than current account details.
+
 Payment Management (`/payment-management`) under Finance contains New booking
 review and Remaining balance review. Payments retains revenue and ledger views.
 The shared dashboard provider reads pending queue pagination totals for both

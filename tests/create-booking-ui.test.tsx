@@ -53,6 +53,7 @@ vi.mock("@/lib/checkout-holds/staff-checkout-holds-api", () => ({
 }));
 vi.mock("@/lib/payment-accounts/payment-accounts-api", () => ({
   listActivePaymentAccounts: mocks.listActiveAccounts,
+  listActiveStaffPaymentAccounts: mocks.listActiveAccounts,
 }));
 
 const packageItem = {
@@ -131,13 +132,16 @@ beforeEach(() => {
   mocks.listActiveAccounts.mockResolvedValue([
     {
       id: "account-1",
-      institution: "GCash",
-      method: "E_WALLET",
+      institution: "BPI",
+      method: "BANK_TRANSFER",
       accountName: "Muni Muni Resort",
       accountNumber: "09171234567",
       instructions: null,
       position: 1,
       qr: null,
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     },
   ]);
   mocks.walkIn.mockResolvedValue({
@@ -445,6 +449,7 @@ describe("staff booking creation", () => {
       expect.objectContaining({
         amount: "1200.00",
         method: "BANK_TRANSFER",
+        paymentAccountId: "account-1",
         externalReference: "TRANSFER-1",
         email: "",
         file,
@@ -482,6 +487,7 @@ describe("staff booking creation", () => {
       expect.objectContaining({
         reference: "STAFF-HOLD-AAAAAAAAAAAAAAAA",
         amount: "600.00",
+        method: "BANK_TRANSFER",
         paymentAccountId: "account-1",
       }),
     );
@@ -497,7 +503,7 @@ describe("staff booking creation", () => {
     );
     const submitted = mocks.staffComplete.mock.calls[0][0];
     expect(submitted.externalReference).toBe("TRANSFER-1");
-    expect(submitted).not.toHaveProperty("method");
+    expect(submitted.method).toBe("BANK_TRANSFER");
     expect(mocks.walkIn).not.toHaveBeenCalled();
   });
   it("blocks unavailable capacity before payment", async () => {

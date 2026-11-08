@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EquipmentTypesView } from "@/app/(dashboard)/equipment/components/equipment-types-view";
+import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   canUpdate: true,
@@ -174,6 +175,35 @@ describe("rental type action slots", () => {
 
     expect(mocks.updateEquipmentType).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("No changes were made.");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows the rental conflict when deactivation is blocked by an ongoing rental", async () => {
+    mocks.updateEquipmentType.mockRejectedValue(
+      new ApiRequestError({
+        status: 409,
+        message: "Return outstanding equipment before deactivating rental availability",
+      }),
+    );
+
+    render(<EquipmentTypesView />);
+    const row = (await screen.findByText("QUANTITY profile")).closest("tr")!;
+    fireEvent.click(within(row).getByRole("button", { name: /More actions/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Deactivate" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Deactivate",
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Return outstanding equipment before deactivating rental availability",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("A rental type with this name already exists."),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

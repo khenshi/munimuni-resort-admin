@@ -1,5 +1,8 @@
 "use client";
-import { ReceivingAccountHistory } from "./payment-account-choice";
+import {
+  PayoutAccountHistory,
+  ReceivingAccountHistory,
+} from "./payment-account-choice";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
@@ -53,6 +56,14 @@ import {
   listReservations,
 } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { listActiveStaffPaymentAccounts } from "@/lib/payment-accounts/payment-accounts-api";
+import {
+  formatMoneyInput,
+  paymentRuleErrors,
+  sanitizeMoneyInput,
+  usesPaymentAccount,
+} from "@/lib/payments/payment-rules";
+import type { StaffPaymentAccount } from "@/lib/payment-accounts/types";
 
 type Action =
   | { type: "payment" }
@@ -99,6 +110,11 @@ function message(error: unknown) {
     return "The reservation or financial record no longer exists.";
   if (error.status === 409 && /after checkout/i.test(error.detail))
     return "Refund payouts cannot be recorded after checkout. Existing records remain available for permitted void corrections.";
+  if (
+    error.status === 409 &&
+    /(account|payment method|bank transfer|e-wallet)/i.test(error.message)
+  )
+    return error.message;
   if (error.status === 429)
     return "Too many payment requests. Please wait before trying again.";
   if (error.status === 503)
@@ -462,6 +478,11 @@ function ReservationTransactionsTable({
                         snapshot={entry.payment.receivingAccountSnapshot}
                       />
                     )}
+                    {entry.kind === "Refund" && refund && (
+                      <PayoutAccountHistory
+                        snapshot={refund.payoutAccountSnapshot}
+                      />
+                    )}
                   </TableCell>
                   <TableCell numeric>
                     {entry.kind === "Refund" ? "−" : ""}
@@ -620,6 +641,13 @@ function LedgerActionDialog({
   );
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [paymentAccounts, setPaymentAccounts] = useState<
+    StaffPaymentAccount[]
+  >([]);
+  const [paymentAccountId, setPaymentAccountId] = useState("");
+  const [paymentAccountsError, setPaymentAccountsError] = useState<
+    string | null
+  >(null);
   const [externalReference, setExternalReference] = useState("");
   const [settlementId, setSettlementId] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -636,6 +664,37 @@ function LedgerActionDialog({
   const [evidenceLoading, setEvidenceLoading] = useState(
     action.type === "evidence",
   );
+  const matchingPaymentAccounts = paymentAccounts.filter(
+    (account) => account.isActive && account.method === method,
+  );
+  useEffect(() => {
+    if (!monetary) return;
+    let alive = true;
+    void listActiveStaffPaymentAccounts()
+      .then((accounts) => {
+        if (!alive) return;
+        setPaymentAccounts(accounts);
+        setPaymentAccountsError(null);
+      })
+      .catch((caught: unknown) => {
+        if (!alive) return;
+        setPaymentAccounts([]);
+        setPaymentAccountsError(
+          caught instanceof ApiRequestError
+            ? caught.message
+            : "Payment accounts could not be loaded. Try again.",
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [monetary]);
+  function changeMethod(next: PaymentMethod) {
+    setMethod(next);
+    setPaymentAccountId("");
+    changed();
+    if (next === "CASH") setExternalReference("");
+  }
   const title =
     action.type === "payment"
       ? "Record payment"
@@ -678,14 +737,33 @@ function LedgerActionDialog({
       setError("Select the settlement obligation this payout fulfills.");
       return;
     }
+    if (monetary) {
+      const validation = paymentRuleErrors({
+        method,
+        paymentAccountId,
+        externalReference,
+      });
+      if (Object.keys(validation).length) {
+        setError(Object.values(validation)[0]);
+        return;
+      }
+    }
+    const normalizedAmount = formatMoneyInput(amount);
+    if (monetary && (!normalizedAmount || normalizedAmount === "0.00")) {
+      setError("Enter a payment amount greater than zero.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       if (action.type === "payment") {
         const input = {
-          amount,
+          amount: normalizedAmount,
           method,
-          externalReference: externalReference.trim() || null,
+          ...(usesPaymentAccount(method) && { paymentAccountId }),
+          ...(method !== "CASH" && {
+            externalReference: externalReference.trim(),
+          }),
           note: reason.trim() || null,
           receivedAt: new Date(occurredAt).toISOString(),
         };
@@ -700,9 +778,12 @@ function LedgerActionDialog({
         });
       } else if (action.type === "refund") {
         const input = {
-          amount,
+          amount: normalizedAmount,
           method,
-          externalReference: externalReference.trim() || null,
+          ...(usesPaymentAccount(method) && { paymentAccountId }),
+          ...(method !== "CASH" && {
+            externalReference: externalReference.trim(),
+          }),
           reason: reason.trim(),
           refundedAt: new Date(occurredAt).toISOString(),
           ...(settlementId && { settlementId }),
@@ -776,9 +857,10 @@ function LedgerActionDialog({
                   <Input
                     value={amount}
                     onChange={(event) => {
-                      setAmount(event.target.value);
+                      setAmount(sanitizeMoneyInput(event.target.value));
                       changed();
                     }}
+                    onBlur={(event) => setAmount(formatMoneyInput(event.target.value))}
                     inputMode="decimal"
                     pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
                     placeholder="0.00"
@@ -788,10 +870,9 @@ function LedgerActionDialog({
                 <Field label="Method" required>
                   <select
                     value={method}
-                    onChange={(event) => {
-                      setMethod(event.target.value as PaymentMethod);
-                      changed();
-                    }}
+                    onChange={(event) =>
+                      changeMethod(event.target.value as PaymentMethod)
+                    }
                     className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
                   >
                     {methods.map((value) => (
@@ -801,6 +882,43 @@ function LedgerActionDialog({
                     ))}
                   </select>
                 </Field>
+                {usesPaymentAccount(method) && (
+                  <Field
+                    label={
+                      action.type === "refund"
+                        ? "Payout account"
+                        : "Receiving account"
+                    }
+                    required
+                  >
+                    <select
+                      value={paymentAccountId}
+                      onChange={(event) => {
+                        setPaymentAccountId(event.target.value);
+                        changed();
+                      }}
+                      required
+                      className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
+                    >
+                      <option value="">
+                        {paymentAccountsError
+                          ? "Accounts unavailable"
+                          : "Choose an account"}
+                      </option>
+                      {matchingPaymentAccounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.institution} · {account.accountName} ·{" "}
+                          {account.accountNumber}
+                        </option>
+                      ))}
+                    </select>
+                    {paymentAccountsError && (
+                      <span className="mt-1 block text-xs text-destructive">
+                        {paymentAccountsError}
+                      </span>
+                    )}
+                  </Field>
+                )}
                 <Field label="External reference" required={method !== "CASH"}>
                   <Input
                     value={externalReference}
@@ -911,7 +1029,8 @@ function LedgerActionDialog({
                     outstandingSettlements.length > 0 &&
                     !settlementId) ||
                   !!fileError ||
-                  (monetary && method !== "CASH" && !externalReference.trim())
+                  (monetary && method !== "CASH" && !externalReference.trim()) ||
+                  (monetary && usesPaymentAccount(method) && !paymentAccountId)
                 }
               >
                 {busy ? "Saving…" : title}

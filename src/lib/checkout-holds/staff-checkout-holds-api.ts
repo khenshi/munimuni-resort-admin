@@ -1,5 +1,15 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
-import { hasValidReceivingAccountDetails } from "@/lib/payment-accounts/payment-accounts-api";
+import {
+  hasValidPayoutAccountDetails,
+  hasValidReceivingAccountDetails,
+  normalizePayoutAccountDetails,
+  normalizeReceivingAccountDetails,
+} from "@/lib/payment-accounts/payment-accounts-api";
+import {
+  formatMoneyInput,
+  paymentFields,
+  paymentRuleErrors,
+} from "@/lib/payments/payment-rules";
 import { parseReservation } from "@/lib/reservations/reservations-api";
 import { parseStaffCheckoutHold } from "./checkout-holds-api";
 import type {
@@ -51,6 +61,7 @@ function refund(value: unknown): boolean {
     typeof value.reference === "string" &&
     money(value.amount) &&
     method(value.method) &&
+    hasValidPayoutAccountDetails(value) &&
     nullableString(value.externalReference) &&
     typeof value.reason === "string" &&
     (value.settlementId === undefined ||
@@ -110,9 +121,20 @@ function parseCompletion(value: unknown): StaffCheckoutHoldCompletion {
   )
     invalidResponse();
 
+  const paymentValue = value.payment as StaffCheckoutHoldCompletion["payment"];
   return {
     reservation: parseReservation(value.reservation),
-    payment: value.payment as StaffCheckoutHoldCompletion["payment"],
+    payment: {
+      ...paymentValue,
+      payment: {
+        ...paymentValue.payment,
+        ...normalizeReceivingAccountDetails(paymentValue.payment),
+        refunds: paymentValue.payment.refunds.map((item) => ({
+          ...item,
+          ...normalizePayoutAccountDetails(item),
+        })),
+      },
+    },
   };
 }
 
@@ -140,19 +162,39 @@ export async function getStaffCheckoutHold(
 export async function completeStaffCheckoutHold(
   input: CompleteStaffCheckoutHoldInput,
 ): Promise<StaffCheckoutHoldCompletion> {
-  const externalReference = input.externalReference.trim();
-  if (!externalReference || externalReference.length > 150) {
+  const errors = paymentRuleErrors({
+    method: input.method,
+    paymentAccountId: input.paymentAccountId,
+    externalReference: input.externalReference,
+    proofRequired: true,
+    hasProof: !!input.file,
+  });
+  if (Object.keys(errors).length) {
+    throw new ApiRequestError({
+      status: 400,
+      message: Object.values(errors)[0],
+    });
+  }
+  const externalReference = input.externalReference?.trim() ?? "";
+  if (
+    input.method !== "CASH" &&
+    (!externalReference || externalReference.length > 150)
+  ) {
     throw new ApiRequestError({
       status: 400,
       message: "Enter a payment reference of 1–150 characters.",
     });
   }
   const form = new FormData();
-  form.set("amount", input.amount);
-  form.set("paymentAccountId", input.paymentAccountId);
-  form.set("externalReference", externalReference);
+  form.set("amount", formatMoneyInput(input.amount));
+  const fields = paymentFields(input);
+  form.set("method", fields.method);
+  if (fields.paymentAccountId)
+    form.set("paymentAccountId", fields.paymentAccountId);
+  if (fields.externalReference)
+    form.set("externalReference", fields.externalReference);
   form.set("idempotencyKey", input.idempotencyKey);
-  form.set("file", input.file);
+  if (input.file && input.method !== "CASH") form.set("file", input.file);
   return parseCompletion(
     await apiRequest<unknown>(
       `/checkout-holds/staff/${encodeURIComponent(input.reference.trim().toUpperCase())}/complete`,

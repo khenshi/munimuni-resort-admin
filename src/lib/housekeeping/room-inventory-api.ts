@@ -1,6 +1,6 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import {
-  parseHousekeepingPreviewHolding,
+  parseHousekeepingPreviewBalance,
   parseHousekeepingTaskMaterialSummary,
 } from "./housekeeping-api";
 import type {
@@ -45,7 +45,7 @@ function parseMaterial(value: unknown): HousekeepingRoomInventoryMaterial {
     typeof value.roomQuantity !== "string" ||
     typeof value.shortage !== "string" ||
     typeof value.excess !== "string" ||
-    !Array.isArray(value.holdings)
+    !Array.isArray(value.balances)
   )
     invalidResponse();
   return {
@@ -56,7 +56,7 @@ function parseMaterial(value: unknown): HousekeepingRoomInventoryMaterial {
     roomQuantity: value.roomQuantity,
     shortage: value.shortage,
     excess: value.excess,
-    holdings: value.holdings.map(parseHousekeepingPreviewHolding),
+    balances: value.balances.map(parseHousekeepingPreviewBalance),
   };
 }
 

@@ -20,6 +20,7 @@ vi.mock("@/lib/housekeeping", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   listHousekeepingMaterialMovements: mocks.list,
   getHousekeepingMaterialMovement: mocks.get,
+  listInventoryLocations: vi.fn().mockResolvedValue([]),
 }));
 afterEach(() => {
   cleanup();
@@ -59,7 +60,9 @@ describe("inventory movement filters", () => {
     fireEvent.click(more);
     expect(location).toBeVisible();
     expect(
-      screen.getByRole("option", { name: "All stock holdings" }),
+      within(
+        screen.getByLabelText("Filter material movements by specific location"),
+      ).getByRole("option", { name: "All locations" }),
     ).toBeInTheDocument();
     fireEvent.change(location, { target: { value: "LAUNDRY" } });
     await waitFor(() =>
@@ -113,7 +116,7 @@ describe("inventory movement filters", () => {
         materialId: undefined,
         location: undefined,
         accommodationUnitId: undefined,
-        sourceHoldingId: undefined,
+        locationId: undefined,
         housekeepingTaskId: undefined,
         createdByName: undefined,
         from: undefined,
@@ -152,8 +155,8 @@ describe("movement detail stock changes", () => {
         afterQuantity: "15",
         beforeInUseQuantity: "0",
         afterInUseQuantity: "5",
-        sourceHolding: null,
-        destinationHolding: null,
+        sourceLocation: null,
+        destinationLocation: null,
       })),
     };
     mocks.list.mockResolvedValue({

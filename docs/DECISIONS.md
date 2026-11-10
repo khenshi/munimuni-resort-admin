@@ -1,5 +1,19 @@
 # Important Decisions
 
+## Location-based inventory (2026-11-09)
+
+Replace issuance-owned housekeeping stock holdings with one authoritative
+material/location balance and separate task allocations. Movements preserve new
+stock history; completion/cancellation settle allocation quantities across split
+outcomes atomically. Keeping material in a room settles responsibility without
+duplicating physical stock. Staff select locations rather than issuance IDs.
+
+The user authorized resetting the configured development database for the new
+schema. Old database records need no conversion or compatibility layer. Verify
+the exact development target before the reset, preserve shared migration history,
+and keep production outside the reset scope. This decision does not claim that
+the reset or live verification has already completed.
+
 | Decision                                                                           | Reason                                                                                                                    | Consequences                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Route backend traffic through same-origin `/api/backend/*`.                        | Keeps the upstream URL server-only and simplifies cookie authentication and CORS.                                         | Deployments must set `BACKEND_API_URL`; client code must not call the upstream directly.                                                                                                                                                               |

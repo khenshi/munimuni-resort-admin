@@ -1,3 +1,7 @@
+import {
+  parseInventoryLocation,
+  parseMaterialBalance,
+} from "./material-balances-api";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import { parseHousekeepingTaskTypeSummary } from "./task-types-api";
 import type {
@@ -7,7 +11,8 @@ import type {
   CompleteHousekeepingTaskInput,
   CreateHousekeepingTaskInput,
   HousekeepingMaterialUnitReference,
-  HousekeepingPreviewHolding,
+  HousekeepingTaskAllocation,
+  HousekeepingPreviewBalance,
   HousekeepingRoomInspection,
   HousekeepingRoomMaterialTarget,
   HousekeepingTaskCompletionPreview,
@@ -176,27 +181,32 @@ function parseRoomInspection(value: unknown): HousekeepingRoomInspection {
   return value as unknown as HousekeepingRoomInspection;
 }
 
-export function parseHousekeepingPreviewHolding(
+export function parseHousekeepingTaskAllocation(
   value: unknown,
-): HousekeepingPreviewHolding {
+): HousekeepingTaskAllocation {
   if (
     !isRecord(value) ||
     typeof value.id !== "string" ||
     typeof value.quantity !== "string" ||
-    !["ROOM", "LAUNDRY", "MAINTENANCE", "GENERAL_USE"].includes(
-      String(value.location),
-    ) ||
-    !isNullableString(value.accommodationUnitId) ||
-    !isNullableString(value.housekeepingTaskId)
+    !/^\d{1,11}(?:\.\d{1,3})?$/.test(value.quantity) ||
+    !isRecord(value.location)
   )
     invalidResponse();
   return {
     id: value.id,
     material: parseHousekeepingTaskMaterialSummary(value.material),
     quantity: value.quantity,
-    location: value.location as HousekeepingPreviewHolding["location"],
-    accommodationUnitId: value.accommodationUnitId,
-    housekeepingTaskId: value.housekeepingTaskId,
+    location: parseInventoryLocation(value.location),
+  };
+}
+
+export function parseHousekeepingPreviewBalance(
+  value: unknown,
+): HousekeepingPreviewBalance {
+  if (!isRecord(value)) invalidResponse();
+  return {
+    ...parseMaterialBalance(value),
+    material: parseHousekeepingTaskMaterialSummary(value.material),
   };
 }
 
@@ -220,7 +230,7 @@ function parseDisposition(value: unknown): HousekeepingTaskDisposition {
   if (
     !isRecord(value) ||
     typeof value.id !== "string" ||
-    typeof value.sourceHoldingId !== "string" ||
+    typeof value.sourceAllocationId !== "string" ||
     typeof value.materialId !== "string" ||
     !dispositionTypes.includes(value.type as HousekeepingTaskDispositionType) ||
     typeof value.quantity !== "string" ||
@@ -428,7 +438,7 @@ function parseStartPreview(value: unknown): HousekeepingTaskStartPreview {
     typeof value.requiresInspection !== "boolean" ||
     !Array.isArray(value.materials) ||
     !Array.isArray(value.roomTargets) ||
-    !Array.isArray(value.roomHoldings)
+    !Array.isArray(value.roomBalances)
   )
     invalidResponse();
 
@@ -473,7 +483,7 @@ function parseStartPreview(value: unknown): HousekeepingTaskStartPreview {
     blockers: parseBlockers(value.blockers),
     materials,
     roomTargets,
-    roomHoldings: value.roomHoldings.map(parseHousekeepingPreviewHolding),
+    roomBalances: value.roomBalances.map(parseHousekeepingPreviewBalance),
   };
 }
 
@@ -487,7 +497,7 @@ function parseCompletionPreview(
     (value.version as number) < 1 ||
     !statuses.includes(value.status as HousekeepingTaskStatus) ||
     typeof value.canComplete !== "boolean" ||
-    !Array.isArray(value.outstandingHoldings)
+    !Array.isArray(value.outstandingAllocations)
   )
     invalidResponse();
   return {
@@ -496,8 +506,8 @@ function parseCompletionPreview(
     status: value.status as HousekeepingTaskStatus,
     canComplete: value.canComplete as boolean,
     blockers: parseBlockers(value.blockers),
-    outstandingHoldings: value.outstandingHoldings.map(
-      parseHousekeepingPreviewHolding,
+    outstandingAllocations: value.outstandingAllocations.map(
+      parseHousekeepingTaskAllocation,
     ),
   };
 }

@@ -34,7 +34,7 @@ import {
   issueHousekeepingMaterials,
   listHousekeepingAssignees,
   listHousekeepingMaterialMovements,
-  listHousekeepingMaterialHoldings,
+  listHousekeepingMaterialBalances,
   listHousekeepingMaterials,
   parseHousekeepingMaterialMovement,
   returnHousekeepingMaterials,
@@ -95,6 +95,14 @@ const task = {
   updatedAt: "2026-09-27T00:00:00.000Z",
 };
 
+const roomLocation = {
+  id: "location-room-1",
+  type: "ROOM",
+  name: "Villa 1",
+  accommodationUnitId: "unit-1",
+  accommodationUnit: { id: "unit-1", code: "VILLA-01", name: "Villa 1" },
+};
+
 const material = {
   id: "material-1",
   sku: "TOWEL-001",
@@ -110,15 +118,12 @@ const material = {
   lowStockThreshold: "5",
   onHandQuantity: "12",
   inUseQuantity: "2",
-  holdings: [
+  balances: [
     {
-      id: "holding-1",
-      originMovementId: "movement-1",
+      id: "balance-1",
       quantity: "2",
-      location: "ROOM",
-      accommodationUnitId: "unit-1",
-      accommodationUnit: { id: "unit-1", code: "VILLA-01", name: "Villa 1" },
-      housekeepingTaskId: "task-1",
+      availableQuantity: "2",
+      location: roomLocation,
     },
   ],
   stockState: "IN_STOCK",
@@ -156,19 +161,8 @@ const movement = {
       afterQuantity: "10",
       beforeInUseQuantity: "0",
       afterInUseQuantity: "2",
-      sourceHolding: null,
-      destinationHolding: {
-        id: "holding-1",
-        originMovementId: "movement-1",
-        location: "ROOM",
-        accommodationUnitId: "unit-1",
-        accommodationUnit: {
-          id: "unit-1",
-          code: "VILLA-01",
-          name: "Villa 1",
-        },
-        housekeepingTaskId: "task-1",
-      },
+      sourceLocation: null,
+      destinationLocation: roomLocation,
     },
   ],
   createdAt: "2026-09-27T00:00:00.000Z",
@@ -392,23 +386,27 @@ describe("housekeeping foundation", () => {
 
   it("sends every completion disposition and preserves returned history", async () => {
     const dispositions: HousekeepingTaskDispositionInput[] = [
-      { sourceHoldingId: "holding-1", type: "CONSUME", quantity: "1.125" },
-      { sourceHoldingId: "holding-2", type: "RETURN_TO_STOCK", quantity: "2" },
-      { sourceHoldingId: "holding-3", type: "KEEP_IN_ROOM", quantity: "3" },
+      { sourceAllocationId: "holding-1", type: "CONSUME", quantity: "1.125" },
       {
-        sourceHoldingId: "holding-4",
+        sourceAllocationId: "holding-2",
+        type: "RETURN_TO_STOCK",
+        quantity: "2",
+      },
+      { sourceAllocationId: "holding-3", type: "KEEP_IN_ROOM", quantity: "3" },
+      {
+        sourceAllocationId: "holding-4",
         type: "TRANSFER",
         quantity: "4",
         destinationLocation: "LAUNDRY",
       },
       {
-        sourceHoldingId: "holding-5",
+        sourceAllocationId: "holding-5",
         type: "DISPOSE",
         quantity: "5",
         reason: "Damaged",
       },
       {
-        sourceHoldingId: "holding-6",
+        sourceAllocationId: "holding-6",
         type: "TRANSFER",
         quantity: "6",
         destinationLocation: "MAINTENANCE",
@@ -620,7 +618,7 @@ describe("housekeeping foundation", () => {
         dispositions: [
           {
             id: "disposition-1",
-            sourceHoldingId: "holding-1",
+            sourceAllocationId: "holding-1",
             materialId: material.id,
             type: "KEEP_IN_ROOM",
             quantity: "2.000",
@@ -851,7 +849,7 @@ describe("housekeeping foundation", () => {
             },
           ],
           roomTargets: [],
-          roomHoldings: [],
+          roomBalances: [],
         }),
       )
       .mockResolvedValueOnce(
@@ -861,14 +859,12 @@ describe("housekeeping foundation", () => {
           status: "IN_PROGRESS",
           canComplete: true,
           blockers: [],
-          outstandingHoldings: [
+          outstandingAllocations: [
             {
               id: "holding-1",
               material: previewMaterial,
               quantity: "1",
-              location: "ROOM",
-              accommodationUnitId: "unit-1",
-              housekeepingTaskId: "task-1",
+              location: roomLocation,
             },
           ],
         }),
@@ -887,7 +883,7 @@ describe("housekeeping foundation", () => {
               roomQuantity: "1",
               shortage: "0",
               excess: "0",
-              holdings: [],
+              balances: [],
             },
           ],
         }),
@@ -911,8 +907,8 @@ describe("housekeeping foundation", () => {
       expectedVersion: 1,
     });
     await getHousekeepingRoomInventory("unit-1");
-    await listHousekeepingMaterialHoldings({
-      housekeepingTaskId: "task-1",
+    await listHousekeepingMaterialBalances({
+      locationId: "location-room-1",
       page: 1,
       limit: 20,
     });
@@ -923,7 +919,7 @@ describe("housekeeping foundation", () => {
       "/api/backend/housekeeping/tasks/task-1/materials",
       "/api/backend/housekeeping/tasks/task-1/requirements",
       "/api/backend/housekeeping/rooms/unit-1/inventory",
-      "/api/backend/housekeeping/material-holdings?housekeepingTaskId=task-1&page=1&limit=20",
+      "/api/backend/housekeeping/material-balances?locationId=location-room-1&page=1&limit=20",
     ]);
     expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
       materials: [{ materialId: material.id, quantity: "1" }],
@@ -1094,7 +1090,7 @@ describe("housekeeping foundation", () => {
       type: "ISSUE",
       idempotencyKey: "00000000-0000-0000-0000-000000000000",
       housekeepingTaskId: "task-1",
-      destination: { location: "ROOM" },
+      destinationLocationId: "location-room-1",
       lines: [{ materialId: material.id, quantity: "2" }],
     });
 
@@ -1107,7 +1103,7 @@ describe("housekeeping foundation", () => {
       type: "ISSUE",
       idempotencyKey: "00000000-0000-0000-0000-000000000000",
       housekeepingTaskId: "task-1",
-      destination: { location: "ROOM" },
+      destinationLocationId: "location-room-1",
       lines: [{ materialId: "material-1", quantity: "2" }],
     });
   });
@@ -1129,7 +1125,7 @@ describe("housekeeping foundation", () => {
           {
             ...movement,
             type: "RETURN_TO_STOCK",
-            sourceMovementId: movement.id,
+            sourceLocationId: roomLocation.id,
           },
           201,
         ),
@@ -1163,12 +1159,11 @@ describe("housekeeping foundation", () => {
     await returnHousekeepingMaterials({
       ...base,
       type: "RETURN_TO_STOCK",
-      sourceMovementId: movement.id,
+      sourceLocationId: roomLocation.id,
       lines: [
         {
           materialId: material.id,
           quantity: "1",
-          sourceHoldingId: "holding-1",
         },
       ],
     });
@@ -1180,35 +1175,35 @@ describe("housekeeping foundation", () => {
     await transferHousekeepingMaterials({
       ...base,
       type: "TRANSFER",
-      destination: { location: "LAUNDRY" },
+      sourceLocationId: roomLocation.id,
+      destinationLocationId: "location-laundry",
       lines: [
         {
           materialId: material.id,
           quantity: "1",
-          sourceHoldingId: "holding-1",
         },
       ],
     });
     await consumeHousekeepingMaterials({
       ...base,
       type: "CONSUME",
+      sourceLocationId: roomLocation.id,
       lines: [
         {
           materialId: material.id,
           quantity: "1",
-          sourceHoldingId: "holding-1",
         },
       ],
     });
     await disposeHousekeepingMaterials({
       ...base,
       type: "DISPOSE",
+      sourceLocationId: roomLocation.id,
       reason: "Damaged",
       lines: [
         {
           materialId: material.id,
           quantity: "1",
-          sourceHoldingId: "holding-1",
         },
       ],
     });

@@ -1,8 +1,19 @@
 # Project State
 
-Last updated: 2026-11-08
+Last updated: 2026-11-10
 
 ## Current status
+
+- Location inventory replacement (2026-11-10): frontend types/parsers and staff
+  forms now use location balances and separate task allocations. Stock by location
+  is available at `/inventory/locations` with server pagination and direct
+  Issue/Return actions. Movement forms support readable locations, multiple
+  materials, review/confirmation, available-quantity checks, and safe retries.
+  Task completion/cancellation support split material outcomes with exact decimal
+  accounting. Initial focused verification passes 82 tests. The backend schema
+  reset, fixture reseed, frontend/backend static checks, and isolated live
+  verification pass. The verifier covers concurrent balance updates, idempotent
+  retries, task allocation settlement, and rollback on audit failure.
 
 - Booking Extra create contract alignment (2026-11-07): create forms and
   request types no longer require or send a slug; the backend derives it from

@@ -12,8 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AccommodationTypeFormDialog,
   AccommodationTypesView,
-} from
-  "@/app/(dashboard)/accommodations/components/accommodation-types-view";
+} from "@/app/(dashboard)/accommodations/components/accommodation-types-view";
 import type { AccommodationType } from "@/lib/accommodations/types";
 
 const mocks = vi.hoisted(() => ({
@@ -88,7 +87,7 @@ beforeEach(() => {
         lowStockThreshold: "1",
         onHandQuantity: "10",
         inUseQuantity: "0",
-        holdings: [],
+        balances: [],
         stockState: "IN_STOCK",
         status: "ACTIVE",
         createdAt: "2026-10-14T00:00:00Z",
@@ -153,10 +152,11 @@ describe("accommodation room standards form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
-      expect(mocks.replaceAccommodationTypeMaterialStandards).toHaveBeenCalledWith(
-        room.id,
-        { materials: [{ materialId: "material-1", quantity: "2" }] },
-      ),
+      expect(
+        mocks.replaceAccommodationTypeMaterialStandards,
+      ).toHaveBeenCalledWith(room.id, {
+        materials: [{ materialId: "material-1", quantity: "2" }],
+      }),
     );
     expect(onSubmit).not.toHaveBeenCalled();
   });

@@ -62,13 +62,6 @@ const stockStateLabels: Record<HousekeepingMaterialStockState, string> = {
   OUT_OF_STOCK: "Out of stock",
 };
 
-const locationLabels = {
-  ROOM: "Room",
-  GENERAL_USE: "General use",
-  LAUNDRY: "Laundry",
-  MAINTENANCE: "Maintenance",
-} as const;
-
 function materialKindLabel(kind: HousekeepingMaterialKind): string {
   return kind === "REUSABLE" ? "Reusable" : "Consumable";
 }
@@ -711,38 +704,32 @@ function MaterialDetailsDialog({
         />
       </dl>
       <div className="mt-6 border-t border-border-soft pt-4">
-        <h3 className="text-sm font-semibold text-foreground">
-          Outstanding holdings
-        </h3>
-        {material.holdings.length ? (
+        <h3 className="text-sm font-semibold">Stock by location</h3>
+        {material.balances.length ? (
           <ul className="mt-3 space-y-2 text-sm">
-            {material.holdings.map((holding) => (
-              <li
-                key={holding.id}
-                className="rounded-lg border border-border-soft bg-background p-3"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-medium">
-                    {holding.accommodationUnit?.name ??
-                      locationLabels[holding.location]}
-                  </span>
-                  <span className="font-medium tabular-nums">
-                    {holding.quantity} {materialUnitLabel(material.unit)}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {locationLabels[holding.location]} · Holding {holding.id}·
-                  Origin movement {holding.originMovementId}
-                  {holding.housekeepingTaskId
-                    ? ` · Task ${holding.housekeepingTaskId}`
-                    : ""}
-                </p>
-              </li>
-            ))}
+            {material.balances
+              .filter((balance) => Number(balance.quantity) > 0)
+              .map((balance) => (
+                <li
+                  key={balance.id}
+                  className="rounded-lg border border-border-soft bg-background p-3"
+                >
+                  <div className="flex justify-between gap-3">
+                    <span className="font-medium">{balance.location.name}</span>
+                    <span className="tabular-nums">
+                      {balance.quantity} {materialUnitLabel(material.unit)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Available for new actions: {balance.availableQuantity}{" "}
+                    {materialUnitLabel(material.unit)}
+                  </p>
+                </li>
+              ))}
           </ul>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
-            No outstanding holdings.
+            No stock recorded at any location.
           </p>
         )}
       </div>

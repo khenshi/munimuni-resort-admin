@@ -41,6 +41,20 @@ Media workflows are generally two-phase: create or update the domain record, the
 
 Money crosses the frontend as decimal-safe strings. Calculated totals and operational rules come from the backend.
 
+Inventory uses physical locations and one material balance per location. The
+backend calculates physical quantities, quantities available after task
+allocations, and stockroom/in-use summaries. Housekeeping tasks carry separate
+material allocations rather than owning physical stock balances. Completion and
+cancellation submit split outcomes against those allocations in one versioned
+operation. Frontend quantity comparisons use thousandths represented as BigInt;
+the backend remains the stock and task-state authority.
+
+`/inventory/locations` reads server-paginated balances. Inventory movements use
+source/destination location IDs and readable location snapshots in history.
+Task settlement and inventory movement dialogs are route-local components;
+`src/lib/housekeeping` validates the replacement contract. The backend and admin
+contract must be released together after the authorized development schema reset.
+
 Reservation details embed the existing balance-proof review content without a
 second dialog. A permission-gated receipt panel loads all pending submission
 pages using the existing endpoint and filters them by reservation ID locally.

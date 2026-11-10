@@ -21,42 +21,22 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { InventorySectionNav } from "./inventory-section-nav";
 import { useAuth } from "@/components/auth/auth-provider";
-import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
+import { InventoryMovementDialog as MovementDialog } from "./inventory-movement-dialog";
 
-import {
-  getValidationErrorMessage,
-  ApiRequestError,
-  getIdempotencyAttempt,
-  type IdempotencyAttempt,
-} from "@/lib/api";
+import { ApiRequestError } from "@/lib/api";
 import { permissions } from "@/lib/auth/permissions";
 import {
-  adjustHousekeepingMaterials,
-  consumeHousekeepingMaterials,
-  disposeHousekeepingMaterials,
   getHousekeepingMaterialMovement,
-  issueHousekeepingMaterials,
   listHousekeepingMaterialMovements,
-  listHousekeepingTasks,
-  returnHousekeepingMaterials,
-  stockInHousekeepingMaterials,
-  transferHousekeepingMaterials,
-  type CreateHousekeepingMaterialMovementInput,
+  listInventoryLocations,
+  type HousekeepingInventoryLocation,
   type HousekeepingMaterial,
   type HousekeepingMaterialLocation,
   type HousekeepingMaterialMovement,
   type HousekeepingMaterialMovementType,
-  type HousekeepingTask,
 } from "@/lib/housekeeping";
 
 type MovementAction =
@@ -79,17 +59,8 @@ const movementLabels: Record<HousekeepingMaterialMovementType, string> = {
   ADJUSTMENT_OUT: "Adjustment out",
 };
 
-function actionType(action: MovementAction): HousekeepingMaterialMovementType {
-  if (action === "stock-in") return "STOCK_IN";
-  if (action === "issue") return "ISSUE";
-  if (action === "transfer") return "TRANSFER";
-  if (action === "return") return "RETURN_TO_STOCK";
-  if (action === "consume") return "CONSUME";
-  if (action === "dispose") return "DISPOSE";
-  return "ADJUSTMENT_IN";
-}
-
 const locationLabels: Record<HousekeepingMaterialLocation, string> = {
+  STOCKROOM: "Stockroom",
   ROOM: "Room",
   GENERAL_USE: "General use",
   LAUNDRY: "Laundry",
@@ -97,23 +68,12 @@ const locationLabels: Record<HousekeepingMaterialLocation, string> = {
 };
 
 const locationOptions: HousekeepingMaterialLocation[] = [
+  "STOCKROOM",
   "ROOM",
   "GENERAL_USE",
   "LAUNDRY",
   "MAINTENANCE",
 ];
-
-function validQuantity(value: string): boolean {
-  return /^\d{1,20}(?:\.\d{1,3})?$/.test(value) && Number(value) > 0;
-}
-
-function isHoldingAction(action: MovementAction): boolean {
-  return ["transfer", "return", "consume", "dispose"].includes(action);
-}
-
-function isDestinationAction(action: MovementAction): boolean {
-  return action === "issue" || action === "transfer";
-}
 
 function movementError(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -129,18 +89,6 @@ function movementError(error: unknown): string {
   if (error.status === 503)
     return "The inventory service is temporarily unavailable.";
   return error.message;
-}
-
-function validationErrors(error: unknown): Record<string, string> {
-  if (!(error instanceof ApiRequestError)) return {};
-  return Object.fromEntries(
-    (error.body?.errors ?? [])
-      .filter((issue) => typeof issue.path[0] === "string")
-      .map((issue) => [
-        String(issue.path[0]),
-        getValidationErrorMessage(issue),
-      ]),
-  );
 }
 
 function movementTone(type: HousekeepingMaterialMovementType) {
@@ -169,41 +117,14 @@ function dateTime(value: string): string {
   }).format(new Date(value));
 }
 
-function holdingLabel(
-  holding: HousekeepingMaterialMovement["lines"][number]["sourceHolding"],
-): string {
-  if (!holding) return "None";
-  const room = holding.accommodationUnit
-    ? `${holding.accommodationUnit.name} (${holding.accommodationUnit.code})`
-    : null;
-  return `${locationLabels[holding.location]}${room ? ` · ${room}` : ""}`;
-}
-
-function holdingOptionLabel(
-  holding: HousekeepingMaterial["holdings"][number],
-  unit: HousekeepingMaterial["unit"],
-): string {
-  const accommodationUnit = holding.accommodationUnit
-    ? `${holding.accommodationUnit.name} (${holding.accommodationUnit.code})`
-    : "None";
-  return [
-    `Origin movement: ${holding.originMovementId}`,
-    `Location: ${locationLabels[holding.location]}`,
-    `Accommodation unit: ${accommodationUnit}`,
-    `Quantity: ${holding.quantity} ${materialUnitLabel(unit)}`,
-    `Housekeeping task: ${holding.housekeepingTaskId ?? "None"}`,
-  ].join(" · ");
-}
-
-function compactHoldingLabel(
-  holding: HousekeepingMaterial["holdings"][number],
-  unit: HousekeepingMaterial["unit"],
-): string {
-  return [
-    holding.accommodationUnit?.code ?? locationLabels[holding.location],
-    `${holding.quantity} ${materialUnitLabel(unit)}`,
-    `#${holding.id.slice(0, 8)}`,
-  ].join(" · ");
+function locationLabel(location: HousekeepingInventoryLocation | null): string {
+  if (!location) return "None";
+  return location.accommodationUnit
+    ? location.accommodationUnit.name +
+        " (" +
+        location.accommodationUnit.code +
+        ")"
+    : location.name;
 }
 
 export function MaterialMovementsView({
@@ -223,7 +144,7 @@ export function MaterialMovementsView({
     "",
   );
   const [accommodationUnitId, setAccommodationUnitId] = useState("");
-  const [sourceHoldingId, setSourceHoldingId] = useState("");
+  const [locationId, setLocationId] = useState("");
   const [housekeepingTaskId, setHousekeepingTaskId] = useState("");
   const [createdByName, setCreatedByName] = useState("");
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
@@ -254,7 +175,7 @@ export function MaterialMovementsView({
         materialId: materialId || undefined,
         location: location || undefined,
         accommodationUnitId: accommodationUnitId || undefined,
-        sourceHoldingId: sourceHoldingId || undefined,
+        locationId: locationId || undefined,
         housekeepingTaskId: housekeepingTaskId.trim() || undefined,
         createdByName: createdByName.trim() || undefined,
         from: from
@@ -281,7 +202,7 @@ export function MaterialMovementsView({
     materialId,
     page,
     pageSize,
-    sourceHoldingId,
+    locationId,
     to,
     type,
   ]);
@@ -344,17 +265,27 @@ export function MaterialMovementsView({
     },
   ];
 
-  const holdingOptions = materials.flatMap((material) =>
-    material.holdings.map((holding) => ({
-      id: holding.id,
-      label: `${material.name} · ${compactHoldingLabel(holding, material.unit)}`,
-      details: `${material.name} · ${holdingOptionLabel(holding, material.unit)}`,
-    })),
-  );
-  const roomOptions = materials.flatMap((material) =>
-    material.holdings.flatMap((holding) =>
-      holding.accommodationUnit ? [holding.accommodationUnit] : [],
-    ),
+  const [inventoryLocations, setInventoryLocations] = useState<
+    HousekeepingInventoryLocation[]
+  >([]);
+  useEffect(() => {
+    let active = true;
+    void listInventoryLocations()
+      .then((locations) => {
+        if (active) setInventoryLocations(locations);
+      })
+      .catch(() => {
+        if (active)
+          setError(
+            "Locations could not be loaded. Refresh inventory to try again.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const roomOptions = inventoryLocations.flatMap((location) =>
+    location.accommodationUnit ? [location.accommodationUnit] : [],
   );
 
   const uniqueRooms = [
@@ -389,7 +320,7 @@ export function MaterialMovementsView({
   const advancedFilterCount = [
     location,
     accommodationUnitId,
-    sourceHoldingId,
+    locationId,
     housekeepingTaskId.trim(),
     createdByName.trim(),
   ].filter(Boolean).length;
@@ -402,7 +333,7 @@ export function MaterialMovementsView({
     setMaterialId("");
     setLocation("");
     setAccommodationUnitId("");
-    setSourceHoldingId("");
+    setLocationId("");
     setHousekeepingTaskId("");
     setCreatedByName("");
     setFrom("");
@@ -546,24 +477,20 @@ export function MaterialMovementsView({
               ))}
             </select>
           </Field>
-          <Field label="Stock holding">
+          <Field label="Specific location">
             <select
-              aria-label="Filter material movements by stock holding"
-              value={sourceHoldingId}
+              aria-label="Filter material movements by specific location"
+              value={locationId}
               onChange={(event) => {
                 setPage(1);
-                setSourceHoldingId(event.target.value);
+                setLocationId(event.target.value);
               }}
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
             >
-              <option value="">All stock holdings</option>
-              {holdingOptions.map((holding) => (
-                <option
-                  key={holding.id}
-                  value={holding.id}
-                  title={holding.details}
-                >
-                  {holding.label}
+              <option value="">All locations</option>
+              {inventoryLocations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {locationLabel(location)}
                 </option>
               ))}
             </select>
@@ -741,12 +668,12 @@ export function MaterialMovementsView({
                                 {materialUnitLabel(line.material.unit)}
                               </span>
                             </p>
-                            {(line.sourceHolding ||
-                              line.destinationHolding) && (
+                            {(line.sourceLocation ||
+                              line.destinationLocation) && (
                               <p className="mt-1 text-xs text-muted-foreground">
-                                {line.destinationHolding
-                                  ? `To ${holdingLabel(line.destinationHolding)}`
-                                  : `From ${holdingLabel(line.sourceHolding)}`}
+                                {line.destinationLocation
+                                  ? `To ${locationLabel(line.destinationLocation)}`
+                                  : `From ${locationLabel(line.sourceLocation)}`}
                               </p>
                             )}
                           </div>
@@ -855,10 +782,6 @@ function MovementDetailsDialog({
           label="Housekeeping task ID"
           value={movement.housekeepingTaskId || "None"}
         />
-        <MovementDetail
-          label="Source movement ID"
-          value={movement.sourceMovementId || "None"}
-        />
       </dl>
       <section className="mt-6 space-y-3" aria-label="Materials moved">
         <h3 className="text-sm font-semibold">Materials moved</h3>
@@ -874,17 +797,17 @@ function MovementDetailsDialog({
                     </span>
                   </h4>
                   <p className="mt-1 break-words text-xs text-muted-foreground">
-                    {line.sourceHolding && line.destinationHolding ? (
+                    {line.sourceLocation && line.destinationLocation ? (
                       <>
-                        From {holdingLabel(line.sourceHolding)} → To{" "}
-                        {holdingLabel(line.destinationHolding)}
+                        From {locationLabel(line.sourceLocation)} → To{" "}
+                        {locationLabel(line.destinationLocation)}
                       </>
-                    ) : line.sourceHolding ? (
-                      <>From {holdingLabel(line.sourceHolding)}</>
-                    ) : line.destinationHolding ? (
-                      <>To {holdingLabel(line.destinationHolding)}</>
+                    ) : line.sourceLocation ? (
+                      <>From {locationLabel(line.sourceLocation)}</>
+                    ) : line.destinationLocation ? (
+                      <>To {locationLabel(line.destinationLocation)}</>
                     ) : (
-                      "No holding context"
+                      "No location context"
                     )}
                   </p>
                 </div>
@@ -936,556 +859,5 @@ function MovementDetail({ label, value }: { label: string; value: string }) {
       <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
       <dd className="mt-1 break-all text-sm text-foreground">{value}</dd>
     </div>
-  );
-}
-
-function MovementDialog({
-  action,
-  materials,
-  onClose,
-  onSaved,
-  onConflict,
-}: {
-  action: MovementAction;
-  materials: HousekeepingMaterial[];
-  onClose: () => void;
-  onSaved: (label: string) => Promise<void>;
-  onConflict: () => Promise<void>;
-}) {
-  type LineDraft = {
-    id: string;
-    materialId: string;
-    quantity: string;
-    sourceHoldingId: string;
-  };
-  type RoomOption = { id: string; code: string; name: string };
-
-  const activeMaterials = materials.filter(
-    (material) => material.status === "ACTIVE",
-  );
-  const [lines, setLines] = useState<LineDraft[]>([
-    {
-      id: "line-1",
-      materialId: activeMaterials[0]?.id ?? "",
-      quantity: "",
-      sourceHoldingId: "",
-    },
-  ]);
-  const [taskId, setTaskId] = useState("");
-  const [destinationLocation, setDestinationLocation] =
-    useState<HousekeepingMaterialLocation>("ROOM");
-  const [destinationUnitId, setDestinationUnitId] = useState("");
-  const [reference, setReference] = useState("");
-  const [reason, setReason] = useState("");
-  const [taskOptions, setTaskOptions] = useState<HousekeepingTask[]>([]);
-  const [roomOptions, setRoomOptions] = useState<RoomOption[]>([]);
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const [adjustmentType, setAdjustmentType] =
-    useState<HousekeepingMaterialMovementType>("ADJUSTMENT_IN");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const attempt = useRef<IdempotencyAttempt | null>(null);
-  const type = action === "adjustment" ? adjustmentType : actionType(action);
-  const title = action === "adjustment" ? "Adjust stock" : movementLabels[type];
-  const holdingAction = isHoldingAction(action);
-  const destinationAction = isDestinationAction(action);
-
-  useEffect(() => {
-    let active = true;
-    async function loadOptions() {
-      setLookupError(null);
-      if (action === "stock-in" || action === "adjustment") {
-        if (active) {
-          setTaskOptions([]);
-          setRoomOptions([]);
-        }
-        return;
-      }
-
-      const [pendingResult, inProgressResult] = await Promise.allSettled([
-        listHousekeepingTasks({ status: "PENDING", page: 1, limit: 100 }),
-        listHousekeepingTasks({
-          status: "IN_PROGRESS",
-          page: 1,
-          limit: 100,
-        }),
-      ]);
-      const taskList = [pendingResult, inProgressResult].flatMap((result) =>
-        result.status === "fulfilled" ? result.value.data : [],
-      );
-      const lookupMessages =
-        pendingResult.status === "rejected" ||
-        inProgressResult.status === "rejected"
-          ? ["Housekeeping tasks are unavailable."]
-          : [];
-      let rooms: RoomOption[] = [];
-      if (destinationAction) {
-        try {
-          const units = await listAccommodationUnits({
-            status: "ACTIVE",
-            page: 1,
-            limit: 100,
-          });
-          rooms = units.data.map(({ id, code, name }) => ({ id, code, name }));
-        } catch {
-          lookupMessages.push("Accommodation units are unavailable.");
-        }
-      }
-      if (active) {
-        setTaskOptions(taskList);
-        setRoomOptions(rooms);
-        setLookupError(
-          lookupMessages.length
-            ? `${lookupMessages.join(" ")} You can still enter IDs when the backend allows it.`
-            : null,
-        );
-      }
-    }
-    void loadOptions();
-    return () => {
-      active = false;
-    };
-  }, [action, destinationAction]);
-
-  const rooms = [
-    ...new Map(
-      [
-        ...roomOptions,
-        ...taskOptions.map(({ accommodationUnit }) => accommodationUnit),
-      ].map((room) => [room.id, room]),
-    ).values(),
-  ];
-
-  function selectedMaterial(materialId: string) {
-    return activeMaterials.find((material) => material.id === materialId);
-  }
-
-  function updateLine(id: string, patch: Partial<LineDraft>) {
-    setLines((current) =>
-      current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
-    );
-  }
-
-  function addLine() {
-    if (lines.length >= 100) return;
-    const usedIds = new Set(lines.map((line) => line.materialId));
-    const nextMaterial = activeMaterials.find(
-      (material) => !usedIds.has(material.id),
-    );
-    setLines((current) => [
-      ...current,
-      {
-        id: `line-${Date.now()}-${current.length}`,
-        materialId: nextMaterial?.id ?? "",
-        quantity: "",
-        sourceHoldingId: "",
-      },
-    ]);
-  }
-
-  function validate() {
-    const next: Record<string, string> = {};
-    const materialIds = new Set<string>();
-
-    if (!lines.length) next.lines = "Add at least one material line.";
-    lines.forEach((line, index) => {
-      const prefix = `lines.${index}`;
-      if (!line.materialId) next[`${prefix}.materialId`] = "Select a material.";
-      if (line.materialId && materialIds.has(line.materialId))
-        next[`${prefix}.materialId`] =
-          "Each material can appear only once per movement.";
-      if (line.materialId) materialIds.add(line.materialId);
-      if (!validQuantity(line.quantity))
-        next[`${prefix}.quantity`] =
-          "Enter a positive amount with up to three decimals.";
-
-      const material = selectedMaterial(line.materialId);
-      if (holdingAction) {
-        const holding = material?.holdings.find(
-          (candidate) => candidate.id === line.sourceHoldingId,
-        );
-        if (!line.sourceHoldingId)
-          next[`${prefix}.sourceHoldingId`] =
-            "Select where the material is currently held.";
-        else if (!holding)
-          next[`${prefix}.sourceHoldingId`] =
-            "Select a holding belonging to this material.";
-      }
-      if (action === "transfer" && material?.kind !== "REUSABLE")
-        next[`${prefix}.materialId`] =
-          "Only reusable materials can be transferred.";
-      if (action === "consume" && material?.kind !== "CONSUMABLE")
-        next[`${prefix}.materialId`] =
-          "Only consumable materials can be consumed.";
-    });
-
-    if (destinationAction) {
-      if (destinationLocation === "ROOM") {
-        const selectedTask = taskOptions.find((task) => task.id === taskId);
-        if (!destinationUnitId && !selectedTask)
-          next.destination = "Select a destination room or linked task.";
-        if (
-          destinationUnitId &&
-          selectedTask &&
-          destinationUnitId !== selectedTask.accommodationUnit.id
-        )
-          next.destination =
-            "The destination room must match the linked housekeeping task.";
-      } else if (destinationUnitId) {
-        next.destination = "A room is only used with the Room location.";
-      }
-      if (
-        action === "issue" &&
-        (destinationLocation === "LAUNDRY" ||
-          destinationLocation === "MAINTENANCE") &&
-        lines.some(
-          (line) => selectedMaterial(line.materialId)?.kind === "CONSUMABLE",
-        )
-      )
-        next.destination =
-          "Consumables can only be issued to a room or general use location.";
-    }
-    if (reference.length > 150)
-      next.reference = "Reference must be 150 characters or fewer.";
-    if (reason.length > 500)
-      next.reason = "Reason must be 500 characters or fewer.";
-    if ((action === "dispose" || action === "adjustment") && !reason.trim())
-      next.reason = "A reason is required for this movement.";
-    return next;
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextErrors = validate();
-    setErrors(nextErrors);
-    setError(null);
-    if (Object.keys(nextErrors).length) return;
-
-    const payload = {
-      type,
-      housekeepingTaskId: taskId.trim() || null,
-      reference: reference.trim() || null,
-      reason: reason.trim() || null,
-      ...(destinationAction
-        ? {
-            destination: {
-              location: destinationLocation,
-              ...(destinationLocation === "ROOM" && destinationUnitId
-                ? { accommodationUnitId: destinationUnitId }
-                : {}),
-            },
-          }
-        : {}),
-      lines: lines.map(({ materialId, quantity, sourceHoldingId }) => ({
-        materialId,
-        quantity,
-        ...(holdingAction ? { sourceHoldingId } : {}),
-      })),
-    } satisfies Omit<CreateHousekeepingMaterialMovementInput, "idempotencyKey">;
-    const nextAttempt = getIdempotencyAttempt(
-      attempt.current,
-      JSON.stringify(payload),
-    );
-    attempt.current = nextAttempt;
-    setSaving(true);
-    try {
-      const input: CreateHousekeepingMaterialMovementInput = {
-        ...payload,
-        idempotencyKey: nextAttempt.key,
-      };
-      if (action === "stock-in") await stockInHousekeepingMaterials(input);
-      else if (action === "issue") await issueHousekeepingMaterials(input);
-      else if (action === "transfer")
-        await transferHousekeepingMaterials(input);
-      else if (action === "return") await returnHousekeepingMaterials(input);
-      else if (action === "consume") await consumeHousekeepingMaterials(input);
-      else if (action === "dispose") await disposeHousekeepingMaterials(input);
-      else await adjustHousekeepingMaterials(input);
-      attempt.current = null;
-      await onSaved(title);
-    } catch (caught) {
-      setErrors(validationErrors(caught));
-      setError(movementError(caught));
-      if (caught instanceof ApiRequestError && caught.status === 409)
-        void onConflict();
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Dialog
-      title={title}
-      description="The backend validates stock, holdings, and destinations before recording an immutable movement."
-      onClose={onClose}
-      size="lg"
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="material-movement-form"
-            disabled={saving || !activeMaterials.length}
-          >
-            {saving ? "Recording…" : "Record movement"}
-          </Button>
-        </div>
-      }
-    >
-      <form
-        id="material-movement-form"
-        onSubmit={submit}
-        className="grid gap-4"
-      >
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {lookupError && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {lookupError}
-          </p>
-        )}
-        {!activeMaterials.length && (
-          <p role="alert" className="text-sm text-destructive">
-            No active materials are available.
-          </p>
-        )}
-
-        <div className="grid gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[12.5px] font-semibold text-foreground-soft">
-                Material lines
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Each material can be included once per movement.
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={addLine}
-              disabled={
-                lines.length >= 100 || lines.length >= activeMaterials.length
-              }
-            >
-              Add line
-            </Button>
-          </div>
-          <div className="grid gap-3">
-            {lines.map((line, index) => {
-              const material = selectedMaterial(line.materialId);
-              const lineError = (field: string) =>
-                errors[`lines.${index}.${field}`];
-              return (
-                <div
-                  key={line.id}
-                  className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-[minmax(0,1fr)_140px_auto] sm:items-end"
-                >
-                  <Field
-                    label="Material"
-                    required
-                    error={lineError("materialId")}
-                  >
-                    <select
-                      value={line.materialId}
-                      onChange={(event) =>
-                        updateLine(line.id, {
-                          materialId: event.target.value,
-                          sourceHoldingId: "",
-                        })
-                      }
-                      className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                    >
-                      <option value="">Select material</option>
-                      {activeMaterials.map((candidate) => (
-                        <option
-                          key={candidate.id}
-                          value={candidate.id}
-                          disabled={lines.some(
-                            (other) =>
-                              other.id !== line.id &&
-                              other.materialId === candidate.id,
-                          )}
-                        >
-                          {candidate.name} ({candidate.sku})
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field
-                    label="Quantity"
-                    required
-                    error={lineError("quantity")}
-                  >
-                    <Input
-                      value={line.quantity}
-                      onChange={(event) =>
-                        updateLine(line.id, { quantity: event.target.value })
-                      }
-                      inputMode="decimal"
-                      placeholder="0"
-                    />
-                  </Field>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setLines((current) =>
-                        current.filter((candidate) => candidate.id !== line.id),
-                      )
-                    }
-                    disabled={lines.length === 1}
-                  >
-                    Remove
-                  </Button>
-                  {holdingAction && (
-                    <div className="min-w-0 sm:col-span-full">
-                      <Field
-                        label="Stock holding"
-                        required
-                        error={lineError("sourceHoldingId")}
-                      >
-                        <select
-                          value={line.sourceHoldingId}
-                          onChange={(event) =>
-                            updateLine(line.id, {
-                              sourceHoldingId: event.target.value,
-                            })
-                          }
-                          className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                        >
-                          <option value="">Select stock holding</option>
-                          {material?.holdings.map((holding) => (
-                            <option
-                              key={holding.id}
-                              value={holding.id}
-                              title={holdingOptionLabel(holding, material.unit)}
-                            >
-                              {compactHoldingLabel(holding, material.unit)}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {errors.lines && (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.lines}
-            </p>
-          )}
-        </div>
-
-        {destinationAction && (
-          <div className="grid gap-3 rounded-xl border border-border bg-background p-3 sm:grid-cols-2">
-            <Field
-              label="Destination location"
-              required
-              error={errors.destination}
-            >
-              <select
-                value={destinationLocation}
-                onChange={(event) => {
-                  setDestinationLocation(
-                    event.target.value as HousekeepingMaterialLocation,
-                  );
-                  if (event.target.value !== "ROOM") setDestinationUnitId("");
-                }}
-                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-              >
-                {locationOptions.map((location) => (
-                  <option key={location} value={location}>
-                    {locationLabels[location]}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {destinationLocation === "ROOM" && (
-              <Field label="Destination room" error={errors.destination}>
-                <select
-                  value={destinationUnitId}
-                  onChange={(event) => setDestinationUnitId(event.target.value)}
-                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                >
-                  <option value="">Use linked task room</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.name} ({room.code})
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-          </div>
-        )}
-
-        {action !== "stock-in" && action !== "adjustment" && (
-          <Field label="Housekeeping task" error={errors.housekeepingTaskId}>
-            <select
-              value={taskId}
-              onChange={(event) => setTaskId(event.target.value)}
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="">No linked task</option>
-              {taskOptions.map((task) => (
-                <option key={task.id} value={task.id}>
-                  {task.accommodationUnit.name} ({task.accommodationUnit.code})
-                  — {task.status.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-
-        {action === "adjustment" && (
-          <Field label="Adjustment direction" required error={errors.type}>
-            <select
-              value={adjustmentType}
-              onChange={(event) =>
-                setAdjustmentType(
-                  event.target.value as HousekeepingMaterialMovementType,
-                )
-              }
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            >
-              <option value="ADJUSTMENT_IN">Increase stock</option>
-              <option value="ADJUSTMENT_OUT">Decrease stock</option>
-            </select>
-          </Field>
-        )}
-
-        <Field label="Reference" error={errors.reference}>
-          <Input
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            maxLength={150}
-            placeholder="Optional reference"
-          />
-        </Field>
-
-        {(action === "dispose" || action === "adjustment") && (
-          <Field label="Reason" required error={errors.reason}>
-            <textarea
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={500}
-              rows={3}
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-            />
-          </Field>
-        )}
-      </form>
-    </Dialog>
   );
 }

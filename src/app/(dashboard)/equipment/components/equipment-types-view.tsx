@@ -40,7 +40,6 @@ import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createEquipmentType,
-  deleteEquipmentType,
   getEquipmentType,
   listEquipmentTypes,
   updateEquipmentStock,
@@ -59,7 +58,7 @@ import { EquipmentSectionNav } from "./equipment-section-nav";
 type DialogState =
   | { type: "create" }
   | {
-      type: "details" | "edit" | "stock" | "status" | "delete";
+      type: "details" | "edit" | "stock" | "status";
       item: EquipmentType;
     };
 const selectClass =
@@ -420,7 +419,6 @@ export function EquipmentTypesView() {
             setDialog(null);
             void edit(dialog.item);
           }}
-          onDelete={() => setDialog({ type: "delete", item: dialog.item })}
           onGalleryChanged={() => void load()}
         />
       )}
@@ -436,13 +434,6 @@ export function EquipmentTypesView() {
           item={dialog.item}
           onClose={() => setDialog(null)}
           onSaved={() => done("Rental type status updated.")}
-        />
-      )}
-      {dialog?.type === "delete" && (
-        <DeleteDialog
-          item={dialog.item}
-          onClose={() => setDialog(null)}
-          onSaved={() => done("Rental type deleted permanently.")}
         />
       )}
     </div>
@@ -524,9 +515,7 @@ function TypeForm({
     const d = new FormData(e.currentTarget);
     const rentalPrice = String(d.get("rentalPrice") || "").trim();
     const intervalValue = String(d.get("rentalIntervalMinutes") || "");
-    const initialStockTotal = String(
-      d.get("initialStockTotal") || "",
-    ).trim();
+    const initialStockTotal = String(d.get("initialStockTotal") || "").trim();
     const initialStockUnavailable = String(
       d.get("initialStockUnavailable") || "",
     ).trim();
@@ -608,12 +597,14 @@ function TypeForm({
               : 0,
           },
         }),
-      ...(!item && trackingMode === "INDIVIDUAL" && assetGenerationCount && {
-        assetGeneration: {
-          count: Number(assetGenerationCount),
-          codePrefix: assetGenerationPrefix,
-        },
-      }),
+      ...(!item &&
+        trackingMode === "INDIVIDUAL" &&
+        assetGenerationCount && {
+          assetGeneration: {
+            count: Number(assetGenerationCount),
+            codePrefix: assetGenerationPrefix,
+          },
+        }),
     };
     if (item && !hasEquipmentTypeChanges(item, input)) {
       setFieldErrors({});
@@ -677,89 +668,89 @@ function TypeForm({
           disabled={Boolean(createdItem) || saving}
           className="border-0 p-0"
         >
-        <div className="grid items-start gap-6 md:grid-cols-2">
-          <section className="min-w-0 space-y-4">
-            <h3 className="text-sm font-semibold">Basic information</h3>
-            <div className="space-y-4">
-              <Field label="Name" required>
-                <Input
-                  name="name"
-                  defaultValue={item?.name}
-                  maxLength={150}
-                  required
+          <div className="grid items-start gap-6 md:grid-cols-2">
+            <section className="min-w-0 space-y-4">
+              <h3 className="text-sm font-semibold">Basic information</h3>
+              <div className="space-y-4">
+                <Field label="Name" required>
+                  <Input
+                    name="name"
+                    defaultValue={item?.name}
+                    maxLength={150}
+                    required
                     onChange={(event) => {
                       if (!item && !assetCodePrefixEdited)
                         setAssetCodePrefix(
                           suggestAssetCodePrefix(event.target.value),
                         );
                     }}
-                />
-                <Err value={fieldErrors.name} />
-              </Field>
-              <Field label="Description">
-                <textarea
-                  name="description"
-                  defaultValue={item?.description ?? ""}
-                  maxLength={1000}
-                  rows={5}
-                  className={selectClass}
-                />
-              </Field>
-            </div>
-          </section>
-          <section className="min-w-0 space-y-4">
-            <h3 className="text-sm font-semibold">Inventory and rental</h3>
-            <div className="space-y-4">
-              {!item && (
-                <Field label="Tracking mode" required>
-                  <div
-                    className="grid gap-2"
-                    role="radiogroup"
-                    aria-label="Tracking mode"
-                  >
-                    <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                      <input
-                        type="radio"
-                        name="trackingMode"
-                        value="QUANTITY"
-                        checked={trackingMode === "QUANTITY"}
-                        onChange={() => setTrackingMode("QUANTITY")}
-                        className="mt-1"
-                      />
-                      <span>
-                        <span className="block text-sm font-medium">
-                          Quantity
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Track total available count only.
-                        </span>
-                      </span>
-                    </label>
-                    <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                      <input
-                        type="radio"
-                        name="trackingMode"
-                        value="INDIVIDUAL"
-                        checked={trackingMode === "INDIVIDUAL"}
-                        onChange={() => setTrackingMode("INDIVIDUAL")}
-                        className="mt-1"
-                      />
-                      <span>
-                        <span className="block text-sm font-medium">
-                          Individual assets
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Track specific units, maintenance history, and
-                          serial/asset numbers.
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Tracking mode cannot be changed later.
-                  </span>
+                  />
+                  <Err value={fieldErrors.name} />
                 </Field>
-              )}
+                <Field label="Description">
+                  <textarea
+                    name="description"
+                    defaultValue={item?.description ?? ""}
+                    maxLength={1000}
+                    rows={5}
+                    className={selectClass}
+                  />
+                </Field>
+              </div>
+            </section>
+            <section className="min-w-0 space-y-4">
+              <h3 className="text-sm font-semibold">Inventory and rental</h3>
+              <div className="space-y-4">
+                {!item && (
+                  <Field label="Tracking mode" required>
+                    <div
+                      className="grid gap-2"
+                      role="radiogroup"
+                      aria-label="Tracking mode"
+                    >
+                      <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                        <input
+                          type="radio"
+                          name="trackingMode"
+                          value="QUANTITY"
+                          checked={trackingMode === "QUANTITY"}
+                          onChange={() => setTrackingMode("QUANTITY")}
+                          className="mt-1"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium">
+                            Quantity
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            Track total available count only.
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex cursor-pointer gap-3 rounded-[9px] border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                        <input
+                          type="radio"
+                          name="trackingMode"
+                          value="INDIVIDUAL"
+                          checked={trackingMode === "INDIVIDUAL"}
+                          onChange={() => setTrackingMode("INDIVIDUAL")}
+                          className="mt-1"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium">
+                            Individual assets
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            Track specific units, maintenance history, and
+                            serial/asset numbers.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      Tracking mode cannot be changed later.
+                    </span>
+                  </Field>
+                )}
 
                 {!item && trackingMode === "QUANTITY" && (
                   <div className="space-y-2 rounded-lg border border-border-soft p-3">
@@ -813,7 +804,9 @@ function TypeForm({
                           maxLength={46}
                           onChange={(event) => {
                             setAssetCodePrefixEdited(true);
-                            setAssetCodePrefix(event.target.value.toUpperCase());
+                            setAssetCodePrefix(
+                              event.target.value.toUpperCase(),
+                            );
                           }}
                         />
                       </Field>
@@ -822,78 +815,80 @@ function TypeForm({
                   </div>
                 )}
 
-              <Field label="Capacity per item">
-                <Input
-                  name="capacity"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  defaultValue={item?.capacity ?? ""}
-                />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Rental price" required>
+                <Field label="Capacity per item">
                   <Input
-                    name="rentalPrice"
-                    inputMode="decimal"
-                    defaultValue={item?.rentalPrice ?? ""}
-                    pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
-                    required
-                    onChange={(event) => {
-                      const [whole = "", decimals] = event.currentTarget.value
-                        .replace(/[^\d.]/g, "")
-                        .split(".");
-                      event.currentTarget.value =
-                        decimals === undefined
-                          ? whole
-                          : `${whole}.${decimals.slice(0, 2)}`;
-                    }}
+                    name="capacity"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    defaultValue={item?.capacity ?? ""}
                   />
-                  <Err value={fieldErrors.rentalPrice} />
                 </Field>
-                <Field label="Pricing mode" required>
-                  <select
-                    name="pricingMode"
-                    value={pricingMode}
-                    onChange={(event) =>
-                      setPricingMode(event.target.value as EquipmentPricingMode)
-                    }
-                    className={selectClass}
-                    required
-                  >
-                    <option value="PER_USE">Per use</option>
-                    <option value="PER_HOUR">Per hour</option>
-                    <option value="PER_DAY">Per day</option>
-                    <option value="PER_INTERVAL">Per interval</option>
-                  </select>
-                  <Err value={fieldErrors.pricingMode} />
-                </Field>
-                {pricingMode === "PER_INTERVAL" && (
-                  <Field label="Interval length" required>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        name="rentalIntervalMinutes"
-                        type="number"
-                        min={1}
-                        max={1440}
-                        step={1}
-                        defaultValue={item?.rentalIntervalMinutes ?? ""}
-                        required
-                      />
-                      <span className="text-sm text-muted-foreground">
-                        minutes
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      One prepaid block uses this whole-minute duration.
-                    </p>
-                    <Err value={fieldErrors.rentalIntervalMinutes} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Rental price" required>
+                    <Input
+                      name="rentalPrice"
+                      inputMode="decimal"
+                      defaultValue={item?.rentalPrice ?? ""}
+                      pattern="(?=.*[1-9])(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?"
+                      required
+                      onChange={(event) => {
+                        const [whole = "", decimals] = event.currentTarget.value
+                          .replace(/[^\d.]/g, "")
+                          .split(".");
+                        event.currentTarget.value =
+                          decimals === undefined
+                            ? whole
+                            : `${whole}.${decimals.slice(0, 2)}`;
+                      }}
+                    />
+                    <Err value={fieldErrors.rentalPrice} />
                   </Field>
-                )}
+                  <Field label="Pricing mode" required>
+                    <select
+                      name="pricingMode"
+                      value={pricingMode}
+                      onChange={(event) =>
+                        setPricingMode(
+                          event.target.value as EquipmentPricingMode,
+                        )
+                      }
+                      className={selectClass}
+                      required
+                    >
+                      <option value="PER_USE">Per use</option>
+                      <option value="PER_HOUR">Per hour</option>
+                      <option value="PER_DAY">Per day</option>
+                      <option value="PER_INTERVAL">Per interval</option>
+                    </select>
+                    <Err value={fieldErrors.pricingMode} />
+                  </Field>
+                  {pricingMode === "PER_INTERVAL" && (
+                    <Field label="Interval length" required>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          name="rentalIntervalMinutes"
+                          type="number"
+                          min={1}
+                          max={1440}
+                          step={1}
+                          defaultValue={item?.rentalIntervalMinutes ?? ""}
+                          required
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          minutes
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        One prepaid block uses this whole-minute duration.
+                      </p>
+                      <Err value={fieldErrors.rentalIntervalMinutes} />
+                    </Field>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
         </fieldset>
         {!item && (
           <section className="mt-6 border-t border-border-soft pt-6">
@@ -923,14 +918,12 @@ function TypeDetails({
   canUpdate,
   onClose,
   onEdit,
-  onDelete,
   onGalleryChanged,
 }: {
   item: EquipmentType;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => void;
   onGalleryChanged: () => void;
 }) {
   return (
@@ -972,72 +965,9 @@ function TypeDetails({
             <Button type="button" variant="secondary" onClick={onEdit}>
               Edit type
             </Button>
-            <div className="flex flex-wrap gap-2">
-              {item.status !== "ACTIVE" && (
-                <ActionButton
-                  action="delete"
-                  size="md"
-                  type="button"
-                  onClick={onDelete}
-                >
-                  Delete permanently
-                </ActionButton>
-              )}
-            </div>
           </div>
         </>
       )}
-    </Dialog>
-  );
-}
-
-function DeleteDialog({
-  item,
-  onClose,
-  onSaved,
-}: {
-  item: EquipmentType;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  async function submit() {
-    setError(null);
-    setIsSubmitting(true);
-    try {
-      await deleteEquipmentType(item.id);
-      onSaved();
-    } catch (caught: unknown) {
-      setError(message(caught));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog title="Delete rental type" onClose={onClose}>
-      <p className="text-sm leading-6 text-muted-foreground">
-        Permanently delete <span className="font-semibold">{item.name}</span>?
-        This cannot be undone. Deactivate the type first if it is still active.
-      </p>
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <ActionButton
-          action="delete"
-          size="md"
-          type="button"
-
-          disabled={isSubmitting}
-          onClick={() => void submit()}
-        >
-          {isSubmitting ? "Deleting..." : "Delete permanently"}
-        </ActionButton>
-      </div>
     </Dialog>
   );
 }

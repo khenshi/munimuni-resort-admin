@@ -1,11 +1,31 @@
 # Route Integration Status
 
-Housekeeping and inventory contract reconciliation: October 31, 2026. The
+## Location inventory replacement (2026-11-10)
+
+Frontend implementation is connected to the replacement backend contract below.
+Schema application, development reset/seed, and isolated live workflow
+verification are complete; deployed browser proof remains a separate release gate.
+
+| Method | API route | Frontend usage |
+| --- | --- | --- |
+| GET | `/housekeeping/inventory-locations` | Complete paginated location selectors for balances and movement forms |
+| GET | `/housekeeping/material-balances` | `/inventory/locations`, filtered and paginated by the backend |
+| GET | `/housekeeping/materials` | Material summaries with location balances and derived on-hand/in-use quantities |
+| POST | `/housekeeping/material-movements/{stock-in,issue,transfer,return,consume,dispose,adjustment}` | Reviewed, idempotent commands using source/destination location IDs |
+| GET | `/housekeeping/tasks/:id/start-preview` | Room balances and authoritative task-start requirements |
+| GET | `/housekeeping/tasks/:id/completion-preview` | Outstanding task allocations for completion and cancellation |
+| POST | `/housekeeping/tasks/:id/{complete,cancel}` | Versioned split material dispositions using `sourceAllocationId` |
+
+The former `/housekeeping/material-holdings` client and holding-ID controls are
+removed from the active frontend. Older sections below describe historical
+integration milestones and do not define the replacement payloads.
+
+Housekeeping and inventory contract reconciliation: November 10, 2026. The
 frontend now follows the current housekeeping integration guide for task
-snapshots, preview/versioned task transitions, material holdings, room
-inventory, and the code/symbol-only material-unit contract. Local focused
-verification is complete; authenticated browser and deployed live-mutation
-proof remain separate release gates.
+snapshots, preview/versioned task transitions, location balances, room inventory,
+and the code/symbol-only material-unit contract. Local focused verification is
+complete; authenticated browser and deployed live-mutation proof remain separate
+release gates.
 
 Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.

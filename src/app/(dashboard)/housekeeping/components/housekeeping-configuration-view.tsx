@@ -12,7 +12,13 @@ import {
   StatusBadge,
   TablePagination,
 } from "@/components/ui";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
@@ -134,6 +140,22 @@ export function HousekeepingConfigurationView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const accommodationTypeTargets = useMemo(
+    () =>
+      accommodationTypes.map((item) => ({
+        id: item.id,
+        label: item.name,
+      })),
+    [accommodationTypes],
+  );
+  const accommodationUnitTargets = useMemo(
+    () =>
+      accommodationUnits.map((item) => ({
+        id: item.id,
+        label: item.name,
+      })),
+    [accommodationUnits],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -255,10 +277,7 @@ export function HousekeepingConfigurationView() {
           <RequirementsOverview
             title="Room-type materials"
             description="Set the materials every room of the same type should have."
-            targets={accommodationTypes.map((item) => ({
-              id: item.id,
-              label: item.name,
-            }))}
+            targets={accommodationTypeTargets}
             targetLabel="active room types"
             editorOpen={requirementsSection !== null}
             canConfigure={canConfigure}
@@ -269,10 +288,7 @@ export function HousekeepingConfigurationView() {
           <RequirementsOverview
             title="Room-specific extras"
             description="Add materials for one specific room, on top of its room-type list."
-            targets={accommodationUnits.map((item) => ({
-              id: item.id,
-              label: `${item.name} (${item.code})`,
-            }))}
+            targets={accommodationUnitTargets}
             targetLabel="active rooms"
             editorOpen={requirementsSection !== null}
             canConfigure={canConfigure}
@@ -314,10 +330,7 @@ export function HousekeepingConfigurationView() {
               title="Room-type material standards"
               targetLabel="Room type"
               description="Default materials applied to rooms of the selected accommodation type. Saving configuration does not change stock."
-              targets={accommodationTypes.map((item) => ({
-                id: item.id,
-                label: item.name,
-              }))}
+              targets={accommodationTypeTargets}
               materials={materials}
               canConfigure={canConfigure}
               loadRequirements={getAccommodationTypeMaterialStandards}
@@ -336,10 +349,7 @@ export function HousekeepingConfigurationView() {
               title="Physical-unit material additions"
               targetLabel="Room"
               description="Extra materials for the selected physical unit. Saving configuration does not change stock."
-              targets={accommodationUnits.map((item) => ({
-                id: item.id,
-                label: `${item.name} (${item.code})`,
-              }))}
+              targets={accommodationUnitTargets}
               materials={materials}
               canConfigure={canConfigure}
               loadRequirements={getAccommodationUnitMaterialAdditions}
@@ -550,10 +560,10 @@ function RequirementsOverview({
         bodyClassName="flex flex-col gap-4"
       >
         <p className="text-sm leading-6 text-muted-foreground">{description}</p>
-        <RequirementsList {...props} pageSize={3} paginate={false} />
+        <RequirementsList {...props} pageSize={5} paginate={false} />
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-soft pt-3">
           <p className="text-xs text-muted-foreground">
-            {Math.min(3, props.targets.length)} of {props.targets.length} shown
+            {Math.min(5, props.targets.length)} of {props.targets.length} shown
           </p>
           <Button
             size="sm"
@@ -579,9 +589,22 @@ function RequirementsManagement({
   onClose,
   ...props
 }: RequirementsListProps & { onClose: () => void }) {
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const targets = props.targets.filter((target) =>
-    target.label.toLowerCase().includes(search.trim().toLowerCase()),
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [searchInput]);
+
+  const targets = useMemo(
+    () =>
+      props.targets.filter((target) =>
+        target.label.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [props.targets, search],
   );
   return (
     <Dialog
@@ -600,8 +623,8 @@ function RequirementsManagement({
         className="mb-4"
         aria-label="Search rooms"
         placeholder="Search room name or code"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        value={searchInput}
+        onChange={(event) => setSearchInput(event.target.value)}
       />
       <RequirementsList
         key={search}

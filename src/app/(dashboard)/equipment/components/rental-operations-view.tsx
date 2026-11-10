@@ -45,6 +45,7 @@ import { listActiveStaffPaymentAccounts } from "@/lib/payment-accounts/payment-a
 import type { StaffPaymentAccount } from "@/lib/payment-accounts/types";
 import {
   paymentRuleErrors,
+  requiresPaymentReference,
   usesPaymentAccount,
 } from "@/lib/payments/payment-rules";
 import {
@@ -62,8 +63,10 @@ import type {
   EquipmentRental,
   RentalAvailability,
   RentalPaymentMethod,
+  RentalRate,
   RentalStatus,
 } from "@/lib/rentals/types";
+import type { EquipmentPricingMode } from "@/lib/equipment/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
 
 const methods: RentalPaymentMethod[] = [
@@ -74,14 +77,34 @@ const methods: RentalPaymentMethod[] = [
   "OTHER",
 ];
 const conditions = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
+function usesRentalPeriods(
+  pricingMode: EquipmentPricingMode | null | undefined,
+) {
+  return pricingMode === "PER_INTERVAL" || pricingMode === "PER_HOUR";
+}
+function estimatedRentalCost(
+  rate: RentalRate | null | undefined,
+  quantity: number,
+  blocks: number,
+) {
+  if (
+    !rate ||
+    !Number.isFinite(Number(rate.price)) ||
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    !Number.isInteger(blocks) ||
+    blocks < 1
+  )
+    return null;
+  const billableBlocks = usesRentalPeriods(rate.pricingMode) ? blocks : 1;
+  return (Number(rate.price) * quantity * billableBlocks).toFixed(2);
+}
 function money(value: string) {
   return `₱${Number(value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
 }
 function sanitizeMoneyInput(value: string): string {
   const [whole = "", decimals] = value.replace(/[^\d.]/g, "").split(".");
-  return decimals === undefined
-    ? whole
-    : `${whole}.${decimals.slice(0, 2)}`;
+  return decimals === undefined ? whole : `${whole}.${decimals.slice(0, 2)}`;
 }
 function formatMoneyInput(value: string): string {
   const sanitized = sanitizeMoneyInput(value);
@@ -372,9 +395,9 @@ function RentalDialog({
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
-  const [paymentAccounts, setPaymentAccounts] = useState<
-    StaffPaymentAccount[]
-  >([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
+    [],
+  );
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [externalReference, setExternalReference] = useState("");
   const [paymentAccountsError, setPaymentAccountsError] = useState<
@@ -390,6 +413,16 @@ function RentalDialog({
   const [error, setError] = useState<string | null>(null);
   const [conflictNotice, setConflictNotice] = useState<string | null>(null);
   const attempts = useRef<Record<string, IdempotencyAttempt | null>>({});
+  const extensionRate = rental.charges.findLast(
+    (charge) => charge.rateSnapshot,
+  )?.rateSnapshot;
+  const extensionUsesPeriods = usesRentalPeriods(extensionRate?.pricingMode);
+  const extensionBlocks = extensionUsesPeriods ? blocks : 1;
+  const extensionCost = estimatedRentalCost(
+    extensionRate,
+    extensionRate?.quantity ?? 0,
+    extensionBlocks,
+  );
   const permission =
     action === "return"
       ? permissions.rentalsReturn
@@ -434,7 +467,7 @@ function RentalDialog({
     const normalizedAmount =
       action === "payment"
         ? formatMoneyInput(rental.paymentSummary.balanceDue)
-        : action === "extend"
+        : action === "extend" || action === "charge"
           ? formatMoneyInput(amount)
           : amount;
     if (action === "payment" || action === "extend") {
@@ -486,7 +519,7 @@ function RentalDialog({
         });
       else if (action === "charge")
         updated = await addRentalCharge(rental.id, {
-          amount,
+          amount: normalizedAmount,
           reason: reason.trim(),
           idempotencyKey: attempt.key,
         });
@@ -495,7 +528,9 @@ function RentalDialog({
           amount: normalizedAmount,
           method,
           ...(usesPaymentAccount(method) && { paymentAccountId }),
-          ...(method !== "CASH" && { externalReference: externalReference.trim() }),
+          ...(method !== "CASH" && {
+            externalReference: externalReference.trim(),
+          }),
           idempotencyKey: attempt.key,
         });
       else if (action === "void")
@@ -510,7 +545,7 @@ function RentalDialog({
         if (!snapshot)
           throw new Error("No saved rate is available for extension.");
         updated = await extendRental(rental.id, {
-          blocks,
+          blocks: extensionBlocks,
           expectedDueAt: rental.dueAt,
           expectedRate: {
             pricingMode: snapshot.pricingMode,
@@ -681,27 +716,41 @@ function RentalDialog({
                 value={amount}
                 pattern="\d+\.\d{2}"
                 placeholder="0.00"
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(sanitizeMoneyInput(e.target.value))}
+                onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
                 required
               />
             </Field>
           )}
           {action === "extend" && (
             <>
-              <Field label="Additional rental periods" required>
-                <Input
-                  type="number"
-                  min={1}
-                  max={1440}
-                  value={blocks}
-                  onChange={(e) => setBlocks(Number(e.target.value))}
-                />
-              </Field>
+              {extensionUsesPeriods && (
+                <Field label="Additional rental periods" required>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={blocks}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      if (Number.isInteger(next) && next >= 1 && next <= 1440)
+                        setBlocks(next);
+                    }}
+                  />
+                </Field>
+              )}
+              {extensionCost && (
+                <p className="rounded-lg bg-background p-3 text-sm">
+                  Expected extension cost: {money(extensionCost)}
+                </p>
+              )}
               <Field label="Full extension payment" required>
                 <Input
                   value={amount}
                   pattern="\d+\.\d{2}"
-                  onChange={(e) => setAmount(sanitizeMoneyInput(e.target.value))}
+                  onChange={(e) =>
+                    setAmount(sanitizeMoneyInput(e.target.value))
+                  }
                   onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
                   required
                 />
@@ -750,14 +799,16 @@ function RentalDialog({
                   )}
                 </Field>
               )}
-              <Field label="External reference" required={method !== "CASH"}>
-                <Input
-                  value={externalReference}
-                  onChange={(e) => setExternalReference(e.target.value)}
-                  maxLength={150}
-                  required={method !== "CASH"}
-                />
-              </Field>
+              {requiresPaymentReference(method) && (
+                <Field label="External reference" required>
+                  <Input
+                    value={externalReference}
+                    onChange={(e) => setExternalReference(e.target.value)}
+                    maxLength={150}
+                    required
+                  />
+                </Field>
+              )}
             </>
           )}
           {(action === "charge" || action === "void") && (
@@ -802,7 +853,8 @@ function RentalDialog({
                   {payment.method.replaceAll("_", " ")}
                   {payment.receivingAccountSnapshot && (
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      Saved account: {payment.receivingAccountSnapshot.institution} /{" "}
+                      Saved account:{" "}
+                      {payment.receivingAccountSnapshot.institution} /{" "}
                       {payment.receivingAccountSnapshot.accountName} /{" "}
                       {payment.receivingAccountSnapshot.accountNumber}
                     </span>
@@ -851,9 +903,9 @@ function IssueDialog({
   const [blocks, setBlocks] = useState("1");
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<RentalPaymentMethod>("CASH");
-  const [paymentAccounts, setPaymentAccounts] = useState<
-    StaffPaymentAccount[]
-  >([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
+    [],
+  );
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [externalReference, setExternalReference] = useState("");
   const [paymentAccountsError, setPaymentAccountsError] = useState<
@@ -882,6 +934,11 @@ function IssueDialog({
   }, []);
   const matchingPaymentAccounts = paymentAccounts.filter(
     (account) => account.isActive && account.method === method,
+  );
+  const estimatedCost = estimatedRentalCost(
+    availability?.rate,
+    Number(quantity),
+    usesRentalPeriods(availability?.rate?.pricingMode) ? Number(blocks) : 1,
   );
   useEffect(() => {
     let alive = true;
@@ -942,8 +999,9 @@ function IssueDialog({
     event.preventDefault();
     if (!availability?.rate) return;
     const quantityValue = Number(quantity);
-    const blocksValue =
-      availability.rate.pricingMode === "PER_USE" ? 1 : Number(blocks);
+    const blocksValue = usesRentalPeriods(availability.rate.pricingMode)
+      ? Number(blocks)
+      : 1;
     if (
       !Number.isInteger(quantityValue) ||
       quantityValue < 1 ||
@@ -953,7 +1011,7 @@ function IssueDialog({
       return;
     }
     if (
-      availability.rate.pricingMode !== "PER_USE" &&
+      usesRentalPeriods(availability.rate.pricingMode) &&
       (!Number.isInteger(blocksValue) || blocksValue < 1 || blocksValue > 1440)
     ) {
       setError("Prepaid blocks must be a whole number from 1 to 1,440.");
@@ -983,7 +1041,9 @@ function IssueDialog({
         amount: normalizedAmount,
         method,
         ...(usesPaymentAccount(method) && { paymentAccountId }),
-        ...(method !== "CASH" && { externalReference: externalReference.trim() }),
+        ...(method !== "CASH" && {
+          externalReference: externalReference.trim(),
+        }),
       },
     };
     const fingerprint = JSON.stringify(payload);
@@ -1058,7 +1118,7 @@ function IssueDialog({
               onChange={(e) => setQuantity(e.target.value)}
             />
           </Field>
-          {availability?.rate?.pricingMode !== "PER_USE" && (
+          {usesRentalPeriods(availability?.rate?.pricingMode) && (
             <Field label="Rental periods" required>
               <Input
                 type="number"
@@ -1072,6 +1132,11 @@ function IssueDialog({
             </Field>
           )}
         </div>
+        {estimatedCost && (
+          <p className="rounded-lg bg-background p-3 text-sm">
+            Estimated rental cost: {money(estimatedCost)}
+          </p>
+        )}
         <Field label="Full received payment" required>
           <Input
             value={amount}

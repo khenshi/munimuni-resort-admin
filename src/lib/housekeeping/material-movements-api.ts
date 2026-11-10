@@ -1,9 +1,8 @@
+import { parseInventoryLocation } from "./material-balances-api";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   CreateHousekeepingMaterialMovementInput,
-  HousekeepingMaterialLocation,
   HousekeepingMaterialMovement,
-  HousekeepingMaterialMovementHoldingSnapshot,
   HousekeepingMaterialMovementLine,
   HousekeepingMaterialMovementList,
   HousekeepingMaterialMovementListQuery,
@@ -21,12 +20,6 @@ const movementTypes: HousekeepingMaterialMovementType[] = [
   "DISPOSE",
   "ADJUSTMENT_IN",
   "ADJUSTMENT_OUT",
-];
-const locations: HousekeepingMaterialLocation[] = [
-  "ROOM",
-  "GENERAL_USE",
-  "LAUNDRY",
-  "MAINTENANCE",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,35 +40,6 @@ function nullableString(value: unknown): value is string | null {
 
 function quantity(value: unknown): value is string {
   return typeof value === "string" && /^\d{1,20}(?:\.\d{1,3})?$/.test(value);
-}
-
-function parseHoldingSnapshot(
-  value: unknown,
-): HousekeepingMaterialMovementHoldingSnapshot {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "string" ||
-    typeof value.originMovementId !== "string" ||
-    !locations.includes(value.location as HousekeepingMaterialLocation) ||
-    (typeof value.accommodationUnitId !== "string" &&
-      value.accommodationUnitId !== null) ||
-    !nullableString(value.housekeepingTaskId)
-  )
-    invalidResponse();
-  const room = value.accommodationUnit;
-  if (
-    room !== null &&
-    (!isRecord(room) ||
-      typeof room.id !== "string" ||
-      typeof room.code !== "string" ||
-      typeof room.name !== "string")
-  )
-    invalidResponse();
-  return {
-    ...(value as unknown as HousekeepingMaterialMovementHoldingSnapshot),
-    accommodationUnit:
-      room as HousekeepingMaterialMovementHoldingSnapshot["accommodationUnit"],
-  };
 }
 
 function parseStaff(value: unknown): HousekeepingStaffSummary {
@@ -109,27 +73,27 @@ function parseLine(value: unknown): HousekeepingMaterialMovementLine {
     !quantity(value.beforeInUseQuantity) ||
     !quantity(value.afterInUseQuantity) ||
     !(
-      value.sourceHolding === null ||
-      (isRecord(value.sourceHolding) &&
-        parseHoldingSnapshot(value.sourceHolding))
+      value.sourceLocation === null ||
+      (isRecord(value.sourceLocation) &&
+        parseInventoryLocation(value.sourceLocation))
     ) ||
     !(
-      value.destinationHolding === null ||
-      (isRecord(value.destinationHolding) &&
-        parseHoldingSnapshot(value.destinationHolding))
+      value.destinationLocation === null ||
+      (isRecord(value.destinationLocation) &&
+        parseInventoryLocation(value.destinationLocation))
     )
   )
     invalidResponse();
   return {
     ...(value as unknown as HousekeepingMaterialMovementLine),
-    sourceHolding:
-      value.sourceHolding === null
+    sourceLocation:
+      value.sourceLocation === null
         ? null
-        : parseHoldingSnapshot(value.sourceHolding),
-    destinationHolding:
-      value.destinationHolding === null
+        : parseInventoryLocation(value.sourceLocation),
+    destinationLocation:
+      value.destinationLocation === null
         ? null
-        : parseHoldingSnapshot(value.destinationHolding),
+        : parseInventoryLocation(value.destinationLocation),
   };
 }
 
@@ -141,7 +105,6 @@ export function parseHousekeepingMaterialMovement(
     typeof value.id !== "string" ||
     !movementTypes.includes(value.type as HousekeepingMaterialMovementType) ||
     !nullableString(value.housekeepingTaskId) ||
-    !nullableString(value.sourceMovementId) ||
     !nullableString(value.reference) ||
     !nullableString(value.reason) ||
     !Array.isArray(value.lines) ||

@@ -59,7 +59,10 @@ const statuses: EquipmentAssetStatus[] = [
 function message(error: unknown) {
   if (!(error instanceof ApiRequestError))
     return "The request could not be completed.";
-  if (error.status === 409)
+  if (
+    error.status === 409 &&
+    error.detail === "Equipment asset code is already in use"
+  )
     return "An equipment asset with this code already exists.";
   return error.message;
 }
@@ -345,8 +348,20 @@ function AssetForm({
     setSaving(true);
     setError(null);
     try {
-      if (asset) await updateEquipmentAsset(asset.id, input);
-      else await createEquipmentAsset(input);
+      if (asset) {
+        await updateEquipmentAsset(asset.id, {
+          ...(input.equipmentTypeId !== asset.equipmentType.id
+            ? { equipmentTypeId: input.equipmentTypeId }
+            : {}),
+          ...(input.code.toUpperCase() !== asset.code
+            ? { code: input.code }
+            : {}),
+          ...(input.status !== asset.status ? { status: input.status } : {}),
+          ...(input.notes !== asset.notes ? { notes: input.notes } : {}),
+        });
+      } else {
+        await createEquipmentAsset(input);
+      }
       onSaved();
     } catch (x) {
       setError(message(x));

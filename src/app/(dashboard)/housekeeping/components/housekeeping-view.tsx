@@ -948,6 +948,7 @@ function HousekeepingTaskDetailsDialog({
                 aria-haspopup="menu"
                 aria-expanded={editMenuOpen}
                 aria-controls="housekeeping-task-edit-menu"
+                className="text-foreground"
                 onClick={() => setEditMenuOpen((open) => !open)}
               >
                 Edit
@@ -984,7 +985,7 @@ function HousekeepingTaskDetailsDialog({
               type="button"
               variant="ghost"
               size="sm"
-              className="text-destructive hover:bg-destructive-soft"
+              className="text-foreground hover:bg-destructive-soft"
               onClick={() => onAction("cancel")}
             >
               Cancel task
@@ -995,6 +996,7 @@ function HousekeepingTaskDetailsDialog({
               type="button"
               variant="ghost"
               size="sm"
+              className="text-foreground"
               onClick={() => onAction("assign")}
             >
               {task.assignedTo ? "Change assignee" : "Assign staff"}

@@ -59,7 +59,7 @@ linked reservation IDs before testing. Use disposable data only.
   per-interval type with a one-minute and a 1,440-minute interval where
   supported.
 - An individual-tracked type with available, maintenance, and retired assets;
-  include assets in `NEW`, `GOOD`, `FAIR`, `POOR`, and `DAMAGED` condition.
+  include assets in `GOOD` and `DAMAGED` condition.
 - Inactive types with and without stock/assets, plus an active type with zero
   usable inventory.
 - Quantity stock with total, unavailable, and calculated available values;
@@ -241,7 +241,7 @@ cite the authoritative source in the test record.
 | ASSET-012 | Mark an available asset maintenance and then retired. | Status changes are reflected in asset list, type stock/availability, and issue availability. |
 | ASSET-013 | Mark a maintenance/retired asset available. | Backend eligibility is enforced; a retired asset is not silently returned to rentable stock if retirement is irreversible. |
 | ASSET-014 | Open details for each condition and status. | Details show code, type, status, notes, and the current server record without inventing a condition change. |
-| ASSET-015 | Verify NEW, GOOD, FAIR, POOR, and DAMAGED conditions through return/fixture data. | Conditions remain distinct and are shown in rental return assessment where the backend supplies them. |
+| ASSET-015 | Verify GOOD and DAMAGED conditions through return/fixture data. | Conditions remain distinct and are shown in rental return assessment where the backend supplies them. |
 | ASSET-016 | Open asset edit with E-A but without E-C. | Edit controls are unavailable and no mutation request is made. |
 | ASSET-017 | Open asset create/edit and cancel after changing values. | No asset is created or changed. |
 | ASSET-018 | Submit an asset edit with no actual changes. | No meaningless update is sent or the backend safely reports no change. |
@@ -300,7 +300,7 @@ cite the authoritative source in the test record.
 | ACTION-001 | Open an issued rental with R-C, R-D, R-E, and R-F separately. | Only the permitted eligible action buttons appear: Return, Add charge, Settle balance, Extend, and Void for non-voided payments. |
 | ACTION-002 | Open a returned rental. | Record return and Extend are unavailable; historical charges/payments/assessment remain visible. |
 | ACTION-003 | Open an issued rental with zero balance. | Settle balance is unavailable; payment summary remains zero due without inventing a payment. |
-| ACTION-004 | Record a full return for an individual-tracked rental with every asset set to NEW/GOOD/FAIR/POOR/DAMAGED as applicable. | Every assigned asset condition is submitted; rental becomes returned only after backend success and assessment is visible after reload. |
+| ACTION-004 | Record a full return for an individual-tracked rental with every asset set to GOOD or DAMAGED as applicable. | Every assigned asset condition is submitted; rental becomes returned only after backend success and assessment is visible after reload. |
 | ACTION-005 | Leave one individual asset condition unselected or manipulate an asset ID. | Client/backend validation prevents incomplete or foreign asset assessment; no partial return is reported. |
 | ACTION-006 | Record a full return for a quantity-tracked rental with damaged quantity 0. | Return succeeds with zero damaged quantity and optional note; stock availability reflects the returned quantity. |
 | ACTION-007 | Record quantity return with damaged quantity equal to the rental quantity. | The backend records all quantity as damaged according to its condition workflow; rental status and stock reflect the authoritative result. |

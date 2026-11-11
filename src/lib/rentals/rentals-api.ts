@@ -3,10 +3,7 @@ import {
   hasValidReceivingAccountDetails,
   normalizeReceivingAccountDetails,
 } from "@/lib/payment-accounts/payment-accounts-api";
-import {
-  formatMoneyInput,
-  paymentFields,
-} from "@/lib/payments/payment-rules";
+import { formatMoneyInput, paymentFields } from "@/lib/payments/payment-rules";
 import type {
   EquipmentRental,
   IssueRentalInput,
@@ -15,6 +12,7 @@ import type {
   RentalPaymentMethod,
   RentalStatus,
 } from "./types";
+import type { EquipmentAssetCondition } from "@/lib/equipment/types";
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -142,7 +140,10 @@ export async function issueRental(input: IssueRentalInput) {
 export async function returnRental(
   id: string,
   input: {
-    assetConditions?: Array<{ equipmentAssetId: string; condition: string }>;
+    assetConditions?: Array<{
+      equipmentAssetId: string;
+      condition: EquipmentAssetCondition;
+    }>;
     damagedQuantity?: number;
     note?: string | null;
     idempotencyKey: string;

@@ -719,10 +719,11 @@ and overdue stays. Each queue links into reservation details and the Phase 7
 readiness workflow. Walk-in creation is now available in Bookings; the Walk-ins
 tab links staff to that flow.
 
-Phase 10 is complete. The rental lifecycle supports full returns with condition
-capture, manual charges, full-balance payments, payment voids, and timed
-extensions. Every mutation retains a payload-bound idempotency key; conflicts
-refresh the linked stay, rental, current rate, and capacity before retry.
+Phase 10 is complete. The rental lifecycle supports full returns with GOOD or
+DAMAGED condition capture, manual charges, full-balance payments, payment voids,
+and timed extensions. Every mutation retains a payload-bound idempotency key;
+conflicts refresh the linked stay, rental, current rate, and capacity before
+retry.
 
 Phase 11 is complete. Focused regressions verify authentication recovery and
 permission helpers, historical reservation compatibility, null deadlines for

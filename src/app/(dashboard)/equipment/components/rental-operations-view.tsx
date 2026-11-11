@@ -66,7 +66,10 @@ import type {
   RentalRate,
   RentalStatus,
 } from "@/lib/rentals/types";
-import type { EquipmentPricingMode } from "@/lib/equipment/types";
+import type {
+  EquipmentAssetCondition,
+  EquipmentPricingMode,
+} from "@/lib/equipment/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
 
 const methods: RentalPaymentMethod[] = [
@@ -76,7 +79,7 @@ const methods: RentalPaymentMethod[] = [
   "CARD",
   "OTHER",
 ];
-const conditions = ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"] as const;
+const conditions: EquipmentAssetCondition[] = ["GOOD", "DAMAGED"];
 function usesRentalPeriods(
   pricingMode: EquipmentPricingMode | null | undefined,
 ) {
@@ -405,8 +408,15 @@ function RentalDialog({
   >(null);
   const [blocks, setBlocks] = useState(1);
   const [damaged, setDamaged] = useState(0);
-  const [conditionsByAsset, setConditions] = useState<Record<string, string>>(
-    Object.fromEntries(rental.equipmentAssetIds.map((id) => [id, "GOOD"])),
+  const [conditionsByAsset, setConditions] = useState<
+    Record<string, EquipmentAssetCondition>
+  >(
+    Object.fromEntries(
+      rental.equipmentAssetIds.map((id) => [
+        id,
+        "GOOD" as EquipmentAssetCondition,
+      ]),
+    ),
   );
   const [paymentId, setPaymentId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -680,7 +690,10 @@ function RentalDialog({
                 <select
                   value={conditionsByAsset[id]}
                   onChange={(e) =>
-                    setConditions((v) => ({ ...v, [id]: e.target.value }))
+                    setConditions((v) => ({
+                      ...v,
+                      [id]: e.target.value as EquipmentAssetCondition,
+                    }))
                   }
                   className="w-full rounded-lg border border-border bg-surface p-2"
                 >

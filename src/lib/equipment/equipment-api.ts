@@ -81,9 +81,7 @@ function parseAsset(value: unknown): EquipmentAsset {
     (value.equipmentType.status === "ACTIVE" ||
       value.equipmentType.status === "INACTIVE") &&
     typeof value.code === "string" &&
-    ["NEW", "GOOD", "FAIR", "POOR", "DAMAGED"].includes(
-      String(value.condition),
-    ) &&
+    ["GOOD", "DAMAGED"].includes(String(value.condition)) &&
     ["AVAILABLE", "MAINTENANCE", "RETIRED"].includes(String(value.status)) &&
     (typeof value.notes === "string" || value.notes === null) &&
     typeof value.createdAt === "string" &&

@@ -20,7 +20,6 @@ export function statusTone(status: string): StatusTone {
       "SATISFIED",
       "COMPLETED",
       "GOOD",
-      "NEW",
     ].includes(normalized)
   )
     return "success";
@@ -29,7 +28,6 @@ export function statusTone(status: string): StatusTone {
       "PENDING",
       "PARTIALLY_PAID",
       "MAINTENANCE",
-      "FAIR",
       "OUTSTANDING",
       "UNPAID",
       "PROCESSING",
@@ -37,7 +35,7 @@ export function statusTone(status: string): StatusTone {
   )
     return "warning";
   if (
-    ["REJECTED", "FAILED", "DAMAGED", "OVERDUE", "SUSPENDED", "POOR"].includes(
+    ["REJECTED", "FAILED", "DAMAGED", "OVERDUE", "SUSPENDED"].includes(
       normalized,
     )
   )

@@ -434,8 +434,8 @@ to historical extra lines.
 
 Every rental mutation uses a payload-bound idempotency key. A `409` refreshes
 the current rental, linked stay, rate, and capacity before staff retry. Return
-forms capture every individual asset condition or the damaged quantity for
-quantity-tracked equipment.
+forms capture GOOD or DAMAGED for every individual asset, or the damaged
+quantity for quantity-tracked equipment.
 
 The retired `POST /reservations` route is not called. New customer bookings use
 the payment-first booking-request workflow above.

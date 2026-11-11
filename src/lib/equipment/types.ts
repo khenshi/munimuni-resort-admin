@@ -46,8 +46,7 @@ export interface EquipmentTypeInput {
   };
 }
 
-export type EquipmentAssetCondition =
-  "NEW" | "GOOD" | "FAIR" | "POOR" | "DAMAGED";
+export type EquipmentAssetCondition = "GOOD" | "DAMAGED";
 export type EquipmentAssetStatus = "AVAILABLE" | "MAINTENANCE" | "RETIRED";
 
 export interface EquipmentAsset {

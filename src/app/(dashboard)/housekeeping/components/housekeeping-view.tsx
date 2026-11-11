@@ -3,7 +3,7 @@ import {
   TaskCompletionDialog as HousekeepingTaskCompletionDialog,
   TaskCancelDialog as HousekeepingTaskCancelDialog,
 } from "./task-settlement-dialog";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   ActionPill,
   ActionButton,
@@ -884,6 +884,28 @@ function HousekeepingTaskDetailsDialog({
   const [roomInventoryError, setRoomInventoryError] = useState<string | null>(
     null,
   );
+  const [editMenuOpen, setEditMenuOpen] = useState(false);
+  const editMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!editMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!editMenuRef.current?.contains(event.target as Node))
+        setEditMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setEditMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [editMenuOpen]);
 
   useEffect(() => {
     if (!canReadRoomInventory) return;
@@ -916,61 +938,92 @@ function HousekeepingTaskDetailsDialog({
       onClose={onClose}
       size="lg"
       footer={
-        <div className="flex flex-wrap justify-end gap-2">
-          {task.status === "PENDING" && !task.assignedTo && canUpdate && (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {task.status === "PENDING" && canUpdate && (
+            <div ref={editMenuRef} className="relative">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-haspopup="menu"
+                aria-expanded={editMenuOpen}
+                aria-controls="housekeeping-task-edit-menu"
+                onClick={() => setEditMenuOpen((open) => !open)}
+              >
+                Edit
+                <ChevronUp
+                  aria-hidden="true"
+                  size={14}
+                  className={`transition-transform duration-150 motion-reduce:transition-none ${editMenuOpen ? "rotate-180" : ""}`}
+                />
+              </Button>
+              {editMenuOpen && (
+                <div
+                  id="housekeeping-task-edit-menu"
+                  role="menu"
+                  aria-label="Edit task"
+                  className="absolute right-0 bottom-full z-10 mb-2 min-w-44 rounded-xl border border-border bg-surface p-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors hover:bg-background focus-visible:bg-background focus-visible:outline-none"
+                    onClick={() => {
+                      setEditMenuOpen(false);
+                      onAction("materials");
+                    }}
+                  >
+                    Edit materials
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {open && canCancel && (
             <Button
               type="button"
-              variant="secondary"
-              onClick={() => onAction("claim")}
+              variant="ghost"
+              size="sm"
+              className="text-destructive hover:bg-destructive-soft"
+              onClick={() => onAction("cancel")}
             >
-              Claim task
+              Cancel task
             </Button>
           )}
           {open && canAssign && (
             <Button
               type="button"
-              variant="secondary"
+              variant="ghost"
+              size="sm"
               onClick={() => onAction("assign")}
             >
               {task.assignedTo ? "Change assignee" : "Assign staff"}
+            </Button>
+          )}
+          {task.status === "PENDING" && !task.assignedTo && canUpdate && (
+            <Button type="button" size="sm" onClick={() => onAction("claim")}>
+              Claim task
             </Button>
           )}
           {task.status === "PENDING" &&
             task.assignedTo &&
             canUpdate &&
             !task.needsReassignment && (
-              <Button type="button" onClick={() => onAction("start")}>
+              <Button size="sm" type="button" onClick={() => onAction("start")}>
                 Start task
               </Button>
             )}
-          {task.status === "PENDING" && canUpdate && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onAction("materials")}
-            >
-              Edit materials
-            </Button>
-          )}
           {task.status === "IN_PROGRESS" &&
             canUpdate &&
             !task.needsReassignment && (
-              <Button type="button" onClick={() => onAction("complete")}>
+              <Button
+                size="sm"
+                type="button"
+                onClick={() => onAction("complete")}
+              >
                 Complete task
               </Button>
             )}
-          {open && canCancel && (
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => onAction("cancel")}
-            >
-              Cancel task
-            </Button>
-          )}
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
         </div>
       }
     >

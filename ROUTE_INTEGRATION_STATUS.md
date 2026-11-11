@@ -538,12 +538,12 @@ callers. Public booking-management routes remain documented separately.
 | `GET`  | `/booking-change-requests`                          | Permission-gated v2-aware booking-change queue |
 | `GET`  | `/booking-change-requests/:id`                      | Permission-gated detail with payment/cutoff/settlement state |
 | `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval with payment-gated outcome |
-| `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection UI                    |
+| `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection and payment-blocked amendment cancellation UI |
 | `POST` | `/reservations/:id/change-preview`                  | Protected reservation change preview          |
 | `POST` | `/reservations/:id/amend`                           | Protected reservation amendment preview/submit |
 | `POST` | `/reservations/:id/cancel`                          | Protected reservation cancellation workflow   |
 | `POST` | `/reservations/:id/revision-hold`                   | Reservation detail hold UI                    |
-| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Hold dismissal UI in request detail           |
+| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Awaiting-contact hold cancellation UI in request detail |
 | `GET`  | `/reservations/:id/revisions`                       | Reservation detail immutable revision history |
 
 ### Housekeeping tasks and materials
@@ -658,9 +658,9 @@ labeled as loaded-queue information rather than global metrics.
 | Frontend route                | Backend capability not covered by the current guide                                                                                                |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/front-desk`                 | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                  |
-| `/inventory`                  | Permission-gated immutable movement history and independent stock operations are the default inventory page; selectors load complete material data |
-| `/inventory/materials`        | Housekeeping material and unit catalog with authoritative balances, holdings, and permission-gated catalog edits is connected                      |
-| `/inventory/movements`        | Compatibility route for the inventory movement workflow                                                                                            |
+| `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page |
+| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                  |
+| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                            |
 | `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion                            |
 | `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock                     |
 | `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                        |

@@ -1,8 +1,18 @@
 # Project State
 
-Last updated: 2026-11-10
+Last updated: 2026-11-11
 
 ## Current status
+
+- Payment-gated booking amendments (2026-11-11): stay readiness accepts the
+  backend's `BOOKING_PAYMENT_PENDING` blocker. Direct staff amendments use the
+  saved downpayment threshold, while guest requests remain pending approval;
+  staff submissions clearly report when a change is recorded but awaiting
+  payment.
+
+- Inventory landing route (2026-11-11): Materials is the first and default
+  Inventory tab at `/inventory`; Movements remains available at
+  `/inventory/movements`.
 
 - Location inventory replacement (2026-11-10): frontend types/parsers and staff
   forms now use location balances and separate task allocations. Stock by location
@@ -176,6 +186,12 @@ Last updated: 2026-11-10
   settlement-refund, and idempotency flows. Focused protected tests and
   TypeScript pass; format, lint, build, and authenticated browser/live mutation
   proof remain final gates.
+
+- Booking-change cancellation controls (2026-11-11): the protected request
+  detail now exposes cancellation for amendments awaiting payment and for
+  awaiting-contact revision holds. Both actions require the existing reason
+  fields, preserve the booking, and use the backend's existing rejection/
+  dismissal state transitions to release request-level blocks.
 
 - Housekeeping and inventory contract alignment (2026-10-31): the frontend now
   follows the updated integration guide for task snapshots, task-type room

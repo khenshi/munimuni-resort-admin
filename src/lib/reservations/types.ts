@@ -135,6 +135,7 @@ export interface ReservationAssignmentInput {
 export type StayReadinessBlocker =
   | "BOOKING_REQUEST_PENDING"
   | "AWAITING_CONTACT"
+  | "BOOKING_PAYMENT_PENDING"
   | "REFUND_PAYOUT_DUE"
   | "WRONG_STATUS"
   | "OUTSIDE_BOOKED_DATES"

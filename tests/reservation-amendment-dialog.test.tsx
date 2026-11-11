@@ -168,11 +168,17 @@ describe("ReservationAmendmentDialog", () => {
   it("previews and submits against the exact server quote", async () => {
     const onClose = vi.fn();
     const onUpdated = vi.fn();
+    const onNotice = vi.fn();
+    mocks.amend.mockResolvedValueOnce({
+      id: "change-1",
+      status: "AWAITING_PAYMENT",
+    });
     render(
       <ReservationAmendmentDialog
         reservation={reservation}
         onClose={onClose}
         onUpdated={onUpdated}
+        onNotice={onNotice}
       />,
     );
 
@@ -182,6 +188,7 @@ describe("ReservationAmendmentDialog", () => {
     await waitFor(() =>
       expect(mocks.preview).toHaveBeenCalledWith("booking-1", {
         kind: "AMENDMENT",
+        paymentOption: "DOWNPAYMENT",
         details: {
           packageId: "package-1",
           startDate: "2026-10-20",
@@ -219,6 +226,9 @@ describe("ReservationAmendmentDialog", () => {
       }),
     );
     expect(onUpdated).toHaveBeenCalledWith(reservation);
+    expect(onNotice).toHaveBeenCalledWith(
+      "Amendment recorded and awaiting payment. The original booking remains unchanged until payment is approved.",
+    );
     expect(onClose).toHaveBeenCalled();
   });
 });

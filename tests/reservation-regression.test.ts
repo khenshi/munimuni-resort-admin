@@ -272,4 +272,24 @@ describe("reservation compatibility", () => {
     );
     expect(parsed.overdue).toBe(true);
   });
+  it("accepts payment-pending booking changes in stay readiness", () => {
+    expect(
+      parseStayReadiness({
+        reservationId: "r1",
+        status: "CONFIRMED",
+        evaluatedAt: "2026-09-19T06:00:00.000Z",
+        schedule: reservation().schedule,
+        overdue: false,
+        occupantRegistration: reservation().occupantRegistration,
+        paymentSummary: reservation().paymentSummary,
+        checkIn: {
+          eligible: false,
+          blockers: ["BOOKING_PAYMENT_PENDING"],
+        },
+        checkOut: { eligible: false, blockers: [] },
+      }),
+    ).toMatchObject({
+      checkIn: { blockers: ["BOOKING_PAYMENT_PENDING"] },
+    });
+  });
 });

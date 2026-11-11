@@ -49,9 +49,11 @@ cancellation submit split outcomes against those allocations in one versioned
 operation. Frontend quantity comparisons use thousandths represented as BigInt;
 the backend remains the stock and task-state authority.
 
-`/inventory/locations` reads server-paginated balances. Inventory movements use
-source/destination location IDs and readable location snapshots in history.
-Task settlement and inventory movement dialogs are route-local components;
+`/inventory` is the Materials landing route, while `/inventory/movements` keeps
+the movement workflow and `/inventory/locations` reads server-paginated
+balances. Inventory movements use source/destination location IDs and readable
+location snapshots in history. Task settlement and inventory movement dialogs are
+route-local components;
 `src/lib/housekeeping` validates the replacement contract. The backend and admin
 contract must be released together after the authorized development schema reset.
 

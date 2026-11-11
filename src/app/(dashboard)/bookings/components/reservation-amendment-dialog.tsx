@@ -63,10 +63,12 @@ export function ReservationAmendmentDialog({
   reservation,
   onClose,
   onUpdated,
+  onNotice,
 }: {
   reservation: StaffReservation;
   onClose: () => void;
   onUpdated: (reservation: StaffReservation) => void;
+  onNotice?: (message: string) => void;
 }) {
   const [packages, setPackages] = useState<PublicPackage[]>([]);
   const [loadingPackages, setLoadingPackages] = useState(true);
@@ -205,6 +207,7 @@ export function ReservationAmendmentDialog({
       setPreview(
         await previewBookingChange(reservation.id, {
           kind: "AMENDMENT",
+          paymentOption: "DOWNPAYMENT",
           details: input,
         }),
       );
@@ -236,7 +239,7 @@ export function ReservationAmendmentDialog({
     );
     setAttempt(nextAttempt);
     try {
-      await amendReservation(reservation.id, {
+      const change = await amendReservation(reservation.id, {
         previewToken: preview.previewToken,
         internalReason: internal,
         guestMessage: message,
@@ -244,6 +247,11 @@ export function ReservationAmendmentDialog({
         idempotencyKey: nextAttempt.key,
       });
       onUpdated(await getReservation(reservation.id));
+      onNotice?.(
+        change.status === "AWAITING_PAYMENT"
+          ? "Amendment recorded and awaiting payment. The original booking remains unchanged until payment is approved."
+          : "Booking amendment submitted successfully.",
+      );
       onClose();
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {

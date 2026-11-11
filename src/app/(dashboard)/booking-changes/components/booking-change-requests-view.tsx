@@ -384,7 +384,7 @@ function BookingChangeRequestDialog({
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
   const canWaiveFee = hasPermission(user, permissions.bookingFeesWaive);
   const [mode, setMode] = useState<
-    "approve" | "reject" | "dismiss-hold" | null
+    "approve" | "reject" | "cancel" | "dismiss-hold" | null
   >(null);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
@@ -397,9 +397,10 @@ function BookingChangeRequestDialog({
   const [notice, setNotice] = useState<string | null>(null);
   const canDecide =
     canReview &&
-    request.source === "GUEST" &&
-    request.status === "PENDING" &&
-    (request.kind === "AMENDMENT" || request.kind === "CANCELLATION");
+    ((request.source === "GUEST" &&
+      request.status === "PENDING" &&
+      (request.kind === "AMENDMENT" || request.kind === "CANCELLATION")) ||
+      (request.status === "AWAITING_PAYMENT" && request.kind === "AMENDMENT"));
   const canDismissHold =
     hasPermission(user, permissions.reservationsAmend) &&
     request.kind === "REVISION_HOLD" &&
@@ -422,7 +423,9 @@ function BookingChangeRequestDialog({
         ?.focus();
   }, [mode, decisionFormId]);
 
-  function openDecision(nextMode: "approve" | "reject" | "dismiss-hold") {
+  function openDecision(
+    nextMode: "approve" | "reject" | "cancel" | "dismiss-hold",
+  ) {
     setMode(nextMode);
     setError(null);
     setNotice(null);
@@ -491,7 +494,7 @@ function BookingChangeRequestDialog({
             ? "Booking change approved and is awaiting payment."
             : "Booking change approved.",
         );
-      } else if (mode === "reject") {
+      } else if (mode === "reject" || mode === "cancel") {
         const updated = await rejectBookingChangeRequest(request.id, {
           internalReason: internal,
           guestMessage: guest,
@@ -500,7 +503,11 @@ function BookingChangeRequestDialog({
         setMode(null);
         setWaiveFee(false);
         setWaiverReason("");
-        setNotice("Booking change rejected.");
+        setNotice(
+          mode === "cancel"
+            ? "Booking change cancelled."
+            : "Booking change rejected.",
+        );
       } else {
         const updated = await dismissRevisionHold(
           request.reservationId,
@@ -569,7 +576,11 @@ function BookingChangeRequestDialog({
                   ? "Confirm approval"
                   : mode === "reject"
                     ? "Confirm rejection"
-                    : "Confirm dismissal"}
+                    : mode === "cancel"
+                      ? "Confirm cancellation"
+                      : request.status === "AWAITING_CONTACT"
+                        ? "Confirm cancellation"
+                        : "Confirm dismissal"}
             </Button>
           </div>
         ) : canDecide || canDismissHold ? (
@@ -590,7 +601,7 @@ function BookingChangeRequestDialog({
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  {request.feeQuote && (
+                  {request.feeQuote && request.status === "PENDING" && (
                     <Button
                       variant="primary"
                       size="sm"
@@ -602,9 +613,17 @@ function BookingChangeRequestDialog({
                   <ActionButton
                     action="reject"
                     size="sm"
-                    onClick={() => openDecision("reject")}
+                    onClick={() =>
+                      openDecision(
+                        request.status === "AWAITING_PAYMENT"
+                          ? "cancel"
+                          : "reject",
+                      )
+                    }
                   >
-                    Reject request
+                    {request.status === "AWAITING_PAYMENT"
+                      ? "Cancel request"
+                      : "Reject request"}
                   </ActionButton>
                 </div>
               </section>
@@ -623,7 +642,9 @@ function BookingChangeRequestDialog({
                     size="sm"
                     onClick={() => openDecision("dismiss-hold")}
                   >
-                    Dismiss hold
+                    {request.status === "AWAITING_CONTACT"
+                      ? "Cancel hold"
+                      : "Dismiss hold"}
                   </ActionButton>
                 </div>
               </section>
@@ -673,7 +694,11 @@ function BookingChangeRequestDialog({
               ? "Approve request"
               : mode === "reject"
                 ? "Reject request"
-                : "Dismiss revision hold"}
+                : mode === "cancel"
+                  ? "Cancel booking change"
+                  : request.status === "AWAITING_CONTACT"
+                    ? "Cancel revision hold"
+                    : "Dismiss revision hold"}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Internal reason" required>

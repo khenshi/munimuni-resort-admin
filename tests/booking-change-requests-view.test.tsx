@@ -248,7 +248,7 @@ describe("BookingChangeRequestsView", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent(
       "Resolve revision hold",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss hold" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel hold" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
       target: { value: "Confirmed the updated arrival details" },
     });
@@ -256,12 +256,54 @@ describe("BookingChangeRequestsView", () => {
       screen.getByRole("textbox", { name: "Guest-facing message" }),
       { target: { value: "Your booking hold has been resolved." } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm dismissal" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm cancellation" }),
+    );
 
     await waitFor(() =>
       expect(mocks.dismiss).toHaveBeenCalledWith("reservation-1", "hold-1", {
         internalReason: "Confirmed the updated arrival details",
         guestMessage: "Your booking hold has been resolved.",
+      }),
+    );
+  });
+
+  it("cancels an awaiting-payment amendment and releases it for a new request", async () => {
+    const paymentRequest = {
+      ...request,
+      id: "payment-change-1",
+      kind: "AMENDMENT",
+      status: "AWAITING_PAYMENT",
+      source: "STAFF",
+    };
+    mocks.list.mockResolvedValue({
+      data: [paymentRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    mocks.detail.mockResolvedValue(paymentRequest);
+    render(<BookingChangeRequestsView />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel request" }),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Guest chose not to continue with the amendment" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "The pending booking change was cancelled." } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirm cancellation" }),
+    );
+
+    await waitFor(() =>
+      expect(mocks.reject).toHaveBeenCalledWith("payment-change-1", {
+        internalReason: "Guest chose not to continue with the amendment",
+        guestMessage: "The pending booking change was cancelled.",
       }),
     );
   });

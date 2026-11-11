@@ -398,7 +398,10 @@ export function ReservationActions({
               <ActionButton
                 action="edit"
                 size="sm"
-                onClick={() => setAmendmentOpen(true)}
+                onClick={() => {
+                  setNotice(null);
+                  setAmendmentOpen(true);
+                }}
               >
                 Amend booking
               </ActionButton>
@@ -678,6 +681,7 @@ export function ReservationActions({
           reservation={reservation}
           onClose={() => setAmendmentOpen(false)}
           onUpdated={onUpdated}
+          onNotice={setNotice}
         />
       )}
     </>

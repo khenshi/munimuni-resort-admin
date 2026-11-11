@@ -9,13 +9,12 @@ export function InventorySectionNav({
   actions?: ReactNode;
 }) {
   const items = [
+    { key: "materials", label: "Materials", href: "/inventory" },
     {
-      key: "balances",
-      label: "Stock by location",
-      href: "/inventory/locations",
+      key: "movements",
+      label: "Movements",
+      href: "/inventory/movements",
     },
-    { key: "movements", label: "Movements", href: "/inventory" },
-    { key: "materials", label: "Materials", href: "/inventory/materials" },
   ] as const;
 
   return (

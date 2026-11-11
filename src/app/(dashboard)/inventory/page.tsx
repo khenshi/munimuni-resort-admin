@@ -1,5 +1,5 @@
-import { InventoryMovementsPage } from "./components/inventory-movements-page";
+import { InventoryView } from "./components/inventory-view";
 
 export default function Page() {
-  return <InventoryMovementsPage />;
+  return <InventoryView />;
 }

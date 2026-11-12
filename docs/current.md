@@ -1,4 +1,391 @@
-# Current plan: location-based inventory balances
+# Current plan: checkout room-material accountability and post-checkout housekeeping
+
+Status: Proposed plan. User decisions are recorded below; backend contract
+clarifications remain open before implementation.
+
+Date: 2026-11-12
+
+Archived predecessor: The completed location-based inventory balance plan is
+preserved below in this file.
+
+## Objective
+
+Separate two workflows that are currently coupled:
+
+1. Stay-room materials are issued at check-in and inspected during checkout.
+2. Housekeeping task supplies are issued only when a post-checkout cleaning task
+   starts and are settled when that task completes or is cancelled.
+
+The checkout flow must finish room-material inspection before the reservation
+can become checked out. Checkout must not create a housekeeping task. A later
+post-checkout action creates the cleaning task from the authoritative room
+standard and task-type configuration.
+
+This plan includes coordinated backend, database, API-contract, and admin
+frontend changes. Compatibility with the current development schema and current
+inspection-at-task-start contract is not required. A development database reset
+is allowed; production data is outside this scope.
+
+## Decisions locked by the user
+
+- Room standards determine the materials and required quantities for a room.
+- Add a separate material purpose/category for LINEN. Keep the existing
+  consumable/reusable kind independent from this purpose; LINEN identifies
+  materials eligible for stay-room issuance and checkout inspection.
+- Only LINEN materials from room standards are issued to rooms at check-in.
+- At checkout, usable LINEN quantities transfer automatically to LAUNDRY.
+  Damaged quantities use explicit disposal, and missing quantities use an
+  explicit inventory adjustment.
+- Specific physical-unit additions are removed from housekeeping. The supported
+  configuration becomes room standards only.
+- Check-in is the point at which the defined room materials are issued to the
+  assigned room and reservation.
+- Checkout is blocked until the room-material inspection is completed.
+- Checkout inspection has only usable, damaged, and missing quantity inputs.
+- Checkout does not create a housekeeping task.
+- A housekeeping task is created automatically only after checkout succeeds,
+  through a separate post-commit backend action or job. It is not created
+  inside the checkout transaction.
+- Missing and damaged results use explicit inventory mutations. Nothing is
+  silently removed; usable LINEN is the approved automatic transfer to laundry.
+- Room inspection is removed from housekeeping task start.
+- Backend changes are in scope, including the published API contract and
+  transactional behavior.
+- Unused database tables, fields, enums, and relations may be removed. A
+  development reset is acceptable; compatibility adapters and legacy-data
+  preservation are not required.
+
+## Current behavior to replace
+
+- StartHousekeepingTaskInput requires an inspection array, and the start dialog
+  collects usable, missing, and damaged quantities before issuing the saved
+  task plan.
+- POST /housekeeping/tasks/:id/start is responsible for both room inspection
+  facts and housekeeping task-supply issuance.
+- Reservation check-in and check-out currently submit empty request bodies and
+  do not accept room-material inspection or inventory effects.
+- Checkout-created tasks are currently represented as housekeeping tasks tied
+  to the checkout source before the proposed post-checkout task workflow.
+- Room inventory combines room standards and physical-unit additions.
+- Housekeeping configuration and accommodation administration expose
+  unit-addition records and APIs.
+- Housekeeping task snapshots include room-material targets and room inspection
+  history even though those facts belong to the stay-room workflow under this
+  plan.
+
+## Target lifecycle
+
+### 1. Room configuration
+
+- Keep accommodation-type room standards as the only source of expected
+  room-material quantities.
+- Remove physical-unit material additions from housekeeping configuration,
+  accommodation administration, API clients, parsers, schema, fixtures, and
+  navigation.
+- Keep task-type material templates for cleaning-task supplies. Remove any
+  task-type room-material inclusion flag if it has no remaining consumer after
+  inspection and room-material responsibility move to the stay workflow.
+
+### 2. Check-in
+
+- The backend evaluates the assigned room's current balance against its room
+  standards.
+- The check-in transaction issues or replenishes the configured room materials
+  to the room with reservation/stay context, but only materials classified as
+  LINEN are eligible for this stay-room issuance.
+- The operation is idempotent and atomic with the reservation check-in, or uses
+  a separately reviewed, idempotent room-material issue command immediately
+  before check-in. It must not issue duplicate stock after a timeout or retry.
+- The response and movement history identify the reservation, room, actor,
+  materials, quantities, and resulting balances.
+- Check-in must not create a housekeeping task.
+
+### 3. Checkout inspection
+
+- Stay readiness exposes a checkout inspection preview containing the room's
+  standards, current/accountable room quantities, and any blockers.
+- Staff enter only usable, damaged, and missing quantities for each required
+  LINEN room-standard material.
+- The backend validates that each required material is present in the
+  inspection and that the three quantities satisfy the approved accounting
+  rule. Checkout remains blocked until the inspection is complete and valid.
+- The checkout mutation commits the inspection and reservation state change
+  transactionally. A failed or conflicting request changes neither the
+  reservation status nor inventory.
+- Usable, damaged, and missing outcomes are recorded with reservation, room,
+  material, quantity, actor, timestamp, and inspection version.
+- Usable LINEN transfers to LAUNDRY automatically as part of the checkout
+  inventory effect. Damaged LINEN requires explicit DISPOSE with a reason.
+  Missing LINEN requires explicit ADJUSTMENT_OUT or the approved discrepancy
+  record; missing material is never represented as physical disposal.
+- Checkout creates no housekeeping task and does not issue housekeeping task
+  supplies.
+
+### 4. Post-checkout housekeeping task
+
+- After checkout commits successfully, a separate post-commit backend action or
+  durable job automatically creates the cleaning task.
+- The task receives a stable snapshot of its room, reservation, source,
+  priority, notes, task-type supplies, and any permitted additional materials.
+- The task no longer owns room inspection targets or room inspection history.
+- The task may still be identified as checkout-originated for filtering and
+  audit, but its creation happens after the reservation is checked out.
+- If task creation fails, checkout remains completed, the failure is observable,
+  and the job is retryable with an idempotency key or unique reservation/task
+  constraint. The system must not create duplicate tasks or pretend that a task
+  exists before creation succeeds.
+
+### 5. Housekeeping task start and settlement
+
+- Task start preview checks task status, assignee, task-supply availability,
+  room state, and other backend blockers.
+- Task start accepts only the operation key and expected task version needed
+  for the atomic task-supply issue. It no longer accepts room inspection.
+- Starting issues the saved housekeeping task plan atomically. Short stock
+  never results in a partial issue.
+- Completion and cancellation still require explicit accounting for every
+  positive task allocation. Return, consume, keep in room, transfer, and
+  damaged/lost disposal remain task-supply outcomes and are separate from the
+  checkout room inspection.
+
+## Backend and API contract work
+
+Publish and verify the contract before changing the admin client.
+
+### Reservation and room-material operations
+
+- Extend stay-readiness or add a dedicated checkout-inspection preview that
+  returns only the room-standard materials, current/accountable quantities,
+  required quantities, inspection version, and blockers.
+- Extend the check-in operation, or add a distinct pre-check-in command, to
+  issue eligible LINEN room-standard materials with reservation and room
+  context.
+- Extend the checkout operation to accept the inspection inputs and any
+  approved automatic usable-LINEN transfer, explicit damaged disposal, and
+  explicit missing adjustment actions.
+- Add operation keys, expected versions, conflict responses, and retry
+  semantics to check-in material issuance and checkout inspection.
+- Ensure reservation check-in/out permissions remain authoritative and that
+  inventory effects cannot be invoked by a user lacking the required
+  permissions.
+- Keep room-standard quantities and all inventory quantities decimal-safe
+  strings. The backend owns target calculations, availability, validation, and
+  state transitions.
+
+### Housekeeping task operations
+
+- Remove inspection from the start request and remove room-inspection
+  blockers/validation from start preview.
+- Remove room-material target and inspection fields from task creation,
+  task-detail, start-preview, and task-start response/request contracts if no
+  remaining consumer needs them.
+- Preserve task-material snapshots, task allocations, material shortages,
+  idempotent start, split completion/cancellation dispositions, and conflict
+  handling.
+- Make post-checkout task creation an automatic, durable, retryable action
+  after checkout commits. Do not put task creation inside the checkout
+  transaction; use an outbox/event/job or equivalent server-owned mechanism
+  with duplicate protection.
+
+### Room standards and unit additions
+
+- Keep room-standard read/replace endpoints and their validated response
+  shapes.
+- Remove unit-addition routes, request/response types, parsers, controllers,
+  permissions if dedicated only to that feature, and frontend callers.
+- Remove any derived room-inventory fields that exist only to report standard
+  plus unit-addition composition.
+- Update OpenAPI/integration documentation and route status after the new
+  contract is verified.
+
+## Database and reset plan
+
+Before destructive schema work, inspect the backend schema and map every reader,
+writer, foreign key, fixture, and audit reference.
+
+- Retain accommodation-type room standards.
+- Add a material purpose/category field or relation that can identify LINEN
+  independently from consumable/reusable kind. Enforce that only LINEN
+  materials can be used for stay-room issuance and checkout inspection.
+- Add a durable stay-room inspection/accountability record linked to the
+  reservation, accommodation unit, material, inspection version, actor, and
+  timestamp.
+- Add reservation/stay context to room-material movements where the current
+  movement model cannot explain check-in issuance or checkout outcomes.
+- Record automatic usable-LINEN transfers to LAUNDRY, explicit damaged
+  disposals, and missing adjustments in immutable movement history with the
+  reservation, room, actor, and reason context required by the contract.
+- Remove task-owned room-material target and inspection tables/columns if they
+  have no remaining consumer.
+- Remove accommodation-unit material-addition tables, relations, enums, and
+  seed data.
+- Remove unused task-type room-material inclusion fields after verifying that
+  task-type cleaning-supply templates still work without them.
+- Preserve task material allocations and location balances. They remain the
+  accountability model for housekeeping task supplies.
+- Remove obsolete indexes, foreign keys, DTO fields, parser fixtures, and
+  audit event variants only when no supported workflow uses them.
+- Apply the new schema to a verified development target, reset it, regenerate
+  the database client, and reseed only required configuration and operational
+  fixtures.
+- Verify repeated seed runs do not duplicate standards, locations, balances,
+  reservations, or inspection fixtures. Do not claim the reset is recoverable;
+  recovery is a fresh schema recreation and reseed.
+
+## Frontend implementation areas
+
+Update the validated API boundary first, then route UI:
+
+- src/lib/reservations/reservations-api.ts
+- src/lib/reservations/types.ts
+- src/lib/housekeeping/housekeeping-api.ts
+- src/lib/housekeeping/types.ts
+- src/lib/housekeeping/room-inventory-api.ts
+- src/lib/housekeeping/material-standards-api.ts
+- src/lib/housekeeping/material-additions-api.ts
+- src/app/(dashboard)/bookings/components/stay-operations.tsx
+- src/app/(dashboard)/housekeeping/components/housekeeping-view.tsx
+- src/app/(dashboard)/housekeeping/components/task-settlement-dialog.tsx
+- src/app/(dashboard)/housekeeping/components/housekeeping-configuration-view.tsx
+- src/app/(dashboard)/accommodations/components/accommodation-types-view.tsx
+
+Required UI changes:
+
+- Add checkout inspection preview, validation, loading, error, forbidden,
+  conflict, and retry states to stay operations.
+- Block the final checkout action until every required room-standard material
+  has a valid usable/damaged/missing split.
+- Remove room inspection fields, room targets, and room-readiness inspection
+  copy from task start.
+- Show automatic post-checkout task creation state and retry/error feedback
+  when the backend reports an asynchronous creation failure.
+- Remove unit-addition configuration and all obsolete room-inventory labels.
+- Keep task-supply completion/cancellation disposition controls unchanged except
+  for copy that distinguishes task supplies from stay-room materials.
+
+## Implementation sequence
+
+### Phase 1: contract decisions and backend design
+
+- Confirm the open questions below.
+- Inspect the backend schema, controllers, services, OpenAPI, and tests.
+- Define room-material quantity/accountability semantics for check-in and
+  checkout.
+- Publish request/response examples, permission rules, idempotency keys,
+  expected-version behavior, and failure semantics.
+
+Acceptance: one complete example is unambiguous from reservation creation
+through check-in, checkout inspection, post-checkout task creation, task start,
+and task settlement.
+
+### Phase 2: schema and backend implementation
+
+- Add checkout inspection/accountability persistence and transactional service
+  operations.
+- Move room-material issuance to check-in according to the approved quantity
+  rule.
+- Remove task-start inspection and unit-addition dependencies.
+- Implement explicit damaged/missing inventory actions and audit history.
+- Implement automatic post-checkout task creation as a durable post-commit
+  operation with idempotent retries and duplicate-task protection.
+- Reset and reseed the development database after the schema is verified.
+
+Acceptance: backend tests cover permissions, exact decimal accounting,
+concurrent check-in/out attempts, idempotent retries, checkout blocking,
+explicit inventory mutations, no task creation during checkout, and task start
+without inspection.
+
+### Phase 3: frontend contract migration
+
+- Replace frontend types/parsers against the approved contract.
+- Update check-in/check-out UI and housekeeping task start.
+- Remove unit-addition screens and callers.
+- Add post-checkout task creation and refresh behavior.
+- Update focused tests and manual QA cases.
+
+Acceptance: no frontend request sends task-start inspection, checkout cannot
+complete without inspection, and no UI presents a housekeeping task as created
+when post-checkout creation failed.
+
+### Phase 4: verification and documentation
+
+- Run focused reservation, housekeeping, inventory, and contract tests.
+- Run npm run format:check, npm run typecheck, npm run lint, and npm run build.
+- Execute authenticated browser verification with real permissions and seeded
+  room standards.
+- Update docs/PROJECT_STATE.md, docs/ARCHITECTURE.md,
+  docs/DECISIONS.md, docs/qa/03-bookings-reservations-guests.md,
+  docs/qa/07-inventory-housekeeping-room-readiness.md, and
+  ROUTE_INTEGRATION_STATUS.md only after the verified contract is live.
+
+## Acceptance scenarios
+
+1. A room with standards but no current balance receives the configured
+   materials at check-in exactly once, including a safe retry after an uncertain
+   response.
+2. A room with existing balance is not double-issued at check-in; the backend
+   applies the approved full-issue or replenish-shortfall rule.
+3. Checkout readiness shows every room-standard material and blocks checkout
+   until each has usable, damaged, and missing quantities.
+4. Invalid, negative, missing, overprecision, or non-accounting inspection
+   values block checkout and change neither reservation nor inventory.
+5. A valid checkout records inspection facts and explicit inventory effects,
+   changes the reservation to checked out, and creates no task inside the
+   checkout mutation; the post-commit job then creates exactly one task.
+6. A damaged quantity is disposed only through an explicit authorized
+   inventory action with the required reason.
+7. A missing quantity follows the approved explicit discrepancy/adjustment
+   policy and is never silently removed.
+8. A failed post-checkout task creation leaves checkout completed, reports the
+   failure, and supports a safe retry without duplicate tasks.
+9. A started housekeeping task issues only its saved cleaning supplies; no room
+   inspection is requested or stored on the task.
+10. Task completion/cancellation accounts for every issued task allocation and
+    keeps task-supply disposal separate from checkout room-material inspection.
+11. Only LINEN room-standard materials are issued at check-in; non-LINEN
+    catalog materials cannot enter the stay-room issuance path.
+12. Checkout automatically transfers usable LINEN to LAUNDRY, explicitly
+    disposes damaged LINEN with a reason, and records missing LINEN as an
+    explicit adjustment.
+13. Removing unit additions leaves room-standard configuration, room inventory,
+    check-in issuance, checkout inspection, and automatic post-checkout task
+    creation internally consistent.
+
+## Open clarifications before implementation
+
+1. The latest message says “issued upon checkout,” but the plan treats this as
+   “issued upon check-in,” since checkout is where the room is inspected.
+   Please confirm that interpretation.
+2. At check-in, should the backend issue the full room standard every time, or
+   issue only the shortfall needed to bring the current room balance up to the
+   standard? The recommended default is replenish only the shortfall to avoid
+   duplicate stock.
+3. At checkout, should usable + damaged + missing equal the quantity issued at
+   check-in, the current room balance, or another backend-accountable quantity?
+4. Should room standards be restricted to LINEN materials, or may they contain
+   non-LINEN materials that are not part of check-in/checkout accountability?
+5. Are inspection notes intentionally removed, leaving only the three quantity
+   inputs, or should an optional note remain for exceptional cases?
+6. Should room-standard changes affect only future check-ins, or also the
+   expected quantity for an already occupied reservation at checkout? The
+   recommended default is to snapshot the expected quantity at check-in.
+
+## Stop condition
+
+Stop when room standards are the only room-material configuration, check-in
+issuance and checkout inspection are transactional and idempotent, checkout
+cannot complete without valid inspection, explicit inventory effects are
+auditable, usable LINEN transfers to LAUNDRY, damaged LINEN is explicitly
+disposed, missing LINEN is explicitly adjusted, checkout creates no task inside
+its transaction, automatic post-checkout task creation is durable and retryable,
+task start no longer accepts inspection, obsolete
+unit-addition/task-inspection schema and APIs are removed, the development
+database reset and reseed are verified, and frontend/backend documentation
+matches the released contract.
+
+---
+
+# Archived plan: location-based inventory balances
 
 **Status:** Implementation is complete in the admin frontend and backend.
 Frontend location balances, movement forms, and split task settlement are connected

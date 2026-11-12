@@ -921,7 +921,7 @@ function HousekeepingTaskDetailsDialog({
           setRoomInventoryError(
             caught instanceof ApiRequestError
               ? caught.message
-              : "Room inventory could not be loaded.",
+              : "Room requirements could not be loaded.",
           );
       })
       .finally(() => {
@@ -1089,9 +1089,7 @@ function HousekeepingTaskDetailsDialog({
                   key={material.id}
                   className="flex justify-between gap-3 rounded-lg border border-border-soft bg-background px-3 py-2"
                 >
-                  <span>
-                    {material.name} ({material.sku})
-                  </span>
+                  <span>{material.name}</span>
                   <span className="font-medium tabular-nums">
                     {quantity} {materialUnitLabel(material.unit)}
                   </span>
@@ -1104,26 +1102,14 @@ function HousekeepingTaskDetailsDialog({
             </p>
           )}
         </div>
-        {task.roomMaterialTargets.length > 0 && (
-          <div className="sm:col-span-2">
-            <Detail
-              label="Room material targets"
-              value={task.roomMaterialTargets
-                .map(
-                  ({ materialId, quantity }) => `${materialId} · ${quantity}`,
-                )
-                .join(", ")}
-            />
-          </div>
-        )}
         {canReadRoomInventory && (
           <div className="sm:col-span-2">
             <dt className="text-xs font-semibold text-muted-foreground">
-              Room inventory
+              Room requirements
             </dt>
             {roomInventoryLoading ? (
               <p className="mt-1 text-sm text-muted-foreground">
-                Loading room inventory…
+                Loading room requirements…
               </p>
             ) : roomInventoryError ? (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -1137,25 +1123,19 @@ function HousekeepingTaskDetailsDialog({
                     className="rounded-lg border border-border-soft bg-background px-3 py-2 text-sm"
                   >
                     <div className="flex flex-wrap justify-between gap-2">
-                      <span className="font-medium">
-                        {item.material.name} ({item.material.sku})
-                      </span>
+                      <span className="font-medium">{item.material.name}</span>
                       <span className="tabular-nums">
-                        Room {item.roomQuantity} / Target {item.targetQuantity}{" "}
+                        Current room stock {item.roomQuantity} · Required{" "}
+                        {item.targetQuantity}{" "}
                         {materialUnitLabel(item.material.unit)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Standard {item.standardQuantity} · Addition{" "}
-                      {item.additionQuantity} · Shortage {item.shortage} ·
-                      Excess {item.excess}
-                    </p>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">
-                No room material targets or location balances are recorded.
+                No room requirements are recorded.
               </p>
             )}
           </div>
@@ -1191,10 +1171,6 @@ function HousekeepingTaskDetailsDialog({
           before starting or completing it.
         </p>
       )}
-      <p className="mt-6 text-xs text-muted-foreground">
-        The backend remains the source of truth for task transitions and room
-        readiness.
-      </p>
     </Dialog>
   );
 }

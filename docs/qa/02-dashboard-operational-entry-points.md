@@ -96,7 +96,7 @@ policy:
 | Search by booking reference | `/bookings?action=search` | Opens Bookings with search focused/requested |
 | Record payment | `/payments?view=ledger&action=record` | Opens the payment ledger and requests the record-payment action |
 | Review payment proof | `/payment-management?view=proofs` | Opens payment-proof review |
-| Review booking requests | `/bookings?queue=assignment` | Opens the pending booking-review queue |
+| Review booking requests / Pending booking reviews | `/payment-management?view=booking-requests` | Opens Payment Review on New booking review from the quick action, attention links, and reservation queue |
 | Open guest directory | `/guests` | Opens the guest directory |
 | Arrivals card / queue | `/bookings?queue=arrivals` | Opens Bookings filtered to arrivals today |
 | Reservation activity row | `/bookings?search=<encoded reference>` | Opens Bookings with that reference in search |
@@ -131,7 +131,7 @@ policy:
 | DASH-003 | Load the dashboard with O-G. | The page shows `Your workspace is ready`; it does not show reservation, payment, guest, or housekeeping data. |
 | DASH-004 | Load with O-E only. | The dashboard shows only the assigned housekeeping panel and the Refresh action; it does not show reservation or payment queue cards. |
 | DASH-005 | Load with O-A only. | Arrivals today, Reservation activity, Reservation queues, reservation quick actions, and reservation-derived counts are available. Payment-proof review content is absent. |
-| DASH-006 | Load with O-B only. | Payment-proof attention content and Review payment proof are available. Verify that any Review booking requests link does not expose booking data without the separate reservation permission. Record a permission mismatch if the link is shown but cannot be used. |
+| DASH-006 | Load with O-B only. | Payment-proof attention content and Review payment proof are available. Review booking requests opens the payment-review-protected New booking review tab. |
 | DASH-007 | Load with O-C only. | Record payment is available; Review payment proof is not shown. |
 | DASH-008 | Load with O-D only. | Open guest directory is available; reservation and payment queues are absent. |
 | DASH-009 | Load with O-F and inspect the attention summary. | The summary shows `No urgent items` when its count is zero, otherwise shows the correct singular/plural item text and exposes the payment-proof and booking-review links on hover or keyboard focus. |
@@ -247,9 +247,9 @@ business outcome.
    on the loaded recent-booking snapshot. Confirm whether the product wants
    explicit “loaded snapshot” wording in the UI or global counts from dedicated
    backend totals.
-3. The Review booking requests quick action is permission-gated by
-   `payments:review`, but its target is the reservation-protected `/bookings`
-   route. Confirm the intended permission combination for that link.
+3. Booking-review links open `/payment-management?view=booking-requests`,
+   which requires `payments:review`. Reservation-read access still governs
+   loading the dashboard's booking-request counts.
 4. Front Desk Walk-ins correctly links to the real Bookings flow, while the
    unused `front-desk-dialog.tsx` contains a non-persistent preview form. Keep
    the preview component out of manual acceptance testing unless it is wired to

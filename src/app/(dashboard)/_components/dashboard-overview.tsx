@@ -251,7 +251,7 @@ export function DashboardOverview() {
                 ...(canReviewPayments
                   ? [
                       {
-                        href: "/bookings?queue=assignment",
+                        href: "/payment-management?view=booking-requests",
                         label: "Pending booking reviews",
                         count: assignments.length,
                       },
@@ -305,7 +305,7 @@ export function DashboardOverview() {
             ...(canReviewPayments
               ? [
                   {
-                    href: "/bookings?queue=assignment",
+                    href: "/payment-management?view=booking-requests",
                     icon: AlertCircle,
                     label: "Review booking requests",
                   },
@@ -470,7 +470,7 @@ export function DashboardOverview() {
                   )}
                   {canReviewPayments && (
                     <AttentionLink
-                      href="/bookings"
+                      href="/payment-management?view=booking-requests"
                       icon={AlertCircle}
                       count={assignments.length}
                       label="Pending booking reviews"
@@ -487,6 +487,11 @@ export function DashboardOverview() {
               <Card title="Reservation queues">
                 <div className="grid gap-1">
                   <QueueLink
+                    href="/payment-management?view=booking-requests"
+                    label="Pending booking reviews"
+                    count={assignments.length}
+                  />
+                  <QueueLink
                     href="/bookings?queue=arrivals"
                     label="Arrivals today"
                     count={todayTotal}
@@ -500,11 +505,6 @@ export function DashboardOverview() {
                     href="/bookings?queue=incomplete-guests"
                     label="Incomplete guest registrations"
                     count={incompleteGuests.length}
-                  />
-                  <QueueLink
-                    href="/bookings?queue=assignment"
-                    label="Pending booking reviews"
-                    count={assignments.length}
                   />
                   <QueueLink
                     href="/bookings?queue=balance"

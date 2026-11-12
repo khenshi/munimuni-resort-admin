@@ -87,7 +87,7 @@ export function FrontDeskDialog({
                     defaultValue=""
                   />
                 </Field>
-                <Field label="Room inspection" required>
+                <Field label="Material inspection" required>
                   <Select
                     options={["Pending", "Completed"]}
                     placeholder="Select status"

@@ -144,7 +144,6 @@ export function MaterialMovementsView({
     "",
   );
   const [accommodationUnitId, setAccommodationUnitId] = useState("");
-  const [locationId, setLocationId] = useState("");
   const [housekeepingTaskId, setHousekeepingTaskId] = useState("");
   const [createdByName, setCreatedByName] = useState("");
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
@@ -175,7 +174,6 @@ export function MaterialMovementsView({
         materialId: materialId || undefined,
         location: location || undefined,
         accommodationUnitId: accommodationUnitId || undefined,
-        locationId: locationId || undefined,
         housekeepingTaskId: housekeepingTaskId.trim() || undefined,
         createdByName: createdByName.trim() || undefined,
         from: from
@@ -202,7 +200,6 @@ export function MaterialMovementsView({
     materialId,
     page,
     pageSize,
-    locationId,
     to,
     type,
   ]);
@@ -320,7 +317,6 @@ export function MaterialMovementsView({
   const advancedFilterCount = [
     location,
     accommodationUnitId,
-    locationId,
     housekeepingTaskId.trim(),
     createdByName.trim(),
   ].filter(Boolean).length;
@@ -333,7 +329,6 @@ export function MaterialMovementsView({
     setMaterialId("");
     setLocation("");
     setAccommodationUnitId("");
-    setLocationId("");
     setHousekeepingTaskId("");
     setCreatedByName("");
     setFrom("");
@@ -438,7 +433,7 @@ export function MaterialMovementsView({
         </div>
       </div>
       <div id={moreFiltersId} hidden={!moreFiltersOpen}>
-        <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Location">
             <select
               aria-label="Filter material movements by location"
@@ -473,24 +468,6 @@ export function MaterialMovementsView({
               {uniqueRooms.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.name} ({room.code})
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Specific location">
-            <select
-              aria-label="Filter material movements by specific location"
-              value={locationId}
-              onChange={(event) => {
-                setPage(1);
-                setLocationId(event.target.value);
-              }}
-              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
-            >
-              <option value="">All locations</option>
-              {inventoryLocations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {locationLabel(location)}
                 </option>
               ))}
             </select>
@@ -781,6 +758,10 @@ function MovementDetailsDialog({
         <MovementDetail
           label="Housekeeping task ID"
           value={movement.housekeepingTaskId || "None"}
+        />
+        <MovementDetail
+          label="Reservation ID"
+          value={movement.reservationId || "None"}
         />
       </dl>
       <section className="mt-6 space-y-3" aria-label="Materials moved">

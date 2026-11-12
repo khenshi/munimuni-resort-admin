@@ -1,8 +1,5 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
-import {
-  parseHousekeepingPreviewBalance,
-  parseHousekeepingTaskMaterialSummary,
-} from "./housekeeping-api";
+import { parseHousekeepingTaskMaterialSummary } from "./housekeeping-api";
 import type {
   HousekeepingRoomInventory,
   HousekeepingRoomInventoryMaterial,
@@ -39,24 +36,14 @@ function parseAccommodationUnit(
 function parseMaterial(value: unknown): HousekeepingRoomInventoryMaterial {
   if (
     !isRecord(value) ||
-    typeof value.standardQuantity !== "string" ||
-    typeof value.additionQuantity !== "string" ||
-    typeof value.targetQuantity !== "string" ||
-    typeof value.roomQuantity !== "string" ||
-    typeof value.shortage !== "string" ||
-    typeof value.excess !== "string" ||
-    !Array.isArray(value.balances)
+    typeof value.requiredQuantity !== "string" ||
+    typeof value.currentQuantity !== "string"
   )
     invalidResponse();
   return {
     material: parseHousekeepingTaskMaterialSummary(value.material),
-    standardQuantity: value.standardQuantity,
-    additionQuantity: value.additionQuantity,
-    targetQuantity: value.targetQuantity,
-    roomQuantity: value.roomQuantity,
-    shortage: value.shortage,
-    excess: value.excess,
-    balances: value.balances.map(parseHousekeepingPreviewBalance),
+    requiredQuantity: value.requiredQuantity,
+    currentQuantity: value.currentQuantity,
   };
 }
 

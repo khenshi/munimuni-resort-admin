@@ -48,6 +48,7 @@ describe("location balance contracts", () => {
             sku: "TOWEL",
             name: "Towel",
             kind: "REUSABLE",
+            purpose: "LINEN",
             unit: { id: "piece", code: "PIECE", symbol: "pc" },
           },
         },

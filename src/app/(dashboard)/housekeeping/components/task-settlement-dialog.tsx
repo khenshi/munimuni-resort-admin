@@ -24,7 +24,6 @@ type Props = {
     operation: () => Promise<HousekeepingTask>,
     message: string,
   ) => Promise<boolean>;
-  isAdministrator?: boolean;
 };
 type Outcome =
   "keep" | "return" | "used" | "laundry" | "maintenance" | "dispose";
@@ -76,7 +75,6 @@ function TaskSettlementDialog({
   task,
   onClose,
   onRun,
-  isAdministrator = false,
   cancel,
 }: Props & { cancel: boolean }) {
   const [allocations, setAllocations] = useState<HousekeepingTaskAllocation[]>(
@@ -87,8 +85,6 @@ function TaskSettlementDialog({
   const [blockers, setBlockers] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [reason, setReason] = useState("");
-  const [verifyRoomReady, setVerifyRoomReady] = useState(false);
-  const [readinessReason, setReadinessReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -149,10 +145,6 @@ function TaskSettlementDialog({
       setError("Enter a cancellation reason.");
       return;
     }
-    if (cancel && verifyRoomReady && !readinessReason.trim()) {
-      setError("Enter a room readiness reason.");
-      return;
-    }
     const dispositions: HousekeepingTaskDispositionInput[] = [];
     for (const allocation of allocations) {
       const draft = drafts[allocation.id];
@@ -210,8 +202,6 @@ function TaskSettlementDialog({
       ...(cancel
         ? {
             reason: reason.trim(),
-            verifyRoomReady,
-            ...(verifyRoomReady && { readinessReason: readinessReason.trim() }),
           }
         : {}),
     };
@@ -387,32 +377,6 @@ function TaskSettlementDialog({
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </Field>
-              )}
-              {cancel && isAdministrator && (
-                <>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={verifyRoomReady}
-                      onChange={(event) =>
-                        setVerifyRoomReady(event.target.checked)
-                      }
-                    />
-                    Verify the room is ready after cancellation
-                  </label>
-                  {verifyRoomReady && (
-                    <Field label="Readiness reason" required>
-                      <Input
-                        required
-                        maxLength={500}
-                        value={readinessReason}
-                        onChange={(event) =>
-                          setReadinessReason(event.target.value)
-                        }
-                      />
-                    </Field>
-                  )}
-                </>
               )}
             </fieldset>
           </>

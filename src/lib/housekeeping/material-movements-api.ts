@@ -63,6 +63,7 @@ function parseLine(value: unknown): HousekeepingMaterialMovementLine {
     typeof value.material.sku !== "string" ||
     typeof value.material.name !== "string" ||
     !["CONSUMABLE", "REUSABLE"].includes(String(value.material.kind)) ||
+    !["WORK_SUPPLY", "LINEN"].includes(String(value.material.purpose)) ||
     !isRecord(value.material.unit) ||
     typeof value.material.unit.id !== "string" ||
     typeof value.material.unit.code !== "string" ||
@@ -105,6 +106,7 @@ export function parseHousekeepingMaterialMovement(
     typeof value.id !== "string" ||
     !movementTypes.includes(value.type as HousekeepingMaterialMovementType) ||
     !nullableString(value.housekeepingTaskId) ||
+    !nullableString(value.reservationId) ||
     !nullableString(value.reference) ||
     !nullableString(value.reason) ||
     !Array.isArray(value.lines) ||

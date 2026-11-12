@@ -119,6 +119,19 @@ export interface AccommodationUnitHousekeepingTask {
   createdAt: string;
 }
 
+export type AccommodationUnitBookingStatus = "CONFIRMED" | "CHECKED_IN";
+
+export interface AccommodationUnitBooking {
+  id: string;
+  bookingReference: string;
+  status: AccommodationUnitBookingStatus;
+  packageName: string;
+  guestName: string;
+  guestCount: number;
+  startDate: string;
+  endDate: string;
+}
+
 export interface AccommodationUnit {
   id: string;
   code: string;

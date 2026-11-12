@@ -24,15 +24,12 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   createHousekeepingTaskType,
   getAccommodationTypeMaterialStandards,
-  getAccommodationUnitMaterialAdditions,
   listHousekeepingMaterials,
   listHousekeepingTaskTypes,
   replaceAccommodationTypeMaterialStandards,
-  replaceAccommodationUnitMaterialAdditions,
   replaceHousekeepingTaskTypeMaterials,
   updateHousekeepingTaskType,
   type AccommodationTypeMaterialStandards,
-  type AccommodationUnitMaterialAdditions,
   type CreateHousekeepingTaskTypeInput,
   type HousekeepingMaterial,
   type HousekeepingTaskPriority,
@@ -40,17 +37,11 @@ import {
   type ReplaceHousekeepingMaterialsInput,
   type UpdateHousekeepingTaskTypeInput,
 } from "@/lib/housekeeping";
-import {
-  listAccommodationTypes,
-  listAccommodationUnits,
-} from "@/lib/accommodations/accommodations-api";
-import type {
-  AccommodationType,
-  AccommodationUnit,
-} from "@/lib/accommodations/types";
+import { listAccommodationTypes } from "@/lib/accommodations/accommodations-api";
+import type { AccommodationType } from "@/lib/accommodations/types";
 import { HousekeepingSectionNav } from "./housekeeping-section-nav";
 
-type RequirementsSection = "standards" | "additions";
+type RequirementsSection = "standards";
 type TaskTypeDialog =
   { mode: "create" } | { mode: "edit"; taskType: HousekeepingTaskType };
 type Requirement = { materialId: string; quantity: string };
@@ -69,6 +60,15 @@ function materialUnitLabel(unit: {
   symbol: string | null;
 }): string {
   return unit.symbol ? `${unit.code} (${unit.symbol})` : unit.code;
+}
+
+function taskTypeCodeFromName(name: string): string {
+  return name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 50);
 }
 
 async function allPages<T>(
@@ -117,10 +117,7 @@ export function HousekeepingConfigurationView() {
   const [requirementsTarget, setRequirementsTarget] = useState<
     string | undefined
   >();
-  const [requirementsRevision, setRequirementsRevision] = useState({
-    standards: 0,
-    additions: 0,
-  });
+  const [requirementsRevision, setRequirementsRevision] = useState(0);
   function openRequirements(section: RequirementsSection, targetId?: string) {
     setRequirementsTarget(targetId);
     setRequirementsSection(section);
@@ -130,9 +127,6 @@ export function HousekeepingConfigurationView() {
   const [materials, setMaterials] = useState<HousekeepingMaterial[]>([]);
   const [accommodationTypes, setAccommodationTypes] = useState<
     AccommodationType[]
-  >([]);
-  const [accommodationUnits, setAccommodationUnits] = useState<
-    AccommodationUnit[]
   >([]);
   const [taskTypeDialog, setTaskTypeDialog] = useState<TaskTypeDialog | null>(
     null,
@@ -148,25 +142,12 @@ export function HousekeepingConfigurationView() {
       })),
     [accommodationTypes],
   );
-  const accommodationUnitTargets = useMemo(
-    () =>
-      accommodationUnits.map((item) => ({
-        id: item.id,
-        label: item.name,
-      })),
-    [accommodationUnits],
-  );
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [
-        types,
-        materialRows,
-        accommodationTypeRows,
-        accommodationUnitRows,
-      ] = await Promise.all([
+      const [types, materialRows, accommodationTypeRows] = await Promise.all([
         allPages((page) => listHousekeepingTaskTypes({ page, limit: 100 })),
         canReadInventory ? allMaterials() : Promise.resolve([]),
         canReadAccommodations
@@ -174,16 +155,10 @@ export function HousekeepingConfigurationView() {
               listAccommodationTypes({ status: "ACTIVE", page, limit: 100 }),
             )
           : Promise.resolve([] as AccommodationType[]),
-        canReadAccommodations
-          ? allPages((page) =>
-              listAccommodationUnits({ status: "ACTIVE", page, limit: 100 }),
-            )
-          : Promise.resolve([] as AccommodationUnit[]),
       ]);
       setTaskTypes(types);
       setMaterials(materialRows);
       setAccommodationTypes(accommodationTypeRows);
-      setAccommodationUnits(accommodationUnitRows);
     } catch {
       setError(configurationError());
     } finally {
@@ -250,8 +225,8 @@ export function HousekeepingConfigurationView() {
             }
           >
             <p className="text-sm leading-6 text-muted-foreground">
-              Choose a cleaning job, its priority, and whether it uses room
-              materials or task-specific supplies.
+              Choose a cleaning job, its priority, and its task-specific
+              supplies.
             </p>
             <TaskTypeList
               taskTypes={taskTypes.slice(0, 5)}
@@ -282,19 +257,8 @@ export function HousekeepingConfigurationView() {
             editorOpen={requirementsSection !== null}
             canConfigure={canConfigure}
             loadRequirements={getAccommodationTypeMaterialStandards}
-            refreshVersion={requirementsRevision.standards}
+            refreshVersion={requirementsRevision}
             onManage={(targetId) => openRequirements("standards", targetId)}
-          />
-          <RequirementsOverview
-            title="Room-specific extras"
-            description="Add materials for one specific room, on top of its room-type list."
-            targets={accommodationUnitTargets}
-            targetLabel="active rooms"
-            editorOpen={requirementsSection !== null}
-            canConfigure={canConfigure}
-            loadRequirements={getAccommodationUnitMaterialAdditions}
-            refreshVersion={requirementsRevision.additions}
-            onManage={(targetId) => openRequirements("additions", targetId)}
           />
         </div>
       )}
@@ -317,45 +281,19 @@ export function HousekeepingConfigurationView() {
           size="lg"
           onClose={() => setRequirementsSection(null)}
         >
-          {requirementsSection === "standards" ? (
-            <RequirementsPanel
-              key={`standards-${requirementsTarget ?? "first"}`}
-              initialTargetId={requirementsTarget}
-              onSaved={() =>
-                setRequirementsRevision((current) => ({
-                  ...current,
-                  standards: current.standards + 1,
-                }))
-              }
-              title="Room-type material standards"
-              targetLabel="Room type"
-              description="Default materials applied to rooms of the selected accommodation type. Saving configuration does not change stock."
-              targets={accommodationTypeTargets}
-              materials={materials}
-              canConfigure={canConfigure}
-              loadRequirements={getAccommodationTypeMaterialStandards}
-              saveRequirements={replaceAccommodationTypeMaterialStandards}
-            />
-          ) : (
-            <RequirementsPanel
-              key={`additions-${requirementsTarget ?? "first"}`}
-              initialTargetId={requirementsTarget}
-              onSaved={() =>
-                setRequirementsRevision((current) => ({
-                  ...current,
-                  additions: current.additions + 1,
-                }))
-              }
-              title="Physical-unit material additions"
-              targetLabel="Room"
-              description="Extra materials for the selected physical unit. Saving configuration does not change stock."
-              targets={accommodationUnitTargets}
-              materials={materials}
-              canConfigure={canConfigure}
-              loadRequirements={getAccommodationUnitMaterialAdditions}
-              saveRequirements={replaceAccommodationUnitMaterialAdditions}
-            />
-          )}
+          <RequirementsPanel
+            key={`standards-${requirementsTarget ?? "first"}`}
+            initialTargetId={requirementsTarget}
+            onSaved={() => setRequirementsRevision((current) => current + 1)}
+            title="Room-type material standards"
+            targetLabel="Room type"
+            description="Default materials applied to rooms of the selected accommodation type. Saving configuration does not change stock."
+            targets={accommodationTypeTargets}
+            materials={materials}
+            canConfigure={canConfigure}
+            loadRequirements={getAccommodationTypeMaterialStandards}
+            saveRequirements={replaceAccommodationTypeMaterialStandards}
+          />
         </Dialog>
       )}
       {taskTypeDialog && (
@@ -405,8 +343,8 @@ function TaskTypeList({
               {taskType.materials.length === 1 ? "material" : "materials"}
               {" · "}
               {taskType.includeRoomMaterials
-                ? "Includes room materials"
-                : "Does not include room materials"}
+                ? "Includes room standards"
+                : "Uses task supplies only"}
             </p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -517,8 +455,7 @@ function TaskTypesManagement({
   );
 }
 
-type SavedRequirements =
-  AccommodationTypeMaterialStandards | AccommodationUnitMaterialAdditions;
+type SavedRequirements = AccommodationTypeMaterialStandards;
 type RequirementsPreview =
   | { status: "loading" }
   | { status: "error" }
@@ -794,7 +731,6 @@ function TaskTypeDialog({
   onSaved: (message: string) => void;
 }) {
   const current = state.mode === "edit" ? state.taskType : undefined;
-  const [code, setCode] = useState(current?.code ?? "");
   const [name, setName] = useState(current?.name ?? "");
   const [description, setDescription] = useState(current?.description ?? "");
   const [priority, setPriority] = useState<HousekeepingTaskPriority>(
@@ -823,8 +759,14 @@ function TaskTypeDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || (!current && !code.trim())) {
-      setError("Code and name are required for a new task type.");
+    const trimmedName = name.trim();
+    const generatedCode = taskTypeCodeFromName(trimmedName);
+    if (!trimmedName) {
+      setError("Name is required.");
+      return;
+    }
+    if (!current && !generatedCode) {
+      setError("Name must include at least one letter or number.");
       return;
     }
     if (
@@ -853,15 +795,15 @@ function TaskTypeDialog({
         CreateHousekeepingTaskTypeInput | UpdateHousekeepingTaskTypeInput =
         current
           ? {
-              name: name.trim(),
+              name: trimmedName,
               description: description.trim() || null,
               defaultPriority: priority,
               includeRoomMaterials,
               isActive,
             }
           : {
-              code: code.trim(),
-              name: name.trim(),
+              code: generatedCode,
+              name: trimmedName,
               description: description.trim() || null,
               defaultPriority: priority,
               includeRoomMaterials,
@@ -911,28 +853,32 @@ function TaskTypeDialog({
             {error}
           </p>
         )}
-        {!current && (
-          <Field label="Code" required>
-            <Input
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              maxLength={64}
-            />
-          </Field>
-        )}
         {current && (
           <p className="text-sm text-muted-foreground">
             Code:{" "}
             <span className="font-medium text-foreground">{current.code}</span>
           </p>
         )}
-        <Field label="Name" required>
-          <Input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={150}
-          />
-        </Field>
+        {current ? (
+          <Field label="Name" required>
+            <Input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={150}
+            />
+          </Field>
+        ) : (
+          <Field label="Name" required>
+            <Input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={150}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Code: {taskTypeCodeFromName(name) || "Generated from the name"}
+            </p>
+          </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Default priority">
             <select
@@ -1073,17 +1019,11 @@ function RequirementsPanel({
   targets: Array<{ id: string; label: string }>;
   materials: HousekeepingMaterial[];
   canConfigure: boolean;
-  loadRequirements: (
-    id: string,
-  ) => Promise<
-    AccommodationTypeMaterialStandards | AccommodationUnitMaterialAdditions
-  >;
+  loadRequirements: (id: string) => Promise<AccommodationTypeMaterialStandards>;
   saveRequirements: (
     id: string,
     input: ReplaceHousekeepingMaterialsInput,
-  ) => Promise<
-    AccommodationTypeMaterialStandards | AccommodationUnitMaterialAdditions
-  >;
+  ) => Promise<AccommodationTypeMaterialStandards>;
 }) {
   const [targetId, setTargetId] = useState(
     initialTargetId ?? targets[0]?.id ?? "",

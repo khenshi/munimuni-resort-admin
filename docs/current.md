@@ -1,12 +1,20 @@
 # Current plan: checkout room-material accountability and post-checkout housekeeping
 
-Status: Proposed plan. User decisions are recorded below; backend contract
-clarifications remain open before implementation.
+Status: Implemented across the backend contract and admin frontend. Prisma
+migration/reset deployment and authenticated browser verification remain release
+checks.
 
 Date: 2026-11-12
 
 Archived predecessor: The completed location-based inventory balance plan is
 preserved below in this file.
+
+Implementation note: checkout readiness now carries room-standard LINEN
+materials, check-in issues deficits to the room, and checkout submits usable,
+damaged, and missing quantities. The backend records transfer/disposal/
+adjustment movements transactionally and creates post-checkout housekeeping
+tasks after the checkout transaction. Housekeeping task start no longer accepts
+room inspection data.
 
 ## Objective
 
@@ -82,9 +90,9 @@ is allowed; production data is outside this scope.
 - Remove physical-unit material additions from housekeeping configuration,
   accommodation administration, API clients, parsers, schema, fixtures, and
   navigation.
-- Keep task-type material templates for cleaning-task supplies. Remove any
-  task-type room-material inclusion flag if it has no remaining consumer after
-  inspection and room-material responsibility move to the stay workflow.
+- Keep task-type material templates for cleaning-task supplies. Retain the
+  task-type room-material inclusion setting for post-checkout snapshots; it now
+  reads room standards only and never creates unit-specific additions.
 
 ### 2. Check-in
 
@@ -103,7 +111,7 @@ is allowed; production data is outside this scope.
 ### 3. Checkout inspection
 
 - Stay readiness exposes a checkout inspection preview containing the room's
-  standards, current/accountable room quantities, and any blockers.
+  LINEN standards, current/accountable room quantities, and any blockers.
 - Staff enter only usable, damaged, and missing quantities for each required
   LINEN room-standard material.
 - The backend validates that each required material is present in the
@@ -113,7 +121,7 @@ is allowed; production data is outside this scope.
   transactionally. A failed or conflicting request changes neither the
   reservation status nor inventory.
 - Usable, damaged, and missing outcomes are recorded with reservation, room,
-  material, quantity, actor, timestamp, and inspection version.
+  material, quantity, actor, and timestamp.
 - Usable LINEN transfers to LAUNDRY automatically as part of the checkout
   inventory effect. Damaged LINEN requires explicit DISPOSE with a reason.
   Missing LINEN requires explicit ADJUSTMENT_OUT or the approved discrepancy
@@ -123,10 +131,11 @@ is allowed; production data is outside this scope.
 
 ### 4. Post-checkout housekeeping task
 
-- After checkout commits successfully, a separate post-commit backend action or
-  durable job automatically creates the cleaning task.
+- After checkout commits successfully, a separate post-commit backend action
+  automatically creates the cleaning task.
 - The task receives a stable snapshot of its room, reservation, source,
-  priority, notes, task-type supplies, and any permitted additional materials.
+  priority, notes, task-type supplies, and room standards when enabled by the
+  task type.
 - The task no longer owns room inspection targets or room inspection history.
 - The task may still be identified as checkout-originated for filtering and
   audit, but its creation happens after the reservation is checked out.
@@ -182,10 +191,10 @@ Publish and verify the contract before changing the admin client.
 - Preserve task-material snapshots, task allocations, material shortages,
   idempotent start, split completion/cancellation dispositions, and conflict
   handling.
-- Make post-checkout task creation an automatic, durable, retryable action
-  after checkout commits. Do not put task creation inside the checkout
-  transaction; use an outbox/event/job or equivalent server-owned mechanism
-  with duplicate protection.
+- Make post-checkout task creation an automatic post-commit action after
+  checkout commits. Do not put task creation inside the checkout transaction;
+  protect it with the unique reservation-room checkout-task identity and allow
+  a retry of the already checked-out reservation to repair a missing task.
 
 ### Room standards and unit additions
 
@@ -219,8 +228,8 @@ writer, foreign key, fixture, and audit reference.
   have no remaining consumer.
 - Remove accommodation-unit material-addition tables, relations, enums, and
   seed data.
-- Remove unused task-type room-material inclusion fields after verifying that
-  task-type cleaning-supply templates still work without them.
+- Retain the task-type room-material inclusion field for post-checkout room
+  standard snapshots; remove only obsolete physical-unit addition fields.
 - Preserve task material allocations and location balances. They remain the
   accountability model for housekeeping task supplies.
 - Remove obsolete indexes, foreign keys, DTO fields, parser fixtures, and
@@ -462,13 +471,13 @@ Use a stable location identity with a type and readable name. Reuse existing
 room identifiers and supported location concepts before introducing additional
 configuration screens.
 
-| Location | Identity and behavior |
-| --- | --- |
-| Stockroom | Central available stock; preserve current on-hand semantics |
-| Room | A specific accommodation unit, such as Room 101 |
-| Laundry | Existing processing location; separate locations only if needed |
-| Maintenance | Existing repair location; separate locations only if needed |
-| General use | Preserve current general-use stock and clarify its staff label |
+| Location    | Identity and behavior                                           |
+| ----------- | --------------------------------------------------------------- |
+| Stockroom   | Central available stock; preserve current on-hand semantics     |
+| Room        | A specific accommodation unit, such as Room 101                 |
+| Laundry     | Existing processing location; separate locations only if needed |
+| Maintenance | Existing repair location; separate locations only if needed     |
+| General use | Preserve current general-use stock and clarify its staff label  |
 
 A housekeeping task is an activity and responsibility context, not a physical
 location. If supplies are carried separately before use, explicitly represent
@@ -498,13 +507,13 @@ task location simply to accommodate the old schema.
 The following model names describe the intended responsibilities; finalize their
 exact names in the backend schema and published contract.
 
-| Record | Responsibility and constraints |
-| --- | --- |
-| Inventory location | Stable location ID, type, readable name, and room relation where applicable; unique room identity and stable identities for shared locations |
-| Material location balance | Material ID, location ID, decimal quantity; unique material/location pair and nonnegative balance |
-| Material movement and lines | Immutable action history with source/destination locations, material, quantities, actor, task context, reason, and idempotency metadata |
-| Task material allocation | Outstanding material responsibility by task and physical location, independent of issuance batches |
-| Task disposition | Quantities settled into eligible outcomes, linked to the task/allocation and resulting movements when stock changes |
+| Record                      | Responsibility and constraints                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inventory location          | Stable location ID, type, readable name, and room relation where applicable; unique room identity and stable identities for shared locations |
+| Material location balance   | Material ID, location ID, decimal quantity; unique material/location pair and nonnegative balance                                            |
+| Material movement and lines | Immutable action history with source/destination locations, material, quantities, actor, task context, reason, and idempotency metadata      |
+| Task material allocation    | Outstanding material responsibility by task and physical location, independent of issuance batches                                           |
+| Task disposition            | Quantities settled into eligible outcomes, linked to the task/allocation and resulting movements when stock changes                          |
 
 Remove `HousekeepingMaterialHolding` and its issuance-owned `originMovementId`
 relationship. Replace holding foreign keys in movement lines and task dispositions
@@ -591,8 +600,8 @@ Show one row per task-accountable material, combining repeated issues. Let staff
 split its quantity across eligible outcomes:
 
 | Material | To account for | Keep in room | Return | Laundry | Damaged/lost |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Towels | 5 | 2 | 0 | 2 | 1 |
+| -------- | -------------: | -----------: | -----: | ------: | -----------: |
+| Towels   |              5 |            2 |      0 |       2 |            1 |
 
 Consumables offer "Used" and "Return unused" plus other backend-permitted
 outcomes. Repair and disposal require their applicable destinations or reasons.

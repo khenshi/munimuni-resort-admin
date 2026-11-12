@@ -60,10 +60,8 @@ describe("inventory movement filters", () => {
     fireEvent.click(more);
     expect(location).toBeVisible();
     expect(
-      within(
-        screen.getByLabelText("Filter material movements by specific location"),
-      ).getByRole("option", { name: "All locations" }),
-    ).toBeInTheDocument();
+      screen.queryByLabelText("Filter material movements by specific location"),
+    ).not.toBeInTheDocument();
     fireEvent.change(location, { target: { value: "LAUNDRY" } });
     await waitFor(() =>
       expect(mocks.list).toHaveBeenLastCalledWith(
@@ -116,7 +114,6 @@ describe("inventory movement filters", () => {
         materialId: undefined,
         location: undefined,
         accommodationUnitId: undefined,
-        locationId: undefined,
         housekeepingTaskId: undefined,
         createdByName: undefined,
         from: undefined,

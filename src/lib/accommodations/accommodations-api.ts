@@ -10,6 +10,7 @@ import type {
   AccommodationTypeListQuery,
   AccommodationTypeMutationResponse,
   AccommodationUnitHousekeepingTask,
+  AccommodationUnitBooking,
   AccommodationUnit,
   AccommodationUnitList,
   AccommodationUnitListQuery,
@@ -234,6 +235,32 @@ function parseAccommodationUnitList(value: unknown): AccommodationUnitList {
   };
 }
 
+function parseAccommodationUnitBooking(
+  value: unknown,
+): AccommodationUnitBooking {
+  if (!isRecord(value)) invalidResponse();
+  const valid =
+    typeof value.id === "string" &&
+    typeof value.bookingReference === "string" &&
+    (value.status === "CONFIRMED" || value.status === "CHECKED_IN") &&
+    typeof value.packageName === "string" &&
+    typeof value.guestName === "string" &&
+    typeof value.guestCount === "number" &&
+    Number.isInteger(value.guestCount) &&
+    value.guestCount > 0 &&
+    typeof value.startDate === "string" &&
+    typeof value.endDate === "string";
+  if (!valid) invalidResponse();
+  return value as unknown as AccommodationUnitBooking;
+}
+
+function parseAccommodationUnitBookings(
+  value: unknown,
+): AccommodationUnitBooking[] {
+  if (!isRecord(value) || !Array.isArray(value.data)) invalidResponse();
+  return value.data.map(parseAccommodationUnitBooking);
+}
+
 export async function listAmenities(
   query: AmenityListQuery = {},
 ): Promise<AmenityList> {
@@ -336,6 +363,16 @@ export async function getAccommodationUnit(
 ): Promise<AccommodationUnit> {
   return parseAccommodationUnit(
     await apiRequest<unknown>(`/accommodation-units/${encodeURIComponent(id)}`),
+  );
+}
+
+export async function getAccommodationUnitBookings(
+  id: string,
+): Promise<AccommodationUnitBooking[]> {
+  return parseAccommodationUnitBookings(
+    await apiRequest<unknown>(
+      `/accommodation-units/${encodeURIComponent(id)}/bookings`,
+    ),
   );
 }
 

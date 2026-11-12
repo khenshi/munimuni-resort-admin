@@ -49,6 +49,14 @@ cancellation submit split outcomes against those allocations in one versioned
 operation. Frontend quantity comparisons use thousandths represented as BigInt;
 the backend remains the stock and task-state authority.
 
+Stay-room LINEN accountability is separate from housekeeping task supplies.
+Room-type standards provide the checkout inspection requirements; check-in
+issues any deficit to the occupied room, and checkout records usable, damaged,
+and missing quantities through the backend reservation action. Usable LINEN is
+transferred to laundry, damaged stock is explicitly disposed, and missing stock
+uses an adjustment. Housekeeping task start only issues the saved task snapshot;
+it does not inspect the room.
+
 `/inventory` is the Materials landing route, while `/inventory/movements` keeps
 the movement workflow and `/inventory/locations` reads server-paginated
 balances. Inventory movements use source/destination location IDs and readable

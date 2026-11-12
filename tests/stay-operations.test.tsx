@@ -33,7 +33,7 @@ const reservation = {
 const readiness = {
   evaluatedAt: "2026-10-14T02:00:00.000Z",
   checkIn: { eligible: false, blockers: [] },
-  checkOut: { eligible: false, blockers: [] },
+  checkOut: { eligible: false, blockers: [], rooms: [] },
   occupantRegistration: { registeredCount: 1, expectedCount: 1 },
   paymentSummary: { balanceDue: "0.00" },
   schedule: {

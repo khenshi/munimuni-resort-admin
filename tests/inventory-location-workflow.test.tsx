@@ -215,24 +215,11 @@ describe("location-based stock workflow", () => {
     expect(returned).toHaveValue("4");
     expect(mocks.complete).not.toHaveBeenCalled();
   });
-  it("cancels with a settlement and explicit readiness reason", async () => {
-    render(
-      <TaskCancelDialog
-        task={task}
-        onClose={vi.fn()}
-        onRun={run}
-        isAdministrator
-      />,
-    );
+  it("cancels with a settlement", async () => {
+    render(<TaskCancelDialog task={task} onClose={vi.fn()} onRun={run} />);
     await screen.findByLabelText("Return unused");
     fireEvent.change(screen.getByLabelText(/^Cancellation reason/), {
       target: { value: "Duplicate work" },
-    });
-    fireEvent.click(
-      screen.getByLabelText("Verify the room is ready after cancellation"),
-    );
-    fireEvent.change(screen.getByLabelText(/^Readiness reason/), {
-      target: { value: "Inspected by manager" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel task" }));
     await waitFor(() =>
@@ -240,8 +227,6 @@ describe("location-based stock workflow", () => {
         "task-1",
         expect.objectContaining({
           reason: "Duplicate work",
-          verifyRoomReady: true,
-          readinessReason: "Inspected by manager",
           dispositions: [
             {
               sourceAllocationId: "allocation",

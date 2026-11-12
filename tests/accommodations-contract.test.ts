@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createAccommodationType,
   deleteAccommodationUnit,
+  getAccommodationUnitBookings,
   getAccommodationValidationFieldErrors,
   updateAccommodationType,
 } from "@/lib/accommodations/accommodations-api";
@@ -151,6 +152,36 @@ describe("accommodation mutation contract", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/backend/accommodation-units/unit-1",
       expect.objectContaining({ method: "DELETE" }),
+    );
+  });
+
+  it("loads upcoming and checked-in unit bookings from the detail route", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          {
+            id: "reservation-1",
+            bookingReference: "MUNI-001",
+            status: "CONFIRMED",
+            packageName: "Overnight package",
+            guestName: "Maria Santos",
+            guestCount: 2,
+            startDate: "2026-11-20",
+            endDate: "2026-11-22",
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getAccommodationUnitBookings("unit-1")).resolves.toEqual([
+      expect.objectContaining({
+        bookingReference: "MUNI-001",
+        status: "CONFIRMED",
+      }),
+    ]);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/backend/accommodation-units/unit-1/bookings",
     );
   });
 });

@@ -50,7 +50,11 @@ function money(value: string): string {
 export function ReservationActions({
   reservation,
   onUpdated,
+  showActionLabels = false,
+  onBusyChange,
 }: {
+  onBusyChange?: (busy: boolean) => void;
+  showActionLabels?: boolean;
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
 }) {
@@ -69,6 +73,9 @@ export function ReservationActions({
   );
   const [unitsLoading, setUnitsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    onBusyChange?.(submitting);
+  }, [submitting, onBusyChange]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [amendmentOpen, setAmendmentOpen] = useState(false);
@@ -296,6 +303,66 @@ export function ReservationActions({
     Boolean(notice || error) ||
     action === "assignments";
 
+  const actionControls = (
+    <div className="flex flex-wrap gap-2">
+      {canAssignUnits && (
+        <Button
+          size="sm"
+          variant={assignmentNeeded ? "primary" : "secondary"}
+          onClick={() => {
+            void openAssignments();
+          }}
+        >
+          Assign units
+        </Button>
+      )}
+      {canStartAmendment && (
+        <ActionButton
+          action="amend"
+          iconOnly={!showActionLabels}
+          size="sm"
+          onClick={() => {
+            setNotice(null);
+            setAmendmentOpen(true);
+          }}
+        >
+          Amend booking
+        </ActionButton>
+      )}
+      {canPlaceRevisionHold && (
+        <ActionButton
+          action="revisionHold"
+          iconOnly={!showActionLabels}
+          size="sm"
+          onClick={() => {
+            setAction("hold");
+            setReason("");
+            setGuestMessageValue("");
+            setAttempt(null);
+            setError(null);
+          }}
+        >
+          Place revision hold
+        </ActionButton>
+      )}
+      {canStartCancellation && (
+        <ActionButton
+          action="cancelBooking"
+          size="sm"
+          onClick={() => {
+            setAction("cancel");
+            setCancelPreview(null);
+            setAgreedRefundAmount("");
+            setReason("");
+            setGuestMessageValue("");
+            setError(null);
+          }}
+        >
+          Cancel booking
+        </ActionButton>
+      )}
+    </div>
+  );
   return (
     <>
       <section className="mt-6 border-t border-border-soft pt-5">
@@ -368,60 +435,10 @@ export function ReservationActions({
               {error}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {canAssignUnits && (
-              <Button
-                size="sm"
-                variant={assignmentNeeded ? "primary" : "secondary"}
-                onClick={() => void openAssignments()}
-              >
-                Assign units
-              </Button>
-            )}
-            {canStartCancellation && (
-              <ActionButton
-                action="cancelBooking"
-                size="sm"
-                onClick={() => {
-                  setAction("cancel");
-                  setCancelPreview(null);
-                  setAgreedRefundAmount("");
-                  setReason("");
-                  setGuestMessageValue("");
-                  setError(null);
-                }}
-              >
-                Cancel booking
-              </ActionButton>
-            )}
-            {canStartAmendment && (
-              <ActionButton
-                action="amend"
-                size="sm"
-                onClick={() => {
-                  setNotice(null);
-                  setAmendmentOpen(true);
-                }}
-              >
-                Amend booking
-              </ActionButton>
-            )}
-            {canPlaceRevisionHold && (
-              <ActionButton
-                action="revisionHold"
-                size="sm"
-                onClick={() => {
-                  setAction("hold");
-                  setReason("");
-                  setGuestMessageValue("");
-                  setAttempt(null);
-                  setError(null);
-                }}
-              >
-                Place revision hold
-              </ActionButton>
-            )}
-          </div>
+          {showActionLabels && (
+            <h3 className="mb-4 text-sm font-semibold">Booking actions</h3>
+          )}
+          {actionControls}
 
           {action === "cancel" && (
             <form

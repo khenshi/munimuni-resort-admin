@@ -126,7 +126,11 @@ function message(error: unknown) {
 export function ReservationPaymentLedgerView({
   reservationId,
   onUpdated,
+  onBusyChange,
+  summaryTitle,
 }: {
+  summaryTitle?: string;
+  onBusyChange?: (busy: boolean) => void;
   reservationId?: string;
   onUpdated?: () => Promise<void>;
 }) {
@@ -300,9 +304,15 @@ export function ReservationPaymentLedgerView({
           )}
           <Card
             className="mb-4"
-            title={`${ledger.reservation.bookingReference} payment summary`}
+            title={
+              summaryTitle ??
+              `${ledger.reservation.bookingReference} payment summary`
+            }
             action={
-              canCreate && reservation && reservation.status === "CONFIRMED" ? (
+              canCreate &&
+              reservation &&
+              (reservation.status === "CONFIRMED" ||
+                reservation.status === "CHECKED_IN") ? (
                 <Button
                   size="sm"
                   onClick={() => setAction({ type: "payment" })}
@@ -312,7 +322,7 @@ export function ReservationPaymentLedgerView({
               ) : undefined
             }
           >
-            <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
               <Metric
                 label="Total"
                 value={money(ledger.reservation.totalAmount)}
@@ -371,6 +381,7 @@ export function ReservationPaymentLedgerView({
       {action && ledger && (
         <LedgerActionDialog
           action={action}
+          onBusyChange={onBusyChange}
           reservationId={ledger.reservation.id}
           settlements={ledger.refundSettlements}
           onClose={() => setAction(null)}

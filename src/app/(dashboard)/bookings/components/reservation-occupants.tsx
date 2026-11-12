@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, CircleAlert, Plus, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button, Field, Input } from "@/components/ui";
@@ -94,7 +94,11 @@ function fieldErrors(error: unknown): Record<string, string> {
 export function ReservationOccupants({
   reservation,
   onReservationUpdated,
+  onBusyChange,
+  addRequest = 0,
 }: {
+  addRequest?: number;
+  onBusyChange?: (busy: boolean) => void;
   reservation: StaffReservation;
   onReservationUpdated: (reservation: StaffReservation) => void;
 }) {
@@ -138,6 +142,27 @@ export function ReservationOccupants({
     };
   }, [canRead, reservation.id]);
 
+  const handledAddRequest = useRef(0);
+  useEffect(() => {
+    if (
+      !addRequest ||
+      addRequest === handledAddRequest.current ||
+      !registration ||
+      !canEditOccupants
+    )
+      return;
+    handledAddRequest.current = addRequest;
+    setValues((current) => {
+      const base = editing ? current : editableOccupants(registration);
+      return base.length < registration.expectedCount
+        ? [...base, blank()]
+        : base;
+    });
+    setEditing(true);
+    setErrors({});
+    setError(null);
+  }, [addRequest, registration, canEditOccupants, editing]);
+
   if (!canRead) return null;
   function beginEdit() {
     setValues(
@@ -165,6 +190,7 @@ export function ReservationOccupants({
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
+    onBusyChange?.(true);
     setError(null);
     setErrors({});
     const occupants: ReservationOccupantInput[] = values.map((item) => ({
@@ -189,6 +215,7 @@ export function ReservationOccupants({
       setError(Object.keys(nextErrors).length ? null : message(caught));
     } finally {
       setSaving(false);
+      onBusyChange?.(false);
     }
   }
 

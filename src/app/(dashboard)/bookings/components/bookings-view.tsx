@@ -28,7 +28,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useUnitDeactivationRefresh } from "@/lib/accommodations/unit-deactivation-refresh";
@@ -53,7 +53,6 @@ import { usePendingPaymentReceipts } from "./use-pending-payment-receipts";
 import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 
 import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
-import { ReservationDialog } from "./reservation-dialog";
 
 type StatusFilter = "" | UnifiedBookingStatus;
 type TypeFilter = "" | ReservationType;
@@ -147,6 +146,7 @@ function bookingGuestName(item: UnifiedBookingItem): string {
 }
 export function BookingsView() {
   const { user } = useAuth();
+  const router = useRouter();
   const [paymentBooking, setPaymentBooking] =
     useState<UnifiedBookingItem | null>(null);
   const canRecordPayment = hasPermission(user, permissions.paymentsCreate);
@@ -171,22 +171,48 @@ export function BookingsView() {
   const [items, setItems] = useState<UnifiedBookingItem[]>([]);
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
-  const [status, setStatus] = useState<StatusFilter>("");
-  const [source, setSource] = useState<SourceFilter>("ALL");
-  const [type, setType] = useState<TypeFilter>("");
+  const [status, setStatus] = useState<StatusFilter>(() => {
+    const value = searchParams.get("status");
+    return value && value in statusLabels ? (value as StatusFilter) : "";
+  });
+  const [source, setSource] = useState<SourceFilter>(() => {
+    const value = searchParams.get("source");
+    return value === "RESERVATION" || value === "BOOKING_PAYMENT_REQUEST"
+      ? value
+      : "ALL";
+  });
+  const [type, setType] = useState<TypeFilter>(() => {
+    const value = searchParams.get("type");
+    return value === "DAY_TOUR" || value === "OVERNIGHT" ? value : "";
+  });
   const [queue, setQueue] = useState<QueueFilter>(initialQueue);
-  const [from, setFrom] = useState(initialQueue === "arrivals" ? today : "");
-  const [to, setTo] = useState(initialQueue === "arrivals" ? today : "");
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
-  const [calendarMonth, setCalendarMonth] = useState(
-    () => new Date(`${today}T00:00:00.000Z`),
+  const [from, setFrom] = useState(
+    searchParams.get("from") ?? (initialQueue === "arrivals" ? today : ""),
   );
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [to, setTo] = useState(
+    searchParams.get("to") ?? (initialQueue === "arrivals" ? today : ""),
+  );
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    searchParams.get("view") === "calendar" ? "calendar" : "list",
+  );
+  const [calendarMonth, setCalendarMonth] = useState(
+    () =>
+      new Date(
+        `${/^\d{4}-(?:0[1-9]|1[0-2])-01$/.test(searchParams.get("month") ?? "") ? searchParams.get("month") : today}T00:00:00.000Z`,
+      ),
+  );
+  const [page, setPage] = useState(() =>
+    Number.isSafeInteger(Number(searchParams.get("page")))
+      ? Math.max(1, Number(searchParams.get("page")))
+      : 1,
+  );
+  const [pageSize, setPageSize] = useState(() =>
+    [10, 20, 50].includes(Number(searchParams.get("limit")))
+      ? Number(searchParams.get("limit"))
+      : DEFAULT_PAGE_SIZE,
+  );
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-  const [selectedReservation, setSelectedReservation] =
-    useState<StaffReservation | null>(null);
   const [selectedPaymentRequest, setSelectedPaymentRequest] =
     useState<StaffBookingPaymentRequest | null>(null);
   const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
@@ -386,8 +412,10 @@ export function BookingsView() {
     let active = true;
     setLoadingDetails(id);
     const loadNotification = notificationReservationId
-      ? getReservation(notificationReservationId).then((reservation) => {
-          if (active) setSelectedReservation(reservation);
+      ? Promise.resolve().then(() => {
+          router.replace(
+            `/bookings/${encodeURIComponent(notificationReservationId)}`,
+          );
         })
       : getStaffBookingPaymentRequest(
           notificationBookingPaymentRequestId!,
@@ -404,7 +432,7 @@ export function BookingsView() {
     return () => {
       active = false;
     };
-  }, [notificationBookingPaymentRequestId, notificationReservationId]);
+  }, [notificationBookingPaymentRequestId, notificationReservationId, router]);
   useEffect(() => {
     if (
       viewMode !== "list" ||
@@ -420,17 +448,12 @@ export function BookingsView() {
   }, [calendarQuery, viewMode, loading, error, viewCache]);
   const refreshUnitAssignments = useCallback(() => {
     void load(true);
-    if (selectedReservation) {
-      void getReservation(selectedReservation.id)
-        .then(setSelectedReservation)
-        .catch(() => setSelectedReservation(null));
-    }
     if (selectedPaymentRequest) {
       void getStaffBookingPaymentRequest(selectedPaymentRequest.id)
         .then(setSelectedPaymentRequest)
         .catch(() => setSelectedPaymentRequest(null));
     }
-  }, [load, selectedPaymentRequest, selectedReservation]);
+  }, [load, selectedPaymentRequest]);
   useUnitDeactivationRefresh(refreshUnitAssignments);
 
   function applySearch(event: FormEvent) {
@@ -452,18 +475,34 @@ export function BookingsView() {
     setTo("");
     setPage(1);
   }
+  function bookingReturnUrl() {
+    const query = new URLSearchParams({
+      search,
+      status,
+      source,
+      type,
+      queue,
+      from,
+      to,
+      view: viewMode,
+      month: formatCalendarDate(calendarMonth).slice(0, 7) + "-01",
+      page: String(page),
+      limit: String(pageSize),
+    });
+    return `/bookings?${query}`;
+  }
   async function openDetails(item: UnifiedBookingItem) {
     setLoadingDetails(item.key);
     setError(null);
     try {
       if (item.source === "RESERVATION" && item.reservationId) {
-        setSelectedPaymentRequest(null);
-        setSelectedReservation(await getReservation(item.reservationId));
+        router.push(
+          `/bookings/${encodeURIComponent(item.reservationId)}?returnTo=${encodeURIComponent(bookingReturnUrl())}`,
+        );
       } else if (
         item.source === "BOOKING_PAYMENT_REQUEST" &&
         item.bookingPaymentRequestId
       ) {
-        setSelectedReservation(null);
         setSelectedPaymentRequest(
           await getStaffBookingPaymentRequest(item.bookingPaymentRequestId),
         );
@@ -484,7 +523,9 @@ export function BookingsView() {
         <CreateBookingButton
           onCreated={(booking) => {
             setSelectedPaymentRequest(null);
-            setSelectedReservation(booking);
+            router.push(
+              `/bookings/${encodeURIComponent(booking.id)}?returnTo=${encodeURIComponent(bookingReturnUrl())}`,
+            );
             void load(true);
           }}
         />
@@ -896,16 +937,6 @@ export function BookingsView() {
           onClose={() => setPaymentBooking(null)}
           onRefresh={async () => {
             await load(true);
-          }}
-        />
-      )}
-      {selectedReservation && (
-        <ReservationDialog
-          reservation={selectedReservation}
-          onClose={() => setSelectedReservation(null)}
-          onUpdated={(reservation) => {
-            setSelectedReservation(reservation);
-            void load(true);
           }}
         />
       )}

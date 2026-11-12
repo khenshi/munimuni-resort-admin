@@ -67,7 +67,11 @@ export function StayOperations({
   onUpdated,
   refreshKey = 0,
   onBusyChange,
+  onManageGuests,
+  showPaymentAction = true,
 }: {
+  showPaymentAction?: boolean;
+  onManageGuests?: () => void;
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
   refreshKey?: number;
@@ -164,8 +168,7 @@ export function StayOperations({
         <div>
           <h3 className="text-sm font-semibold">Stay readiness</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Advisory only. The backend checks every requirement again when the
-            action runs.
+            Review what needs attention before check-in or check-out.
           </p>
         </div>
         <Button
@@ -209,7 +212,8 @@ export function StayOperations({
               <dt className="text-muted-foreground">Balance due</dt>
               <dd className="flex flex-wrap items-center gap-2">
                 ₱{readiness.paymentSummary.balanceDue}
-                {canRecordPayment &&
+                {showPaymentAction &&
+                  canRecordPayment &&
                   readiness.paymentSummary.balanceDue !== "0.00" && (
                     <Button
                       size="sm"
@@ -243,6 +247,17 @@ export function StayOperations({
               ))}
             </ul>
           )}
+          {onManageGuests &&
+            assessment.blockers.includes("INCOMPLETE_OCCUPANTS") && (
+              <Button
+                className="mt-3"
+                size="sm"
+                variant="secondary"
+                onClick={onManageGuests}
+              >
+                Complete guest list
+              </Button>
+            )}
           {allowed && assessment.eligible && confirming !== action && (
             <div className="mt-4 flex justify-end">
               <Button size="sm" onClick={() => setConfirming(action)}>

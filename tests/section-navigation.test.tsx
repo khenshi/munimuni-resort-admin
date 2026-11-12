@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     "revenue:read",
     "payments:read",
     "payments:review",
+    "reservations:review_requests",
   ],
   listBookings: vi.fn(),
   listProofs: vi.fn(),
@@ -71,6 +72,7 @@ beforeEach(() => {
     "revenue:read",
     "payments:read",
     "payments:review",
+    "reservations:review_requests",
   ];
   mocks.listBookings.mockResolvedValue({
     data: [],
@@ -172,11 +174,9 @@ describe("neutral page navigation", () => {
   it("preserves equipment permission gating and active section styling", () => {
     mocks.permissions = ["equipment:read", "rentals:read"];
     render(<EquipmentSectionNav active="types" />);
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Rentals",
-      "Types",
-      "Assets",
-    ]);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      ["Rentals", "Types", "Assets"],
+    );
     expect(screen.getByRole("link", { name: "Types" })).toHaveClass(
       "bg-surface",
       "text-foreground",
@@ -201,6 +201,9 @@ describe("neutral page navigation", () => {
     expect(ledger).toHaveAttribute("aria-pressed", "true");
     expect(review).toHaveClass("text-muted-foreground");
     expect(review).not.toHaveClass("bg-surface");
+    expect(
+      screen.getByRole("button", { name: /Refund Review/ }),
+    ).toBeInTheDocument();
   });
 
   it("keeps scoped payment history available to payment readers without revenue access", () => {

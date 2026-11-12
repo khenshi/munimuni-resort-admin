@@ -17,6 +17,8 @@ import type { HousekeepingTaskList } from "@/lib/housekeeping/types";
 const mocks = vi.hoisted(() => ({
   user: { id: "staff-1", permissions: ["housekeeping:read"] },
   listTasks: vi.fn(),
+  listBookings: vi.fn(),
+  listPaymentSubmissions: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -24,6 +26,12 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 vi.mock("@/lib/housekeeping/housekeeping-api", () => ({
   listHousekeepingTasks: mocks.listTasks,
+}));
+vi.mock("@/lib/bookings/bookings-api", () => ({
+  listBookings: mocks.listBookings,
+}));
+vi.mock("@/lib/payments/payment-submissions-api", () => ({
+  listPaymentSubmissions: mocks.listPaymentSubmissions,
 }));
 
 function response(): HousekeepingTaskList {
@@ -87,6 +95,16 @@ beforeEach(() => {
   mocks.user = { id: "staff-1", permissions: ["housekeeping:read"] };
   mocks.listTasks.mockReset();
   mocks.listTasks.mockResolvedValue(response());
+  mocks.listBookings.mockReset();
+  mocks.listPaymentSubmissions.mockReset();
+  mocks.listBookings.mockResolvedValue({
+    data: [],
+    pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+  });
+  mocks.listPaymentSubmissions.mockResolvedValue({
+    data: [],
+    pagination: { page: 1, limit: 5, total: 0, totalPages: 0 },
+  });
 });
 afterEach(cleanup);
 
@@ -103,6 +121,30 @@ describe("dashboard read-only assigned tasks", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(mocks.listTasks).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("Villa One · V-01")).toBeInTheDocument();
+  });
+  it("shows one unavailable message when multiple dashboard requests fail", async () => {
+    mocks.user.permissions = [
+      "reservations:read",
+      "payments:review",
+      "housekeeping:read",
+    ];
+    const failure = new ApiRequestError({
+      status: 502,
+      message: "Temporarily unavailable. Try again shortly.",
+    });
+    mocks.listBookings.mockRejectedValue(failure);
+    mocks.listPaymentSubmissions.mockRejectedValue(failure);
+
+    render(<DashboardOverview />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Temporarily unavailable. Try again shortly.",
+    );
+    expect(
+      alert.textContent?.match(/Temporarily unavailable\. Try again shortly\./g) ??
+        [],
+    ).toHaveLength(1);
   });
   it("loads only the current assignee and shows task details without update access", async () => {
     render(<MyHousekeepingTasks refreshKey={0} />);

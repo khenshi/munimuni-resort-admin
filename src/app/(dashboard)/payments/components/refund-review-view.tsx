@@ -1,7 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { CalendarDays, CreditCard, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { ApiRequestError } from "@/lib/api";
@@ -12,6 +11,8 @@ import {
   type RefundReviewRow,
 } from "@/lib/payments/refund-review";
 import {
+  ActionLink,
+  ActionPill,
   Button,
   Card,
   EmptyState,
@@ -150,24 +151,24 @@ export function RefundReviewView() {
   ).length;
   function actions(row: RefundReviewRow) {
     return (
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-primary">
+      <ActionPill name={row.bookingReference || row.reservationId}>
         {canRead && (
-          <Link
+          <ActionLink
+            icon={CalendarDays}
             href={`/bookings?reservationId=${encodeURIComponent(row.reservationId)}`}
-            className="underline-offset-2 hover:underline"
           >
             View Booking
-          </Link>
+          </ActionLink>
         )}
         {canReadPayments && (
-          <Link
+          <ActionLink
+            icon={CreditCard}
             href={`/payments?view=ledger&reservationId=${encodeURIComponent(row.reservationId)}`}
-            className="underline-offset-2 hover:underline"
           >
             Reservation payments
-          </Link>
+          </ActionLink>
         )}
-      </div>
+      </ActionPill>
     );
   }
   function details(row: RefundReviewRow) {

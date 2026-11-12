@@ -641,9 +641,9 @@ function LedgerActionDialog({
   );
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
-  const [paymentAccounts, setPaymentAccounts] = useState<
-    StaffPaymentAccount[]
-  >([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
+    [],
+  );
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [paymentAccountsError, setPaymentAccountsError] = useState<
     string | null
@@ -807,6 +807,8 @@ function LedgerActionDialog({
       } else if (action.type === "void-payment")
         await voidPayment(action.payment.id, reason.trim());
       else await voidRefund(action.refund.id, reason.trim());
+      if (action.type === "refund")
+        window.dispatchEvent(new Event("payment-reviews-changed"));
       await onSaved();
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409)
@@ -860,7 +862,9 @@ function LedgerActionDialog({
                       setAmount(sanitizeMoneyInput(event.target.value));
                       changed();
                     }}
-                    onBlur={(event) => setAmount(formatMoneyInput(event.target.value))}
+                    onBlur={(event) =>
+                      setAmount(formatMoneyInput(event.target.value))
+                    }
                     inputMode="decimal"
                     pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
                     placeholder="0.00"
@@ -1029,7 +1033,9 @@ function LedgerActionDialog({
                     outstandingSettlements.length > 0 &&
                     !settlementId) ||
                   !!fileError ||
-                  (monetary && method !== "CASH" && !externalReference.trim()) ||
+                  (monetary &&
+                    method !== "CASH" &&
+                    !externalReference.trim()) ||
                   (monetary && usesPaymentAccount(method) && !paymentAccountId)
                 }
               >

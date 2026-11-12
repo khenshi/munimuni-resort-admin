@@ -1,3 +1,5 @@
+/* Backend image hosts are provider-neutral, so a native image preserves arbitrary HTTPS URLs. */
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import {
@@ -65,7 +67,7 @@ function listError(error: unknown): string {
   if (error.status === 403)
     return "You do not have permission to view payment accounts.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The payment account service is temporarily unavailable.";
   return error.message;
@@ -81,7 +83,7 @@ function mutationError(error: unknown): string {
   if (error.status === 409)
     return `${error.message} Refresh the list and try again.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 502 || error.status === 503)
     return "The payment account service is temporarily unavailable.";
   return error.message;
@@ -105,6 +107,10 @@ export function PaymentAccountsView() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<StaffPaymentAccount | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [viewingQr, setViewingQr] = useState<{
+    account: StaffPaymentAccount;
+    qr: NonNullable<StaffPaymentAccount["qr"]>;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -180,6 +186,7 @@ export function PaymentAccountsView() {
     try {
       await uploadPaymentAccountQr(account.id, file);
       setNotice("QR image updated successfully.");
+      setViewingQr(null);
       await load();
     } catch (caught: unknown) {
       const message = mutationError(caught);
@@ -198,6 +205,7 @@ export function PaymentAccountsView() {
     try {
       await removePaymentAccountQr(account.id);
       setNotice("QR image removed successfully.");
+      setViewingQr(null);
       await load();
     } catch (caught: unknown) {
       setError(mutationError(caught));
@@ -231,7 +239,7 @@ export function PaymentAccountsView() {
           {notice}
         </p>
       )}
-      {error && (
+      {error && !viewingQr && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm text-destructive">
           <span role="alert">{error}</span>
           <Button size="sm" variant="secondary" onClick={() => void load()}>
@@ -304,7 +312,12 @@ export function PaymentAccountsView() {
                         onEdit={() => setEditing(account)}
                         onChangeStatus={() => void changeStatus(account)}
                         onUpload={(file) => void uploadQr(account, file)}
-                        onRemove={() => void removeQr(account)}
+                        onViewQr={() => {
+                          if (account.qr) {
+                            setError(null);
+                            setViewingQr({ account, qr: account.qr });
+                          }
+                        }}
                       />
                     )}
                   </TableCell>
@@ -326,6 +339,19 @@ export function PaymentAccountsView() {
           onSubmit={save}
         />
       )}
+      {viewingQr && (
+        <PaymentAccountQrDialog
+          account={viewingQr.account}
+          qr={viewingQr.qr}
+          busy={busy}
+          error={error}
+          onClose={() => {
+            if (!busy) setViewingQr(null);
+          }}
+          onUpload={(file) => void uploadQr(viewingQr.account, file)}
+          onRemove={() => void removeQr(viewingQr.account)}
+        />
+      )}
     </Card>
   );
 }
@@ -336,14 +362,14 @@ function PaymentAccountActions({
   onEdit,
   onChangeStatus,
   onUpload,
-  onRemove,
+  onViewQr,
 }: {
   account: StaffPaymentAccount;
   busy: string | null;
   onEdit: () => void;
   onChangeStatus: () => void;
   onUpload: (file: File) => void;
-  onRemove: () => void;
+  onViewQr: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const accountBusy = busy?.startsWith(`${account.id}:`);
@@ -366,40 +392,150 @@ function PaymentAccountActions({
         >
           {account.isActive ? "Deactivate" : "Activate"}
         </ActionButton>
-        <ActionButton
-          action="upload"
-          size="sm"
-          disabled={Boolean(accountBusy)}
-          onClick={() => inputRef.current?.click()}
-        >
-          {account.qr ? "Replace QR" : "Upload QR"}
-        </ActionButton>
-        {account.qr && (
+        {account.qr ? (
           <ActionButton
-            action="remove"
+            action="view"
             size="sm"
             disabled={Boolean(accountBusy)}
-            loading={busy === `${account.id}:remove-qr`}
-            onClick={onRemove}
+            onClick={onViewQr}
           >
-            Remove QR
+            View QR
+          </ActionButton>
+        ) : (
+          <ActionButton
+            action="upload"
+            size="sm"
+            disabled={Boolean(accountBusy)}
+            onClick={() => inputRef.current?.click()}
+          >
+            Add QR
           </ActionButton>
         )}
       </ActionPill>
+      {!account.qr && (
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={Boolean(accountBusy)}
+          aria-label={`Add QR for ${account.institution}`}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.currentTarget.value = "";
+            if (file) onUpload(file);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function PaymentAccountQrDialog({
+  account,
+  qr,
+  busy,
+  error,
+  onClose,
+  onUpload,
+  onRemove,
+}: {
+  account: StaffPaymentAccount;
+  qr: NonNullable<StaffPaymentAccount["qr"]>;
+  busy: string | null;
+  error: string | null;
+  onClose: () => void;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [imageError, setImageError] = useState(false);
+  const accountBusy = busy?.startsWith(`${account.id}:`);
+  const close = () => {
+    if (!accountBusy) onClose();
+  };
+
+  return (
+    <Dialog
+      title={`${account.institution} QR code`}
+      description={`${methodLabels[account.method]} · ${account.accountNumber}`}
+      onClose={close}
+      size="sm"
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={Boolean(accountBusy)}
+              loading={busy === `${account.id}:qr`}
+              onClick={() => inputRef.current?.click()}
+            >
+              Replace QR
+            </Button>
+            <Button
+              variant="danger"
+              disabled={Boolean(accountBusy)}
+              loading={busy === `${account.id}:remove-qr`}
+              onClick={onRemove}
+            >
+              Remove QR
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            disabled={Boolean(accountBusy)}
+            onClick={close}
+          >
+            Close
+          </Button>
+        </div>
+      }
+    >
+      {error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+      <div className="flex min-h-64 items-center justify-center rounded-xl border border-border-soft bg-white p-4 sm:min-h-80">
+        {imageError ? (
+          <p
+            role="img"
+            aria-label={`${account.institution} QR unavailable`}
+            className="text-center text-sm text-muted-foreground"
+          >
+            The QR image could not be loaded.
+          </p>
+        ) : (
+          <img
+            src={qr.url}
+            width={qr.width}
+            height={qr.height}
+            alt={`${account.institution} QR payment code`}
+            className="max-h-[min(60vh,480px)] max-w-full object-contain"
+            onError={() => setImageError(true)}
+          />
+        )}
+      </div>
+      <p className="mt-3 text-center text-xs text-muted-foreground">
+        This is the QR image saved for this payment account.
+      </p>
       <input
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         disabled={Boolean(accountBusy)}
-        aria-label={`${account.qr ? "Replace" : "Upload"} QR for ${account.institution}`}
+        aria-label={`Replace QR for ${account.institution}`}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.currentTarget.value = "";
           if (file) onUpload(file);
         }}
       />
-    </>
+    </Dialog>
   );
 }
 

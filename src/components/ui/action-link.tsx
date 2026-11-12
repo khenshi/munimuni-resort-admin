@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useEffect, useId, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
-import { Eye } from "lucide-react";
+import { Eye, type LucideIcon } from "lucide-react";
+import { useActionAppearance } from "./action-appearance";
 
 export function ActionLink({
   children,
+  icon: Icon = Eye,
   ...props
-}: Omit<ComponentProps<typeof Link>, "children"> & { children: string }) {
+}: Omit<ComponentProps<typeof Link>, "children"> & {
+  children: string;
+  icon?: LucideIcon;
+}) {
+  const appearance = useActionAppearance();
   const id = useId();
   const [position, setPosition] = useState<{
     left: number;
@@ -40,7 +46,11 @@ export function ActionLink({
         {...props}
         aria-label={children}
         aria-describedby={position ? id : undefined}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface no-underline transition-[background-color] duration-150 hover:bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border no-underline transition-[background-color] duration-150 hover:bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 ${
+          appearance === "segment"
+            ? "border-transparent bg-transparent"
+            : "border-border bg-surface"
+        }`}
         onPointerEnter={(event) => reveal(event.currentTarget)}
         onPointerLeave={() => setPosition(null)}
         onFocus={(event) => reveal(event.currentTarget)}
@@ -49,7 +59,7 @@ export function ActionLink({
           if (event.key === "Escape") setPosition(null);
         }}
       >
-        <Eye
+        <Icon
           size={17}
           strokeWidth={1.75}
           aria-hidden="true"

@@ -364,7 +364,7 @@ describe("BookingChangeRequestsView", () => {
 
     expect(
       await screen.findByText(
-        "Too many requests. Please wait before trying again.",
+        "Too many requests. Please try again later.",
       ),
     ).toBeVisible();
   });

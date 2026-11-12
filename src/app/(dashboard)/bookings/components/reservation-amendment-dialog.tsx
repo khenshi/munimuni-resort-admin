@@ -44,7 +44,7 @@ function actionError(error: unknown): string {
   if (error.status === 409)
     return `${error.message} Review the refreshed booking before trying again.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Booking amendments are temporarily unavailable.";
   return error.message;

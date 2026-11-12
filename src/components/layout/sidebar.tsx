@@ -202,7 +202,10 @@ export function Sidebar({
                         strokeWidth={1.7}
                       />
                       {item.key === "payment-management" && isCollapsed && (
-                        <ReviewCount value={counts.total} />
+                        <ReviewCount
+                          value={counts.total}
+                          itemLabel="payment review items awaiting action"
+                        />
                       )}
                       {!isCollapsed && (
                         <span
@@ -217,7 +220,10 @@ export function Sidebar({
                       )}
                       {!isCollapsed && item.key === "payment-management" && (
                         <span className="ml-auto shrink-0">
-                          <ReviewCount value={counts.total} />
+                          <ReviewCount
+                            value={counts.total}
+                            itemLabel="payment review items awaiting action"
+                          />
                         </span>
                       )}
                     </Link>

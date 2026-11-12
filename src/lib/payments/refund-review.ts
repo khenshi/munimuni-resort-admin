@@ -97,3 +97,11 @@ export async function loadRefundReview(
   );
   return [...rows.values()];
 }
+
+export async function countOutstandingRefunds(
+  isCurrent: () => boolean = () => true,
+): Promise<number> {
+  const rows = await loadRefundReview(false, isCurrent);
+  return rows.filter((row) => refundReviewStatus(row) !== "Fully Refunded")
+    .length;
+}

@@ -22,6 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
@@ -545,6 +546,10 @@ function StaffFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showTemporaryPassword, setShowTemporaryPassword] = useState(false);
+  const formRoles = user
+    ? roles
+    : roles.filter((role) => role.key !== "FINANCE");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -638,7 +643,7 @@ function StaffFormDialog({
             <option value="" disabled>
               Select a role
             </option>
-            {roles.map((role) => (
+            {formRoles.map((role) => (
               <option key={role.key} value={role.key}>
                 {role.name}
               </option>
@@ -648,13 +653,33 @@ function StaffFormDialog({
         </Field>
         {!user && (
           <Field label="Temporary password" required>
-            <Input
-              name="temporaryPassword"
-              type="password"
-              minLength={12}
-              maxLength={128}
-              required
-            />
+            <span className="relative block">
+              <Input
+                name="temporaryPassword"
+                type={showTemporaryPassword ? "text" : "password"}
+                minLength={12}
+                maxLength={128}
+                className="pr-11"
+                required
+              />
+              <button
+                type="button"
+                aria-label={
+                  showTemporaryPassword
+                    ? "Hide temporary password"
+                    : "Show temporary password"
+                }
+                aria-pressed={showTemporaryPassword}
+                onClick={() => setShowTemporaryPassword((value) => !value)}
+                className="absolute inset-y-0 right-2 flex cursor-pointer items-center rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/30"
+              >
+                {showTemporaryPassword ? (
+                  <EyeOff aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Eye aria-hidden="true" className="h-4 w-4" />
+                )}
+              </button>
+            </span>
             <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
               Use 12 to 128 characters.
             </span>

@@ -34,14 +34,21 @@ import type {
   UpdateGuestProfileInput,
 } from "@/lib/guests/types";
 
+const duplicateGuestProfileMessage =
+  "Another guest profile already uses this email and phone number. Choose a different email or phone number.";
+
 function message(error: unknown) {
   if (!(error instanceof ApiRequestError))
     return "Guest profiles could not be loaded. Please try again.";
   if (error.status === 403)
     return "You do not have permission to perform this action.";
   if (error.status === 404) return "This guest profile no longer exists.";
-  if (error.status === 409) return error.message;
   return error.message;
+}
+function guestUpdateMessage(error: unknown) {
+  if (error instanceof ApiRequestError && error.status === 409)
+    return duplicateGuestProfileMessage;
+  return message(error);
 }
 function date(value: string) {
   return new Intl.DateTimeFormat("en-PH", {
@@ -369,7 +376,7 @@ function GuestEdit({
       });
       await onSaved();
     } catch (caught) {
-      setError(message(caught));
+      setError(guestUpdateMessage(caught));
     } finally {
       setBusy(false);
     }

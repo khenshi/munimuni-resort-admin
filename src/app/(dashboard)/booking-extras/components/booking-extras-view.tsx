@@ -68,7 +68,7 @@ function errorMessage(error: unknown): string {
   if (error.status === 404)
     return "This booking extra no longer exists. Refresh the catalog and try again.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The booking extras service is temporarily unavailable.";
   return error.message;
@@ -84,7 +84,7 @@ function mutationErrorMessage(error: unknown): string {
   if (error.status === 409)
     return `${error.message} The catalog has been refreshed.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The booking extras service is temporarily unavailable.";
   return error.message;

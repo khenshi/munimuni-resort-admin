@@ -109,7 +109,7 @@ export function RolePermissionsDialog({
   const formId = useId();
   const editableRoles = roles.filter(
     (role): role is RoleOption & { key: EditableRoleKey } =>
-      role.key !== "SUPERADMIN",
+      role.key !== "SUPERADMIN" && role.key !== "FINANCE",
   );
   const [roleKey, setRoleKey] = useState<EditableRoleKey | "">(
     editableRoles[0]?.key ?? "",

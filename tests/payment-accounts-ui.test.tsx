@@ -44,7 +44,21 @@ const account = {
   updatedAt: "2026-10-14T00:00:00.000Z",
 };
 
-afterEach(cleanup);
+const accountWithQr = {
+  ...account,
+  qr: {
+    url: "https://example.com/qr.png",
+    width: 320,
+    height: 320,
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  mocks.user.permissions = ["settings:update"];
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
 describe("payment account settings", () => {
   it("shows saved accounts and submits string account numbers", async () => {
@@ -91,5 +105,59 @@ describe("payment account settings", () => {
     expect(
       screen.queryByRole("button", { name: "Edit" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens the QR preview and keeps QR mutations inside it", async () => {
+    mocks.list.mockResolvedValue([accountWithQr]);
+
+    render(<PaymentAccountsView />);
+    expect(await screen.findByText("0001234567")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View QR" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "Example Bank QR code" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Example Bank QR payment code" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Replace QR" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove QR" }),
+    ).toBeInTheDocument();
+  });
+
+  it("uploads a replacement from the QR preview", async () => {
+    mocks.list.mockResolvedValue([accountWithQr]);
+
+    render(<PaymentAccountsView />);
+    expect(await screen.findByText("0001234567")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View QR" }));
+
+    const file = new File(["replacement"], "replacement.png", {
+      type: "image/png",
+    });
+    fireEvent.change(screen.getByLabelText("Replace QR for Example Bank"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() =>
+      expect(mocks.upload).toHaveBeenCalledWith(account.id, file),
+    );
+  });
+
+  it("confirms QR removal from the preview", async () => {
+    mocks.list.mockResolvedValue([accountWithQr]);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    render(<PaymentAccountsView />);
+    expect(await screen.findByText("0001234567")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View QR" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove QR" }));
+
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(account.id));
+    expect(confirm).toHaveBeenCalledWith("Remove this public QR image?");
   });
 });

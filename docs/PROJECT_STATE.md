@@ -898,11 +898,15 @@ refund remains active. Live mutation verification remains manual.
   saved receiving/payout account snapshots rather than current account details.
 
 Payment Management (`/payment-management`) under Finance contains New booking
-review and Remaining balance review. Payments retains revenue and ledger views.
-The shared dashboard provider reads pending queue pagination totals for both
-subtab counts and their sidebar sum, refreshing after review decisions, on focus
-and every minute while visible. Failed counts display as unavailable. Legacy
-Payments review URLs redirect with their notification identifier preserved.
+review, Remaining balance review, and Refund Review. Payments retains revenue
+and ledger views.
+The shared dashboard provider reads pending queue pagination totals for the
+booking and balance-review subtabs and traverses approved settlement pages for
+the outstanding refund count. These counts and their sidebar sum refresh after
+review/refund decisions, on focus and every minute while visible. Failed counts
+display as unavailable, and an inaccessible refund queue is excluded from the
+sidebar sum. Legacy Payments review URLs redirect with their notification
+identifier preserved.
 
 Financial Reports (`/payments`) now separates Overview, Sales Summary,
 and Transaction History. Existing report endpoints and financial definitions
@@ -950,7 +954,8 @@ Overview labels its unchanged outstanding total Pending Guest Refunds and links
 authorized staff directly to the queue. View Booking opens existing booking
 details; Reservation payments opens the existing permission-gated workflow via
 `/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
-ledger semantics, and receipt-only navigation badges are unchanged.
+and ledger semantics are unchanged. Payment Review badges include booking,
+balance, and accessible outstanding refund-obligation counts.
 
 The Pending Guest Refunds action card keeps the authoritative all-time amount
 next to Review Refunds, with a compact title badge, scope tooltip, and neutral

@@ -54,7 +54,7 @@ function actionError(error: unknown): string {
   if (error.status === 409)
     return "Readiness changed before the action completed. Review the refreshed blockers before trying again.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Stay operations are temporarily unavailable.";
   return error.message;

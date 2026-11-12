@@ -97,7 +97,7 @@ function errorMessage(error: unknown): string {
   if (error.status === 403)
     return "You do not have permission to view revenue reporting.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Revenue reporting is temporarily unavailable while the ledger is being completed.";
   return error.message;

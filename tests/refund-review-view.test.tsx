@@ -75,15 +75,19 @@ it("shows recorded outstanding amounts, booking links, mobile cards and fully-re
   const table = await screen.findByRole("table");
   expect(within(table).getByText("MUNI-1")).toBeInTheDocument();
   expect(within(table).queryByText("MUNI-2")).not.toBeInTheDocument();
+  const actionGroup = within(table).getByRole("group", {
+    name: "Actions for MUNI-1",
+  });
   expect(
-    within(table).getByRole("link", { name: "View Booking" }),
+    within(actionGroup).getByRole("link", { name: "View Booking" }),
   ).toHaveAttribute("href", "/bookings?reservationId=reservation-1");
   expect(
-    within(table).getByRole("link", { name: "Reservation payments" }),
+    within(actionGroup).getByRole("link", { name: "Reservation payments" }),
   ).toHaveAttribute(
     "href",
     "/payments?view=ledger&reservationId=reservation-1",
   );
+  expect(actionGroup).toHaveClass("rounded-full", "border");
   expect(screen.getAllByText("Partially Refunded").length).toBeGreaterThan(1);
   expect(
     screen.queryByRole("button", { name: /Record refund|Approve refund/ }),

@@ -33,7 +33,7 @@ function errorMessage(error: unknown): string {
   if (error.status === 409)
     return "The gallery changed elsewhere. The latest images have been loaded; review them before retrying.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 502)
     return "Media storage is unavailable. Your selected file has been kept so you can retry.";
   if (error.status === 503)

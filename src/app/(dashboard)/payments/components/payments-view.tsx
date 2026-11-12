@@ -107,7 +107,7 @@ function errorMessage(error: unknown): string {
   if (error.status === 409)
     return `${error.message} The submission has been reloaded.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The payment service is temporarily unavailable.";
   return error.message;
@@ -193,7 +193,12 @@ export function PaymentsView() {
 
 export function PaymentManagementView() {
   const searchParams = useSearchParams();
-  const { booking, balance } = usePaymentReviewCounts();
+  const { user } = useAuth();
+  const { booking, balance, refund } = usePaymentReviewCounts();
+  const canReviewRefunds = hasPermission(
+    user,
+    permissions.reservationsReviewRequests,
+  );
   const router = useRouter();
   const requested = searchParams.get("view");
   const requestedView =
@@ -216,13 +221,26 @@ export function PaymentManagementView() {
         aria-label="Payment review views"
         className="mb-5 flex w-fit flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
       >
-        {(
-          [
-            ["booking-requests", "New booking review", booking],
-            ["proofs", "Remaining balance review", balance],
-            ["refunds", "Refund Review", null],
-          ] as const
-        ).map(([key, label, count]) => (
+        {[
+          {
+            key: "booking-requests",
+            label: "New booking review",
+            count: booking,
+            itemLabel: "new booking reviews awaiting review",
+          },
+          {
+            key: "proofs",
+            label: "Remaining balance review",
+            count: balance,
+            itemLabel: "remaining balance receipts awaiting review",
+          },
+          {
+            key: "refunds",
+            label: "Refund Review",
+            count: canReviewRefunds ? refund : null,
+            itemLabel: "outstanding refund obligations",
+          },
+        ].map(({ key, label, count, itemLabel }) => (
           <button
             key={key}
             type="button"
@@ -233,7 +251,10 @@ export function PaymentManagementView() {
             }}
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
           >
-            {label} {count !== null && <ReviewCount value={count} />}
+            {label}{" "}
+            {count !== null && (
+              <ReviewCount value={count} itemLabel={itemLabel} />
+            )}
           </button>
         ))}
       </div>

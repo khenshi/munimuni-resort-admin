@@ -4,6 +4,13 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Booking payment shortcuts (2026-11-12): staff with `payments:create` can
+  record payments beside a positive balance in check-in/out readiness and from
+  the Payment column of reservation rows in Bookings, keeping Details compact. Both reuse the live ledger form with the booking
+  selected and cash as the default, then refresh booking/readiness data. Confirmed
+  and checked-in reservations are supported; request rows have no payment shortcut.
+
+
 - Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
   booking contact through the existing reservation-detail endpoint only with
   reservation-read permission. Visible-page lookups are deduplicated, limited

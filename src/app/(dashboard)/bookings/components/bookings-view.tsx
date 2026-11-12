@@ -52,6 +52,7 @@ import { CreateBookingButton } from "./create-booking-dialog";
 import { usePendingPaymentReceipts } from "./use-pending-payment-receipts";
 import { BookingPaymentReviewDialog } from "@/app/(dashboard)/payments/components/booking-payment-review-view";
 
+import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
 import { ReservationDialog } from "./reservation-dialog";
 
 type StatusFilter = "" | UnifiedBookingStatus;
@@ -146,6 +147,9 @@ function bookingGuestName(item: UnifiedBookingItem): string {
 }
 export function BookingsView() {
   const { user } = useAuth();
+  const [paymentBooking, setPaymentBooking] =
+    useState<UnifiedBookingItem | null>(null);
+  const canRecordPayment = hasPermission(user, permissions.paymentsCreate);
   const canReviewPayments = hasPermission(user, permissions.paymentsReview);
   const { refresh: refreshReceipts, statusFor: receiptStatusFor } =
     usePendingPaymentReceipts(canReviewPayments);
@@ -808,6 +812,22 @@ export function BookingsView() {
                                   .replaceAll("_", " ")
                                   .toLowerCase()}
                             </p>
+                            {canRecordPayment &&
+                              item.source === "RESERVATION" &&
+                              item.reservationId &&
+                              (item.status === "CONFIRMED" ||
+                                item.status === "CHECKED_IN") &&
+                              item.paymentSummary &&
+                              item.paymentSummary.balanceDue !== "0.00" && (
+                                <Button
+                                  className="mt-2"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setPaymentBooking(item)}
+                                >
+                                  Record payment
+                                </Button>
+                              )}
                           </>
                         ) : (
                           <>
@@ -868,6 +888,17 @@ export function BookingsView() {
           />
         )}
       </Card>
+      {paymentBooking?.reservationId && paymentBooking.paymentSummary && (
+        <RecordReservationPaymentDialog
+          reservationId={paymentBooking.reservationId}
+          reference={paymentBooking.reference}
+          balanceDue={paymentBooking.paymentSummary.balanceDue}
+          onClose={() => setPaymentBooking(null)}
+          onRefresh={async () => {
+            await load(true);
+          }}
+        />
+      )}
       {selectedReservation && (
         <ReservationDialog
           reservation={selectedReservation}

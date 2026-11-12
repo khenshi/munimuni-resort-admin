@@ -17,6 +17,8 @@ import type {
   StayReadinessBlocker,
 } from "@/lib/reservations/types";
 
+import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
+
 const blockerLabels: Record<StayReadinessBlocker, string> = {
   BOOKING_REQUEST_PENDING: "Review the pending booking change before check-in.",
   AWAITING_CONTACT: "Resolve the booking revision hold before check-in.",
@@ -72,6 +74,8 @@ export function StayOperations({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { user } = useAuth();
+  const [recordingPayment, setRecordingPayment] = useState(false);
+  const canRecordPayment = hasPermission(user, permissions.paymentsCreate);
   const canCheckIn = hasPermission(user, permissions.reservationsCheckIn);
   const canCheckOut = hasPermission(user, permissions.reservationsCheckOut);
   const relevant =
@@ -203,7 +207,23 @@ export function StayOperations({
             </div>
             <div>
               <dt className="text-muted-foreground">Balance due</dt>
-              <dd>₱{readiness.paymentSummary.balanceDue}</dd>
+              <dd className="flex flex-wrap items-center gap-2">
+                ₱{readiness.paymentSummary.balanceDue}
+                {canRecordPayment &&
+                  readiness.paymentSummary.balanceDue !== "0.00" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={Boolean(submitting)}
+                      onClick={() => {
+                        setConfirming(null);
+                        setRecordingPayment(true);
+                      }}
+                    >
+                      Record payment
+                    </Button>
+                  )}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Schedule</dt>
@@ -257,6 +277,28 @@ export function StayOperations({
             </div>
           )}
         </div>
+      )}
+      {recordingPayment && (
+        <RecordReservationPaymentDialog
+          reservationId={reservation.id}
+          reference={reservation.bookingReference}
+          balanceDue={
+            readiness?.paymentSummary.balanceDue ??
+            reservation.paymentSummary.balanceDue
+          }
+          onClose={() => setRecordingPayment(false)}
+          onBusyChange={onBusyChange}
+          onRefresh={async () => {
+            try {
+              onUpdated(await getReservation(reservation.id));
+            } catch {
+              setError(
+                "Payment details could not be refreshed. Refresh the reservation before collecting another payment.",
+              );
+            }
+            await loadReadiness();
+          }}
+        />
       )}
     </section>
   );

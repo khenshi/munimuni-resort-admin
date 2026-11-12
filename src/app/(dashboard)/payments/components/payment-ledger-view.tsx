@@ -620,14 +620,18 @@ function RefundSettlementSummary({
   );
 }
 
-function LedgerActionDialog({
+export function LedgerActionDialog({
   action,
   reservationId,
   settlements,
   onClose,
   onReload,
   onSaved,
+  context,
+  onBusyChange,
 }: {
+  context?: string;
+  onBusyChange?: (busy: boolean) => void;
   action: Action;
   reservationId: string;
   settlements: RefundSettlement[];
@@ -641,9 +645,9 @@ function LedgerActionDialog({
   );
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
-  const [paymentAccounts, setPaymentAccounts] = useState<
-    StaffPaymentAccount[]
-  >([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
+    [],
+  );
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [paymentAccountsError, setPaymentAccountsError] = useState<
     string | null
@@ -754,6 +758,7 @@ function LedgerActionDialog({
       return;
     }
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
       if (action.type === "payment") {
@@ -814,11 +819,18 @@ function LedgerActionDialog({
       setError(message(caught));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog
+      title={title}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <form onSubmit={submit} className="space-y-4">
+        {context && <p className="text-sm text-muted-foreground">{context}</p>}
         {error && (
           <p
             role="alert"
@@ -860,7 +872,9 @@ function LedgerActionDialog({
                       setAmount(sanitizeMoneyInput(event.target.value));
                       changed();
                     }}
-                    onBlur={(event) => setAmount(formatMoneyInput(event.target.value))}
+                    onBlur={(event) =>
+                      setAmount(formatMoneyInput(event.target.value))
+                    }
                     inputMode="decimal"
                     pattern="(?:0|[1-9]\d{0,9})\.\d{2}"
                     placeholder="0.00"
@@ -1029,7 +1043,9 @@ function LedgerActionDialog({
                     outstandingSettlements.length > 0 &&
                     !settlementId) ||
                   !!fileError ||
-                  (monetary && method !== "CASH" && !externalReference.trim()) ||
+                  (monetary &&
+                    method !== "CASH" &&
+                    !externalReference.trim()) ||
                   (monetary && usesPaymentAccount(method) && !paymentAccountId)
                 }
               >

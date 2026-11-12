@@ -376,3 +376,9 @@ lifecycle follows mounting, preserves child autofocus, skips hidden/disabled
 controls, and restores the opener on close. Handled Escape events remain owned
 by inner controls. Packages keeps a persistent tab bar; Seasonal pricing portals
 its action into that toolbar so navigation never remounts during tab changes.
+
+Booking rows and stay readiness share `RecordReservationPaymentDialog`, which
+reuses the ledger mutation form with a fixed reservation ID. Payment creation
+requires `payments:create`; successful saves refresh the booking list or the
+reservation and stay readiness. The form preserves ledger validation and
+idempotency and blocks dismissal while submitting.

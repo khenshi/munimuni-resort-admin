@@ -33,6 +33,13 @@ Next.js `onNavigate` hook, while refresh and close use the browser's
 `beforeunload` event. App Router does not expose a public Back/Forward guard, so
 those history navigations remain browser-controlled.
 
+The dashboard shell keeps permission-gated navigation counts separate by
+workflow. `PaymentReviewCountsProvider` owns Finance review badges, while
+`BookingChangeCountProvider` reads only the backend `PENDING` booking-change
+total with a page size of one. The booking-change count refreshes after review
+decisions, on focus and visibility changes, and every minute; failures render as
+unavailable rather than zero.
+
 ## Data flow
 
 Domain request helpers call the proxy with `credentials: "include"` and validate unknown responses before UI code consumes them. Mutations invalidate or reload affected domain state using existing local patterns. API failures remain visible; integrations do not fall back to sample records.
@@ -329,7 +336,11 @@ Overview labels its unchanged outstanding total Pending Guest Refunds and links
 authorized staff directly to the queue. View Booking opens existing booking
 details; Reservation payments opens the existing permission-gated workflow via
 `/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
-ledger semantics, and receipt-only navigation badges are unchanged.
+ledger semantics, and receipt-only navigation badges remain unchanged. Eligible
+rows also expose a direct Record refund action gated by reservation-read,
+payment-read, and payment-refund permissions. It refreshes the current
+reservation/payment state, requires an explicit non-voided payment when needed,
+and keeps the row's settlement fixed while reusing the existing refund dialog.
 
 The Pending Guest Refunds action card keeps the authoritative all-time amount
 next to Review Refunds, with a compact title badge, scope tooltip, and neutral

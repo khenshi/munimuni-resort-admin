@@ -1,8 +1,33 @@
 # Project State
 
-Last updated: 2026-11-11
+Last updated: 2026-11-13
 
 ## Current status
+
+- Reservation amendment guest guidance (2026-11-13): counts above a package's
+  included guests show that the server quote will price the additional guests;
+  new counts above the selected package maximum are capped in the input and
+  blocked before preview.
+  Amendments continue to use catalog extras only; one-off custom charges are a
+  separate backend workflow and are not fabricated in the amendment payload.
+
+- Refund Review direct recording (2026-11-13): eligible refund obligations now
+  expose a visible Record refund action. The shortcut refreshes reservation and
+  payment history, excludes voided payments, requires explicit source selection
+  when multiple payments exist, and locks the payout to the selected settlement.
+  Existing refund permissions, checkout restrictions, idempotency, evidence,
+  and backend payment/refund contracts remain unchanged.
+
+- Booking Changes pending navigation count (2026-11-12): the sidebar badge reads
+  the backend total for `PENDING` booking-change requests through a separate,
+  permission-gated count provider. It refreshes after booking-change decisions,
+  on focus/visibility changes, and every minute; unavailable counts never become
+  a false zero.
+
+- Bookings payment-due filter (2026-11-12): the Bookings filter card now exposes
+  Payment status > Payment due, reusing the existing reservation-only balance
+  queue and the backend-reported `balanceDue`. Search, lifecycle/source/type/date
+  filters, list/calendar views, pagination, and booking actions remain unchanged.
 
 - Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
   booking contact through the existing reservation-detail endpoint only with

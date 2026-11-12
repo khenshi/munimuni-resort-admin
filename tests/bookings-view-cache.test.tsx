@@ -124,6 +124,22 @@ const pendingRequest: UnifiedBookingItem = {
   submittedAt: "2026-10-15T08:00:00.000Z",
 };
 
+const balanceDueBooking: UnifiedBookingItem = {
+  ...booking,
+  key: "reservation:booking-due",
+  id: "booking-due",
+  reservationId: "booking-due",
+  reference: "MUNI-BALANCE-DUE",
+  paymentSummary: {
+    ...booking.paymentSummary!,
+    paidAmount: "999.99",
+    netPaidAmount: "999.99",
+    balanceDue: "0.01",
+    state: "PARTIALLY_PAID",
+  },
+  balanceDue: "0.01",
+};
+
 const result: UnifiedBookingList = {
   data: [booking, pendingRequest],
   pagination: { page: 1, limit: 10, total: 2, totalPages: 1 },
@@ -144,6 +160,47 @@ describe("Bookings view switching", () => {
     expect(screen.getByText("Booking payment request")).toBeInTheDocument();
     expect(screen.getAllByText("Pending review").length).toBeGreaterThan(1);
     expect(mocks.listReceipts).not.toHaveBeenCalled();
+  });
+
+  it("exposes the payment-due filter using the authoritative balance queue", async () => {
+    mocks.listBookings.mockResolvedValue({
+      ...result,
+      data: [booking, balanceDueBooking, pendingRequest],
+      pagination: { page: 1, limit: 10, total: 3, totalPages: 1 },
+    });
+    render(<BookingsView />);
+    await screen.findByText(booking.reference);
+
+    fireEvent.change(screen.getByLabelText("Filter by payment status"), {
+      target: { value: "DUE" },
+    });
+
+    await waitFor(() =>
+      expect(mocks.listBookings).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          source: "RESERVATION",
+          page: 1,
+          limit: 100,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText(balanceDueBooking.reference),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(booking.reference)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(pendingRequest.reference),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Queue: Outstanding balances")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter by payment status"), {
+      target: { value: "" },
+    });
+    expect(await screen.findByText(booking.reference)).toBeInTheDocument();
+    expect(screen.getByText(pendingRequest.reference)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Queue: Outstanding balances"),
+    ).not.toBeInTheDocument();
   });
 
   it("renders a day tour only on its arrival date when its end date is later", async () => {

@@ -76,55 +76,70 @@ const packageItem = {
   images: [],
 };
 
+const dayPackageItem = {
+  id: "day-package-1",
+  name: "Basic day tour",
+  type: "DAY_TOUR",
+  pricingMode: "PER_PERSON",
+  basePrice: "300.00",
+  includedGuests: null,
+  maxGuests: null,
+  requirements: [],
+  inclusions: [],
+  images: [],
+};
+
+const previewResponse = {
+  previewToken: "p".repeat(64),
+  expiresAt: "2026-10-14T02:05:00.000Z",
+  bookingVersion: 4,
+  kind: "AMENDMENT",
+  proposal: null,
+  feeQuote: {
+    version: 2,
+    configuredFee: "200.00",
+    appliedFee: "200.00",
+    refundableBeforeFee: "1000.00",
+    revisedCharges: "5200.00",
+    revisedPayable: "5200.00",
+    netRefund: "0.00",
+    balanceDue: "200.00",
+    availablePayments: "5000.00",
+    paymentOption: "FULL",
+    depositPercentage: null,
+    proposedDownpayment: "0.00",
+    requiredPayment: "200.00",
+    paymentShortfall: "200.00",
+    fullPaymentAmount: "5200.00",
+    acceptedPaymentAmounts: ["200.00", "5200.00"],
+  },
+  maximumRefund: "0.00",
+  balanceDue: "200.00",
+  paymentOption: "FULL",
+  depositPercentage: null,
+  requiredPayment: "200.00",
+  paymentShortfall: "200.00",
+  fullPaymentAmount: "5200.00",
+  acceptedPaymentAmounts: ["200.00", "5200.00"],
+  refundTimingOptions: [],
+  refundTiming: null,
+  submissionEligibility: {
+    canSubmit: true,
+    reason: "OPEN",
+    cutoffAt: "2026-10-18T02:00:00.000Z",
+    serverNow: "2026-10-14T02:00:00.000Z",
+  },
+};
+
 beforeEach(() => {
   mocks.amend.mockReset().mockResolvedValue({ id: "change-1" });
   mocks.extras.mockReset().mockResolvedValue([]);
   mocks.getReservation.mockReset().mockResolvedValue(reservation);
   mocks.packages.mockReset().mockResolvedValue({
-    data: [packageItem],
-    pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    data: [packageItem, dayPackageItem],
+    pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
   });
-  mocks.preview.mockReset().mockResolvedValue({
-    previewToken: "p".repeat(64),
-    expiresAt: "2026-10-14T02:05:00.000Z",
-    bookingVersion: 4,
-    kind: "AMENDMENT",
-    proposal: null,
-    feeQuote: {
-      version: 2,
-      configuredFee: "200.00",
-      appliedFee: "200.00",
-      refundableBeforeFee: "1000.00",
-      revisedCharges: "5200.00",
-      revisedPayable: "5200.00",
-      netRefund: "0.00",
-      balanceDue: "200.00",
-      availablePayments: "5000.00",
-      paymentOption: "FULL",
-      depositPercentage: null,
-      proposedDownpayment: "0.00",
-      requiredPayment: "200.00",
-      paymentShortfall: "200.00",
-      fullPaymentAmount: "5200.00",
-      acceptedPaymentAmounts: ["200.00", "5200.00"],
-    },
-    maximumRefund: "0.00",
-    balanceDue: "200.00",
-    paymentOption: "FULL",
-    depositPercentage: null,
-    requiredPayment: "200.00",
-    paymentShortfall: "200.00",
-    fullPaymentAmount: "5200.00",
-    acceptedPaymentAmounts: ["200.00", "5200.00"],
-    refundTimingOptions: [],
-    refundTiming: null,
-    submissionEligibility: {
-      canSubmit: true,
-      reason: "OPEN",
-      cutoffAt: "2026-10-18T02:00:00.000Z",
-      serverNow: "2026-10-14T02:00:00.000Z",
-    },
-  });
+  mocks.preview.mockReset().mockResolvedValue(previewResponse);
 });
 
 afterEach(cleanup);
@@ -152,7 +167,7 @@ describe("ReservationAmendmentDialog", () => {
     const code = screen.getByLabelText("Voucher code");
     fireEvent.change(code, { target: { value: "stay10" } });
     fireEvent.click(
-      await screen.findByRole("button", { name: /Preview amendment/ }),
+      await screen.findByRole("button", { name: /Apply voucher/ }),
     );
     await screen.findByText(/Voucher code is unavailable/);
     expect(code).toHaveValue("STAY10");
@@ -163,6 +178,65 @@ describe("ReservationAmendmentDialog", () => {
         details: expect.objectContaining({ voucherCode: "STAY10" }),
       }),
     );
+  });
+
+  it("caps counts above the package maximum and explains extra included guests", async () => {
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    const guestCount = await screen.findByRole("spinbutton", {
+      name: "Guests",
+    });
+    const preview = await screen.findByRole("button", {
+      name: "Preview amendment",
+    });
+
+    fireEvent.change(guestCount, { target: { value: "9" } });
+    expect(guestCount).toHaveValue(8);
+    expect(preview).not.toBeDisabled();
+
+    fireEvent.change(guestCount, { target: { value: "4" } });
+    expect(
+      screen.getByText(
+        "This package includes 2 guests. Additional guests will be priced in the server quote, up to 8 guests total.",
+      ),
+    ).toBeVisible();
+    expect(preview).not.toBeDisabled();
+  });
+
+  it("caps a high day-tour count when an overnight package is selected", async () => {
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    const guestCount = await screen.findByRole("spinbutton", {
+      name: "Guests",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Day tour" }));
+
+    const packagePicker = screen.getByRole("combobox", { name: "Package" });
+    fireEvent.click(packagePicker);
+    fireEvent.click(
+      await screen.findByRole("option", { name: /Basic day tour/i }),
+    );
+    fireEvent.change(guestCount, { target: { value: "17" } });
+    expect(guestCount).toHaveValue(17);
+
+    fireEvent.click(screen.getByRole("button", { name: "Overnight" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Package" }));
+    fireEvent.click(
+      await screen.findByRole("option", { name: /Garden overnight/i }),
+    );
+    expect(guestCount).toHaveValue(8);
   });
 
   it("previews and submits against the exact server quote", async () => {
@@ -230,5 +304,58 @@ describe("ReservationAmendmentDialog", () => {
       "Amendment recorded and awaiting payment. The original booking remains unchanged until payment is approved.",
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("requires and submits refund timing for a cheaper amendment", async () => {
+    mocks.preview.mockResolvedValueOnce({
+      ...previewResponse,
+      feeQuote: {
+        ...previewResponse.feeQuote,
+        netRefund: "10500.00",
+      },
+      maximumRefund: "10500.00",
+      refundTimingOptions: ["NOW", "CHECK_IN_DAY"],
+    });
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Preview amendment" }),
+    );
+    await screen.findByText("Server amendment quote");
+    const submit = screen.getByRole("button", { name: "Submit amendment" });
+    expect(
+      screen.getByRole("combobox", { name: "Refund timing" }),
+    ).toBeVisible();
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
+      target: { value: "Approved cheaper package" },
+    });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Guest-facing message" }),
+      { target: { value: "Your booking was changed to the cheaper package." } },
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Refund timing" }), {
+      target: { value: "CHECK_IN_DAY" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(submit);
+
+    await waitFor(() =>
+      expect(mocks.amend).toHaveBeenCalledWith("booking-1", {
+        previewToken: "p".repeat(64),
+        internalReason: "Approved cheaper package",
+        guestMessage: "Your booking was changed to the cheaper package.",
+        agreedRefundAmount: "10500.00",
+        idempotencyKey: expect.any(String),
+        refundTiming: "CHECK_IN_DAY",
+      }),
+    );
   });
 });

@@ -8,6 +8,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  Input,
   PageHeader,
   Select,
   StatusBadge,
@@ -21,6 +22,7 @@ import {
   DEFAULT_PAGE_SIZE,
   statusTone,
 } from "@/components/ui";
+import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { BookingChangeSummary } from "./booking-change-summary";
 import { useBookingReferences } from "./use-booking-references";
@@ -67,6 +69,27 @@ const kindLabels: Record<BookingChangeKind, string> = {
   CANCELLATION: "Cancellation",
   REVISION_HOLD: "Revision hold",
 };
+const sourceLabels: Record<StaffBookingChange["source"], string> = {
+  GUEST: "Guest request",
+  STAFF: "Staff action",
+};
+const bulkPageSize = 100;
+type BookingChangeFilters = {
+  status: BookingChangeStatus | "";
+  kind: BookingChangeKind | "";
+  source: StaffBookingChange["source"] | "";
+  search: string;
+  from: string;
+  to: string;
+};
+const emptyBookingChangeFilters: BookingChangeFilters = {
+  status: "",
+  kind: "",
+  source: "",
+  search: "",
+  from: "",
+  to: "",
+};
 
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
@@ -79,6 +102,71 @@ function dateTime(value: string): string {
     timeStyle: "short",
     timeZone: "Asia/Manila",
   }).format(new Date(value));
+}
+
+function bookingChangeSearchText(request: StaffBookingChange): string {
+  return [
+    request.id,
+    request.reservationId,
+    request.guestReason,
+    request.guestMessage,
+    request.proposal?.contact.firstName,
+    request.proposal?.contact.lastName,
+    request.proposal?.contact.email,
+    request.proposal?.contact.phone,
+  ]
+    .filter((value) => value !== null && value !== undefined)
+    .join(" ")
+    .toLocaleLowerCase();
+}
+
+function matchesBookingChange(
+  request: StaffBookingChange,
+  filters: BookingChangeFilters,
+): boolean {
+  const term = filters.search.trim().toLocaleLowerCase();
+  const createdAt = Date.parse(request.createdAt);
+  const from = filters.from
+    ? Date.parse(`${filters.from}T00:00:00+08:00`)
+    : null;
+  const to = filters.to
+    ? Date.parse(`${filters.to}T00:00:00+08:00`) + 86_400_000
+    : null;
+
+  return (
+    (!filters.status || request.status === filters.status) &&
+    (!filters.kind || request.kind === filters.kind) &&
+    (!filters.source || request.source === filters.source) &&
+    (from === null || createdAt >= from) &&
+    (to === null || createdAt < to) &&
+    (!term || bookingChangeSearchText(request).includes(term))
+  );
+}
+
+async function loadAllBookingChangeRequests(
+  status: BookingChangeStatus | "",
+  isCurrent: () => boolean,
+): Promise<StaffBookingChange[] | null> {
+  const all: StaffBookingChange[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const result = await listBookingChangeRequests({
+      status: status || undefined,
+      page,
+      limit: bulkPageSize,
+    });
+    if (!isCurrent()) return null;
+    all.push(...result.data);
+    totalPages = Math.max(
+      1,
+      Math.ceil(result.total / Math.max(result.limit, 1)),
+    );
+    page += 1;
+  }
+
+  return all;
 }
 
 function errorMessage(error: unknown): string {
@@ -100,7 +188,15 @@ export function BookingChangeRequestsView() {
   const searchParams = useSearchParams();
   const notificationId = searchParams?.get("notification") ?? null;
   const canReview = hasPermission(user, permissions.reservationsReviewRequests);
-  const [status, setStatus] = useState<BookingChangeStatus | "">("PENDING");
+  const [filters, setFilters] = useState<BookingChangeFilters>(
+    emptyBookingChangeFilters,
+  );
+  const [draftFilters, setDraftFilters] = useState<BookingChangeFilters>(
+    emptyBookingChangeFilters,
+  );
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const moreFiltersId = useId();
+  const [filterError, setFilterError] = useState<string | null>(null);
   const [items, setItems] = useState<StaffBookingChange[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -110,7 +206,33 @@ export function BookingChangeRequestsView() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestSequence = useRef(0);
+  const queueCache = useRef<{
+    key: string;
+    data: StaffBookingChange[];
+  } | null>(null);
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
+  const hasAdvancedFilters = Boolean(
+    filters.kind ||
+      filters.source ||
+      filters.search.trim() ||
+      filters.from ||
+      filters.to,
+  );
+  const advancedFilterCount = [
+    filters.kind,
+    filters.source,
+    filters.search.trim(),
+    filters.from,
+    filters.to,
+  ].filter(Boolean).length;
+  const activeFilterCount = [
+    filters.status,
+    filters.kind,
+    filters.source,
+    filters.search.trim(),
+    filters.from,
+    filters.to,
+  ].filter(Boolean).length;
   const { references, retryReferences } = useBookingReferences(
     [
       ...items.map((item) => item.reservationId),
@@ -126,23 +248,44 @@ export function BookingChangeRequestsView() {
   const load = useCallback(async () => {
     if (!canReview) return;
     const request = ++requestSequence.current;
+    const filterKey = JSON.stringify(filters);
     setLoading(true);
     setError(null);
     try {
-      const result = await listBookingChangeRequests({
-        status: status || undefined,
-        page,
-        limit: pageSize,
-      });
+      if (!hasAdvancedFilters) {
+        const result = await listBookingChangeRequests({
+          status: filters.status || undefined,
+          page,
+          limit: pageSize,
+        });
+        if (request !== requestSequence.current) return;
+        setItems(result.data);
+        setTotal(result.total);
+        return;
+      }
+
+      const cached =
+        queueCache.current?.key === filterKey
+          ? queueCache.current.data
+          : await loadAllBookingChangeRequests(
+              filters.status,
+              () => request === requestSequence.current,
+            );
+      if (!cached || request !== requestSequence.current) return;
+      queueCache.current = { key: filterKey, data: cached };
+      const filtered = cached.filter((item) =>
+        matchesBookingChange(item, filters),
+      );
       if (request !== requestSequence.current) return;
-      setItems(result.data);
-      setTotal(result.total);
+      const start = (page - 1) * pageSize;
+      setItems(filtered.slice(start, start + pageSize));
+      setTotal(filtered.length);
     } catch (caught) {
       if (request === requestSequence.current) setError(errorMessage(caught));
     } finally {
       if (request === requestSequence.current) setLoading(false);
     }
-  }, [canReview, page, pageSize, status]);
+  }, [canReview, filters, hasAdvancedFilters, page, pageSize]);
 
   useEffect(() => {
     const sequence = requestSequence;
@@ -201,38 +344,211 @@ export function BookingChangeRequestsView() {
         description="Review guest amendments, cancellations, and revision holds against their saved booking versions."
       />
       <Card className="mb-4">
-        <div
-          className="flex flex-col gap-3 sm:flex-row"
-          role="group"
-          aria-label="Booking change filters"
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              draftFilters.from &&
+              draftFilters.to &&
+              draftFilters.from > draftFilters.to
+            ) {
+              setFilterError("End date must be on or after start date.");
+              return;
+            }
+            setFilterError(null);
+            setPage(1);
+            setFilters({
+              ...draftFilters,
+              search: draftFilters.search.trim(),
+            });
+          }}
         >
-          <Select
-            aria-label="Filter by request status"
-            value={status}
-            onChange={(event) => {
-              setPage(1);
-              setStatus(event.target.value as BookingChangeStatus | "");
-            }}
-            className="sm:max-w-60"
+          <div
+            className="flex flex-wrap items-end gap-3"
+            role="group"
+            aria-label="Booking change filters"
           >
-            <option value="">All statuses</option>
-            {Object.entries(statusLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setPage(1);
-              setStatus("");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
+            <div className="sm:min-w-56">
+              <Field label="Status">
+                <Select
+                  aria-label="Filter by request status"
+                  value={draftFilters.status}
+                  onChange={(event) => {
+                    const nextStatus = event.target.value as
+                      | BookingChangeStatus
+                      | "";
+                    setFilterError(null);
+                    setPage(1);
+                    setDraftFilters((current) => ({
+                      ...current,
+                      status: nextStatus,
+                    }));
+                    setFilters((current) => ({
+                      ...current,
+                      status: nextStatus,
+                    }));
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {Object.entries(statusLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="mt-1 h-auto"
+                aria-expanded={moreFiltersOpen}
+                aria-controls={moreFiltersId}
+                onClick={() => setMoreFiltersOpen((open) => !open)}
+              >
+                More filters
+                {advancedFilterCount > 0
+                  ? " (" + advancedFilterCount + ")"
+                  : ""}
+                <ChevronDown
+                  aria-hidden="true"
+                  size={14}
+                  className={
+                    "transition-transform duration-150 motion-reduce:transition-none " +
+                    (moreFiltersOpen ? "rotate-180" : "")
+                  }
+                />
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {activeFilterCount > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {activeFilterCount} active{" "}
+                  {activeFilterCount === 1 ? "filter" : "filters"}
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPage(1);
+                  setFilterError(null);
+                  setDraftFilters(emptyBookingChangeFilters);
+                  setFilters(emptyBookingChangeFilters);
+                }}
+              >
+                Clear filters
+              </Button>
+            </div>
+          </div>
+          <div id={moreFiltersId} hidden={!moreFiltersOpen}>
+            <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Request type">
+                <Select
+                  aria-label="Filter by request type"
+                  value={draftFilters.kind}
+                  onChange={(event) =>
+                    setDraftFilters((current) => ({
+                      ...current,
+                      kind: event.target.value as BookingChangeKind | "",
+                    }))
+                  }
+                >
+                  <option value="">All request types</option>
+                  {Object.entries(kindLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Source">
+                <Select
+                  aria-label="Filter by request source"
+                  value={draftFilters.source}
+                  onChange={(event) =>
+                    setDraftFilters((current) => ({
+                      ...current,
+                      source: event.target.value as
+                        | StaffBookingChange["source"]
+                        | "",
+                    }))
+                  }
+                >
+                  <option value="">All sources</option>
+                  {Object.entries(sourceLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="From date">
+                <Input
+                  aria-label="Filter from date"
+                  type="date"
+                  value={draftFilters.from}
+                  onChange={(event) =>
+                    setDraftFilters((current) => ({
+                      ...current,
+                      from: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <Field label="To date">
+                <Input
+                  aria-label="Filter to date"
+                  type="date"
+                  min={draftFilters.from || undefined}
+                  value={draftFilters.to}
+                  onChange={(event) =>
+                    setDraftFilters((current) => ({
+                      ...current,
+                      to: event.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <div className="sm:col-span-2 lg:col-span-4">
+                <Field label="Search requests">
+                  <Input
+                    aria-label="Search booking changes"
+                    type="search"
+                    maxLength={100}
+                    value={draftFilters.search}
+                    onChange={(event) =>
+                      setDraftFilters((current) => ({
+                        ...current,
+                        search: event.target.value,
+                      }))
+                    }
+                    placeholder="Request, reservation, guest or reason"
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end border-t border-border-soft pt-3">
+              <Button type="submit" loading={loading}>
+                Apply filters
+              </Button>
+            </div>
+          </div>
+          {filterError && (
+            <p role="alert" className="text-sm text-destructive">
+              {filterError}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {activeFilterCount === 0
+              ? "All booking changes"
+              : activeFilterCount +
+                " active " +
+                (activeFilterCount === 1 ? "filter" : "filters")}
+          </p>
+        </form>
       </Card>
       {error && (
         <div
@@ -266,8 +582,8 @@ export function BookingChangeRequestsView() {
           <EmptyState
             title="No booking changes found"
             description={
-              status
-                ? `There are no ${statusLabels[status].toLowerCase()} requests.`
+              activeFilterCount > 0
+                ? "No booking changes match the current filters."
                 : "Guest booking changes will appear here when submitted."
             }
           />
@@ -360,6 +676,8 @@ export function BookingChangeRequestsView() {
           onClose={() => setSelected(null)}
           onUpdated={(updated) => {
             setSelected(updated);
+            queueCache.current = null;
+            window.dispatchEvent(new Event("booking-changes-changed"));
             void load();
           }}
         />

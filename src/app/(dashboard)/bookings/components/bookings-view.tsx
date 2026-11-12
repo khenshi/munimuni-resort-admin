@@ -580,7 +580,7 @@ export function BookingsView() {
           </div>
         )}
         <form className="space-y-3" onSubmit={applySearch}>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
             <Input
               autoFocus={searchParams.get("action") === "search"}
               value={searchInput}
@@ -609,8 +609,15 @@ export function BookingsView() {
             <select
               value={source}
               onChange={(e) => {
+                const nextSource = e.target.value as SourceFilter;
                 setPage(1);
-                setSource(e.target.value as SourceFilter);
+                setSource(nextSource);
+                if (
+                  queue === "balance" &&
+                  nextSource === "BOOKING_PAYMENT_REQUEST"
+                ) {
+                  setQueue("");
+                }
               }}
               aria-label="Filter by source"
               className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
@@ -633,6 +640,23 @@ export function BookingsView() {
               <option value="">All booking types</option>
               <option value="DAY_TOUR">Day tour</option>
               <option value="OVERNIGHT">Overnight</option>
+            </select>
+            <select
+              value={queue === "balance" ? "DUE" : ""}
+              onChange={(e) => {
+                setPage(1);
+                if (e.target.value === "DUE") {
+                  setSource("ALL");
+                  setQueue("balance");
+                } else if (queue === "balance") {
+                  setQueue("");
+                }
+              }}
+              aria-label="Filter by payment status"
+              className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+            >
+              <option value="">All payment statuses</option>
+              <option value="DUE">Payment due</option>
             </select>
             <Button type="submit" variant="primary" className="justify-center">
               Search

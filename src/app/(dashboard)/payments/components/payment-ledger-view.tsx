@@ -620,10 +620,45 @@ function RefundSettlementSummary({
   );
 }
 
+export function RefundActionDialog({
+  reservationId,
+  payment,
+  settlements,
+  fixedSettlementId,
+  initialAmount,
+  onClose,
+  onReload,
+  onSaved,
+}: {
+  reservationId: string;
+  payment: LedgerPayment;
+  settlements: RefundSettlement[];
+  fixedSettlementId: string;
+  initialAmount: string;
+  onClose: () => void;
+  onReload: () => Promise<void>;
+  onSaved: () => Promise<void>;
+}) {
+  return (
+    <LedgerActionDialog
+      action={{ type: "refund", payment }}
+      reservationId={reservationId}
+      settlements={settlements}
+      fixedSettlementId={fixedSettlementId}
+      initialAmount={initialAmount}
+      onClose={onClose}
+      onReload={onReload}
+      onSaved={onSaved}
+    />
+  );
+}
+
 function LedgerActionDialog({
   action,
   reservationId,
   settlements,
+  fixedSettlementId,
+  initialAmount,
   onClose,
   onReload,
   onSaved,
@@ -631,6 +666,8 @@ function LedgerActionDialog({
   action: Action;
   reservationId: string;
   settlements: RefundSettlement[];
+  fixedSettlementId?: string;
+  initialAmount?: string;
   onClose: () => void;
   onReload: () => Promise<void>;
   onSaved: () => Promise<void>;
@@ -639,7 +676,7 @@ function LedgerActionDialog({
   const outstandingSettlements = settlements.filter(
     (settlement) => settlement.remainingAmount !== "0.00",
   );
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(initialAmount ?? "");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
     [],
@@ -649,7 +686,7 @@ function LedgerActionDialog({
     string | null
   >(null);
   const [externalReference, setExternalReference] = useState("");
-  const [settlementId, setSettlementId] = useState("");
+  const [settlementId, setSettlementId] = useState(fixedSettlementId ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -729,6 +766,18 @@ function LedgerActionDialog({
     event.preventDefault();
     if (action.type === "evidence") return;
     if (fileError) return;
+    if (
+      action.type === "refund" &&
+      fixedSettlementId &&
+      !outstandingSettlements.some(
+        (settlement) => settlement.id === fixedSettlementId,
+      )
+    ) {
+      setError(
+        "This refund obligation is no longer outstanding. Refresh the payment history before trying again.",
+      );
+      return;
+    }
     if (
       action.type === "refund" &&
       outstandingSettlements.length > 0 &&
@@ -828,6 +877,16 @@ function LedgerActionDialog({
           >
             {error}
           </p>
+        )}
+        {action.type === "refund" && (
+          <div className="rounded-lg border border-border-soft bg-background px-3 py-2.5">
+            <p className="text-xs font-semibold text-muted-foreground">
+              Refund source
+            </p>
+            <p className="mt-1 text-sm font-medium">
+              {action.payment.reference} · {money(action.payment.amount)}
+            </p>
+          </div>
         )}
         {action.type === "evidence" ? (
           <div className="space-y-3">
@@ -935,24 +994,45 @@ function LedgerActionDialog({
                   />
                 </Field>
                 {action.type === "refund" &&
-                  outstandingSettlements.length > 0 && (
+                  (fixedSettlementId || outstandingSettlements.length > 0) && (
                     <Field label="Refund settlement" required>
-                      <select
-                        value={settlementId}
-                        onChange={(event) => {
-                          setSettlementId(event.target.value);
-                          changed();
-                        }}
-                        required
-                        className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
-                      >
-                        <option value="">Select settlement obligation</option>
-                        {outstandingSettlements.map((settlement) => (
-                          <option key={settlement.id} value={settlement.id}>
-                            Remaining {money(settlement.remainingAmount)}
-                          </option>
-                        ))}
-                      </select>
+                      {fixedSettlementId ? (
+                        <div className="rounded-[9px] border border-border bg-background px-3 py-2.25 text-sm">
+                          {outstandingSettlements.find(
+                            (settlement) => settlement.id === fixedSettlementId,
+                          ) ? (
+                            <>
+                              <p className="font-medium">
+                                Remaining {money(initialAmount ?? "0.00")}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Linked to this refund obligation
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-warning">
+                              This obligation is no longer outstanding.
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <select
+                          value={settlementId}
+                          onChange={(event) => {
+                            setSettlementId(event.target.value);
+                            changed();
+                          }}
+                          required
+                          className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
+                        >
+                          <option value="">Select settlement obligation</option>
+                          {outstandingSettlements.map((settlement) => (
+                            <option key={settlement.id} value={settlement.id}>
+                              Remaining {money(settlement.remainingAmount)}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </Field>
                   )}
                 {action.type === "refund" && (
@@ -1032,6 +1112,11 @@ function LedgerActionDialog({
                   (action.type === "refund" &&
                     outstandingSettlements.length > 0 &&
                     !settlementId) ||
+                  (action.type === "refund" &&
+                    fixedSettlementId !== undefined &&
+                    !outstandingSettlements.some(
+                      (settlement) => settlement.id === fixedSettlementId,
+                    )) ||
                   !!fileError ||
                   (monetary &&
                     method !== "CASH" &&

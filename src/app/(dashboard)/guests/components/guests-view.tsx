@@ -22,7 +22,13 @@ import {
   statusTone,
 } from "@/components/ui";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
 import { ApiRequestError } from "@/lib/api";
@@ -69,7 +75,9 @@ export function GuestsView() {
   const [loading, setLoading] = useState(true);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
     try {
@@ -78,18 +86,31 @@ export function GuestsView() {
         page,
         limit: pageSize,
       });
+      if (version !== requestVersion.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setTotalPages(result.pagination.totalPages);
     } catch (caught) {
-      setError(message(caught));
+      if (version === requestVersion.current) setError(message(caught));
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [page, pageSize, search]);
   useEffect(() => {
     void load();
+    return () => {
+      requestVersion.current += 1;
+    };
   }, [load]);
+  function applySearch(value: string) {
+    const next = value.trim();
+    requestVersion.current += 1;
+    if (page === 1 && search === next) void load();
+    else {
+      setPage(1);
+      setSearch(next);
+    }
+  }
   async function details(profile: GuestProfile) {
     setLoadingId(profile.id);
     setError(null);
@@ -111,14 +132,17 @@ export function GuestsView() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            setPage(1);
-            setSearch(searchInput.trim());
+            applySearch(searchInput);
           }}
           className="flex flex-col gap-3 sm:flex-row"
         >
           <Input
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchInput(value);
+              if (!value.trim() && search) applySearch("");
+            }}
             placeholder="Search name, email, or phone"
             aria-label="Search guests"
             maxLength={200}
@@ -131,8 +155,7 @@ export function GuestsView() {
               variant="ghost"
               onClick={() => {
                 setSearchInput("");
-                setSearch("");
-                setPage(1);
+                applySearch("");
               }}
             >
               Clear

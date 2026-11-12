@@ -4,6 +4,13 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Role-permissions dialog presentation (2026-11-12): permissions are grouped
+  into initially collapsed modules with readable labels, enabled counts, search, and
+  enabled/disabled filters. Group controls affect only visible permissions;
+  the fixed footer shows additions/removals and disables unchanged saves.
+  A muted footer note explains staff sign-out. Unknown assigned keys remain
+  preserved, and the existing full-set save request and authorization are unchanged.
+
 - Front Desk in-place stay operations (2026-11-12): Review loads the current
   reservation and opens the shared reservation dialog directly in Front Desk.
   Readiness appears first, followed by guest information and existing booking

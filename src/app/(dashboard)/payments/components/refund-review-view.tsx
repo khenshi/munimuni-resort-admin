@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { ApiRequestError } from "@/lib/api";
@@ -196,9 +197,23 @@ export function RefundReviewView() {
               Pending refund obligations
             </p>
             <p className="mt-1 text-lg font-semibold">
-              {loading || error
-                ? "Unavailable"
-                : `${pending} obligation${pending === 1 ? "" : "s"}`}
+              {loading ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-sm"
+                >
+                  <LoaderCircle
+                    aria-hidden="true"
+                    size={16}
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                  Loading refund obligations…
+                </span>
+              ) : error ? (
+                "Unavailable"
+              ) : (
+                `${pending} obligation${pending === 1 ? "" : "s"}`
+              )}
             </p>
             {total && (
               <p className="mt-1 text-sm">

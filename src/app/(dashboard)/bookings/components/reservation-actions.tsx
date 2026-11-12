@@ -380,7 +380,7 @@ export function ReservationActions({
             )}
             {canStartCancellation && (
               <ActionButton
-                action="cancel"
+                action="cancelBooking"
                 size="sm"
                 onClick={() => {
                   setAction("cancel");
@@ -396,7 +396,7 @@ export function ReservationActions({
             )}
             {canStartAmendment && (
               <ActionButton
-                action="edit"
+                action="amend"
                 size="sm"
                 onClick={() => {
                   setNotice(null);
@@ -408,7 +408,7 @@ export function ReservationActions({
             )}
             {canPlaceRevisionHold && (
               <ActionButton
-                action="edit"
+                action="revisionHold"
                 size="sm"
                 onClick={() => {
                   setAction("hold");

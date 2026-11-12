@@ -121,10 +121,25 @@ it("keeps permission checks and avoids requesting unauthorized queue data", () =
   expect(mocks.load).not.toHaveBeenCalled();
   expect(mocks.summary).not.toHaveBeenCalled();
 });
+it("keeps the pending refund summary in a loading state until data settles", async () => {
+  let finishLoad!: () => void;
+  mocks.load.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishLoad = () => resolve([]);
+      }),
+  );
+  render(<RefundReviewView />);
+  expect(screen.getByText("Loading refund obligations…")).toBeVisible();
+  expect(screen.queryByText("Unavailable")).not.toBeInTheDocument();
+  finishLoad();
+  await screen.findByText("No outstanding refund obligations");
+});
 it("handles load failure and retry without showing fake zero obligations", async () => {
   mocks.load.mockRejectedValueOnce(new Error("Unavailable"));
   render(<RefundReviewView />);
   await screen.findByRole("alert");
+  expect(screen.getByText("Unavailable")).toBeVisible();
   expect(
     screen.queryByText("No outstanding refund obligations"),
   ).not.toBeInTheDocument();

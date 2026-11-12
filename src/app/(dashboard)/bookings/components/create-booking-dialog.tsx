@@ -1168,11 +1168,17 @@ export function CreateBookingDialog({
                       type="tel"
                       required
                       minLength={7}
-                      maxLength={30}
+                      maxLength={15}
+                      pattern="[0-9+() -]*"
                       autoComplete="tel"
                       value={guest.phone}
                       onChange={(event) =>
-                        setGuestField("phone", event.target.value)
+                        setGuestField(
+                          "phone",
+                          event.target.value
+                            .replace(/[^0-9+() -]/g, "")
+                            .slice(0, 15),
+                        )
                       }
                     />
                   </Field>

@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui";
 import type { PricingBreakdown } from "@/lib/pricing/types";
 
 function money(value: string): string {
@@ -21,57 +29,84 @@ function unitLabel(unit: PricingBreakdown[number]["unit"]): string {
 }
 
 function sourceLabel(entry: PricingBreakdown[number]): string {
-  if (entry.ruleKind === "BASE") return "Regular base price";
-  return `${entry.rateName} · ${entry.ruleKind === "DATE_RANGE" ? "date range" : "weekday rule"}`;
+  if (entry.ruleKind === "BASE") return "Standard rate";
+  return entry.rateName;
 }
 
 export function PricingBreakdownList({
   breakdown,
-  title = "Server pricing breakdown",
+  title = "Price breakdown",
 }: {
   breakdown: PricingBreakdown | null | undefined;
   title?: string;
 }) {
   return (
     <section className="mt-4 border-t border-border-soft pt-4">
-      <h4 className="text-xs font-semibold text-muted-foreground">{title}</h4>
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Rates used to calculate this booking.
+      </p>
       {breakdown === null || breakdown === undefined ? (
         <p className="mt-2 text-sm text-muted-foreground">
           A dated breakdown is not available for this older saved booking.
         </p>
       ) : breakdown.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">
-          No package pricing lines were returned.
+          No package charges for this booking.
         </p>
       ) : (
-        <div className="mt-2 overflow-x-auto rounded-lg border border-border-soft">
-          <table className="w-full min-w-[620px] text-left text-xs">
-            <thead className="bg-surface text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Charged date</th>
-                <th className="px-3 py-2 font-semibold">Rate source</th>
-                <th className="px-3 py-2 font-semibold">Unit</th>
-                <th className="px-3 py-2 text-right font-semibold">Quantity</th>
-                <th className="px-3 py-2 text-right font-semibold">Unit price</th>
-                <th className="px-3 py-2 text-right font-semibold">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="mt-4 border-t border-border-soft pt-2">
+          <Table
+            label={title}
+            columns={[
+              { width: 140 },
+              { width: 220 },
+              { width: 110 },
+              { width: 120 },
+              { width: 120 },
+            ]}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Rate</TableHead>
+                <TableHead align="right" numeric>
+                  Quantity
+                </TableHead>
+                <TableHead align="right" numeric>
+                  Unit price
+                </TableHead>
+                <TableHead align="right" numeric>
+                  Subtotal
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {breakdown.map((entry) => (
-                <tr key={`${entry.date}-${entry.sourcePackageId}-${entry.ruleId ?? "base"}-${entry.unit}`} className="border-t border-border-soft">
-                  <td className="px-3 py-2 whitespace-nowrap">{dateLabel(entry.date)}</td>
-                  <td className="px-3 py-2">
+                <TableRow
+                  key={`${entry.date}-${entry.sourcePackageId}-${entry.ruleId ?? "base"}-${entry.unit}`}
+                >
+                  <TableCell>{dateLabel(entry.date)}</TableCell>
+                  <TableCell>
                     <p className="font-medium">{sourceLabel(entry)}</p>
-                    <p className="text-muted-foreground">{entry.sourcePackageName}</p>
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap">{unitLabel(entry.unit)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{entry.quantity}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{money(entry.unitPrice)}</td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">{money(entry.subtotal)}</td>
-                </tr>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {entry.sourcePackageName}
+                    </p>
+                  </TableCell>
+                  <TableCell align="right" numeric>
+                    {entry.quantity} {unitLabel(entry.unit)}
+                    {entry.quantity === 1 ? "" : "s"}
+                  </TableCell>
+                  <TableCell align="right" numeric>
+                    {money(entry.unitPrice)}
+                  </TableCell>
+                  <TableCell align="right" numeric className="font-semibold">
+                    {money(entry.subtotal)}
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </section>

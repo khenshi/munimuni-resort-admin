@@ -4,6 +4,18 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Booking payment detail presentation: receipt review has a clearer empty state;
+  voucher savings use a compact code/amount summary and readable charge/date
+  labels without internal IDs. Price breakdown uses the shared table style and
+  combines quantity with its unit. Shared pricing evidence components retain the
+  existing amounts and backend contracts.
+
+
+- Dashboard scroll containment: the shell is pinned to the viewport, with explicit
+  flex shrink bounds and contained vertical scrolling in the content panel. This
+  prevents the outer document from participating in dashboard page scrolling.
+
+
 - Dedicated booking page (2026-11-12): Bookings list/calendar, newly created
   bookings, reservation notification links, and Front Desk Review open
   `/bookings/[id]`. A persistent summary sits above Overview, Guests, Payments,

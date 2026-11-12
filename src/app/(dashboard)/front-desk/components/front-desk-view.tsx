@@ -11,18 +11,22 @@ import {
   TablePagination,
   DEFAULT_PAGE_SIZE,
   Button,
+  ActionButton,
   Card,
   EmptyState,
   PageHeader,
   Tabs,
 } from "@/components/ui";
 
-import { ActionLink } from "@/components/ui/action-link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
-import { listReservations } from "@/lib/reservations/reservations-api";
+import {
+  getReservation,
+  listReservations,
+} from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { ReservationDialog } from "../../bookings/components/reservation-dialog";
 
 const views = [
   "Arrivals",
@@ -72,8 +76,16 @@ export function FrontDeskView({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedReservation, setSelectedReservation] =
+    useState<StaffReservation | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const invalidateRequests = useCallback(() => {
+    requestSequence.current++;
+  }, []);
 
   const load = useCallback(async () => {
+    const request = ++requestSequence.current;
     if (active === "Walk-ins") {
       setItems([]);
       setTotal(0);
@@ -98,25 +110,40 @@ export function FrontDeskView({
         page,
         limit: pageSize,
       });
+      if (request !== requestSequence.current) return;
       setItems(result.data);
       setTotal(result.pagination.total);
       setPages(result.pagination.totalPages);
     } catch (caught) {
+      if (request !== requestSequence.current) return;
       setError(errorMessage(caught));
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
   }, [active, page, pageSize]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    return invalidateRequests;
+  }, [load, invalidateRequests]);
+
+  async function openReservation(id: string) {
+    setLoadingDetails(id);
+    setError(null);
+    try {
+      setSelectedReservation(await getReservation(id));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setLoadingDetails(null);
+    }
+  }
 
   return (
     <div>
       <PageHeader
         title="Arrivals & departures"
-        description="Live queues use the saved Manila schedule. Open the reservation before a stay action to review every current blocker."
+        description="Review a reservation here to complete guest information, resolve readiness blockers, and confirm check-in or check-out. Times follow the saved Manila schedule."
       />
       <Tabs
         tabs={[...views]}
@@ -238,11 +265,16 @@ export function FrontDeskView({
                         )}
                       </TableCell>
                       <TableCell sticky>
-                        <ActionLink
-                          href={`/bookings?search=${encodeURIComponent(item.bookingReference)}`}
+                        <ActionButton
+                          action="review"
+                          iconOnly={false}
+                          size="sm"
+                          loading={loadingDetails === item.id}
+                          disabled={loadingDetails !== null}
+                          onClick={() => void openReservation(item.id)}
                         >
                           Review
-                        </ActionLink>
+                        </ActionButton>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -267,6 +299,17 @@ export function FrontDeskView({
           />
         )}
       </Card>
+      {selectedReservation && (
+        <ReservationDialog
+          key={selectedReservation.id}
+          reservation={selectedReservation}
+          onClose={() => setSelectedReservation(null)}
+          onUpdated={(updated) => {
+            setSelectedReservation(updated);
+            void load();
+          }}
+        />
+      )}
     </div>
   );
 }

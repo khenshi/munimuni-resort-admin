@@ -57,6 +57,12 @@ route-local components;
 `src/lib/housekeeping` validates the replacement contract. The backend and admin
 contract must be released together after the authorized development schema reset.
 
+Bookings and Front Desk share the reservation dialog in
+`src/app/(dashboard)/bookings/components/reservation-dialog.tsx`. Front Desk
+loads fresh reservation details on Review and refreshes its current queue after
+updates. The dialog presents readiness first and prevents dismissal during
+check-in/out submission. Both entry points use the existing reservation APIs.
+
 Reservation details embed the existing balance-proof review content without a
 second dialog. A permission-gated receipt panel loads all pending submission
 pages using the existing endpoint and filters them by reservation ID locally.

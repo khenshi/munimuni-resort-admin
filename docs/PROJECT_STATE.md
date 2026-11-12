@@ -4,6 +4,13 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Front Desk in-place stay operations (2026-11-12): Review loads the current
+  reservation and opens the shared reservation dialog directly in Front Desk.
+  Readiness appears first, followed by guest information and existing booking
+  controls. Updates refresh the current queue, and stay submissions prevent
+  dialog dismissal until they finish. Bookings uses the same extracted dialog;
+  backend endpoints, payloads, permissions, and business rules are unchanged.
+
 - Payment-gated booking amendments (2026-11-11): stay readiness accepts the
   backend's `BOOKING_PAYMENT_PENDING` blocker. Direct staff amendments use the
   saved downpayment threshold, while guest requests remain pending approval;

@@ -107,7 +107,7 @@ policy:
 | Front Desk sidebar | `/front-desk` | Opens Arrivals by default |
 | Front Desk action deep link | `/front-desk?action=check-out` | Opens Active stays |
 | Front Desk walk-in deep link | `/front-desk?action=walk-in` | Opens Walk-ins |
-| Front Desk Review | `/bookings?search=<encoded reference>` | Opens the matching booking in Bookings |
+| Front Desk Review | Current Front Desk page | Loads fresh reservation details and opens the shared reservation dialog in place |
 | Front Desk Walk-ins CTA | `/bookings` | Opens Bookings to start the real walk-in flow |
 
 ## Dashboard expected states
@@ -192,7 +192,7 @@ policy:
 | FD-014 | Use a row with no assigned units. | The readiness summary omits the Units line rather than inventing a unit. |
 | FD-015 | Use a row with incomplete occupants. | The registered/expected guest count is visually marked as a problem and the exact counts remain readable. |
 | FD-016 | Use a row with a non-zero balance. | The balance is shown as a decimal-safe amount from the backend; no client-side recalculation changes it. |
-| FD-017 | Click Review for a booking reference containing spaces, punctuation, or reserved characters. | The target is `/bookings?search=<encoded reference>` and Bookings receives the correct reference. |
+| FD-017 | Click Review, including for a booking reference containing spaces or punctuation. | Fresh details load by reservation ID in the shared dialog without leaving Front Desk. Confirm check-in/out when eligible; updates refresh the current queue. |
 | FD-018 | Use more rows than the default page size. | Pagination shows the current range/total and supports the shared page-size choices. Previous/Next state is correct at page boundaries. |
 | FD-019 | Change Front Desk page size. | The page resets to page 1 and reloads the active queue with the new limit. |
 | FD-020 | Make the queue request return 403. | The alert says `You do not have permission to view reservation queues.` and does not show stale queue data as current. |

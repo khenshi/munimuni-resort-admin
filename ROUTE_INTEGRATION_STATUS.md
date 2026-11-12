@@ -415,8 +415,8 @@ to historical extra lines.
 | Method | API route                          | Frontend usage                                              |
 | ------ | ---------------------------------- | ----------------------------------------------------------- |
 | `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness and stable check-in/check-out blockers   |
-| `POST` | `/reservations/:id/check-in`       | Permission-gated transactional check-in from booking detail |
-| `POST` | `/reservations/:id/check-out`      | Permission-gated transactional checkout from booking detail |
+| `POST` | `/reservations/:id/check-in`       | Permission-gated check-in from the shared Bookings/Front Desk reservation dialog |
+| `POST` | `/reservations/:id/check-out`      | Permission-gated checkout from the shared Bookings/Front Desk reservation dialog |
 
 ### Equipment-rental operations
 

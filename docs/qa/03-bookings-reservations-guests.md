@@ -129,7 +129,7 @@ These are implementation-backed boundaries, not replacement business rules:
 | Dashboard queue link | `/bookings?queue=arrivals`, `departures`, `incomplete-guests`, `assignment`, or `balance` | Opens the matching queue and applies its queue behavior |
 | Notification reservation link | `/bookings?reservationId=<id>` | Loads Bookings and opens the matching reservation detail |
 | Notification payment-request link | `/bookings?bookingPaymentRequestId=<id>` | Loads Bookings and opens the booking-payment review dialog when permitted |
-| Front Desk Review | `/bookings?search=<encoded reference>` | Opens Bookings with the correct reference search |
+| Front Desk Review | Current Front Desk page | Loads the reservation by ID and opens the same reservation dialog used by Bookings, without navigation |
 | Booking row View | Current Bookings page | Opens reservation detail or booking-payment review according to source |
 | Calendar booking item | Current Bookings calendar | Opens the same detail/review behavior as the list row |
 | Create booking | Current Bookings page | Opens staff advance/walk-in creation when both create permissions exist |
@@ -498,6 +498,6 @@ the corresponding case as a release gate:
 - [Route integration status](../../ROUTE_INTEGRATION_STATUS.md)
 - [`src/app/(dashboard)/bookings/page.tsx`](<../../src/app/(dashboard)/bookings/page.tsx>)
 - [`src/app/(dashboard)/bookings/components/bookings-view.tsx`](<../../src/app/(dashboard)/bookings/components/bookings-view.tsx>)
-- `ReservationDialog` is currently defined in [`src/app/(dashboard)/bookings/components/bookings-view.tsx`](<../../src/app/(dashboard)/bookings/components/bookings-view.tsx>)
+- `ReservationDialog` is shared by Bookings and Front Desk in [`src/app/(dashboard)/bookings/components/reservation-dialog.tsx`](<../../src/app/(dashboard)/bookings/components/reservation-dialog.tsx>)
 - [`src/app/(dashboard)/guests/page.tsx`](<../../src/app/(dashboard)/guests/page.tsx>)
 - [`src/app/(dashboard)/guests/components/guests-view.tsx`](<../../src/app/(dashboard)/guests/components/guests-view.tsx>)

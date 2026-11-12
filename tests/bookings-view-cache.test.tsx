@@ -146,6 +146,36 @@ describe("Bookings view switching", () => {
     expect(mocks.listReceipts).not.toHaveBeenCalled();
   });
 
+  it("renders a day tour only on its arrival date when its end date is later", async () => {
+    const nextDay = new Date(`${today}T00:00:00.000Z`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const nextDayValue = nextDay.toISOString().slice(0, 10);
+    mocks.listBookings.mockResolvedValue({
+      ...result,
+      data: [
+        {
+          ...booking,
+          stay: { ...booking.stay, endDate: nextDayValue },
+        },
+        {
+          ...pendingRequest,
+          stay: { ...pendingRequest.stay, endDate: nextDayValue },
+        },
+      ],
+    });
+    render(<BookingsView />);
+    await screen.findByText(booking.reference);
+    fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
+
+    expect(await screen.findAllByText("Day tour · Test Guest")).toHaveLength(1);
+    expect(await screen.findAllByText("Check-in · Pending Guest")).toHaveLength(
+      1,
+    );
+    expect(await screen.findAllByText("Check-out · Pending Guest")).toHaveLength(
+      1,
+    );
+  });
+
   it("uses the existing payment subtext for a pending receipt found on a later page", async () => {
     mocks.permissions = ["payments:review"];
     mocks.listBookings.mockResolvedValue(result);

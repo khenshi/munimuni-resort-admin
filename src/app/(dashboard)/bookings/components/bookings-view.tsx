@@ -947,7 +947,10 @@ function BookingsCalendar({
               }
               const dayBookings = bookings.filter(
                 (booking) =>
-                  booking.stay.startDate <= day && booking.stay.endDate >= day,
+                  booking.package.type === "DAY_TOUR"
+                    ? booking.stay.startDate === day
+                    : booking.stay.startDate <= day &&
+                      booking.stay.endDate >= day,
               );
               return (
                 <section

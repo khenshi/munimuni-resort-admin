@@ -7,6 +7,7 @@ Last updated: 2026-11-11
 - Inventory movement pills (2026-11-12): movement types use three color
   families in light and dark themes: green shades for stock-in/return/adjustment-in,
   blue shades for issue/transfer, and amber shades for consume/adjustment-out/dispose.
+  All use soft fills and consistent text/border strength; Dispose has no extra emphasis.
 
 
 - Rental status presentation (2026-11-12): rental list statuses use the shared

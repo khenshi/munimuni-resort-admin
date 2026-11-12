@@ -18,7 +18,6 @@ import {
   EmptyState,
   Field,
   Input,
-  StatusBadge,
 } from "@/components/ui";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -91,16 +90,25 @@ function movementError(error: unknown): string {
   return error.message;
 }
 
-function movementTone(type: HousekeepingMaterialMovementType) {
-  if (
-    type === "STOCK_IN" ||
-    type === "RETURN_TO_STOCK" ||
-    type === "ADJUSTMENT_IN"
-  )
-    return "success" as const;
-  if (type === "ISSUE") return "info" as const;
-  return "warning" as const;
-}
+// Related movements share a color family, with shade distinguishing each type.
+const movementColors: Record<HousekeepingMaterialMovementType, string> = {
+  STOCK_IN:
+    "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200",
+  RETURN_TO_STOCK:
+    "border-green-300 bg-green-100 text-green-800 dark:border-green-700 dark:bg-green-900 dark:text-green-100",
+  ADJUSTMENT_IN:
+    "border-green-400 bg-green-200 text-green-900 dark:border-green-600 dark:bg-green-800 dark:text-green-50",
+  ISSUE:
+    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  TRANSFER:
+    "border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-900 dark:text-blue-100",
+  CONSUME:
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  ADJUSTMENT_OUT:
+    "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-700 dark:bg-amber-900 dark:text-amber-100",
+  DISPOSE:
+    "border-amber-400 bg-amber-200 text-amber-900 dark:border-amber-600 dark:bg-amber-800 dark:text-amber-50",
+};
 
 function materialUnitLabel(unit: {
   code: string;
@@ -645,9 +653,11 @@ export function MaterialMovementsView({
                   {movements.map((movement) => (
                     <TableRow key={movement.id}>
                       <TableCell>
-                        <StatusBadge tone={movementTone(movement.type)}>
+                        <span
+                          className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${movementColors[movement.type]}`}
+                        >
                           {movementLabels[movement.type]}
-                        </StatusBadge>
+                        </span>
                         <p className="mt-2 text-xs text-muted-foreground">
                           <TruncatedText>
                             {movement.reference ||

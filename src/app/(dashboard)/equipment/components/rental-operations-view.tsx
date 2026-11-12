@@ -346,10 +346,20 @@ export function RentalOperationsView() {
                         </TruncatedText>
                       </TableCell>
                       <TableCell>
-                        {item.status === "ISSUED" &&
-                        Date.parse(item.dueAt) <= Date.now()
-                          ? "OVERDUE"
-                          : item.status}
+                        <StatusBadge
+                          tone={
+                            item.status === "RETURNED"
+                              ? "success"
+                              : Date.parse(item.dueAt) <= Date.now()
+                                ? "danger"
+                                : "info"
+                          }
+                        >
+                          {item.status === "ISSUED" &&
+                          Date.parse(item.dueAt) <= Date.now()
+                            ? "OVERDUE"
+                            : item.status}
+                        </StatusBadge>
                       </TableCell>
                       <TableCell>{dateTime(item.dueAt)}</TableCell>
                       <TableCell numeric>

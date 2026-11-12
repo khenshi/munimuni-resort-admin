@@ -4,6 +4,15 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Inventory movement pills (2026-11-12): movement types use three color
+  families in light and dark themes: green shades for stock-in/return/adjustment-in,
+  blue shades for issue/transfer, and amber shades for consume/adjustment-out/dispose.
+
+
+- Rental status presentation (2026-11-12): rental list statuses use the shared
+  status pill: blue for Issued, red for Overdue, and green for Returned.
+
+
 - Booking payment shortcuts (2026-11-12): staff with `payments:create` can
   record payments beside a positive balance in check-in/out readiness and from
   the Payment column of reservation rows in Bookings, keeping Details compact. Both reuse the live ledger form with the booking

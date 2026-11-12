@@ -1759,8 +1759,9 @@ function HousekeepingTaskActionDialog({
   const [materialLines, setMaterialLines] = useState<
     Array<{ materialId: string; quantity: string }>
   >([]);
-  const [assigneeId, setAssigneeId] = useState(task?.assignedTo?.id ?? "");
-  const [unassign, setUnassign] = useState(false);
+  const [assigneeId, setAssigneeId] = useState(
+    task?.assignedTo?.id ?? "unassigned",
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1826,17 +1827,18 @@ function HousekeepingTaskActionDialog({
       message = "Task claimed successfully.";
     }
     if (action.type === "assign") {
-      if (!unassign && !assigneeId) {
-        setError("Select a staff member or choose unassign.");
+      if (!assigneeId) {
+        setError("Select a staff member or choose Unassigned.");
         return;
       }
       operation = () =>
         assignHousekeepingTask(action.task.id, {
-          assignedToStaffId: unassign ? null : assigneeId,
+          assignedToStaffId: assigneeId === "unassigned" ? null : assigneeId,
         });
-      message = unassign
-        ? "Task assignee removed successfully."
-        : "Task assignee updated successfully.";
+      message =
+        assigneeId === "unassigned"
+          ? "Task assignee removed successfully."
+          : "Task assignee updated successfully.";
     }
     if (!operation) return;
     setBusy(true);
@@ -2047,15 +2049,13 @@ function HousekeepingTaskActionDialog({
         )}
         {action.type === "assign" && (
           <>
-            <Field label="Assign staff" required={!unassign}>
+            <Field label="Assign staff">
               <select
                 value={assigneeId}
-                disabled={unassign}
                 onChange={(event) => setAssigneeId(event.target.value)}
-                required={!unassign}
-                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               >
-                <option value="">Select staff</option>
+                <option value="unassigned">Unassigned</option>
                 {staff.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.firstName} {person.lastName} (
@@ -2068,7 +2068,7 @@ function HousekeepingTaskActionDialog({
                   ? "Availability warnings are informational; the backend validates assignment eligibility."
                   : "No eligible staff profiles are available in your assignment scope."}
               </p>
-              {!unassign &&
+              {assigneeId !== "unassigned" &&
               assigneeId &&
               staff.find((person) => person.id === assigneeId)
                 ?.availabilityWarnings.length ? (
@@ -2080,14 +2080,6 @@ function HousekeepingTaskActionDialog({
                 </p>
               ) : null}
             </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={unassign}
-                onChange={(event) => setUnassign(event.target.checked)}
-              />
-              Remove the current assignee
-            </label>
           </>
         )}
         {action.type === "claim" && (

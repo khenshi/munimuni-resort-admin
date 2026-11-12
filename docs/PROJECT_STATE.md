@@ -4,6 +4,34 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Dedicated booking page (2026-11-12): Bookings list/calendar, newly created
+  bookings, reservation notification links, and Front Desk Review open
+  `/bookings/[id]`. A persistent summary sits above Overview, Guests, Payments,
+  and History tabs. Individual actions retain their existing dialogs and APIs.
+  History now presents Booking created and readable field changes, with formatted
+  dates and peso amounts, instead of raw JSON. Missing legacy detail is explained;
+  internal identifiers and unchanged fields are omitted. Initial entries use a
+  compact summary plus Stay, Guest contact, and Pricing & extras groups; later
+  comparisons use the same groups. Empty optional initial fields are omitted,
+  contact names are combined, and day tours omit overnight-only details. Each
+  history entry is collapsed by default, with its event title and timestamp visible.
+  Return URLs restore list filters, view/month, queue, and pagination. Detail
+  loading includes retry, missing, and permission states. Guest drafts survive
+  tab switches; payment, guest-save, and stay submissions guard page navigation.
+  Backend code and contracts are unchanged. A signed-in visual pass now covers
+  all tabs, desktop/mobile layouts, light/dark themes, and opening/cancelling
+  payment entry without recording a payment. The page uses a compact summary,
+  white section cards, a dedicated readiness/action column, and subtle grouping.
+  History loads on tab entry; Payments begins with the ledger. Blue Record payment and Add guest quick actions sit alongside the tabs.
+  Add guest opens the guest-entry form; payment entry refreshes the booking and
+  readiness. The duplicate payment action is hidden in page readiness, while
+  Amend, Revision hold, and Cancel are back in the Booking actions section.
+  Header, summary, and detail cards now use the shared PageHeader/Card primitives,
+  the standard content width, and the same spacing as the other admin routes.
+  Route navigation and booking fetch/retry use a responsive skeleton matching
+  the header, summary, toolbar, and detail columns; reduced motion is respected.
+
+
 - Inventory movement pills (2026-11-12): movement types use three color
   families in light and dark themes: green shades for stock-in/return/adjustment-in,
   blue shades for issue/transfer, and amber shades for consume/adjustment-out/dispose.

@@ -95,3 +95,11 @@ but validates present discount evidence. Customer conflicts remain generic;
 staff diagnostics stay in staff forms. Changing or deliberately clearing a code
 invalidates the quote/preview and follows the existing payload-bound idempotency
 lifecycle; the frontend never calculates a replacement discount or redemption.
+
+## Booking details as a dedicated route (2026-11-12)
+
+Reservation details now live at `/bookings/[id]` because payments, guest
+registration, stay readiness, amendments, and history no longer fit one modal.
+Use a persistent summary and four tabs; retain dialogs for individual actions.
+Carry the list state in a validated local return URL. Reuse current API handlers
+and permissions; this change requires no backend deployment.

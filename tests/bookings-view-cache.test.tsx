@@ -213,6 +213,9 @@ describe("Bookings view switching", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Calendar view" }));
     await screen.findByText("Day tour · Test Guest");
+    expect(
+      screen.getByRole("list", { name: `Bookings for ${today}` }),
+    ).toHaveClass("max-h-48", "overflow-y-auto");
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
     await screen.findByText("Receipt awaiting review");
     expect(mocks.listReceipts).toHaveBeenCalledTimes(2);

@@ -960,16 +960,26 @@ function BookingsCalendar({
                     index % 7 === 6 ? "border-r-0" : ""
                   }`}
                 >
-                  <p
-                    className={`mb-1 text-xs font-semibold ${
-                      day === today
-                        ? "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"
-                        : "text-muted-foreground"
-                    }`}
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <p
+                      className={`text-xs font-semibold ${
+                        day === today
+                          ? "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {Number(day.slice(-2))}
+                    </p>
+                    {dayBookings.length > 0 && (
+                      <span className="rounded-full bg-background/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                        {dayBookings.length}
+                      </span>
+                    )}
+                  </div>
+                  <ul
+                    aria-label={`Bookings for ${day}`}
+                    className="max-h-48 space-y-1 overflow-y-auto overscroll-contain pr-1"
                   >
-                    {Number(day.slice(-2))}
-                  </p>
-                  <div className="space-y-1">
                     {dayBookings.map((booking) => {
                       const isStart = booking.stay.startDate === day;
                       const isEnd = booking.stay.endDate === day;
@@ -982,34 +992,35 @@ function BookingsCalendar({
                               ? "Check-out"
                               : "Ongoing";
                       return (
-                        <button
-                          key={booking.key}
-                          type="button"
-                          onClick={() => void onOpenDetails(booking)}
-                          disabled={
-                            loadingDetails === booking.key ||
-                            (booking.source === "BOOKING_PAYMENT_REQUEST" &&
-                              !canReviewPayments)
-                          }
-                          aria-busy={loadingDetails === booking.key}
-                          className={`block w-full rounded-md px-1.5 py-1 text-left text-[11px] leading-4 text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60 ${booking.source === "RESERVATION" ? "bg-primary-soft hover:bg-primary/15" : "bg-warning-soft hover:bg-warning/15"}`}
-                          title={
-                            booking.source === "BOOKING_PAYMENT_REQUEST" &&
-                            !canReviewPayments
-                              ? "Payment review permission required"
-                              : `${booking.reference}: ${booking.package.name} (${scheduleLabel})`
-                          }
-                        >
-                          <span className="block truncate font-semibold">
-                            {booking.reference}
-                          </span>
-                          <span className="block truncate text-foreground-muted">
-                            {scheduleLabel} · {bookingGuestName(booking)}
-                          </span>
-                        </button>
+                        <li key={booking.key}>
+                          <button
+                            type="button"
+                            onClick={() => void onOpenDetails(booking)}
+                            disabled={
+                              loadingDetails === booking.key ||
+                              (booking.source === "BOOKING_PAYMENT_REQUEST" &&
+                                !canReviewPayments)
+                            }
+                            aria-busy={loadingDetails === booking.key}
+                            className={`block w-full rounded-md px-1.5 py-1 text-left text-[11px] leading-4 text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-60 ${booking.source === "RESERVATION" ? "bg-primary-soft hover:bg-primary/15" : "bg-warning-soft hover:bg-warning/15"}`}
+                            title={
+                              booking.source === "BOOKING_PAYMENT_REQUEST" &&
+                              !canReviewPayments
+                                ? "Payment review permission required"
+                                : `${booking.reference}: ${booking.package.name} (${scheduleLabel})`
+                            }
+                          >
+                            <span className="block truncate font-semibold">
+                              {booking.reference}
+                            </span>
+                            <span className="block truncate text-foreground-muted">
+                              {scheduleLabel} · {bookingGuestName(booking)}
+                            </span>
+                          </button>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 </section>
               );
             })}

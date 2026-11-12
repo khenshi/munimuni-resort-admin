@@ -18,6 +18,7 @@ import {
   Field,
   Input,
   PageHeader,
+  StatusBadge,
 } from "@/components/ui";
 
 import {
@@ -71,6 +72,7 @@ import type {
   EquipmentPricingMode,
 } from "@/lib/equipment/types";
 import { EquipmentSectionNav } from "./equipment-section-nav";
+import { useRentalGuests } from "./use-rental-guests";
 
 const methods: RentalPaymentMethod[] = [
   "CASH",
@@ -151,6 +153,8 @@ export function RentalOperationsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [issueOpen, setIssueOpen] = useState(false);
+  const canReadReservations = hasPermission(user, permissions.reservationsRead);
+  const { names, retryNames } = useRentalGuests(items, canReadReservations);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -283,20 +287,22 @@ export function RentalOperationsView() {
                 label="Rentals"
                 columns={[
                   { width: 230 },
+                  { width: 180 },
                   { width: 260 },
                   { width: 120 },
                   { width: 190 },
-                  { width: 110 },
+                  { width: 150 },
                   { width: 60, fixed: true },
                 ]}
               >
                 <TableHeader>
                   <TableRow>
                     <TableHead>Reference</TableHead>
+                    <TableHead>Guest</TableHead>
                     <TableHead>Equipment</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Due</TableHead>
-                    <TableHead numeric>Balance</TableHead>
+                    <TableHead numeric>Payment</TableHead>
                     <TableHead sticky>Details</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -307,6 +313,32 @@ export function RentalOperationsView() {
                         <span className="[overflow-wrap:anywhere]">
                           {item.reference}
                         </span>
+                      </TableCell>
+                      <TableCell>
+                        {!canReadReservations ? (
+                          <span className="text-xs text-muted-foreground">
+                            Reservation access required
+                          </span>
+                        ) : names[item.reservationId] === undefined ? (
+                          <span className="text-xs text-muted-foreground">
+                            Loading guest…
+                          </span>
+                        ) : names[item.reservationId] === null ? (
+                          <div className="text-xs text-muted-foreground">
+                            <span>Guest unavailable</span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={retryNames}
+                            >
+                              Retry names
+                            </Button>
+                          </div>
+                        ) : (
+                          <TruncatedText>
+                            {names[item.reservationId]}
+                          </TruncatedText>
+                        )}
                       </TableCell>
                       <TableCell>
                         <TruncatedText>
@@ -321,7 +353,20 @@ export function RentalOperationsView() {
                       </TableCell>
                       <TableCell>{dateTime(item.dueAt)}</TableCell>
                       <TableCell numeric>
-                        {money(item.paymentSummary.balanceDue)}
+                        <StatusBadge
+                          tone={
+                            /^0+(?:\.0+)?$/.test(item.paymentSummary.balanceDue)
+                              ? "success"
+                              : "warning"
+                          }
+                        >
+                          {/^0+(?:\.0+)?$/.test(item.paymentSummary.balanceDue)
+                            ? "Paid"
+                            : "Balance due"}
+                        </StatusBadge>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {money(item.paymentSummary.balanceDue)} due
+                        </span>
                       </TableCell>
                       <TableCell sticky>
                         <ActionPill>

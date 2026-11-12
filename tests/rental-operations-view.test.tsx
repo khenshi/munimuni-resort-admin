@@ -88,7 +88,7 @@ describe("equipment rental issue form", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Rentable equipment" }), {
       target: { value: "type-1" },
     });
-    await screen.findByText(/350\.00/);
+    await screen.findByText(/available.*350\.00/);
 
     const quantity = screen.getByRole("spinbutton", { name: "Quantity" });
     const blocks = screen.getByRole("spinbutton", { name: "Rental periods" });
@@ -126,7 +126,7 @@ describe("equipment rental issue form", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Rentable equipment" }), {
       target: { value: "type-1" },
     });
-    await screen.findByText(/350\.00/);
+    await screen.findByText(/available.*350\.00/);
 
     expect(
       screen.queryByRole("spinbutton", { name: "Rental periods" }),

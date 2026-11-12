@@ -172,6 +172,11 @@ describe("neutral page navigation", () => {
   it("preserves equipment permission gating and active section styling", () => {
     mocks.permissions = ["equipment:read", "rentals:read"];
     render(<EquipmentSectionNav active="types" />);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Rentals",
+      "Types",
+      "Assets",
+    ]);
     expect(screen.getByRole("link", { name: "Types" })).toHaveClass(
       "bg-surface",
       "text-foreground",

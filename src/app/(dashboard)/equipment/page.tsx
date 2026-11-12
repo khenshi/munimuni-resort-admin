@@ -9,8 +9,8 @@ export default function Page() {
   if (status !== "authenticated") return null;
 
   redirect(
-    hasPermission(user, permissions.equipmentRead)
-      ? "/equipment/types"
-      : "/equipment/rentals",
+    hasPermission(user, permissions.rentalsRead)
+      ? "/equipment/rentals"
+      : "/equipment/types",
   );
 }

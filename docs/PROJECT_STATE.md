@@ -4,6 +4,13 @@ Last updated: 2026-11-11
 
 ## Current status
 
+- Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
+  booking contact through the existing reservation-detail endpoint only with
+  reservation-read permission. Visible-page lookups are deduplicated, limited
+  to four concurrent requests, and expose loading/unavailable/retry states.
+  Payment displays Paid or Balance due with the server-returned amount due,
+  independently of rental status. Backend contracts and payment mutations are unchanged.
+
 - Role-permissions dialog presentation (2026-11-12): permissions are grouped
   into initially collapsed modules with readable labels, enabled counts, search, and
   enabled/disabled filters. Group controls affect only visible permissions;

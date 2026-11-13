@@ -30,6 +30,7 @@ import {
 } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
+import { ReservationUnitAssignments } from "./reservation-unit-assignments";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
 import { ReservationPaymentProofs } from "./reservation-payment-proofs";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
@@ -202,12 +203,19 @@ export function ReservationDialog({
   const [actionsBusy, setActionsBusy] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [addGuestRequest, setAddGuestRequest] = useState(0);
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const [assignmentsBusy, setAssignmentsBusy] = useState(false);
   const [paymentRefreshError, setPaymentRefreshError] = useState<string | null>(
     null,
   );
   const reservationActionsRef = useRef<ReservationActionHandlers | null>(null);
+  const physicalUnitsRef = useRef<HTMLElement>(null);
   const busy =
-    reviewingPayment || performingStayAction || savingGuests || actionsBusy;
+    reviewingPayment ||
+    performingStayAction ||
+    savingGuests ||
+    actionsBusy ||
+    assignmentsBusy;
   const canRecordPayment =
     hasPermission(user, permissions.paymentsCreate) &&
     (reservation.status === "CONFIRMED" ||
@@ -261,10 +269,7 @@ export function ReservationDialog({
           {
             icon: BedDouble,
             label: "Assign units",
-            onSelect: () => {
-              setTab("Overview");
-              reservationActionsRef.current?.assignUnits();
-            },
+            onSelect: openPhysicalUnitAssignments,
           },
         ]
       : []),
@@ -314,8 +319,20 @@ export function ReservationDialog({
       onNavigationAttempt: () => undefined,
     });
   }, [page, busy, registerNavigationGuard]);
+  useEffect(() => {
+    if (!assignmentsOpen || tab !== "Overview") return;
+    const section = physicalUnitsRef.current;
+    if (!section) return;
+    const bounds = section.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight)
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [assignmentsOpen, tab]);
   const Frame = page ? ReservationPageFrame : Dialog;
   const show = (name: string) => !page || tab === name;
+  function openPhysicalUnitAssignments() {
+    setTab("Overview");
+    setAssignmentsOpen(true);
+  }
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
@@ -701,17 +718,36 @@ export function ReservationDialog({
           )}
           {show("Overview") &&
             reservation.package.accommodationRequirements.length > 0 && (
-              <section className="mt-6 border-t border-border-soft pt-5">
-                <h3 className="text-sm font-semibold">Physical units</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Required:{" "}
-                  {reservation.package.accommodationRequirements
-                    .map(
-                      (requirement) =>
-                        `${requirement.quantity}× ${requirement.accommodationTypeName}`,
-                    )
-                    .join(", ")}
-                </p>
+              <section
+                ref={physicalUnitsRef}
+                id="physical-units"
+                className="mt-6 scroll-mt-6 border-t border-border-soft pt-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">Physical units</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Required:{" "}
+                      {reservation.package.accommodationRequirements
+                        .map(
+                          (requirement) =>
+                            `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                        )
+                        .join(", ")}
+                    </p>
+                  </div>
+                  {canAssignUnits && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={openPhysicalUnitAssignments}
+                      disabled={busy}
+                    >
+                      <BedDouble aria-hidden="true" size={15} />
+                      Assign units
+                    </Button>
+                  )}
+                </div>
                 {reservation.unitAssignments.length ? (
                   <ul className="mt-3 space-y-2">
                     {reservation.unitAssignments.map((item) => (
@@ -729,6 +765,13 @@ export function ReservationDialog({
                     No physical units are assigned.
                   </p>
                 )}
+                <ReservationUnitAssignments
+                  open={assignmentsOpen}
+                  reservation={reservation}
+                  onBusyChange={setAssignmentsBusy}
+                  onClose={() => setAssignmentsOpen(false)}
+                  onUpdated={handleUpdated}
+                />
               </section>
             )}
         </div>
@@ -770,6 +813,7 @@ export function ReservationDialog({
           {(page || show("Overview")) && (
             <ReservationActions
               ref={reservationActionsRef}
+              onAssignUnits={openPhysicalUnitAssignments}
               showActionLabels={page}
               showInlineActions={!page}
               onBusyChange={setActionsBusy}

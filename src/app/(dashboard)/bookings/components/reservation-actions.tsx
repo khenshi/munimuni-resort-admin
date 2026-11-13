@@ -6,11 +6,9 @@ import {
   useEffect,
   useImperativeHandle,
   useState,
-  type FormEvent,
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { ActionButton, Button, Field, Input } from "@/components/ui";
-import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
+import { ActionButton, Button, Dialog, Field, Input } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
 import { getIdempotencyAttempt, type IdempotencyAttempt } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
@@ -22,34 +20,27 @@ import {
 import type { BookingChangePreview } from "@/lib/booking-changes/types";
 import {
   getReservation,
-  replaceReservationAssignments,
   updateReservationNotes,
 } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { ReservationAmendmentDialog } from "./reservation-amendment-dialog";
 
-type Action = "notes" | "assignments" | "cancel" | "hold";
+type Action = "notes" | "cancel" | "hold";
 
 export type ReservationActionHandlers = {
-  assignUnits: () => void;
   amendBooking: () => void;
   placeRevisionHold: () => void;
   cancelBooking: () => void;
 };
 
 type ReservationActionsProps = {
+  onAssignUnits?: () => void;
   onBusyChange?: (busy: boolean) => void;
   showActionLabels?: boolean;
   showInlineActions?: boolean;
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
 };
-
-interface UnitOption {
-  id: string;
-  code: string;
-  name: string;
-}
 
 function mutationError(error: unknown): string {
   if (!(error instanceof ApiRequestError))
@@ -76,6 +67,7 @@ export const ReservationActions = forwardRef<
   {
     reservation,
     onUpdated,
+    onAssignUnits,
     showActionLabels = false,
     showInlineActions = true,
     onBusyChange,
@@ -91,11 +83,6 @@ export const ReservationActions = forwardRef<
   const [notes, setNotes] = useState(reservation.internalNotes ?? "");
   const [reason, setReason] = useState("");
   const [guestMessageValue, setGuestMessageValue] = useState("");
-  const [units, setUnits] = useState<Record<string, UnitOption[]>>({});
-  const [selectedUnits, setSelectedUnits] = useState<Record<string, string[]>>(
-    {},
-  );
-  const [unitsLoading, setUnitsLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   useEffect(() => {
     onBusyChange?.(submitting);
@@ -113,57 +100,6 @@ export const ReservationActions = forwardRef<
     setCancelPreview(null);
     setAgreedRefundAmount("");
     setAttempt(null);
-    setSelectedUnits(
-      Object.fromEntries(
-        reservation.package.accommodationRequirements.map((requirement) => [
-          requirement.accommodationTypeId,
-          reservation.unitAssignments
-            .filter(
-              (item) =>
-                item.accommodationType.id === requirement.accommodationTypeId,
-            )
-            .map((item) => item.unit.id),
-        ]),
-      ),
-    );
-  }, [reservation]);
-
-  const openAssignments = useCallback(async () => {
-    setAction("assignments");
-    setError(null);
-    setUnitsLoading(true);
-    try {
-      const entries = await Promise.all(
-        reservation.package.accommodationRequirements.map(
-          async (requirement) => {
-            const result = await listAccommodationUnits({
-              accommodationTypeId: requirement.accommodationTypeId,
-              status: "ACTIVE",
-              page: 1,
-              limit: 100,
-            });
-            const options: UnitOption[] = result.data.map((unit) => ({
-              id: unit.id,
-              code: unit.code,
-              name: unit.name,
-            }));
-            for (const assignment of reservation.unitAssignments.filter(
-              (item) =>
-                item.accommodationType.id === requirement.accommodationTypeId,
-            )) {
-              if (!options.some((unit) => unit.id === assignment.unit.id))
-                options.push(assignment.unit);
-            }
-            return [requirement.accommodationTypeId, options] as const;
-          },
-        ),
-      );
-      setUnits(Object.fromEntries(entries));
-    } catch (caught) {
-      setError(mutationError(caught));
-    } finally {
-      setUnitsLoading(false);
-    }
   }, [reservation]);
 
   const openAmendment = useCallback(() => {
@@ -191,14 +127,11 @@ export const ReservationActions = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      assignUnits: () => {
-        void openAssignments();
-      },
       amendBooking: openAmendment,
       placeRevisionHold: openRevisionHold,
       cancelBooking: openCancellation,
     }),
-    [openAmendment, openAssignments, openCancellation, openRevisionHold],
+    [openAmendment, openCancellation, openRevisionHold],
   );
 
   async function run(task: () => Promise<StaffReservation>, message: string) {
@@ -325,25 +258,6 @@ export const ReservationActions = forwardRef<
     }
   }
 
-  function toggleUnit(typeId: string, unitId: string, limit: number) {
-    setSelectedUnits((current) => {
-      const selected = current[typeId] ?? [];
-      if (selected.includes(unitId))
-        return { ...current, [typeId]: selected.filter((id) => id !== unitId) };
-      if (selected.length >= limit) return current;
-      return { ...current, [typeId]: [...selected, unitId] };
-    });
-  }
-
-  const requiredUnits = reservation.package.accommodationRequirements.reduce(
-    (sum, item) => sum + item.quantity,
-    0,
-  );
-  const assignmentNeeded =
-    reservation.status === "CONFIRMED" &&
-    reservation.deposit.satisfied &&
-    reservation.package.accommodationRequirements.length > 0 &&
-    reservation.unitAssignments.length < requiredUnits;
   const canAssignUnits =
     canAssign &&
     reservation.package.accommodationRequirements.length > 0 &&
@@ -355,27 +269,20 @@ export const ReservationActions = forwardRef<
     reservation.changeStatus === "NONE" &&
     reservation.status === "CONFIRMED";
   const hasInlineActions =
-    canAssignUnits ||
+    (canAssignUnits && Boolean(onAssignUnits)) ||
     canStartCancellation ||
     canStartAmendment ||
     canPlaceRevisionHold;
   const showActionSection =
     (showInlineActions && hasInlineActions) ||
-    Boolean(notice || error) ||
-    action === "assignments" ||
+    Boolean(notice || (error && action !== "cancel" && action !== "hold")) ||
     action === "cancel" ||
     action === "hold";
 
   const actionControls = (
     <div className="flex flex-wrap gap-2">
-      {canAssignUnits && (
-        <Button
-          size="sm"
-          variant={assignmentNeeded ? "primary" : "secondary"}
-          onClick={() => {
-            void openAssignments();
-          }}
-        >
+      {canAssignUnits && onAssignUnits && (
+        <Button size="sm" variant="secondary" onClick={onAssignUnits}>
           Assign units
         </Button>
       )}
@@ -474,7 +381,7 @@ export const ReservationActions = forwardRef<
               {notice}
             </p>
           )}
-          {error && (
+          {error && action !== "cancel" && action !== "hold" && (
             <p
               role="alert"
               className="mb-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
@@ -488,255 +395,197 @@ export const ReservationActions = forwardRef<
           {showInlineActions && actionControls}
 
           {action === "cancel" && (
-            <form
-              className="mt-4 space-y-3 rounded-lg bg-background p-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (cancelPreview) void applyCancellation();
-                else void previewCancellation();
-              }}
-            >
-              <Field label="Internal reason" required>
-                <textarea
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  minLength={1}
-                  maxLength={1000}
-                  rows={3}
-                  required
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              <Field label="Guest-facing message" required>
-                <textarea
-                  value={guestMessageValue}
-                  onChange={(event) => setGuestMessageValue(event.target.value)}
-                  minLength={1}
-                  maxLength={1000}
-                  rows={3}
-                  required
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              {cancelPreview && (
-                <>
-                  <div className="rounded-lg border border-border-soft bg-surface px-3 py-3 text-sm">
-                    <p className="font-semibold">Server cancellation quote</p>
-                    <dl className="mt-2 grid gap-2 sm:grid-cols-3">
-                      <div>
-                        <dt className="text-xs text-muted-foreground">
-                          Applied fee
-                        </dt>
-                        <dd className="font-medium">
-                          {money(cancelPreview.feeQuote.appliedFee)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">
-                          Maximum refund
-                        </dt>
-                        <dd className="font-medium">
-                          {money(cancelPreview.maximumRefund)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-muted-foreground">
-                          Balance due
-                        </dt>
-                        <dd className="font-medium">
-                          {money(cancelPreview.balanceDue)}
-                        </dd>
-                      </div>
-                    </dl>
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      This quote expires at {cancelPreview.expiresAt}. Review it
-                      again if the cancellation conflicts with the current
-                      booking version.
-                    </p>
-                  </div>
-                  <Field label="Agreed refund amount" required>
-                    <Input
-                      value={agreedRefundAmount}
-                      onChange={(event) => {
-                        setAgreedRefundAmount(event.target.value);
-                        setAttempt(null);
-                      }}
-                      inputMode="decimal"
-                      placeholder="0.00"
-                      required
-                    />
-                  </Field>
-                </>
-              )}
-              <ActionButtons
-                disabled={
-                  submitting ||
-                  !reason.trim() ||
-                  !guestMessageValue.trim() ||
-                  (Boolean(cancelPreview) && !agreedRefundAmount.trim())
-                }
-                onCancel={() => {
+            <Dialog
+              title="Cancel booking"
+              size="md"
+              onClose={() => {
+                if (!submitting) {
                   setAction(null);
                   setCancelPreview(null);
-                }}
-                label={
-                  cancelPreview ? "Submit cancellation" : "Preview cancellation"
+                  setError(null);
                 }
-              />
-            </form>
+              }}
+            >
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              )}
+              <form
+                className="mt-4 space-y-3 rounded-lg bg-background p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (cancelPreview) void applyCancellation();
+                  else void previewCancellation();
+                }}
+              >
+                <Field label="Internal reason" required>
+                  <textarea
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    minLength={1}
+                    maxLength={1000}
+                    rows={3}
+                    required
+                    className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                  />
+                </Field>
+                <Field label="Guest-facing message" required>
+                  <textarea
+                    value={guestMessageValue}
+                    onChange={(event) =>
+                      setGuestMessageValue(event.target.value)
+                    }
+                    minLength={1}
+                    maxLength={1000}
+                    rows={3}
+                    required
+                    className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                  />
+                </Field>
+                {cancelPreview && (
+                  <>
+                    <div className="rounded-lg border border-border-soft bg-surface px-3 py-3 text-sm">
+                      <p className="font-semibold">Server cancellation quote</p>
+                      <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            Applied fee
+                          </dt>
+                          <dd className="font-medium">
+                            {money(cancelPreview.feeQuote.appliedFee)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            Maximum refund
+                          </dt>
+                          <dd className="font-medium">
+                            {money(cancelPreview.maximumRefund)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">
+                            Balance due
+                          </dt>
+                          <dd className="font-medium">
+                            {money(cancelPreview.balanceDue)}
+                          </dd>
+                        </div>
+                      </dl>
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        This quote expires at {cancelPreview.expiresAt}. Review
+                        it again if the cancellation conflicts with the current
+                        booking version.
+                      </p>
+                    </div>
+                    <Field label="Agreed refund amount" required>
+                      <Input
+                        value={agreedRefundAmount}
+                        onChange={(event) => {
+                          setAgreedRefundAmount(event.target.value);
+                          setAttempt(null);
+                        }}
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        required
+                      />
+                    </Field>
+                  </>
+                )}
+                <ActionButtons
+                  disabled={
+                    submitting ||
+                    !reason.trim() ||
+                    !guestMessageValue.trim() ||
+                    (Boolean(cancelPreview) && !agreedRefundAmount.trim())
+                  }
+                  onCancel={() => {
+                    setAction(null);
+                    setCancelPreview(null);
+                    setError(null);
+                  }}
+                  cancelDisabled={submitting}
+                  label={
+                    cancelPreview
+                      ? "Submit cancellation"
+                      : "Preview cancellation"
+                  }
+                />
+              </form>
+            </Dialog>
           )}
 
           {action === "hold" && (
-            <form
-              className="mt-4 space-y-3 rounded-lg bg-background p-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void applyRevisionHold();
-              }}
-            >
-              <p className="text-sm text-muted-foreground">
-                A revision hold preserves the current booking while marking it
-                for guest contact. It must be resolved before check-in.
-              </p>
-              <Field label="Internal reason" required>
-                <textarea
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  minLength={1}
-                  maxLength={1000}
-                  rows={3}
-                  required
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              <Field label="Guest-facing message" required>
-                <textarea
-                  value={guestMessageValue}
-                  onChange={(event) => setGuestMessageValue(event.target.value)}
-                  minLength={1}
-                  maxLength={1000}
-                  rows={3}
-                  required
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              <ActionButtons
-                disabled={
-                  submitting || !reason.trim() || !guestMessageValue.trim()
+            <Dialog
+              title="Place revision hold"
+              size="md"
+              onClose={() => {
+                if (!submitting) {
+                  setAction(null);
+                  setError(null);
                 }
-                onCancel={() => setAction(null)}
-                label="Place revision hold"
-              />
-            </form>
-          )}
-
-          {action === "assignments" && (
-            <form
-              className="mt-4 rounded-lg bg-background p-3"
-              onSubmit={(event: FormEvent) => {
-                event.preventDefault();
-                const assignments =
-                  reservation.package.accommodationRequirements.map((item) => ({
-                    accommodationTypeId: item.accommodationTypeId,
-                    unitIds: selectedUnits[item.accommodationTypeId] ?? [],
-                  }));
-                void run(
-                  () =>
-                    replaceReservationAssignments(reservation.id, assignments),
-                  "Physical-unit assignments updated.",
-                );
               }}
             >
-              {unitsLoading ? (
+              {error && (
                 <p
-                  role="status"
-                  className="py-6 text-center text-sm text-muted-foreground"
+                  role="alert"
+                  className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
                 >
-                  Loading active physical units…
+                  {error}
                 </p>
-              ) : (
-                <div className="space-y-4">
-                  {reservation.package.accommodationRequirements.map(
-                    (requirement) => (
-                      <fieldset key={requirement.accommodationTypeId}>
-                        <legend className="text-sm font-semibold">
-                          {requirement.accommodationTypeName}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            (
-                            {
-                              (
-                                selectedUnits[
-                                  requirement.accommodationTypeId
-                                ] ?? []
-                              ).length
-                            }{" "}
-                            of {requirement.quantity})
-                          </span>
-                        </legend>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                          {(units[requirement.accommodationTypeId] ?? []).map(
-                            (unit) => {
-                              const checked = (
-                                selectedUnits[
-                                  requirement.accommodationTypeId
-                                ] ?? []
-                              ).includes(unit.id);
-                              const full =
-                                (
-                                  selectedUnits[
-                                    requirement.accommodationTypeId
-                                  ] ?? []
-                                ).length >= requirement.quantity;
-                              return (
-                                <label
-                                  key={unit.id}
-                                  className="flex items-start gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    disabled={!checked && full}
-                                    onChange={() =>
-                                      toggleUnit(
-                                        requirement.accommodationTypeId,
-                                        unit.id,
-                                        requirement.quantity,
-                                      )
-                                    }
-                                    className="mt-0.5"
-                                  />
-                                  <span>
-                                    <b>{unit.code}</b>
-                                    <span className="block text-xs text-muted-foreground">
-                                      {unit.name}
-                                    </span>
-                                  </span>
-                                </label>
-                              );
-                            },
-                          )}
-                          {(units[requirement.accommodationTypeId] ?? [])
-                            .length === 0 && (
-                            <p className="text-sm text-muted-foreground">
-                              No active units are available in this type.
-                            </p>
-                          )}
-                        </div>
-                      </fieldset>
-                    ),
-                  )}
-                </div>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                This replaces the complete assignment set. The backend performs
-                the final overlap and availability check.
-              </p>
-              <ActionButtons
-                disabled={submitting || unitsLoading}
-                onCancel={() => setAction(null)}
-                label="Save assignments"
-              />
-            </form>
+              <form
+                className="mt-4 space-y-3 rounded-lg bg-background p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void applyRevisionHold();
+                }}
+              >
+                <p className="text-sm text-muted-foreground">
+                  A revision hold preserves the current booking while marking it
+                  for guest contact. It must be resolved before check-in.
+                </p>
+                <Field label="Internal reason" required>
+                  <textarea
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    minLength={1}
+                    maxLength={1000}
+                    rows={3}
+                    required
+                    className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                  />
+                </Field>
+                <Field label="Guest-facing message" required>
+                  <textarea
+                    value={guestMessageValue}
+                    onChange={(event) =>
+                      setGuestMessageValue(event.target.value)
+                    }
+                    minLength={1}
+                    maxLength={1000}
+                    rows={3}
+                    required
+                    className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                  />
+                </Field>
+                <ActionButtons
+                  disabled={
+                    submitting || !reason.trim() || !guestMessageValue.trim()
+                  }
+                  onCancel={() => {
+                    setAction(null);
+                    setError(null);
+                  }}
+                  cancelDisabled={submitting}
+                  label="Place revision hold"
+                />
+              </form>
+            </Dialog>
           )}
         </section>
       )}
@@ -753,17 +602,24 @@ export const ReservationActions = forwardRef<
 });
 
 function ActionButtons({
+  cancelDisabled,
   disabled,
   label,
   onCancel,
 }: {
+  cancelDisabled?: boolean;
   disabled: boolean;
   label: string;
   onCancel: () => void;
 }) {
+  const resolvedCancelDisabled = cancelDisabled ?? disabled;
   return (
     <div className="mt-4 flex justify-end gap-2">
-      <Button variant="ghost" onClick={onCancel} disabled={disabled}>
+      <Button
+        variant="ghost"
+        onClick={onCancel}
+        disabled={resolvedCancelDisabled}
+      >
         Cancel
       </Button>
       <Button type="submit" disabled={disabled}>

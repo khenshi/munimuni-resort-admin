@@ -4,6 +4,13 @@ Last updated: 2026-11-13
 
 ## Current status
 
+- Audit-log detail presentation (2026-11-13): the event dialog now renders
+  recorded details as readable labels and values, including nested objects,
+  lists, booleans, Manila-local timestamps, and resolved names for known target
+  and detail IDs. The backend keeps the stored audit JSON unchanged and adds
+  display-only labels to the audit response; unresolved historical references
+  still fall back safely.
+
 - Reservation amendment guest guidance (2026-11-13): counts above a package's
   included guests show that the server quote will price the additional guests;
   new counts above the selected package maximum are capped in the input and

@@ -30,12 +30,21 @@ export const auditActions = [
   "ACCOMMODATION_UNIT_DEACTIVATED",
   "booking_payment_request.units_reassigned",
   "checkout_hold.created",
+  "checkout_hold.cancelled",
   "checkout_hold.staff_completed",
   "ACCOMMODATION_UNIT_DELETED",
   "AMENITY_CREATED",
   "AMENITY_UPDATED",
   "PACKAGE_CREATED",
   "PACKAGE_UPDATED",
+  "PACKAGE_PRICE_RULE_CREATED",
+  "PACKAGE_PRICE_RULE_UPDATED",
+  "PACKAGE_PRICE_RULE_DEACTIVATED",
+  "PACKAGE_PRICE_RULE_REACTIVATED",
+  "VOUCHER_CREATED",
+  "VOUCHER_UPDATED",
+  "VOUCHER_DEACTIVATED",
+  "VOUCHER_REACTIVATED",
   "BOOKING_EXTRA_CREATED",
   "BOOKING_EXTRA_UPDATED",
   "package.image_uploaded",
@@ -81,7 +90,6 @@ export const auditActions = [
   "reservation.additional_charge_added",
   "reservation.additional_charge_declined",
   "HOUSEKEEPING_TASK_CREATED",
-  "HOUSEKEEPING_TASK_CHECKOUT_ASSOCIATED",
   "HOUSEKEEPING_TASK_CLAIMED",
   "HOUSEKEEPING_TASK_ASSIGNED",
   "HOUSEKEEPING_TASK_STARTED",
@@ -89,6 +97,15 @@ export const auditActions = [
   "HOUSEKEEPING_TASK_CANCELLED",
   "HOUSEKEEPING_MATERIAL_CREATED",
   "HOUSEKEEPING_MATERIAL_UPDATED",
+  "HOUSEKEEPING_MATERIAL_UNIT_CREATED",
+  "HOUSEKEEPING_MATERIAL_UNIT_UPDATED",
+  "HOUSEKEEPING_TASK_TYPE_CREATED",
+  "HOUSEKEEPING_TASK_TYPE_UPDATED",
+  "HOUSEKEEPING_TASK_TYPE_MATERIALS_UPDATED",
+  "HOUSEKEEPING_TASK_MATERIALS_UPDATED",
+  "HOUSEKEEPING_TASK_REQUIREMENTS_AMENDED",
+  "ACCOMMODATION_TYPE_MATERIAL_STANDARDS_UPDATED",
+  "ACCOMMODATION_UNIT_MATERIAL_ADDITIONS_UPDATED",
   "HOUSEKEEPING_MATERIAL_MOVEMENT_POSTED",
 ] as const;
 
@@ -102,6 +119,7 @@ export const auditTargetTypes = [
   "ACCOMMODATION_UNIT",
   "AMENITY",
   "PACKAGE",
+  "VOUCHER",
   "BOOKING_EXTRA",
   "EQUIPMENT_TYPE",
   "EQUIPMENT_ASSET",
@@ -120,6 +138,10 @@ export const auditTargetTypes = [
   "RESERVATION_ADDITIONAL_CHARGE",
   "HOUSEKEEPING_TASK",
   "HOUSEKEEPING_MATERIAL",
+  "HOUSEKEEPING_MATERIAL_UNIT",
+  "HOUSEKEEPING_TASK_TYPE",
+  "ACCOMMODATION_TYPE_MATERIAL_STANDARD",
+  "ACCOMMODATION_UNIT_MATERIAL_ADDITION",
   "HOUSEKEEPING_MATERIAL_MOVEMENT",
 ] as const;
 
@@ -138,7 +160,9 @@ export interface AuditLogEntry {
   action: AuditAction;
   targetType: AuditTargetType;
   targetId: string | null;
+  targetLabel: string | null;
   details: Record<string, unknown> | null;
+  detailLabels: Record<string, string>;
   ipAddress: string | null;
   userAgent: string | null;
   createdAt: string;

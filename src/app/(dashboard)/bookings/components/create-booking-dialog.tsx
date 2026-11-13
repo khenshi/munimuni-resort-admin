@@ -57,6 +57,7 @@ import {
   createWalkInBooking,
   manilaBookingToday,
   paymentProofError,
+  philippinePhoneError,
 } from "@/lib/reservations/create-booking";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { PackagePicker } from "./package-picker";
@@ -532,6 +533,11 @@ export function CreateBookingDialog({
     setError(null);
     setErrorReference(null);
     setErrors({});
+    const phoneError = philippinePhoneError(guest.phone);
+    if (phoneError) {
+      setErrors({ phone: phoneError });
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     try {
@@ -579,6 +585,11 @@ export function CreateBookingDialog({
       return;
     setError(null);
     setErrors({});
+    const phoneError = philippinePhoneError(guest.phone);
+    if (phoneError) {
+      setErrors({ phone: phoneError });
+      return;
+    }
     if (fileError) return;
     if (mode === "advance" && method !== "CASH" && !file) {
       setFileError("Add the guest’s payment proof.");
@@ -1168,7 +1179,7 @@ export function CreateBookingDialog({
                       type="tel"
                       required
                       minLength={7}
-                      maxLength={15}
+                      maxLength={30}
                       pattern="[0-9+() -]*"
                       autoComplete="tel"
                       value={guest.phone}
@@ -1177,7 +1188,7 @@ export function CreateBookingDialog({
                           "phone",
                           event.target.value
                             .replace(/[^0-9+() -]/g, "")
-                            .slice(0, 15),
+                            .slice(0, 30),
                         )
                       }
                     />

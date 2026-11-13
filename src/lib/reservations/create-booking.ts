@@ -27,6 +27,16 @@ export function bookingQuoteError(error: unknown): string {
   return error.message;
 }
 
+const philippinePhonePattern =
+  /^(?:09\d{9}|\+639\d{9}|0[2-8]\d{8}|\+63[2-8]\d{8})$/;
+
+export function philippinePhoneError(value: string): string | null {
+  const normalized = value.replace(/[\s().-]/g, "");
+  return philippinePhonePattern.test(normalized)
+    ? null
+    : "Enter a valid Philippine phone number, such as 0917 123 4567 or +63 917 123 4567.";
+}
+
 export interface WalkInBookingInput {
   voucherCode?: string | null;
   packageId: string;

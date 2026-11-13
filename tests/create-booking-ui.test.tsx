@@ -197,13 +197,42 @@ describe("staff booking creation", () => {
     fireEvent.change(phone, { target: { value: "+63917abc123" } });
     expect(phone).toHaveValue("+63917123");
   });
-  it("limits the main guest phone input to 15 characters", async () => {
+  it("limits the main guest phone input to 30 characters", async () => {
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
     await nextStep();
     const phone = screen.getByLabelText(/^Phone/);
-    fireEvent.change(phone, { target: { value: "999999999999999999" } });
-    expect(phone).toHaveValue("999999999999999");
-    expect(phone).toHaveAttribute("maxLength", "15");
+    fireEvent.change(phone, {
+      target: { value: "999999999999999999999999999999999999" },
+    });
+    expect(phone).toHaveValue("999999999999999999999999999999");
+    expect(phone).toHaveAttribute("maxLength", "30");
+  });
+  it("accepts a formatted Philippine phone number", async () => {
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await nextStep(true);
+    fireEvent.change(screen.getByLabelText(/^Phone/), {
+      target: { value: "+63 917 123 4567" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create paid booking" }),
+    );
+    await waitFor(() => expect(mocks.walkIn).toHaveBeenCalledOnce());
+  });
+  it("requires a Philippine phone number before creating a booking", async () => {
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await nextStep(true);
+    fireEvent.change(screen.getByLabelText(/^Phone/), {
+      target: { value: "+14155552671" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Create paid booking" }),
+    );
+    expect(
+      await screen.findByText(
+        "Enter a valid Philippine phone number, such as 0917 123 4567 or +63 917 123 4567.",
+      ),
+    ).toBeInTheDocument();
+    expect(mocks.walkIn).not.toHaveBeenCalled();
   });
   it("invalidates a voucher quote until its replacement resolves", async () => {
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);

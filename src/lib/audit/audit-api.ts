@@ -53,7 +53,11 @@ function parseEntry(value: unknown): AuditLogEntry {
     isAction(value.action) &&
     isTargetType(value.targetType) &&
     (typeof value.targetId === "string" || value.targetId === null) &&
+    (typeof value.targetLabel === "string" ||
+      value.targetLabel === null ||
+      value.targetLabel === undefined) &&
     (isRecord(value.details) || value.details === null) &&
+    (isRecord(value.detailLabels) || value.detailLabels === undefined) &&
     (typeof value.ipAddress === "string" || value.ipAddress === null) &&
     (typeof value.userAgent === "string" || value.userAgent === null) &&
     typeof value.createdAt === "string";
@@ -65,7 +69,18 @@ function parseEntry(value: unknown): AuditLogEntry {
     action: value.action as AuditAction,
     targetType: value.targetType as AuditTargetType,
     targetId: value.targetId as string | null,
+    targetLabel:
+      value.targetLabel === undefined
+        ? null
+        : (value.targetLabel as string | null),
     details: value.details as Record<string, unknown> | null,
+    detailLabels: isRecord(value.detailLabels)
+      ? (Object.fromEntries(
+          Object.entries(value.detailLabels).filter(
+            ([, label]) => typeof label === "string",
+          ),
+        ) as Record<string, string>)
+      : {},
     ipAddress: value.ipAddress as string | null,
     userAgent: value.userAgent as string | null,
     createdAt: value.createdAt as string,

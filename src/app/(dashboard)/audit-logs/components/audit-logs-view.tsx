@@ -64,12 +64,21 @@ const actionLabels: Record<AuditAction, string> = {
   "booking_payment_request.units_reassigned":
     "Booking payment request units reassigned",
   "checkout_hold.created": "Checkout hold created",
+  "checkout_hold.cancelled": "Checkout hold cancelled",
   "checkout_hold.staff_completed": "Checkout hold completed by staff",
   ACCOMMODATION_UNIT_DELETED: "Accommodation unit deleted",
   AMENITY_CREATED: "Amenity created",
   AMENITY_UPDATED: "Amenity updated",
   PACKAGE_CREATED: "Package created",
   PACKAGE_UPDATED: "Package updated",
+  PACKAGE_PRICE_RULE_CREATED: "Package price rule created",
+  PACKAGE_PRICE_RULE_UPDATED: "Package price rule updated",
+  PACKAGE_PRICE_RULE_DEACTIVATED: "Package price rule deactivated",
+  PACKAGE_PRICE_RULE_REACTIVATED: "Package price rule reactivated",
+  VOUCHER_CREATED: "Voucher created",
+  VOUCHER_UPDATED: "Voucher updated",
+  VOUCHER_DEACTIVATED: "Voucher deactivated",
+  VOUCHER_REACTIVATED: "Voucher reactivated",
   BOOKING_EXTRA_CREATED: "Booking Extra created",
   BOOKING_EXTRA_UPDATED: "Booking Extra updated",
   "package.image_uploaded": "Package image uploaded",
@@ -116,7 +125,6 @@ const actionLabels: Record<AuditAction, string> = {
   "reservation.additional_charge_added": "Reservation charge added",
   "reservation.additional_charge_declined": "Reservation charge declined",
   HOUSEKEEPING_TASK_CREATED: "Housekeeping task created",
-  HOUSEKEEPING_TASK_CHECKOUT_ASSOCIATED: "Housekeeping task linked to checkout",
   HOUSEKEEPING_TASK_CLAIMED: "Housekeeping task claimed",
   HOUSEKEEPING_TASK_ASSIGNED: "Housekeeping task assigned",
   HOUSEKEEPING_TASK_STARTED: "Housekeeping task started",
@@ -124,6 +132,19 @@ const actionLabels: Record<AuditAction, string> = {
   HOUSEKEEPING_TASK_CANCELLED: "Housekeeping task cancelled",
   HOUSEKEEPING_MATERIAL_CREATED: "Housekeeping material created",
   HOUSEKEEPING_MATERIAL_UPDATED: "Housekeeping material updated",
+  HOUSEKEEPING_MATERIAL_UNIT_CREATED: "Housekeeping material unit created",
+  HOUSEKEEPING_MATERIAL_UNIT_UPDATED: "Housekeeping material unit updated",
+  HOUSEKEEPING_TASK_TYPE_CREATED: "Housekeeping task type created",
+  HOUSEKEEPING_TASK_TYPE_UPDATED: "Housekeeping task type updated",
+  HOUSEKEEPING_TASK_TYPE_MATERIALS_UPDATED:
+    "Housekeeping task type materials updated",
+  HOUSEKEEPING_TASK_MATERIALS_UPDATED: "Housekeeping task materials updated",
+  HOUSEKEEPING_TASK_REQUIREMENTS_AMENDED:
+    "Housekeeping task requirements amended",
+  ACCOMMODATION_TYPE_MATERIAL_STANDARDS_UPDATED:
+    "Accommodation type material standards updated",
+  ACCOMMODATION_UNIT_MATERIAL_ADDITIONS_UPDATED:
+    "Accommodation unit material additions updated",
   HOUSEKEEPING_MATERIAL_MOVEMENT_POSTED:
     "Housekeeping material movement posted",
 };
@@ -136,6 +157,7 @@ const targetTypeLabels: Record<AuditTargetType, string> = {
   ACCOMMODATION_UNIT: "Accommodation unit",
   AMENITY: "Amenity",
   PACKAGE: "Package",
+  VOUCHER: "Voucher",
   BOOKING_EXTRA: "Booking Extra",
   EQUIPMENT_TYPE: "Equipment type",
   EQUIPMENT_ASSET: "Equipment asset",
@@ -154,6 +176,10 @@ const targetTypeLabels: Record<AuditTargetType, string> = {
   RESERVATION_ADDITIONAL_CHARGE: "Reservation charge",
   HOUSEKEEPING_TASK: "Housekeeping task",
   HOUSEKEEPING_MATERIAL: "Housekeeping material",
+  HOUSEKEEPING_MATERIAL_UNIT: "Housekeeping material unit",
+  HOUSEKEEPING_TASK_TYPE: "Housekeeping task type",
+  ACCOMMODATION_TYPE_MATERIAL_STANDARD: "Accommodation type material standard",
+  ACCOMMODATION_UNIT_MATERIAL_ADDITION: "Accommodation unit material addition",
   HOUSEKEEPING_MATERIAL_MOVEMENT: "Housekeeping material movement",
 };
 
@@ -163,6 +189,161 @@ function formatDate(value: string): string {
     timeStyle: "medium",
     timeZone: "Asia/Manila",
   }).format(new Date(value));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function humanizeLabel(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+    .replace(/\bId\b/g, "ID");
+}
+
+function humanizeDetailLabel(
+  key: string,
+  path: string,
+  detailLabels: Record<string, string>,
+): string {
+  if (detailLabels[path]) {
+    if (key === "id") return "Record";
+    if (key.endsWith("Ids")) return humanizeLabel(key.slice(0, -3));
+    if (key.endsWith("Id")) return humanizeLabel(key.slice(0, -2));
+  }
+  if (key === "id") return "Record reference";
+  if (key.endsWith("Ids"))
+    return `${humanizeLabel(key.slice(0, -3))} references`;
+  if (key.endsWith("Id")) return `${humanizeLabel(key.slice(0, -2))} reference`;
+  return humanizeLabel(key);
+}
+
+function formatAuditValue(value: unknown): string {
+  if (value === null) return "None";
+  if (typeof value === "string") {
+    if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value)) {
+      const date = new Date(value);
+      if (!Number.isNaN(date.valueOf())) return formatDate(value);
+    }
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value,
+      )
+    )
+      return "Unresolved record";
+    return value || "Empty";
+  }
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return value.toLocaleString("en-PH");
+  return "Unavailable";
+}
+
+function AuditValue({
+  value,
+  path = "",
+  detailLabels = {},
+}: {
+  value: unknown;
+  path?: string;
+  detailLabels?: Record<string, string>;
+}) {
+  const label = detailLabels[path];
+  if (label) return <span>{label}</span>;
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span>None</span>;
+    const simple = value.every(
+      (item) =>
+        item === null ||
+        typeof item === "string" ||
+        typeof item === "number" ||
+        typeof item === "boolean",
+    );
+    if (simple) return <span>{value.map(formatAuditValue).join(", ")}</span>;
+    return (
+      <ul className="space-y-2">
+        {value.map((item, index) => (
+          <li
+            key={index}
+            className="rounded-md border border-border-soft bg-surface px-2.5 py-2"
+          >
+            <AuditValue
+              value={item}
+              path={`${path}[${index}]`}
+              detailLabels={detailLabels}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (isRecord(value)) {
+    const entries = Object.entries(value);
+    if (entries.length === 0) return <span>None</span>;
+    return (
+      <dl className="space-y-2 rounded-md border border-border-soft bg-surface p-2.5">
+        {entries.map(([key, nestedValue]) => {
+          const nestedPath = path ? `${path}.${key}` : key;
+          return (
+            <div
+              key={nestedPath}
+              className="grid gap-1 sm:grid-cols-[minmax(110px,0.7fr)_minmax(0,1.3fr)] sm:gap-3"
+            >
+              <dt className="text-xs font-medium text-muted-foreground">
+                {humanizeDetailLabel(key, nestedPath, detailLabels)}
+              </dt>
+              <dd className="min-w-0 break-words text-sm text-foreground">
+                <AuditValue
+                  value={nestedValue}
+                  path={nestedPath}
+                  detailLabels={detailLabels}
+                />
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    );
+  }
+
+  return <span>{formatAuditValue(value)}</span>;
+}
+
+function AuditDetails({
+  details,
+  detailLabels,
+}: {
+  details: Record<string, unknown> | null;
+  detailLabels: Record<string, string>;
+}) {
+  if (!details || Object.keys(details).length === 0) {
+    return (
+      <p className="rounded-lg border border-border-soft bg-background px-3 py-4 text-sm text-muted-foreground">
+        No additional details
+      </p>
+    );
+  }
+
+  return (
+    <dl className="max-h-72 overflow-auto rounded-lg border border-border-soft bg-background divide-y divide-border-soft">
+      {Object.entries(details).map(([key, value]) => (
+        <div
+          key={key}
+          className="grid gap-1 px-3 py-3 sm:grid-cols-[minmax(140px,0.7fr)_minmax(0,1.3fr)] sm:gap-4"
+        >
+          <dt className="text-sm font-medium text-muted-foreground">
+            {humanizeDetailLabel(key, key, detailLabels)}
+          </dt>
+          <dd className="min-w-0 break-words text-sm text-foreground">
+            <AuditValue value={value} path={key} detailLabels={detailLabels} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function errorMessage(error: unknown): string {
@@ -407,12 +588,14 @@ export function AuditLogsView() {
                       </TruncatedText>
                     </TableCell>
                     <TableCell>
-                      <span>{targetTypeLabels[entry.targetType]}</span>
-
-                      {entry.targetId && (
-                        <code className="mt-0.5 block text-xs text-muted-foreground">
-                          {entry.targetId}
-                        </code>
+                      <p className="font-medium">
+                        {entry.targetLabel ??
+                          targetTypeLabels[entry.targetType]}
+                      </p>
+                      {entry.targetLabel && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {targetTypeLabels[entry.targetType]}
+                        </p>
                       )}
                     </TableCell>
                     <TableCell sticky>
@@ -459,8 +642,12 @@ export function AuditLogsView() {
               value={selected.ipAddress ?? "Unavailable"}
             />
             <Detail
-              label="Target ID"
-              value={selected.targetId ?? "Unavailable"}
+              label="Target"
+              value={
+                selected.targetLabel
+                  ? `${selected.targetLabel} (${targetTypeLabels[selected.targetType]})`
+                  : targetTypeLabels[selected.targetType]
+              }
             />
           </dl>
           <div className="mt-5">
@@ -475,11 +662,12 @@ export function AuditLogsView() {
             <p className="text-xs font-semibold text-muted-foreground">
               Recorded details
             </p>
-            <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-background p-3 text-xs leading-5 text-foreground">
-              {selected.details
-                ? JSON.stringify(selected.details, null, 2)
-                : "No additional details"}
-            </pre>
+            <div className="mt-2">
+              <AuditDetails
+                details={selected.details}
+                detailLabels={selected.detailLabels}
+              />
+            </div>
           </div>
         </Dialog>
       )}

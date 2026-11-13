@@ -107,6 +107,37 @@ describe("audit log response contract", () => {
       ],
     });
   });
+
+  it("accepts newer housekeeping task-type audit events", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          {
+            id: "8ecaf02e-4b79-43ad-be2e-73438ec81da8",
+            actor: null,
+            action: "HOUSEKEEPING_TASK_TYPE_MATERIALS_UPDATED",
+            targetType: "HOUSEKEEPING_TASK_TYPE",
+            targetId: "e2cc0389-4b87-481a-a769-1d8244906d54",
+            details: null,
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-08-20T08:42:00.000Z",
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listAuditLogs({ page: 1, limit: 20 })).resolves.toMatchObject({
+      data: [
+        expect.objectContaining({
+          action: "HOUSEKEEPING_TASK_TYPE_MATERIALS_UPDATED",
+          targetType: "HOUSEKEEPING_TASK_TYPE",
+        }),
+      ],
+    });
+  });
 });
 
 function jsonResponse(body: unknown): Response {

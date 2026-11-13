@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CreditCard, Eye, LoaderCircle } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { ApiRequestError } from "@/lib/api";
@@ -10,10 +10,18 @@ import {
   refundReviewStatus,
   type RefundReviewRow,
 } from "@/lib/payments/refund-review";
+import { getPaymentHistory } from "@/lib/payments/payment-ledger-api";
+import type { PaymentLedger } from "@/lib/payments/types";
+import { getReservation } from "@/lib/reservations/reservations-api";
 import {
+  ActionButton,
+  ActionLink,
+  ActionPill,
   Button,
   Card,
+  Dialog,
   EmptyState,
+  Field,
   Input,
   Select,
   StatusBadge,
@@ -26,6 +34,7 @@ import {
   TablePagination,
   DEFAULT_PAGE_SIZE,
 } from "@/components/ui";
+import { RefundActionDialog } from "./payment-ledger-view";
 
 function money(value: string) {
   const negative = value.startsWith("-");
@@ -53,6 +62,7 @@ export function RefundReviewView() {
   const canList = hasPermission(user, permissions.reservationsReviewRequests);
   const canRead = hasPermission(user, permissions.reservationsRead);
   const canReadPayments = hasPermission(user, permissions.paymentsRead);
+  const canRefund = hasPermission(user, permissions.paymentsRefund);
   const canReadRevenue = hasPermission(user, permissions.revenueRead);
   const [rows, setRows] = useState<RefundReviewRow[]>([]);
   const [loading, setLoading] = useState(canList);
@@ -65,11 +75,15 @@ export function RefundReviewView() {
   const [status, setStatus] = useState("OUTSTANDING");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [selectedRefund, setSelectedRefund] = useState<RefundReviewRow | null>(
+    null,
+  );
   const sequence = useRef(0);
-  const load = useCallback(async () => {
-    if (!canList) return;
+  const load = useCallback(async (): Promise<boolean> => {
+    if (!canList) return false;
     const request = ++sequence.current;
     const current = () => sequence.current === request;
+    let succeeded = false;
     setLoading(true);
     setError(null);
     setRows([]);
@@ -93,6 +107,7 @@ export function RefundReviewView() {
       if (current()) {
         setRows(result);
         setPage(1);
+        succeeded = true;
       }
     } catch (caught) {
       if (current())
@@ -105,6 +120,7 @@ export function RefundReviewView() {
       await summary;
       if (current()) setLoading(false);
     }
+    return succeeded;
   }, [canList, canRead, canReadRevenue]);
   useEffect(() => {
     const currentSequence = sequence;
@@ -148,25 +164,37 @@ export function RefundReviewView() {
     (row) => refundReviewStatus(row) !== "Fully Refunded",
   ).length;
   function actions(row: RefundReviewRow) {
+    const state = refundReviewStatus(row);
+    const canRecordRefund =
+      canRead &&
+      canReadPayments &&
+      canRefund &&
+      !row.checkedOut &&
+      (state === "Pending" || state === "Partially Refunded");
     return (
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-primary">
+      <ActionPill name={row.bookingReference || row.reservationId}>
+        {canRecordRefund && (
+          <ActionButton action="refund" onClick={() => setSelectedRefund(row)}>
+            Record refund
+          </ActionButton>
+        )}
         {canRead && (
-          <Link
+          <ActionLink
+            icon={Eye}
             href={`/bookings?reservationId=${encodeURIComponent(row.reservationId)}`}
-            className="underline-offset-2 hover:underline"
           >
             View Booking
-          </Link>
+          </ActionLink>
         )}
         {canReadPayments && (
-          <Link
+          <ActionLink
+            icon={CreditCard}
             href={`/payments?view=ledger&reservationId=${encodeURIComponent(row.reservationId)}`}
-            className="underline-offset-2 hover:underline"
           >
             Reservation payments
-          </Link>
+          </ActionLink>
         )}
-      </div>
+      </ActionPill>
     );
   }
   function details(row: RefundReviewRow) {
@@ -196,9 +224,23 @@ export function RefundReviewView() {
               Pending refund obligations
             </p>
             <p className="mt-1 text-lg font-semibold">
-              {loading || error
-                ? "Unavailable"
-                : `${pending} obligation${pending === 1 ? "" : "s"}`}
+              {loading ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-sm"
+                >
+                  <LoaderCircle
+                    aria-hidden="true"
+                    size={16}
+                    className="animate-spin motion-reduce:animate-none"
+                  />
+                  Loading refund obligations…
+                </span>
+              ) : error ? (
+                "Unavailable"
+              ) : (
+                `${pending} obligation${pending === 1 ? "" : "s"}`
+              )}
             </p>
             {total && (
               <p className="mt-1 text-sm">
@@ -326,7 +368,7 @@ export function RefundReviewView() {
                   { width: 140 },
                   { width: 140 },
                   { width: 260 },
-                  { width: 150 },
+                  { width: 250 },
                 ]}
               >
                 <TableHeader>
@@ -414,6 +456,221 @@ export function RefundReviewView() {
           />
         </>
       )}
+      {selectedRefund && (
+        <RefundReviewActionDialog
+          key={`${selectedRefund.reservationId}:${selectedRefund.id}`}
+          row={selectedRefund}
+          onClose={() => setSelectedRefund(null)}
+          onSaved={async () => {
+            setSelectedRefund(null);
+            const refreshed = await load();
+            if (!refreshed)
+              setError(
+                "The refund was recorded, but Refund Review could not be refreshed. Use Refresh before recording another payout.",
+              );
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function RefundReviewActionDialog({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: RefundReviewRow;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [ledger, setLedger] = useState<PaymentLedger | null>(null);
+  const [checkedOut, setCheckedOut] = useState<boolean | null>(null);
+  const [selectedPaymentId, setSelectedPaymentId] = useState("");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const sequence = useRef(0);
+  const loadCurrent = useCallback(
+    async (showLoading = true) => {
+      const request = ++sequence.current;
+      if (showLoading) setLoading(true);
+      setError(null);
+      try {
+        const [nextLedger, reservation] = await Promise.all([
+          getPaymentHistory(row.reservationId),
+          getReservation(row.reservationId),
+        ]);
+        if (sequence.current !== request) return;
+        const payments = nextLedger.payments.filter(
+          (payment) => !payment.voidedAt,
+        );
+        setLedger(nextLedger);
+        setCheckedOut(reservation.status === "CHECKED_OUT");
+        setSelectedPaymentId((current) => {
+          if (payments.some((payment) => payment.id === current))
+            return current;
+          return payments.length === 1 ? payments[0].id : "";
+        });
+        if (showLoading) setPaymentConfirmed(payments.length === 1);
+      } catch (caught) {
+        if (sequence.current !== request) return;
+        setLedger(null);
+        setCheckedOut(null);
+        setError(
+          caught instanceof ApiRequestError && caught.status === 403
+            ? "You do not have permission to load the current reservation payment history."
+            : caught instanceof ApiRequestError
+              ? caught.message
+              : "The current reservation payment history could not be loaded. Please try again.",
+        );
+      } finally {
+        if (sequence.current === request) setLoading(false);
+      }
+    },
+    [row.reservationId],
+  );
+  useEffect(() => {
+    const currentSequence = sequence;
+    void loadCurrent();
+    return () => {
+      currentSequence.current++;
+    };
+  }, [loadCurrent]);
+
+  const outstandingSettlement = ledger?.refundSettlements.find(
+    (settlement) =>
+      settlement.id === row.id && settlement.remainingAmount !== "0.00",
+  );
+  const payments =
+    ledger?.payments.filter((payment) => !payment.voidedAt) ?? [];
+  const selectedPayment = payments.find(
+    (payment) => payment.id === selectedPaymentId,
+  );
+
+  if (loading) {
+    return (
+      <Dialog title="Record refund" onClose={onClose}>
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading the current reservation payment history...
+        </p>
+      </Dialog>
+    );
+  }
+  if (error) {
+    return (
+      <Dialog title="Record refund" onClose={onClose}>
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+          <Button onClick={() => void loadCurrent()}>Retry</Button>
+        </div>
+      </Dialog>
+    );
+  }
+  if (checkedOut) {
+    return (
+      <Dialog title="Record refund" onClose={onClose}>
+        <p className="text-sm text-warning">
+          Refund payouts are closed after checkout. Existing refund records
+          remain available from Reservation payments for permitted corrections.
+        </p>
+        <div className="mt-4 flex justify-end">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </Dialog>
+    );
+  }
+  if (!outstandingSettlement) {
+    return (
+      <Dialog title="Record refund" onClose={onClose}>
+        <p className="text-sm text-warning">
+          This refund obligation is no longer outstanding in the latest payment
+          history. Refresh the review queue before trying again.
+        </p>
+        <div className="mt-4 flex justify-end">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </Dialog>
+    );
+  }
+  if (!payments.length) {
+    return (
+      <Dialog title="Record refund" onClose={onClose}>
+        <p className="text-sm text-warning">
+          No active payment is available for this refund obligation. Review the
+          reservation payments before recording a payout.
+        </p>
+        <div className="mt-4 flex justify-end">
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </Dialog>
+    );
+  }
+  if (!selectedPayment || !paymentConfirmed) {
+    return (
+      <Dialog
+        title="Choose payment for refund"
+        description={`Remaining obligation: ${money(outstandingSettlement.remainingAmount)}`}
+        onClose={onClose}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Select the payment that supplied the guest&apos;s money. Voided
+            payments are excluded.
+          </p>
+          <Field label="Refund from payment" required>
+            <Select
+              value={selectedPaymentId}
+              onChange={(event) => {
+                setSelectedPaymentId(event.target.value);
+                setPaymentConfirmed(false);
+              }}
+            >
+              <option value="">Choose a payment</option>
+              {payments.map((payment) => (
+                <option key={payment.id} value={payment.id}>
+                  {payment.reference} · {money(payment.amount)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!selectedPaymentId}
+              onClick={() => setPaymentConfirmed(true)}
+            >
+              Continue to refund
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+  return (
+    <RefundActionDialog
+      key={`${row.id}:${selectedPayment.id}:${outstandingSettlement.remainingAmount}`}
+      reservationId={row.reservationId}
+      payment={selectedPayment}
+      settlements={ledger?.refundSettlements ?? []}
+      fixedSettlementId={outstandingSettlement.id}
+      initialAmount={outstandingSettlement.remainingAmount}
+      onClose={onClose}
+      onReload={() => loadCurrent(false)}
+      onSaved={onSaved}
+    />
   );
 }

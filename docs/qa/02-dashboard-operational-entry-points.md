@@ -96,7 +96,7 @@ policy:
 | Search by booking reference | `/bookings?action=search` | Opens Bookings with search focused/requested |
 | Record payment | `/payments?view=ledger&action=record` | Opens the payment ledger and requests the record-payment action |
 | Review payment proof | `/payment-management?view=proofs` | Opens payment-proof review |
-| Review booking requests | `/bookings?queue=assignment` | Opens the pending booking-review queue |
+| Review booking requests / Pending booking reviews | `/payment-management?view=booking-requests` | Opens Payment Review on New booking review from the quick action, attention links, and reservation queue |
 | Open guest directory | `/guests` | Opens the guest directory |
 | Arrivals card / queue | `/bookings?queue=arrivals` | Opens Bookings filtered to arrivals today |
 | Reservation activity row | `/bookings?search=<encoded reference>` | Opens Bookings with that reference in search |
@@ -107,7 +107,7 @@ policy:
 | Front Desk sidebar | `/front-desk` | Opens Arrivals by default |
 | Front Desk action deep link | `/front-desk?action=check-out` | Opens Active stays |
 | Front Desk walk-in deep link | `/front-desk?action=walk-in` | Opens Walk-ins |
-| Front Desk Review | `/bookings?search=<encoded reference>` | Opens the matching booking in Bookings |
+| Front Desk Review | Current Front Desk page | Loads fresh reservation details and opens the shared reservation dialog in place |
 | Front Desk Walk-ins CTA | `/bookings` | Opens Bookings to start the real walk-in flow |
 
 ## Dashboard expected states
@@ -131,7 +131,7 @@ policy:
 | DASH-003 | Load the dashboard with O-G. | The page shows `Your workspace is ready`; it does not show reservation, payment, guest, or housekeeping data. |
 | DASH-004 | Load with O-E only. | The dashboard shows only the assigned housekeeping panel and the Refresh action; it does not show reservation or payment queue cards. |
 | DASH-005 | Load with O-A only. | Arrivals today, Reservation activity, Reservation queues, reservation quick actions, and reservation-derived counts are available. Payment-proof review content is absent. |
-| DASH-006 | Load with O-B only. | Payment-proof attention content and Review payment proof are available. Verify that any Review booking requests link does not expose booking data without the separate reservation permission. Record a permission mismatch if the link is shown but cannot be used. |
+| DASH-006 | Load with O-B only. | Payment-proof attention content and Review payment proof are available. Review booking requests opens the payment-review-protected New booking review tab. |
 | DASH-007 | Load with O-C only. | Record payment is available; Review payment proof is not shown. |
 | DASH-008 | Load with O-D only. | Open guest directory is available; reservation and payment queues are absent. |
 | DASH-009 | Load with O-F and inspect the attention summary. | The summary shows `No urgent items` when its count is zero, otherwise shows the correct singular/plural item text and exposes the payment-proof and booking-review links on hover or keyboard focus. |
@@ -192,7 +192,7 @@ policy:
 | FD-014 | Use a row with no assigned units. | The readiness summary omits the Units line rather than inventing a unit. |
 | FD-015 | Use a row with incomplete occupants. | The registered/expected guest count is visually marked as a problem and the exact counts remain readable. |
 | FD-016 | Use a row with a non-zero balance. | The balance is shown as a decimal-safe amount from the backend; no client-side recalculation changes it. |
-| FD-017 | Click Review for a booking reference containing spaces, punctuation, or reserved characters. | The target is `/bookings?search=<encoded reference>` and Bookings receives the correct reference. |
+| FD-017 | Click Review, including for a booking reference containing spaces or punctuation. | Fresh details load by reservation ID in the shared dialog without leaving Front Desk. Confirm check-in/out when eligible; updates refresh the current queue. |
 | FD-018 | Use more rows than the default page size. | Pagination shows the current range/total and supports the shared page-size choices. Previous/Next state is correct at page boundaries. |
 | FD-019 | Change Front Desk page size. | The page resets to page 1 and reloads the active queue with the new limit. |
 | FD-020 | Make the queue request return 403. | The alert says `You do not have permission to view reservation queues.` and does not show stale queue data as current. |
@@ -247,9 +247,9 @@ business outcome.
    on the loaded recent-booking snapshot. Confirm whether the product wants
    explicit “loaded snapshot” wording in the UI or global counts from dedicated
    backend totals.
-3. The Review booking requests quick action is permission-gated by
-   `payments:review`, but its target is the reservation-protected `/bookings`
-   route. Confirm the intended permission combination for that link.
+3. Booking-review links open `/payment-management?view=booking-requests`,
+   which requires `payments:review`. Reservation-read access still governs
+   loading the dashboard's booking-request counts.
 4. Front Desk Walk-ins correctly links to the real Bookings flow, while the
    unused `front-desk-dialog.tsx` contains a non-persistent preview form. Keep
    the preview component out of manual acceptance testing unless it is wired to

@@ -95,6 +95,9 @@ These are implementation-backed boundaries, not replacement business rules:
 - Arrivals and departures queues are reservation-only and use today in
   Asia/Manila. Incomplete-guests and balance queues are derived from the
   reservation source. Assignment is the pending booking-payment-request source.
+- The Bookings filter card exposes Payment status > Payment due as the visible
+  entry point to the existing balance queue. It uses only positive,
+  backend-reported reservation balances; booking-payment requests are excluded.
 - Derived queues load the required booking pages and may load reservation
   details for occupant completeness. A visible derived count is not a promise
   of a global count beyond the loaded response contract.
@@ -129,7 +132,7 @@ These are implementation-backed boundaries, not replacement business rules:
 | Dashboard queue link | `/bookings?queue=arrivals`, `departures`, `incomplete-guests`, `assignment`, or `balance` | Opens the matching queue and applies its queue behavior |
 | Notification reservation link | `/bookings?reservationId=<id>` | Loads Bookings and opens the matching reservation detail |
 | Notification payment-request link | `/bookings?bookingPaymentRequestId=<id>` | Loads Bookings and opens the booking-payment review dialog when permitted |
-| Front Desk Review | `/bookings?search=<encoded reference>` | Opens Bookings with the correct reference search |
+| Front Desk Review | Current Front Desk page | Loads the reservation by ID and opens the same reservation dialog used by Bookings, without navigation |
 | Booking row View | Current Bookings page | Opens reservation detail or booking-payment review according to source |
 | Calendar booking item | Current Bookings calendar | Opens the same detail/review behavior as the list row |
 | Create booking | Current Bookings page | Opens staff advance/walk-in creation when both create permissions exist |
@@ -194,6 +197,7 @@ These are implementation-backed boundaries, not replacement business rules:
 | BOOK-031 | Open `/bookings?reservationId=<valid id>`. | Bookings loads and opens the matching reservation detail after the list/deep-link state is ready. |
 | BOOK-032 | Open `/bookings?reservationId=<missing or inaccessible id>`. | The user receives a clear not-found/forbidden/error state; no unrelated reservation is opened. |
 | BOOK-033 | Open `/bookings?bookingPaymentRequestId=<valid id>` with and without `payments:review`. | The permitted account opens the review dialog; the other account receives the permission-safe result and no unauthorized payment details. |
+| BOOK-034 | Choose `Payment status > Payment due` in the Bookings filter card. | Only reservation rows with a positive backend-reported balance appear; the queue works with the current filters and can be cleared back to the normal unified list. |
 
 ### Derived booking queues
 
@@ -498,6 +502,6 @@ the corresponding case as a release gate:
 - [Route integration status](../../ROUTE_INTEGRATION_STATUS.md)
 - [`src/app/(dashboard)/bookings/page.tsx`](<../../src/app/(dashboard)/bookings/page.tsx>)
 - [`src/app/(dashboard)/bookings/components/bookings-view.tsx`](<../../src/app/(dashboard)/bookings/components/bookings-view.tsx>)
-- `ReservationDialog` is currently defined in [`src/app/(dashboard)/bookings/components/bookings-view.tsx`](<../../src/app/(dashboard)/bookings/components/bookings-view.tsx>)
+- `ReservationDialog` is shared by Bookings and Front Desk in [`src/app/(dashboard)/bookings/components/reservation-dialog.tsx`](<../../src/app/(dashboard)/bookings/components/reservation-dialog.tsx>)
 - [`src/app/(dashboard)/guests/page.tsx`](<../../src/app/(dashboard)/guests/page.tsx>)
 - [`src/app/(dashboard)/guests/components/guests-view.tsx`](<../../src/app/(dashboard)/guests/components/guests-view.tsx>)

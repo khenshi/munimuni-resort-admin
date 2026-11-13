@@ -141,7 +141,7 @@ function actionError(error: unknown): string {
   if (error.status === 409)
     return "Readiness changed before the action completed. Review the refreshed blockers before trying again.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Stay operations are temporarily unavailable.";
   return error.message;
@@ -151,10 +151,12 @@ export function StayOperations({
   reservation,
   onUpdated,
   refreshKey = 0,
+  onBusyChange,
 }: {
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
   refreshKey?: number;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { user } = useAuth();
   const canCheckIn = hasPermission(user, permissions.reservationsCheckIn);
@@ -172,17 +174,20 @@ export function StayOperations({
   const [inspection, setInspection] = useState<InspectionDraft>({});
   const [error, setError] = useState<string | null>(null);
 
-  const loadReadiness = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setReadiness(await getStayReadiness(reservation.id));
-    } catch (caught) {
-      setError(actionError(caught));
-    } finally {
-      setLoading(false);
-    }
-  }, [reservation.id]);
+  const loadReadiness = useCallback(
+    async (clearError = false) => {
+      setLoading(true);
+      if (clearError) setError(null);
+      try {
+        setReadiness(await getStayReadiness(reservation.id));
+      } catch (caught) {
+        setError(actionError(caught));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [reservation.id],
+  );
 
   useEffect(() => {
     if (relevant && (canCheckIn || canCheckOut)) void loadReadiness();
@@ -235,6 +240,7 @@ export function StayOperations({
       return;
     }
     setSubmitting(action);
+    onBusyChange?.(true);
     setError(null);
     try {
       const updated =
@@ -259,6 +265,7 @@ export function StayOperations({
       setError(actionError(caught));
     } finally {
       setSubmitting(null);
+      onBusyChange?.(false);
     }
   }
 
@@ -276,7 +283,7 @@ export function StayOperations({
           size="sm"
           variant="secondary"
           disabled={loading}
-          onClick={() => void loadReadiness()}
+          onClick={() => void loadReadiness(true)}
         >
           {loading ? "Checking…" : "Refresh readiness"}
         </Button>

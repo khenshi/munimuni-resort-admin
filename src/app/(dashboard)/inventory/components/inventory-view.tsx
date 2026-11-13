@@ -92,7 +92,7 @@ function errorMessage(error: unknown, mutation = false): string {
   if (error.status === 409)
     return `${error.message} The material catalog has been refreshed.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The inventory service is temporarily unavailable.";
   return error.message;

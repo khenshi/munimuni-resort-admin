@@ -13,7 +13,10 @@ import {
   type IdempotencyAttempt,
 } from "@/lib/api";
 import { amendReservation, previewBookingChange } from "@/lib/booking-changes";
-import type { BookingChangePreview } from "@/lib/booking-changes/types";
+import type {
+  BookingChangePreview,
+  BookingRefundTiming,
+} from "@/lib/booking-changes/types";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
 import { listPublicPackages } from "@/lib/catalog/public-catalog-api";
 import type { PackageType, PublicPackage } from "@/lib/catalog/types";
@@ -34,6 +37,11 @@ function dateTime(value: string): string {
   }).format(new Date(value));
 }
 
+const refundTimingLabels: Record<BookingRefundTiming, string> = {
+  NOW: "Now - staff may record the refund immediately",
+  CHECK_IN_DAY: "Check-in day - staff may record it on check-in day",
+};
+
 function actionError(error: unknown): string {
   const conflict = voucherConflictMessage(error, true);
   if (conflict) return conflict;
@@ -43,8 +51,7 @@ function actionError(error: unknown): string {
     return "You do not have permission to amend this booking.";
   if (error.status === 409)
     return `${error.message} Review the refreshed booking before trying again.`;
-  if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Booking amendments are temporarily unavailable.";
   return error.message;
@@ -57,6 +64,13 @@ function initialExtras(reservation: StaffReservation): BookingExtraSelection[] {
       quantity: extra.quantity,
     }),
   }));
+}
+
+function capGuestCount(value: string, maxGuests: number | null): string {
+  const count = Number(value);
+  return maxGuests !== null && Number.isFinite(count) && count > maxGuests
+    ? String(maxGuests)
+    : value;
 }
 
 export function ReservationAmendmentDialog({
@@ -99,12 +113,40 @@ export function ReservationAmendmentDialog({
   const [preview, setPreview] = useState<BookingChangePreview | null>(null);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
+  const [refundTiming, setRefundTiming] = useState<BookingRefundTiming | "">(
+    "",
+  );
   const [confirmedQuote, setConfirmedQuote] = useState(false);
   const [attempt, setAttempt] = useState<IdempotencyAttempt | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const extraOptions = usePublicBookingExtras(packageType);
   const candidates = packages.filter((item) => item.type === packageType);
+  const selectedPackage = packages.find((item) => item.id === packageId);
+  const packageMaxGuests =
+    typeof selectedPackage?.maxGuests === "number"
+      ? selectedPackage.maxGuests
+      : null;
+  const packageIncludedGuests =
+    typeof selectedPackage?.includedGuests === "number"
+      ? selectedPackage.includedGuests
+      : null;
+  const numericGuestCount = Number(guestCount);
+  const exceedsPackageLimit =
+    packageMaxGuests !== null &&
+    Number.isInteger(numericGuestCount) &&
+    numericGuestCount > packageMaxGuests;
+  const guestCountError =
+    exceedsPackageLimit
+      ? `This package allows up to ${packageMaxGuests} guests. Reduce the guest count before previewing.`
+      : undefined;
+  const guestCountNotice =
+    packageIncludedGuests !== null &&
+    Number.isInteger(numericGuestCount) &&
+    numericGuestCount > packageIncludedGuests
+      ? `This package includes ${packageIncludedGuests} guests. Additional guests will be priced in the server quote${packageMaxGuests === null ? "" : `, up to ${packageMaxGuests} guests total`}.`
+      : undefined;
+  const guestInputMax = packageMaxGuests ?? 1000;
   const requiresEmail = reservation.bookingType !== "WALK_IN";
 
   useEffect(() => {
@@ -148,12 +190,14 @@ export function ReservationAmendmentDialog({
     setPackageId("");
     setSelectedExtras([]);
     setPreview(null);
+    setRefundTiming("");
     setConfirmedQuote(false);
     setAttempt(null);
   }
 
   function resetPreview() {
     setPreview(null);
+    setRefundTiming("");
     setConfirmedQuote(false);
     setAttempt(null);
     setError(null);
@@ -167,6 +211,7 @@ export function ReservationAmendmentDialog({
       return null;
     if (packageType === "OVERNIGHT" && endDate <= startDate) return null;
     if (!Number.isInteger(count) || count < 1 || count > 1000) return null;
+    if (guestCountError) return null;
     if (
       !guest.firstName.trim() ||
       !guest.lastName.trim() ||
@@ -200,17 +245,18 @@ export function ReservationAmendmentDialog({
     }
     if (submitting) return;
     setPreview(null);
+    setRefundTiming("");
     setConfirmedQuote(false);
     setSubmitting(true);
     setError(null);
     try {
-      setPreview(
-        await previewBookingChange(reservation.id, {
-          kind: "AMENDMENT",
-          paymentOption: "DOWNPAYMENT",
-          details: input,
-        }),
-      );
+      const nextPreview = await previewBookingChange(reservation.id, {
+        kind: "AMENDMENT",
+        paymentOption: "DOWNPAYMENT",
+        details: input,
+      });
+      setPreview(nextPreview);
+      setRefundTiming(nextPreview.refundTiming ?? "");
       setConfirmedQuote(false);
       setAttempt(null);
     } catch (caught) {
@@ -223,6 +269,10 @@ export function ReservationAmendmentDialog({
   async function submitAmendment(event: FormEvent) {
     event.preventDefault();
     if (submitting || !preview || !confirmedQuote) return;
+    if (preview.refundTimingOptions.length > 0 && !refundTiming) {
+      setError("Choose when the refund should be recorded before submitting.");
+      return;
+    }
     const internal = internalReason.trim();
     const message = guestMessage.trim();
     setSubmitting(true);
@@ -235,6 +285,7 @@ export function ReservationAmendmentDialog({
         internalReason: internal,
         guestMessage: message,
         agreedRefundAmount: preview.feeQuote.netRefund,
+        refundTiming,
       }),
     );
     setAttempt(nextAttempt);
@@ -245,6 +296,7 @@ export function ReservationAmendmentDialog({
         guestMessage: message,
         agreedRefundAmount: preview.feeQuote.netRefund,
         idempotencyKey: nextAttempt.key,
+        ...(refundTiming ? { refundTiming } : {}),
       });
       onUpdated(await getReservation(reservation.id));
       onNotice?.(
@@ -337,10 +389,22 @@ export function ReservationAmendmentDialog({
               </div>
             ) : (
               <PackagePicker
+                key={packageType}
                 packages={candidates}
                 value={packageId}
                 onChange={(value) => {
+                  const nextPackage = packages.find(
+                    (item) => item.id === value,
+                  );
                   setPackageId(value);
+                  setGuestCount((current) =>
+                    capGuestCount(
+                      current,
+                      typeof nextPackage?.maxGuests === "number"
+                        ? nextPackage.maxGuests
+                        : null,
+                    ),
+                  );
                   resetPreview();
                 }}
                 disabled={submitting}
@@ -372,30 +436,49 @@ export function ReservationAmendmentDialog({
                   />
                 </Field>
               )}
-              <Field label="Guests" required>
+              <Field label="Guests" required error={guestCountError}>
                 <Input
                   type="number"
                   min={1}
-                  max={1000}
+                  max={guestInputMax}
                   step={1}
+                  aria-invalid={!!guestCountError}
                   value={guestCount}
                   onChange={(event) => {
-                    setGuestCount(event.target.value);
+                    setGuestCount(
+                      capGuestCount(event.target.value, packageMaxGuests),
+                    );
                     resetPreview();
                   }}
                   required
                 />
+                {guestCountNotice && !guestCountError && (
+                  <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+                    {guestCountNotice}
+                  </span>
+                )}
               </Field>
             </div>
             <Field label="Voucher code">
-              <Input
-                value={voucherCode}
-                disabled={submitting}
-                onChange={(event) => {
-                  resetPreview();
-                  setVoucherCode(event.target.value.toUpperCase());
-                }}
-              />
+              <div className="flex items-end gap-2">
+                <Input
+                  className="min-w-0 flex-1"
+                  value={voucherCode}
+                  disabled={submitting}
+                  onChange={(event) => {
+                    resetPreview();
+                    setVoucherCode(event.target.value.toUpperCase());
+                  }}
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className="shrink-0"
+                  disabled={submitting}
+                >
+                  Apply voucher
+                </Button>
+              </div>
             </Field>
             <BookingExtrasPicker
               extras={extraOptions.extras}
@@ -473,7 +556,11 @@ export function ReservationAmendmentDialog({
               type="submit"
               variant="primary"
               disabled={
-                submitting || loadingPackages || !!catalogError || !packageId
+                submitting ||
+                loadingPackages ||
+                !!catalogError ||
+                !packageId ||
+                !!guestCountError
               }
             >
               {submitting ? "Getting quote…" : "Preview amendment"}
@@ -579,6 +666,38 @@ export function ReservationAmendmentDialog({
                 className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               />
             </Field>
+            {preview.refundTimingOptions.length > 0 && (
+              <Field label="Refund timing" required>
+                <select
+                  aria-label="Refund timing"
+                  value={refundTiming}
+                  onChange={(event) => {
+                    const selected = preview.refundTimingOptions.find(
+                      (option) => option === event.target.value,
+                    );
+                    setRefundTiming(selected ?? "");
+                    setAttempt(null);
+                    setError(null);
+                  }}
+                  disabled={submitting}
+                  required
+                  className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
+                >
+                  <option value="">
+                    Choose when the refund should be recorded
+                  </option>
+                  {preview.refundTimingOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {refundTimingLabels[option]}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  This sets when the refund becomes eligible to be recorded; it
+                  does not send the payout automatically.
+                </p>
+              </Field>
+            )}
             <label className="flex items-start gap-2 rounded-lg border border-border-soft bg-background px-3 py-3 text-sm">
               <input
                 type="checkbox"
@@ -608,6 +727,7 @@ export function ReservationAmendmentDialog({
                   submitting ||
                   !internalReason.trim() ||
                   !guestMessage.trim() ||
+                  (preview.refundTimingOptions.length > 0 && !refundTiming) ||
                   !confirmedQuote
                 }
               >

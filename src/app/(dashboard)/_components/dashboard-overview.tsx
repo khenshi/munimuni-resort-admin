@@ -66,7 +66,6 @@ function dashboardError(error: unknown, area: string): string {
   if (error instanceof ApiRequestError) {
     if (error.status === 403)
       return `You do not have permission to load ${area}.`;
-    if (error.status === 503) return `${area} are temporarily unavailable.`;
     return error.message;
   }
   return `${area} could not be loaded. Please try again.`;
@@ -102,7 +101,7 @@ export function DashboardOverview() {
   const load = useCallback(async () => {
     setLoading(true);
     setErrors([]);
-    const nextErrors: string[] = [];
+    const nextErrors = new Set<string>();
     const today = manilaDate();
 
     if (canReadReservations) {
@@ -128,14 +127,14 @@ export function DashboardOverview() {
         setTodayBookings(todayResult.value.data);
         setTodayTotal(todayResult.value.pagination.total);
       } else {
-        nextErrors.push(
+        nextErrors.add(
           dashboardError(todayResult.reason, "today's reservations"),
         );
       }
       if (pendingResult.status === "fulfilled") {
         setPendingBookingRequests(pendingResult.value.data);
       } else {
-        nextErrors.push(
+        nextErrors.add(
           dashboardError(pendingResult.reason, "reservation alerts"),
         );
       }
@@ -176,7 +175,7 @@ export function DashboardOverview() {
         );
       } else {
         setIncompleteGuests([]);
-        nextErrors.push(
+        nextErrors.add(
           dashboardError(recentResult.reason, "reservation activity"),
         );
       }
@@ -192,11 +191,11 @@ export function DashboardOverview() {
         setPaymentProofs(result.data);
         setPaymentProofTotal(result.pagination.total);
       } catch (error) {
-        nextErrors.push(dashboardError(error, "payment proofs"));
+        nextErrors.add(dashboardError(error, "payment proofs"));
       }
     }
 
-    setErrors(nextErrors);
+    setErrors([...nextErrors]);
     setLoading(false);
   }, [canReadReservations, canReviewPayments]);
 
@@ -251,7 +250,7 @@ export function DashboardOverview() {
                 ...(canReviewPayments
                   ? [
                       {
-                        href: "/bookings?queue=assignment",
+                        href: "/payment-management?view=booking-requests",
                         label: "Pending booking reviews",
                         count: assignments.length,
                       },
@@ -305,7 +304,7 @@ export function DashboardOverview() {
             ...(canReviewPayments
               ? [
                   {
-                    href: "/bookings?queue=assignment",
+                    href: "/payment-management?view=booking-requests",
                     icon: AlertCircle,
                     label: "Review booking requests",
                   },
@@ -470,7 +469,7 @@ export function DashboardOverview() {
                   )}
                   {canReviewPayments && (
                     <AttentionLink
-                      href="/bookings"
+                      href="/payment-management?view=booking-requests"
                       icon={AlertCircle}
                       count={assignments.length}
                       label="Pending booking reviews"
@@ -487,6 +486,11 @@ export function DashboardOverview() {
               <Card title="Reservation queues">
                 <div className="grid gap-1">
                   <QueueLink
+                    href="/payment-management?view=booking-requests"
+                    label="Pending booking reviews"
+                    count={assignments.length}
+                  />
+                  <QueueLink
                     href="/bookings?queue=arrivals"
                     label="Arrivals today"
                     count={todayTotal}
@@ -500,11 +504,6 @@ export function DashboardOverview() {
                     href="/bookings?queue=incomplete-guests"
                     label="Incomplete guest registrations"
                     count={incompleteGuests.length}
-                  />
-                  <QueueLink
-                    href="/bookings?queue=assignment"
-                    label="Pending booking reviews"
-                    count={assignments.length}
                   />
                   <QueueLink
                     href="/bookings?queue=balance"

@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -108,7 +109,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BookingChangeRequestsView", () => {
-  it("loads the pending queue and approves against the saved server quote", async () => {
+  it("loads all booking changes by default and approves against the saved server quote", async () => {
     render(<BookingChangeRequestsView />);
 
     expect(
@@ -116,7 +117,7 @@ describe("BookingChangeRequestsView", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("reservation-1")).not.toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledWith({
-      status: "PENDING",
+      status: undefined,
       page: 1,
       limit: 10,
     });
@@ -142,6 +143,103 @@ describe("BookingChangeRequestsView", () => {
     );
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
     expect(mocks.reservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies a status change immediately while keeping advanced apply hidden", async () => {
+    mocks.list.mockImplementation((query) =>
+      Promise.resolve({
+        data: query.status === "APPROVED" ? [] : [request],
+        page: query.page ?? 1,
+        limit: query.limit ?? 10,
+        total: query.status === "APPROVED" ? 0 : 1,
+      }),
+    );
+
+    render(<BookingChangeRequestsView />);
+    expect(await screen.findByText("Cancellation")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Apply filters" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Filter by request status" }),
+      { target: { value: "APPROVED" } },
+    );
+
+    await waitFor(() =>
+      expect(mocks.list).toHaveBeenLastCalledWith({
+        status: "APPROVED",
+        page: 1,
+        limit: 10,
+      }),
+    );
+    expect(
+      await screen.findByText("No booking changes found"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Apply filters" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("applies hidden advanced filters to the complete booking-change queue", async () => {
+    const holdRequest = {
+      ...request,
+      id: "hold-1",
+      kind: "REVISION_HOLD",
+      status: "AWAITING_CONTACT",
+      source: "STAFF",
+      createdAt: "2026-11-10T02:00:00.000Z",
+      guestReason: "Contact guest about the schedule",
+    };
+    mocks.list.mockImplementation((query) => {
+      const isBulkRequest = query.limit === 100;
+      const data = isBulkRequest
+        ? query.page === 2
+          ? [holdRequest]
+          : [request]
+        : [request];
+      return Promise.resolve({
+        data,
+        page: query.page ?? 1,
+        limit: query.limit ?? 10,
+        total: isBulkRequest ? 101 : 2,
+      });
+    });
+
+    render(<BookingChangeRequestsView />);
+    expect(await screen.findByText("Cancellation")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Filter by request type" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /More filters/ }));
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Filter by request type" }),
+      { target: { value: "REVISION_HOLD" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    await waitFor(() => {
+      expect(mocks.list).toHaveBeenCalledWith({
+        status: undefined,
+        page: 1,
+        limit: 100,
+      });
+      expect(mocks.list).toHaveBeenCalledWith({
+        status: undefined,
+        page: 2,
+        limit: 100,
+      });
+    });
+    const tableRegion = screen.getByRole("region", {
+      name: "Booking changes table",
+    });
+    const table = within(tableRegion).getByRole("table");
+    expect(await within(table).findByText("Revision hold")).toBeInTheDocument();
+    expect(within(table).queryByText("Cancellation")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("1 active filter", { selector: "p" }),
+    ).toBeInTheDocument();
   });
 
   it("keeps review available without reservation-read permission and never substitutes an internal ID", async () => {
@@ -364,7 +462,7 @@ describe("BookingChangeRequestsView", () => {
 
     expect(
       await screen.findByText(
-        "Too many requests. Please wait before trying again.",
+        "Too many requests. Please try again later.",
       ),
     ).toBeVisible();
   });

@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReservationPaymentProofs } from "@/app/(dashboard)/bookings/components/reservation-payment-proofs";
-import { ReservationDialog } from "@/app/(dashboard)/bookings/components/bookings-view";
+import { ReservationDialog } from "@/app/(dashboard)/bookings/components/reservation-dialog";
 import type { StaffReservation } from "@/lib/reservations/types";
 import {
   accountFixture,

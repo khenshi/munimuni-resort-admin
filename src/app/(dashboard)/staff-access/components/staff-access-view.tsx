@@ -22,6 +22,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
@@ -37,17 +38,17 @@ import {
   resetStaffPassword,
   updateStaff,
   updateStaffStatus,
-  updateRolePermissions,
 } from "@/lib/staff/staff-api";
 import type {
   CreateStaffInput,
-  EditableRoleKey,
   PermissionOption,
   RoleOption,
   StaffRole,
   StaffStatus,
   StaffUser,
 } from "@/lib/staff/types";
+
+import { RolePermissionsDialog } from "./role-permissions-dialog";
 
 type DialogState =
   | { type: "create" }
@@ -525,164 +526,6 @@ export function StaffAccessView() {
   );
 }
 
-function RolePermissionsDialog({
-  roles,
-  permissionOptions,
-  onClose,
-  onSaved,
-}: {
-  roles: RoleOption[];
-  permissionOptions: PermissionOption[];
-  onClose: () => void;
-  onSaved: (role: RoleOption) => void;
-}) {
-  const editableRoles = roles.filter(
-    (role): role is RoleOption & { key: EditableRoleKey } =>
-      role.key !== "SUPERADMIN",
-  );
-  const [roleKey, setRoleKey] = useState<EditableRoleKey | "">(
-    editableRoles[0]?.key ?? "",
-  );
-  const selectedRole = editableRoles.find((role) => role.key === roleKey);
-  const [selected, setSelected] = useState<string[]>(
-    selectedRole?.permissions ?? [],
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  function selectRole(nextRoleKey: EditableRoleKey) {
-    setRoleKey(nextRoleKey);
-    setSelected(
-      editableRoles.find((role) => role.key === nextRoleKey)?.permissions ?? [],
-    );
-    setError(null);
-  }
-
-  function toggle(permissionKey: string, checked: boolean) {
-    setSelected((current) =>
-      checked
-        ? [...current, permissionKey]
-        : current.filter((key) => key !== permissionKey),
-    );
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!roleKey || !selectedRole) return;
-    const next = [...new Set(selected)].sort();
-    const current = [...selectedRole.permissions].sort();
-    if (JSON.stringify(next) === JSON.stringify(current)) {
-      setError("No role permissions were changed.");
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
-    try {
-      onSaved(await updateRolePermissions(roleKey, next));
-    } catch (caught: unknown) {
-      setError(getErrorMessage(caught));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const unknownAssigned = selected.filter(
-    (key) => !permissionOptions.some((permission) => permission.key === key),
-  );
-
-  return (
-    <Dialog title="Manage role permissions" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <Field label="Role" required>
-          <select
-            value={roleKey}
-            required
-            onChange={(event) =>
-              selectRole(event.target.value as EditableRoleKey)
-            }
-            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-          >
-            {editableRoles.map((role) => (
-              <option key={role.key} value={role.key}>
-                {role.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <fieldset>
-          <legend className="text-sm font-semibold">
-            Assigned permissions
-          </legend>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Saving replaces the role&apos;s complete permission set and revokes
-            existing sessions for staff assigned to that role.
-          </p>
-          {permissionOptions.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              No assignable permissions are available.
-            </p>
-          ) : (
-            <div className="mt-3 max-h-80 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
-              {permissionOptions.map((permission) => (
-                <label
-                  key={permission.key}
-                  className="flex items-start gap-3 rounded-lg p-2 hover:bg-background"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(permission.key)}
-                    disabled={submitting}
-                    onChange={(event) =>
-                      toggle(permission.key, event.target.checked)
-                    }
-                    className="mt-1"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">
-                      {permission.key}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {permission.description}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              {unknownAssigned.map((key) => (
-                <label key={key} className="flex items-start gap-3 p-2">
-                  <input type="checkbox" checked disabled className="mt-1" />
-                  <span className="text-sm">
-                    {key}
-                    <span className="block text-xs text-muted-foreground">
-                      Currently assigned but absent from the permission catalog;
-                      preserved automatically.
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-        </fieldset>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={submitting || !roleKey || permissionOptions.length === 0}
-          >
-            {submitting ? "Saving…" : "Replace permissions"}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
 interface StaffFormDialogProps {
   title: string;
   roles: RoleOption[];
@@ -703,6 +546,10 @@ function StaffFormDialog({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showTemporaryPassword, setShowTemporaryPassword] = useState(false);
+  const formRoles = user
+    ? roles
+    : roles.filter((role) => role.key !== "FINANCE");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -796,7 +643,7 @@ function StaffFormDialog({
             <option value="" disabled>
               Select a role
             </option>
-            {roles.map((role) => (
+            {formRoles.map((role) => (
               <option key={role.key} value={role.key}>
                 {role.name}
               </option>
@@ -806,13 +653,33 @@ function StaffFormDialog({
         </Field>
         {!user && (
           <Field label="Temporary password" required>
-            <Input
-              name="temporaryPassword"
-              type="password"
-              minLength={12}
-              maxLength={128}
-              required
-            />
+            <span className="relative block">
+              <Input
+                name="temporaryPassword"
+                type={showTemporaryPassword ? "text" : "password"}
+                minLength={12}
+                maxLength={128}
+                className="pr-11"
+                required
+              />
+              <button
+                type="button"
+                aria-label={
+                  showTemporaryPassword
+                    ? "Hide temporary password"
+                    : "Show temporary password"
+                }
+                aria-pressed={showTemporaryPassword}
+                onClick={() => setShowTemporaryPassword((value) => !value)}
+                className="absolute inset-y-0 right-2 flex cursor-pointer items-center rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/30"
+              >
+                {showTemporaryPassword ? (
+                  <EyeOff aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Eye aria-hidden="true" className="h-4 w-4" />
+                )}
+              </button>
+            </span>
             <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
               Use 12 to 128 characters.
             </span>

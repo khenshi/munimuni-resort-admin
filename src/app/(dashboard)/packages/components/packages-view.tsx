@@ -96,7 +96,7 @@ function getErrorMessage(error: unknown): string {
   if (error.status === 409)
     return "A package with this name or package code already exists.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The package service is temporarily unavailable.";
   return error.message;

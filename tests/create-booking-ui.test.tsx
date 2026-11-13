@@ -190,6 +190,21 @@ async function nextStep(walkIn = true) {
   });
 }
 describe("staff booking creation", () => {
+  it("filters letters from the main guest phone input", async () => {
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await nextStep();
+    const phone = screen.getByLabelText(/^Phone/);
+    fireEvent.change(phone, { target: { value: "+63917abc123" } });
+    expect(phone).toHaveValue("+63917123");
+  });
+  it("limits the main guest phone input to 15 characters", async () => {
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    await nextStep();
+    const phone = screen.getByLabelText(/^Phone/);
+    fireEvent.change(phone, { target: { value: "999999999999999999" } });
+    expect(phone).toHaveValue("999999999999999");
+    expect(phone).toHaveAttribute("maxLength", "15");
+  });
   it("invalidates a voucher quote until its replacement resolves", async () => {
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
     await chooseStay(true);

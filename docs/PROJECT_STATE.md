@@ -1,9 +1,54 @@
 # Project State
 
-Last updated: 2026-11-11
+Last updated: 2026-11-13
 
 ## Current status
 
+- Reservation amendment guest guidance (2026-11-13): counts above a package's
+  included guests show that the server quote will price the additional guests;
+  new counts above the selected package maximum are capped in the input and
+  blocked before preview.
+  Amendments continue to use catalog extras only; one-off custom charges are a
+  separate backend workflow and are not fabricated in the amendment payload.
+
+- Refund Review direct recording (2026-11-13): eligible refund obligations now
+  expose a visible Record refund action. The shortcut refreshes reservation and
+  payment history, excludes voided payments, requires explicit source selection
+  when multiple payments exist, and locks the payout to the selected settlement.
+  Existing refund permissions, checkout restrictions, idempotency, evidence,
+  and backend payment/refund contracts remain unchanged.
+
+- Booking Changes pending navigation count (2026-11-12): the sidebar badge reads
+  the backend total for `PENDING` booking-change requests through a separate,
+  permission-gated count provider. It refreshes after booking-change decisions,
+  on focus/visibility changes, and every minute; unavailable counts never become
+  a false zero.
+
+- Bookings payment-due filter (2026-11-12): the Bookings filter card now exposes
+  Payment status > Payment due, reusing the existing reservation-only balance
+  queue and the backend-reported `balanceDue`. Search, lifecycle/source/type/date
+  filters, list/calendar views, pagination, and booking actions remain unchanged.
+
+- Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
+  booking contact through the existing reservation-detail endpoint only with
+  reservation-read permission. Visible-page lookups are deduplicated, limited
+  to four concurrent requests, and expose loading/unavailable/retry states.
+  Payment displays Paid or Balance due with the server-returned amount due,
+  independently of rental status. Backend contracts and payment mutations are unchanged.
+
+- Role-permissions dialog presentation (2026-11-12): permissions are grouped
+  into initially collapsed modules with readable labels, enabled counts, search, and
+  enabled/disabled filters. Group controls affect only visible permissions;
+  the fixed footer shows additions/removals and disables unchanged saves.
+  A muted footer note explains staff sign-out. Unknown assigned keys remain
+  preserved, and the existing full-set save request and authorization are unchanged.
+
+- Front Desk in-place stay operations (2026-11-12): Review loads the current
+  reservation and opens the shared reservation dialog directly in Front Desk.
+  Readiness appears first, followed by guest information and existing booking
+  controls. Updates refresh the current queue, and stay submissions prevent
+  dialog dismissal until they finish. Bookings uses the same extracted dialog;
+  backend endpoints, payloads, permissions, and business rules are unchanged.
 - Housekeeping task material edits (2026-11-13): administrator amendments no
   longer require or send a reason; version checks and permission boundaries are
   unchanged. Focused frontend and backend checks pass.
@@ -896,11 +941,15 @@ refund remains active. Live mutation verification remains manual.
   saved receiving/payout account snapshots rather than current account details.
 
 Payment Management (`/payment-management`) under Finance contains New booking
-review and Remaining balance review. Payments retains revenue and ledger views.
-The shared dashboard provider reads pending queue pagination totals for both
-subtab counts and their sidebar sum, refreshing after review decisions, on focus
-and every minute while visible. Failed counts display as unavailable. Legacy
-Payments review URLs redirect with their notification identifier preserved.
+review, Remaining balance review, and Refund Review. Payments retains revenue
+and ledger views.
+The shared dashboard provider reads pending queue pagination totals for the
+booking and balance-review subtabs and traverses approved settlement pages for
+the outstanding refund count. These counts and their sidebar sum refresh after
+review/refund decisions, on focus and every minute while visible. Failed counts
+display as unavailable, and an inaccessible refund queue is excluded from the
+sidebar sum. Legacy Payments review URLs redirect with their notification
+identifier preserved.
 
 Financial Reports (`/payments`) now separates Overview, Sales Summary,
 and Transaction History. Existing report endpoints and financial definitions
@@ -948,7 +997,8 @@ Overview labels its unchanged outstanding total Pending Guest Refunds and links
 authorized staff directly to the queue. View Booking opens existing booking
 details; Reservation payments opens the existing permission-gated workflow via
 `/payments?view=ledger&reservationId=...`. Refund recording, checkout restrictions,
-ledger semantics, and receipt-only navigation badges are unchanged.
+and ledger semantics are unchanged. Payment Review badges include booking,
+balance, and accessible outstanding refund-obligation counts.
 
 The Pending Guest Refunds action card keeps the authoritative all-time amount
 next to Review Refunds, with a compact title badge, scope tooltip, and neutral

@@ -98,7 +98,7 @@ export function getErrorMessage(error: unknown): string {
     return "This accommodation unit no longer exists. Refresh the list and try again.";
   if (error.status === 409) return error.message;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The accommodation service is temporarily unavailable.";
   return error.message;

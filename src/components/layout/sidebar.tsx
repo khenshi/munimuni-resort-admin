@@ -1,6 +1,7 @@
 "use client";
 
 import { ReviewCount, usePaymentReviewCounts } from "./payment-review-counts";
+import { useBookingChangeCount } from "./booking-change-count";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ export function Sidebar({
   const router = useRouter();
   const { requestNavigation } = useNavigationGuard();
   const counts = usePaymentReviewCounts();
+  const pendingBookingChanges = useBookingChangeCount();
   const isCollapsed = collapsed && !mobileOpen;
   const [hoveredItem, setHoveredItem] = useState<{
     label: string;
@@ -201,8 +203,17 @@ export function Sidebar({
                         }`}
                         strokeWidth={1.7}
                       />
+                      {item.key === "booking-changes" && isCollapsed && (
+                        <ReviewCount
+                          value={pendingBookingChanges}
+                          itemLabel="booking changes pending"
+                        />
+                      )}
                       {item.key === "payment-management" && isCollapsed && (
-                        <ReviewCount value={counts.total} />
+                        <ReviewCount
+                          value={counts.total}
+                          itemLabel="payment review items awaiting action"
+                        />
                       )}
                       {!isCollapsed && (
                         <span
@@ -217,7 +228,18 @@ export function Sidebar({
                       )}
                       {!isCollapsed && item.key === "payment-management" && (
                         <span className="ml-auto shrink-0">
-                          <ReviewCount value={counts.total} />
+                          <ReviewCount
+                            value={counts.total}
+                            itemLabel="payment review items awaiting action"
+                          />
+                        </span>
+                      )}
+                      {!isCollapsed && item.key === "booking-changes" && (
+                        <span className="ml-auto shrink-0">
+                          <ReviewCount
+                            value={pendingBookingChanges}
+                            itemLabel="booking changes pending"
+                          />
                         </span>
                       )}
                     </Link>

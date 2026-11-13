@@ -89,7 +89,7 @@ export function MyHousekeepingTasks({ refreshKey }: { refreshKey: number }) {
       }
     >
       {loading ? (
-        <p role="status" className="py-4 text-sm text-muted-foreground">
+        <p role="status" className="py-10 text-center text-sm text-muted-foreground">
           Loading your tasks…
         </p>
       ) : error ? (

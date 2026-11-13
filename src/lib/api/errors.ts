@@ -43,6 +43,7 @@ export class ApiRequestError extends Error {
 
 function userMessage(status: number, message: string): string {
   const text = message.trim().replace(/\s+/g, " ");
+  if (status === 429) return getDefaultApiErrorMessage(status);
   if (status === 0 || status >= 500) return getDefaultApiErrorMessage(status);
   if (
     !text ||
@@ -161,7 +162,9 @@ export function getDefaultApiErrorMessage(status: number): string {
     case 410:
       return "This action is no longer available.";
     case 429:
-      return "Please wait a moment and try again.";
+      return "Too many requests. Please try again later.";
+    case 502:
+      return "Temporarily unavailable. Try again shortly.";
     case 503:
       return "Temporarily unavailable. Try again shortly.";
     default:

@@ -11,12 +11,19 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { listStaffBookingPaymentRequests } from "@/lib/booking-payments/booking-payments-api";
 import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
+import { countOutstandingRefunds } from "@/lib/payments/refund-review";
 
 type Count = number | "loading" | "unavailable";
-type Counts = { booking: Count; balance: Count; total: Count };
+type Counts = {
+  booking: Count;
+  balance: Count;
+  refund: Count;
+  total: Count;
+};
 const initial: Counts = {
   booking: "loading",
   balance: "loading",
+  refund: "loading",
   total: "loading",
 };
 const Context = createContext<Counts>(initial);
@@ -29,6 +36,10 @@ export function PaymentReviewCountsProvider({
 }) {
   const { user } = useAuth();
   const allowed = hasPermission(user, permissions.paymentsReview);
+  const canReviewRefunds = hasPermission(
+    user,
+    permissions.reservationsReviewRequests,
+  );
   const [state, setState] = useState<{
     owner: typeof user;
     counts: Counts;
@@ -46,6 +57,9 @@ export function PaymentReviewCountsProvider({
           limit: 1,
         }),
         listPaymentSubmissions({ status: "PENDING", page: 1, limit: 1 }),
+        canReviewRefunds
+          ? countOutstandingRefunds(() => !disposed && request === sequence)
+          : Promise.resolve<Count>("unavailable"),
       ]);
       if (disposed || request !== sequence) return;
       const booking: Count =
@@ -56,14 +70,23 @@ export function PaymentReviewCountsProvider({
         results[1].status === "fulfilled"
           ? results[1].value.pagination.total
           : "unavailable";
+      const refund: Count =
+        results[2].status === "fulfilled" ? results[2].value : "unavailable";
+      const visibleCounts = canReviewRefunds
+        ? [booking, balance, refund]
+        : [booking, balance];
+      const numericCounts = visibleCounts.filter(
+        (value): value is number => typeof value === "number",
+      );
       setState({
         owner: user,
         counts: {
           booking,
           balance,
+          refund,
           total:
-            typeof booking === "number" && typeof balance === "number"
-              ? booking + balance
+            numericCounts.length === visibleCounts.length
+              ? numericCounts.reduce((sum, value) => sum + value, 0)
               : "unavailable",
         },
       });
@@ -83,7 +106,7 @@ export function PaymentReviewCountsProvider({
       window.removeEventListener("payment-reviews-changed", update);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [allowed, user]);
+  }, [allowed, canReviewRefunds, user]);
   return (
     <Context.Provider value={state?.owner === user ? state.counts : initial}>
       {children}
@@ -91,13 +114,19 @@ export function PaymentReviewCountsProvider({
   );
 }
 
-export function ReviewCount({ value }: { value: Count }) {
+export function ReviewCount({
+  value,
+  itemLabel = "receipts awaiting review",
+}: {
+  value: Count;
+  itemLabel?: string;
+}) {
   const label =
     typeof value === "number"
-      ? `${value} receipts awaiting review`
+      ? `${value} ${itemLabel}`
       : value === "loading"
-        ? "Loading pending receipt count"
-        : "Pending receipt count unavailable";
+        ? `Loading ${itemLabel} count`
+        : `${itemLabel} count unavailable`;
   return (
     <span
       title={label}

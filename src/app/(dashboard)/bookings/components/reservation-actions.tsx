@@ -36,7 +36,7 @@ function mutationError(error: unknown): string {
   if (error.status === 409)
     return `${error.message} The reservation has been reloaded; review its current state before retrying.`;
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The reservation service is temporarily unavailable.";
   return error.message;
@@ -380,7 +380,7 @@ export function ReservationActions({
             )}
             {canStartCancellation && (
               <ActionButton
-                action="cancel"
+                action="cancelBooking"
                 size="sm"
                 onClick={() => {
                   setAction("cancel");
@@ -396,7 +396,7 @@ export function ReservationActions({
             )}
             {canStartAmendment && (
               <ActionButton
-                action="edit"
+                action="amend"
                 size="sm"
                 onClick={() => {
                   setNotice(null);
@@ -408,7 +408,7 @@ export function ReservationActions({
             )}
             {canPlaceRevisionHold && (
               <ActionButton
-                action="edit"
+                action="revisionHold"
                 size="sm"
                 onClick={() => {
                   setAction("hold");

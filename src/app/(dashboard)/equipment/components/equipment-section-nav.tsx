@@ -17,6 +17,12 @@ export function EquipmentSectionNav({
   const rentals = hasPermission(user, permissions.rentalsRead);
   const items = [
     {
+      key: "rentals",
+      label: "Rentals",
+      href: "/equipment/rentals",
+      visible: rentals,
+    },
+    {
       key: "types",
       label: "Types",
       href: "/equipment/types",
@@ -27,12 +33,6 @@ export function EquipmentSectionNav({
       label: "Assets",
       href: "/equipment/assets",
       visible: catalog,
-    },
-    {
-      key: "rentals",
-      label: "Rentals",
-      href: "/equipment/rentals",
-      visible: rentals,
     },
   ] as const;
   return (

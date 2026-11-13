@@ -20,6 +20,22 @@ it("keeps backend diagnostics internally and presents a concise message", () => 
   expect(error.body).toBe(body);
   expect(error.requestId).toBe("request-1");
 });
+it("hides raw throttler exceptions from user-facing messages", () => {
+  expect(
+    new ApiRequestError({
+      status: 429,
+      message: "ThrottlerException: Too Many Requests",
+    }).message,
+  ).toBe("Too many requests. Please try again later.");
+});
+it("uses the unavailable fallback for gateway failures", () => {
+  expect(
+    new ApiRequestError({
+      status: 502,
+      message: "Temporarily unavailable. Try again shortly.",
+    }).message,
+  ).toBe("Temporarily unavailable. Try again shortly.");
+});
 it("preserves short business validation while hiding implementation details and lengthy errors", () => {
   expect(
     new ApiRequestError({

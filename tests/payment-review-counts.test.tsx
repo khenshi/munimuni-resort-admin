@@ -7,9 +7,13 @@ import {
   usePaymentReviewCounts,
 } from "@/components/layout/payment-review-counts";
 const mocks = vi.hoisted(() => ({
-  user: { id: "staff", permissions: ["payments:review"] },
+  user: {
+    id: "staff",
+    permissions: ["payments:review", "reservations:review_requests"],
+  },
   booking: vi.fn(),
   balance: vi.fn(),
+  refund: vi.fn(),
 }));
 vi.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ user: mocks.user }),
@@ -20,6 +24,9 @@ vi.mock("@/lib/booking-payments/booking-payments-api", () => ({
 vi.mock("@/lib/payments/payment-submissions-api", () => ({
   listPaymentSubmissions: mocks.balance,
 }));
+vi.mock("@/lib/payments/refund-review", () => ({
+  countOutstandingRefunds: mocks.refund,
+}));
 function Counts() {
   const counts = usePaymentReviewCounts();
   return <div>{JSON.stringify(counts)}</div>;
@@ -27,17 +34,18 @@ function Counts() {
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.user.permissions = ["payments:review"];
+  mocks.user.permissions = ["payments:review", "reservations:review_requests"];
   mocks.booking.mockResolvedValue({ pagination: { total: 23 } });
   mocks.balance.mockResolvedValue({ pagination: { total: 4 } });
+  mocks.refund.mockResolvedValue(6);
 });
-it("counts all pending receipts using server totals and refreshes after a review", async () => {
+it("counts all review queues and refreshes after a review", async () => {
   render(
     <PaymentReviewCountsProvider>
       <Counts />
     </PaymentReviewCountsProvider>,
   );
-  await screen.findByText('{"booking":23,"balance":4,"total":27}');
+  await screen.findByText('{"booking":23,"balance":4,"refund":6,"total":33}');
   expect(mocks.booking).toHaveBeenCalledWith({
     status: "PENDING_REVIEW",
     page: 1,
@@ -48,11 +56,14 @@ it("counts all pending receipts using server totals and refreshes after a review
     page: 1,
     limit: 1,
   });
+  expect(mocks.refund).toHaveBeenCalledTimes(1);
   mocks.balance.mockResolvedValue({ pagination: { total: 3 } });
+  mocks.refund.mockResolvedValue(5);
   act(() => {
     window.dispatchEvent(new Event("payment-reviews-changed"));
   });
-  await screen.findByText('{"booking":23,"balance":3,"total":26}');
+  await screen.findByText('{"booking":23,"balance":3,"refund":5,"total":31}');
+  expect(mocks.refund).toHaveBeenCalledTimes(2);
 });
 it("does not report failed totals as zero", async () => {
   mocks.booking.mockRejectedValue(new Error("Unavailable"));
@@ -62,10 +73,22 @@ it("does not report failed totals as zero", async () => {
     </PaymentReviewCountsProvider>,
   );
   await screen.findByText(
-    '{"booking":"unavailable","balance":4,"total":"unavailable"}',
+    '{"booking":"unavailable","balance":4,"refund":6,"total":"unavailable"}',
   );
 });
-it("does not request receipts without review permission", async () => {
+it("does not include an inaccessible refund queue in the sidebar total", async () => {
+  mocks.user.permissions = ["payments:review"];
+  render(
+    <PaymentReviewCountsProvider>
+      <Counts />
+    </PaymentReviewCountsProvider>,
+  );
+  await screen.findByText(
+    '{"booking":23,"balance":4,"refund":"unavailable","total":27}',
+  );
+  expect(mocks.refund).not.toHaveBeenCalled();
+});
+it("does not request review queues without review permission", async () => {
   mocks.user.permissions = [];
   render(
     <PaymentReviewCountsProvider>

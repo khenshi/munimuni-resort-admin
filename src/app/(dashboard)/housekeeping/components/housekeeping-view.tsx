@@ -135,7 +135,7 @@ function errorMessage(error: unknown): string {
   if (error.status === 403)
     return "You do not have permission to view housekeeping tasks.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Housekeeping is temporarily unavailable. Please try again later.";
   return error.message;
@@ -150,7 +150,7 @@ function mutationError(error: unknown): string {
   if (error.status === 409)
     return "This task changed before the action completed. The latest task state has been loaded.";
   if (error.status === 429)
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Housekeeping is temporarily unavailable. Please try again later.";
   return error.message;

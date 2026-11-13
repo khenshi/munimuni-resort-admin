@@ -23,7 +23,7 @@ function errorMessage(error: unknown): string {
     return "Change your password before viewing notifications.";
   }
   if (error.status === 429) {
-    return "Too many requests. Please wait before trying again.";
+    return "Too many requests. Please try again later.";
   }
   if (error.status === 503) {
     return "Notifications are temporarily unavailable.";

@@ -9,9 +9,11 @@ import {
   UserRound,
   CircleX,
   Ban,
+  ClipboardClock,
   ClipboardPen,
   CircleMinus,
   Eye,
+  FilePenLine,
   Pencil,
   RefreshCw,
   Undo2,
@@ -26,6 +28,12 @@ const actions = {
   details: { icon: Eye, label: "Details", color: "text-primary" },
   view: { icon: Eye, label: "View", color: "text-primary" },
   edit: { icon: Pencil, label: "Edit", color: "text-foreground" },
+  amend: { icon: FilePenLine, label: "Amend", color: "text-foreground" },
+  revisionHold: {
+    icon: ClipboardClock,
+    label: "Revision hold",
+    color: "text-foreground",
+  },
   activate: { icon: CircleCheck, label: "Activate", color: "text-success" },
   deactivate: {
     icon: CircleMinus,
@@ -44,6 +52,11 @@ const actions = {
   rehire: { icon: CircleCheck, label: "Rehire", color: "text-success" },
   approve: { icon: CircleCheck, label: "Approve", color: "text-success" },
   reject: { icon: CircleX, label: "Reject", color: "text-destructive" },
+  cancelBooking: {
+    icon: CircleX,
+    label: "Cancel booking",
+    color: "text-destructive",
+  },
   cancel: { icon: Ban, label: "Cancel", color: "text-destructive" },
   remove: { icon: Trash2, label: "Remove", color: "text-destructive" },
   record: { icon: ClipboardPen, label: "Record", color: "text-primary" },
@@ -59,7 +72,14 @@ const actions = {
 
 export function ActionButton({
   action,
-  iconOnly = ["details", "view", "edit", "review"].includes(action),
+  iconOnly = [
+    "details",
+    "view",
+    "edit",
+    "amend",
+    "revisionHold",
+    "review",
+  ].includes(action),
   children,
   className = "",
   ...props

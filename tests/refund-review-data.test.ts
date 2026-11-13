@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
+  countOutstandingRefunds,
   loadRefundReview,
   refundReviewStatus,
 } from "@/lib/payments/refund-review";
@@ -90,6 +91,27 @@ it("keeps unavailable guest details explicit and never replaces financial amount
   });
   mocks.reservation.mockClear();
   await loadRefundReview(false);
+  expect(mocks.reservation).not.toHaveBeenCalled();
+});
+it("counts outstanding settlements without enriching reservation details", async () => {
+  mocks.list.mockResolvedValue({
+    data: [
+      { reservationId: "reservation-1", settlement },
+      {
+        reservationId: "reservation-2",
+        settlement: {
+          ...settlement,
+          id: "settlement-2",
+          agreedAmount: "100.00",
+          refundedAmount: "100.00",
+          remainingAmount: "0.00",
+        },
+      },
+    ],
+    total: 2,
+    limit: 100,
+  });
+  expect(await countOutstandingRefunds()).toBe(1);
   expect(mocks.reservation).not.toHaveBeenCalled();
 });
 it("does not silently present an incomplete queue as complete", async () => {

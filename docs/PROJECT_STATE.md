@@ -65,10 +65,11 @@ Last updated: 2026-11-13
   all tabs, desktop/mobile layouts, light/dark themes, and opening/cancelling
   payment entry without recording a payment. The page uses a compact summary,
   white section cards, a dedicated readiness/action column, and subtle grouping.
-  History loads on tab entry; Payments begins with the ledger. Blue Record payment and Add guest quick actions sit alongside the tabs.
-  Add guest opens the guest-entry form; payment entry refreshes the booking and
-  readiness. The duplicate payment action is hidden in page readiness, while
-  Amend, Revision hold, and Cancel are back in the Booking actions section.
+  History loads on tab entry; Payments begins with the ledger. The page toolbar
+  now exposes one Quick booking actions dropdown with permission-aware Record
+  payment, Add guest details, Assign units, Amend booking, Place revision hold,
+  and Cancel booking items. Each item opens the existing page flow, and payment
+  entry still refreshes the booking and readiness.
   Header, summary, and detail cards now use the shared PageHeader/Card primitives,
   the standard content width, and the same spacing as the other admin routes.
   Route navigation and booking fetch/retry use a responsive skeleton matching

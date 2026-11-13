@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Dialog,
   PageHeader,
@@ -24,7 +24,10 @@ import type {
 import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
-import { ReservationActions } from "./reservation-actions";
+import {
+  ReservationActions,
+  type ReservationActionHandlers,
+} from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
@@ -42,7 +45,19 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { getReservation } from "@/lib/reservations/reservations-api";
 
 import styles from "./booking-detail.module.css";
-import { ArrowLeft, CalendarDays, Users, Wallet, Package } from "lucide-react";
+import {
+  ArrowLeft,
+  BedDouble,
+  CalendarDays,
+  CircleX,
+  ClipboardClock,
+  FilePenLine,
+  Package,
+  UserRoundPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 const statusLabels = {
   CONFIRMED: "Confirmed",
@@ -86,6 +101,86 @@ function guestName(reservation: StaffReservation): string {
       .join(" ") || "—"
   );
 }
+type QuickBookingAction = {
+  icon: LucideIcon;
+  label: string;
+  onSelect: () => void;
+};
+
+function QuickBookingActions({
+  disabled,
+  items,
+}: {
+  disabled: boolean;
+  items: QuickBookingAction[];
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div ref={rootRef} className="relative flex">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Quick booking actions"
+        disabled={disabled}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex cursor-pointer items-center justify-center rounded-[9px] border border-border bg-surface px-3 py-2 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Quick booking actions
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-30 mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-[0_12px_28px_rgba(0,0,0,0.12)]"
+        >
+          {items.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                disabled={disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-foreground hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="text-muted-foreground"
+                  size={16}
+                />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ReservationDialog({
   reservation,
   onClose,
@@ -110,8 +205,106 @@ export function ReservationDialog({
   const [paymentRefreshError, setPaymentRefreshError] = useState<string | null>(
     null,
   );
+  const reservationActionsRef = useRef<ReservationActionHandlers | null>(null);
   const busy =
     reviewingPayment || performingStayAction || savingGuests || actionsBusy;
+  const canRecordPayment =
+    hasPermission(user, permissions.paymentsCreate) &&
+    (reservation.status === "CONFIRMED" ||
+      reservation.status === "CHECKED_IN") &&
+    reservation.paymentSummary.balanceDue !== "0.00";
+  const canAddGuestDetails =
+    hasPermission(user, permissions.guestsRead) &&
+    hasPermission(user, permissions.guestsUpdate) &&
+    reservation.status === "CONFIRMED" &&
+    reservation.occupantRegistration.registeredCount <
+      reservation.occupantRegistration.expectedCount;
+  const canAssignUnits =
+    hasPermission(user, permissions.reservationsAssign) &&
+    reservation.package.accommodationRequirements.length > 0 &&
+    reservation.status === "CONFIRMED";
+  const canAmendBooking =
+    hasPermission(user, permissions.reservationsAmend) &&
+    reservation.status === "CONFIRMED";
+  const canPlaceRevisionHold =
+    hasPermission(user, permissions.reservationsAmend) &&
+    reservation.changeStatus === "NONE" &&
+    reservation.status === "CONFIRMED";
+  const canCancelBooking =
+    hasPermission(user, permissions.reservationsCancel) &&
+    reservation.status === "CONFIRMED";
+  const quickBookingActions: QuickBookingAction[] = [
+    ...(canRecordPayment
+      ? [
+          {
+            icon: Wallet,
+            label: "Record payment",
+            onSelect: () => setRecordingPayment(true),
+          },
+        ]
+      : []),
+    ...(canAddGuestDetails
+      ? [
+          {
+            icon: UserRoundPlus,
+            label: "Add guest details",
+            onSelect: () => {
+              setVisitedGuests(true);
+              setTab("Guests");
+              setAddGuestRequest((value) => value + 1);
+            },
+          },
+        ]
+      : []),
+    ...(canAssignUnits
+      ? [
+          {
+            icon: BedDouble,
+            label: "Assign units",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.assignUnits();
+            },
+          },
+        ]
+      : []),
+    ...(canAmendBooking
+      ? [
+          {
+            icon: FilePenLine,
+            label: "Amend booking",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.amendBooking();
+            },
+          },
+        ]
+      : []),
+    ...(canPlaceRevisionHold
+      ? [
+          {
+            icon: ClipboardClock,
+            label: "Place revision hold",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.placeRevisionHold();
+            },
+          },
+        ]
+      : []),
+    ...(canCancelBooking
+      ? [
+          {
+            icon: CircleX,
+            label: "Cancel booking",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.cancelBooking();
+            },
+          },
+        ]
+      : []),
+  ];
   const { registerNavigationGuard } = useNavigationGuard();
   useBeforeUnloadWarning(busy);
   useEffect(() => {
@@ -234,45 +427,7 @@ export function ReservationDialog({
             }}
             ariaLabel="Booking sections"
           />
-          <div
-            role="group"
-            aria-label="Booking quick actions"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {hasPermission(user, permissions.paymentsCreate) &&
-              (reservation.status === "CONFIRMED" ||
-                reservation.status === "CHECKED_IN") &&
-              reservation.paymentSummary.balanceDue !== "0.00" && (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => setRecordingPayment(true)}
-                >
-                  <Wallet size={15} aria-hidden="true" />
-                  Record payment
-                </Button>
-              )}
-            {hasPermission(user, permissions.guestsRead) &&
-              hasPermission(user, permissions.guestsUpdate) &&
-              reservation.status === "CONFIRMED" &&
-              reservation.occupantRegistration.registeredCount <
-                reservation.occupantRegistration.expectedCount && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setVisitedGuests(true);
-                    setTab("Guests");
-                    setAddGuestRequest((value) => value + 1);
-                  }}
-                >
-                  <Users size={15} aria-hidden="true" />
-                  Add guest
-                </Button>
-              )}
-          </div>
+          <QuickBookingActions disabled={busy} items={quickBookingActions} />
         </div>
       )}
       {page && paymentRefreshError && (
@@ -614,7 +769,9 @@ export function ReservationDialog({
           )}
           {(page || show("Overview")) && (
             <ReservationActions
+              ref={reservationActionsRef}
               showActionLabels={page}
+              showInlineActions={!page}
               onBusyChange={setActionsBusy}
               reservation={reservation}
               onUpdated={handleUpdated}

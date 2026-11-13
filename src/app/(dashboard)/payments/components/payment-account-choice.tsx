@@ -137,7 +137,7 @@ export function PayoutAccountHistory({
       <p className="text-xs text-muted-foreground">Saved payout account</p>
       <p className="mt-1 wrap-anywhere">
         {snapshot
-          ? `${snapshot.institution} Â· ${snapshot.accountName} Â· ${snapshot.accountNumber} Â· ${snapshot.method.replaceAll("_", " ")}`
+          ? `${snapshot.institution} · ${snapshot.accountName} · ${snapshot.accountNumber} · ${snapshot.method.replaceAll("_", " ")}`
           : "Not recorded"}
       </p>
     </div>

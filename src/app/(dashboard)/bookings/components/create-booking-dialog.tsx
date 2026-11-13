@@ -1295,7 +1295,7 @@ export function CreateBookingDialog({
                             </option>
                             {matchingPaymentAccounts.map((account) => (
                               <option key={account.id} value={account.id}>
-                                {account.institution} Â· {account.accountName} Â·{" "}
+                                {account.institution} · {account.accountName} ·{" "}
                                 {account.accountNumber}
                               </option>
                             ))}

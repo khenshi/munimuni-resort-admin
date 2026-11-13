@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type FormEvent,
+} from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ActionButton, Button, Field, Input } from "@/components/ui";
 import { listAccommodationUnits } from "@/lib/accommodations/accommodations-api";
@@ -22,6 +29,22 @@ import type { StaffReservation } from "@/lib/reservations/types";
 import { ReservationAmendmentDialog } from "./reservation-amendment-dialog";
 
 type Action = "notes" | "assignments" | "cancel" | "hold";
+
+export type ReservationActionHandlers = {
+  assignUnits: () => void;
+  amendBooking: () => void;
+  placeRevisionHold: () => void;
+  cancelBooking: () => void;
+};
+
+type ReservationActionsProps = {
+  onBusyChange?: (busy: boolean) => void;
+  showActionLabels?: boolean;
+  showInlineActions?: boolean;
+  reservation: StaffReservation;
+  onUpdated: (reservation: StaffReservation) => void;
+};
+
 interface UnitOption {
   id: string;
   code: string;
@@ -46,17 +69,19 @@ function money(value: string): string {
   return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
 }
 
-export function ReservationActions({
-  reservation,
-  onUpdated,
-  showActionLabels = false,
-  onBusyChange,
-}: {
-  onBusyChange?: (busy: boolean) => void;
-  showActionLabels?: boolean;
-  reservation: StaffReservation;
-  onUpdated: (reservation: StaffReservation) => void;
-}) {
+export const ReservationActions = forwardRef<
+  ReservationActionHandlers,
+  ReservationActionsProps
+>(function ReservationActions(
+  {
+    reservation,
+    onUpdated,
+    showActionLabels = false,
+    showInlineActions = true,
+    onBusyChange,
+  },
+  ref,
+) {
   const { user } = useAuth();
   const canUpdate = hasPermission(user, permissions.reservationsUpdate);
   const canCancel = hasPermission(user, permissions.reservationsCancel);
@@ -103,7 +128,7 @@ export function ReservationActions({
     );
   }, [reservation]);
 
-  async function openAssignments() {
+  const openAssignments = useCallback(async () => {
     setAction("assignments");
     setError(null);
     setUnitsLoading(true);
@@ -139,7 +164,42 @@ export function ReservationActions({
     } finally {
       setUnitsLoading(false);
     }
-  }
+  }, [reservation]);
+
+  const openAmendment = useCallback(() => {
+    setNotice(null);
+    setAmendmentOpen(true);
+  }, []);
+
+  const openRevisionHold = useCallback(() => {
+    setAction("hold");
+    setReason("");
+    setGuestMessageValue("");
+    setAttempt(null);
+    setError(null);
+  }, []);
+
+  const openCancellation = useCallback(() => {
+    setAction("cancel");
+    setCancelPreview(null);
+    setAgreedRefundAmount("");
+    setReason("");
+    setGuestMessageValue("");
+    setError(null);
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      assignUnits: () => {
+        void openAssignments();
+      },
+      amendBooking: openAmendment,
+      placeRevisionHold: openRevisionHold,
+      cancelBooking: openCancellation,
+    }),
+    [openAmendment, openAssignments, openCancellation, openRevisionHold],
+  );
 
   async function run(task: () => Promise<StaffReservation>, message: string) {
     setSubmitting(true);
@@ -294,13 +354,17 @@ export function ReservationActions({
     canAmend &&
     reservation.changeStatus === "NONE" &&
     reservation.status === "CONFIRMED";
-  const showActionSection =
+  const hasInlineActions =
     canAssignUnits ||
     canStartCancellation ||
     canStartAmendment ||
-    canPlaceRevisionHold ||
+    canPlaceRevisionHold;
+  const showActionSection =
+    (showInlineActions && hasInlineActions) ||
     Boolean(notice || error) ||
-    action === "assignments";
+    action === "assignments" ||
+    action === "cancel" ||
+    action === "hold";
 
   const actionControls = (
     <div className="flex flex-wrap gap-2">
@@ -320,10 +384,7 @@ export function ReservationActions({
           action="amend"
           iconOnly={!showActionLabels}
           size="sm"
-          onClick={() => {
-            setNotice(null);
-            setAmendmentOpen(true);
-          }}
+          onClick={openAmendment}
         >
           Amend booking
         </ActionButton>
@@ -333,13 +394,7 @@ export function ReservationActions({
           action="revisionHold"
           iconOnly={!showActionLabels}
           size="sm"
-          onClick={() => {
-            setAction("hold");
-            setReason("");
-            setGuestMessageValue("");
-            setAttempt(null);
-            setError(null);
-          }}
+          onClick={openRevisionHold}
         >
           Place revision hold
         </ActionButton>
@@ -348,14 +403,7 @@ export function ReservationActions({
         <ActionButton
           action="cancelBooking"
           size="sm"
-          onClick={() => {
-            setAction("cancel");
-            setCancelPreview(null);
-            setAgreedRefundAmount("");
-            setReason("");
-            setGuestMessageValue("");
-            setError(null);
-          }}
+          onClick={openCancellation}
         >
           Cancel booking
         </ActionButton>
@@ -434,10 +482,10 @@ export function ReservationActions({
               {error}
             </p>
           )}
-          {showActionLabels && (
+          {showInlineActions && showActionLabels && (
             <h3 className="mb-4 text-sm font-semibold">Booking actions</h3>
           )}
-          {actionControls}
+          {showInlineActions && actionControls}
 
           {action === "cancel" && (
             <form
@@ -702,7 +750,7 @@ export function ReservationActions({
       )}
     </>
   );
-}
+});
 
 function ActionButtons({
   disabled,

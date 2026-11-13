@@ -21,6 +21,7 @@ import type {
 const mocks = vi.hoisted(() => ({
   listBookings: vi.fn(),
   listReceipts: vi.fn(),
+  push: vi.fn(),
   permissions: [] as string[],
 }));
 
@@ -29,6 +30,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock("@/lib/bookings/bookings-api", async (original) => ({
   ...(await original<typeof import("@/lib/bookings/bookings-api")>()),
@@ -228,9 +230,9 @@ describe("Bookings view switching", () => {
     expect(await screen.findAllByText("Check-in · Pending Guest")).toHaveLength(
       1,
     );
-    expect(await screen.findAllByText("Check-out · Pending Guest")).toHaveLength(
-      1,
-    );
+    expect(
+      await screen.findAllByText("Check-out · Pending Guest"),
+    ).toHaveLength(1);
   });
 
   it("uses the existing payment subtext for a pending receipt found on a later page", async () => {

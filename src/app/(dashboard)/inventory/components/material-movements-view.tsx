@@ -18,7 +18,6 @@ import {
   EmptyState,
   Field,
   Input,
-  StatusBadge,
 } from "@/components/ui";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -84,23 +83,31 @@ function movementError(error: unknown): string {
     return "A referenced material, task, or source movement no longer exists.";
   if (error.status === 409)
     return `${error.message} Material and movement data have been refreshed.`;
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The inventory service is temporarily unavailable.";
   return error.message;
 }
 
-function movementTone(type: HousekeepingMaterialMovementType) {
-  if (
-    type === "STOCK_IN" ||
-    type === "RETURN_TO_STOCK" ||
-    type === "ADJUSTMENT_IN"
-  )
-    return "success" as const;
-  if (type === "ISSUE") return "info" as const;
-  return "warning" as const;
-}
+// Related movements share a color family, with shade distinguishing each type.
+const movementColors: Record<HousekeepingMaterialMovementType, string> = {
+  STOCK_IN:
+    "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200",
+  RETURN_TO_STOCK:
+    "border-green-200 bg-green-100/50 text-green-800 dark:border-green-900 dark:bg-green-900/30 dark:text-green-200",
+  ADJUSTMENT_IN:
+    "border-green-200 bg-green-100/70 text-green-800 dark:border-green-900 dark:bg-green-900/45 dark:text-green-200",
+  ISSUE:
+    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  TRANSFER:
+    "border-blue-200 bg-blue-100/60 text-blue-800 dark:border-blue-900 dark:bg-blue-900/35 dark:text-blue-200",
+  CONSUME:
+    "border-amber-200 bg-amber-100/50 text-amber-800 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-200",
+  ADJUSTMENT_OUT:
+    "border-amber-200 bg-amber-100/70 text-amber-800 dark:border-amber-900 dark:bg-amber-900/45 dark:text-amber-200",
+  DISPOSE:
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
+};
 
 function materialUnitLabel(unit: {
   code: string;
@@ -622,9 +629,11 @@ export function MaterialMovementsView({
                   {movements.map((movement) => (
                     <TableRow key={movement.id}>
                       <TableCell>
-                        <StatusBadge tone={movementTone(movement.type)}>
+                        <span
+                          className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-xs font-semibold leading-none ${movementColors[movement.type]}`}
+                        >
                           {movementLabels[movement.type]}
-                        </StatusBadge>
+                        </span>
                         <p className="mt-2 text-xs text-muted-foreground">
                           <TruncatedText>
                             {movement.reference ||

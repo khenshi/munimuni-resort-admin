@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState } from "@/components/ui";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiRequestError } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { listReservationRevisions } from "@/lib/booking-changes/booking-changes-api";
+import {
+  summarizeRevision,
+  type RevisionDetail,
+} from "@/lib/booking-changes/revision-summary";
 import type { BookingRevision } from "@/lib/booking-changes/types";
 
 function dateTime(value: string): string {
@@ -26,250 +31,22 @@ function errorMessage(error: unknown): string {
   return error.message;
 }
 
-const MISSING = Symbol("missing");
-type SnapshotValue = unknown | typeof MISSING;
-
-interface SnapshotRow {
-  path: string;
-  before: SnapshotValue;
-  after: SnapshotValue;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function recordValue(
-  record: Record<string, unknown>,
-  key: string,
-): SnapshotValue {
-  return Object.prototype.hasOwnProperty.call(record, key)
-    ? record[key]
-    : MISSING;
-}
-
-function valuesEqual(left: SnapshotValue, right: SnapshotValue): boolean {
-  if (left === MISSING || right === MISSING) return left === right;
-  if (Object.is(left, right)) return true;
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((value, index) => valuesEqual(value, right[index]))
-    );
-  }
-  if (isRecord(left) && isRecord(right)) {
-    const leftKeys = Object.keys(left);
-    const rightKeys = Object.keys(right);
-    return (
-      leftKeys.length === rightKeys.length &&
-      leftKeys.every(
-        (key) =>
-          Object.prototype.hasOwnProperty.call(right, key) &&
-          valuesEqual(left[key], right[key]),
-      )
-    );
-  }
-  return false;
-}
-
-function collectRows(
-  before: SnapshotValue,
-  after: SnapshotValue,
-  path: string,
-  depth: number,
-  initial: boolean,
-): SnapshotRow[] {
-  if (!initial && valuesEqual(before, after)) return [];
-
-  const canExpand =
-    depth < 2 &&
-    ((isRecord(before) && isRecord(after)) ||
-      (initial && after !== MISSING && isRecord(after)));
-
-  if (!canExpand) {
-    return [{ path: path || "Snapshot", before, after }];
-  }
-
-  const keys = new Set<string>();
-  if (isRecord(before)) Object.keys(before).forEach((key) => keys.add(key));
-  if (isRecord(after)) Object.keys(after).forEach((key) => keys.add(key));
-
-  return Array.from(keys).flatMap((key) => {
-    const nextPath = path ? `${path}.${key}` : key;
-    const beforeValue = isRecord(before) ? recordValue(before, key) : MISSING;
-    const afterValue = isRecord(after) ? recordValue(after, key) : MISSING;
-    return collectRows(beforeValue, afterValue, nextPath, depth + 1, initial);
-  });
-}
-
-function snapshotRows(
-  before: unknown,
-  after: unknown,
-  initial: boolean,
-): SnapshotRow[] {
-  return collectRows(initial ? MISSING : before, after, "", 0, initial);
-}
-
-function humanizeSegment(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase())
-    .replace(/\bId\b/g, "ID");
-}
-
-function humanizePath(path: string): string {
-  return path.split(".").map(humanizeSegment).join(" / ");
-}
-
-function formatSnapshotValue(value: SnapshotValue): string {
-  if (value === MISSING) return "Not present";
-  if (value === null) return "None";
-  if (typeof value === "string") return value || "Empty";
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  if (Array.isArray(value)) {
-    if (value.length === 0) return "Empty list";
-    const isShortPrimitiveList =
-      value.length <= 4 &&
-      value.every(
-        (item) =>
-          item === null ||
-          typeof item === "string" ||
-          typeof item === "number" ||
-          typeof item === "boolean",
-      );
-    return isShortPrimitiveList
-      ? value.map((item) => formatSnapshotValue(item)).join(", ")
-      : `${value.length} item${value.length === 1 ? "" : "s"}`;
-  }
-  if (isRecord(value)) {
-    const count = Object.keys(value).length;
-    return `${count} field${count === 1 ? "" : "s"}`;
-  }
-  return "Unavailable";
-}
-
-function RawSnapshot({
-  title,
-  value,
-}: {
-  title: string;
-  value: SnapshotValue;
-}) {
-  const content =
-    value === MISSING
-      ? "Not present"
-      : (JSON.stringify(value, null, 2) ?? "Unavailable");
-
-  return (
-    <div className="min-w-0">
-      <p className="text-xs font-semibold text-muted-foreground">{title}</p>
-      <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface p-3 text-[11px] leading-4 text-foreground-muted">
-        {content}
-      </pre>
-    </div>
-  );
-}
-
-function SnapshotComparison({
-  before,
-  after,
-  initial,
-}: {
-  before: unknown;
-  after: unknown;
-  initial: boolean;
-}) {
-  const rows = snapshotRows(before, after, initial);
-
-  return (
-    <div className="mt-3 space-y-3">
-      <div className="overflow-hidden rounded-lg border border-border-soft bg-background">
-        <div
-          className={
-            initial
-              ? "hidden border-b border-border-soft bg-surface px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.2fr)] sm:gap-3"
-              : "hidden border-b border-border-soft bg-surface px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3"
-          }
-        >
-          <span>Field</span>
-          {!initial && <span>Before</span>}
-          <span>{initial ? "Initial value" : "After"}</span>
-        </div>
-        {rows.length === 0 ? (
-          <p className="px-3 py-4 text-sm text-foreground-muted">
-            {initial
-              ? "No initial snapshot values were returned."
-              : "No field-level changes in this revision."}
-          </p>
-        ) : (
-          <div className="max-h-96 overflow-y-auto">
-            {rows.map((row) => (
-              <div
-                key={row.path}
-                className={
-                  initial
-                    ? "grid gap-2 border-b border-border-soft px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.2fr)] sm:gap-3"
-                    : "grid gap-2 border-b border-border-soft px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-3"
-                }
-              >
-                <div className="min-w-0 text-sm font-medium text-foreground">
-                  {humanizePath(row.path)}
-                </div>
-                {!initial && (
-                  <div className="min-w-0 break-words text-sm text-foreground-muted">
-                    <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:hidden">
-                      Before:
-                    </span>
-                    {formatSnapshotValue(row.before)}
-                  </div>
-                )}
-                <div className="min-w-0 break-words text-sm text-foreground-muted">
-                  <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:hidden">
-                    {initial ? "Value:" : "After:"}
-                  </span>
-                  {formatSnapshotValue(row.after)}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <details className="rounded-lg border border-border-soft bg-background">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-muted-foreground">
-          View technical snapshot
-        </summary>
-        <div className="grid gap-3 border-t border-border-soft p-3 md:grid-cols-2">
-          {!initial && <RawSnapshot title="Before JSON" value={before} />}
-          <RawSnapshot
-            title={initial ? "Initial JSON" : "After JSON"}
-            value={after}
-          />
-        </div>
-      </details>
-    </div>
-  );
-}
-
 export function ReservationRevisionHistory({
   reservationId,
+  autoLoad = false,
 }: {
   reservationId: string;
+  autoLoad?: boolean;
 }) {
   const { user } = useAuth();
   const canRead = hasPermission(user, permissions.reservationsAmend);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoLoad);
   const [items, setItems] = useState<BookingRevision[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!canRead) return null;
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -281,7 +58,12 @@ export function ReservationRevisionHistory({
     } finally {
       setLoading(false);
     }
-  }
+  }, [reservationId]);
+
+  useEffect(() => {
+    if (autoLoad && canRead) void load();
+  }, [autoLoad, canRead, load]);
+  if (!canRead) return null;
 
   return (
     <section className="mt-6 border-t border-border-soft pt-5">
@@ -289,7 +71,7 @@ export function ReservationRevisionHistory({
         <div>
           <h3 className="text-sm font-semibold">Revision history</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Immutable booking snapshots recorded by the server.
+            Changes made to this booking, in chronological order.
           </p>
         </div>
         <Button
@@ -325,36 +107,240 @@ export function ReservationRevisionHistory({
           {!loading && !error && items.length === 0 && (
             <EmptyState
               title="No revisions recorded"
-              description="The booking has no immutable revision entries yet."
+              description="Changes to this booking will appear here."
             />
           )}
           {!loading && !error && items.length > 0 && (
             <ol className="space-y-3" aria-label="Booking revisions">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg border border-border-soft bg-background px-3 py-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold">
-                      Version {item.version} · {item.source}
-                    </p>
-                    <time className="text-xs text-muted-foreground">
-                      {dateTime(item.createdAt)}
-                    </time>
-                  </div>
-                  <p className="mt-2 text-foreground-muted">{item.reason}</p>
-                  <SnapshotComparison
-                    before={item.before}
-                    after={item.after}
-                    initial={item.source === "INITIAL"}
-                  />
-                </li>
-              ))}
+              {[...items]
+                .sort((a, b) => a.version - b.version)
+                .map((item) => {
+                  const initial = item.source === "INITIAL";
+                  const details = summarizeRevision(
+                    item.before,
+                    item.after,
+                    initial,
+                  );
+                  const cancelled =
+                    !initial &&
+                    details.some(
+                      (detail) =>
+                        detail.label === "Booking status" &&
+                        detail.after === "Cancelled",
+                    );
+                  return (
+                    <li
+                      key={item.id}
+                      className="rounded-lg border border-border-soft bg-background p-4 text-sm"
+                    >
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none flex-wrap items-start gap-3 rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30 [&::-webkit-details-marker]:hidden">
+                          <ChevronRight
+                            size={16}
+                            aria-hidden="true"
+                            className="mt-0.5 shrink-0 text-muted-foreground group-open:rotate-90"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold">
+                              {initial
+                                ? "Booking created"
+                                : cancelled
+                                  ? "Booking cancelled"
+                                  : "Booking updated"}
+                            </p>
+                            {!initial && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Revision {item.version} ·{" "}
+                                {item.source === "GUEST"
+                                  ? "Guest update"
+                                  : "Staff update"}
+                              </p>
+                            )}
+                          </div>
+                          <time
+                            dateTime={item.createdAt}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {dateTime(item.createdAt)}
+                          </time>
+                        </summary>
+                        {!initial && item.reason && (
+                          <p className="mt-2 text-foreground-muted">
+                            {item.reason}
+                          </p>
+                        )}
+                        {details.length ? (
+                          <RevisionDetails
+                            details={details}
+                            initial={initial}
+                          />
+                        ) : (
+                          <p className="mt-3 text-sm text-muted-foreground">
+                            {initial
+                              ? "The booking was created, but readable details are not available in this record."
+                              : "Readable field changes are not available in this record."}
+                          </p>
+                        )}
+                      </details>
+                    </li>
+                  );
+                })}
             </ol>
           )}
         </div>
       )}
     </section>
+  );
+}
+const stayLabels = new Set([
+  "Booking status",
+  "Package",
+  "Booking type",
+  "Arrival",
+  "Departure",
+  "Guest count",
+  "Nights",
+  "Check-in time",
+  "Check-out time",
+  "Unit assignments",
+  "Accommodation requirements",
+]);
+const contactLabels = new Set([
+  "Name",
+  "Contact first name",
+  "Contact last name",
+  "Email",
+  "Phone",
+  "Special requests",
+]);
+function RevisionDetails({
+  details,
+  initial,
+}: {
+  details: RevisionDetail[];
+  initial: boolean;
+}) {
+  const highlightLabels = [
+    "Package",
+    "Arrival",
+    "Guest count",
+    "Booking total",
+  ];
+  const highlights = initial
+    ? highlightLabels.flatMap((label) =>
+        details.filter((row) => row.label === label),
+      )
+    : [];
+  let remaining = details.filter((row) => !highlights.includes(row));
+  if (initial) {
+    remaining = remaining.filter(
+      (row) => !["Not provided", "Not recorded", "None"].includes(row.after),
+    );
+    const names = remaining.filter(
+      (row) =>
+        row.label === "Contact first name" || row.label === "Contact last name",
+    );
+    if (names.length)
+      remaining = [
+        {
+          label: "Name",
+          before: "",
+          after: names.map((row) => row.after).join(" "),
+        },
+        ...remaining.filter((row) => !names.includes(row)),
+      ];
+    if (
+      details.some(
+        (row) => row.label === "Booking type" && row.after === "Day tour",
+      )
+    )
+      remaining = remaining.filter(
+        (row) => row.label !== "Departure" && row.label !== "Nights",
+      );
+  }
+  const groups = [
+    {
+      title: "Stay",
+      rows: remaining.filter((row) => stayLabels.has(row.label)),
+    },
+    {
+      title: "Guest contact",
+      rows: remaining.filter((row) => contactLabels.has(row.label)),
+    },
+    {
+      title: "Pricing & extras",
+      rows: remaining.filter(
+        (row) => !stayLabels.has(row.label) && !contactLabels.has(row.label),
+      ),
+    },
+  ].filter((group) => group.rows.length);
+  return (
+    <div className="mt-4 space-y-4">
+      {highlights.length > 0 && (
+        <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border-soft bg-surface p-4 lg:grid-cols-4">
+          {highlights.map((row) => (
+            <div key={row.label} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">
+                {row.label === "Guest count" ? "Guests" : row.label}
+              </dt>
+              <dd className="mt-1.5 break-words text-sm font-semibold">
+                {row.after}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div
+        className={
+          initial ? "grid items-start gap-4 lg:grid-cols-2" : "space-y-4"
+        }
+      >
+        {groups.map(({ title, rows }) => (
+          <section
+            key={title}
+            className={`min-w-0 overflow-hidden rounded-lg border border-border-soft bg-surface ${initial && title === "Pricing & extras" ? "lg:col-span-2" : ""}`}
+          >
+            <h4 className="border-b border-border-soft px-4 py-3 text-sm font-semibold">
+              {title}
+            </h4>
+            <dl
+              className={`grid gap-x-6 gap-y-4 p-4 ${initial && title === "Pricing & extras" ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
+            >
+              {rows.map((row) => (
+                <div
+                  key={row.label}
+                  className={
+                    initial
+                      ? "grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3"
+                      : "grid min-w-0 gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
+                  }
+                >
+                  <dt className="text-xs text-muted-foreground">{row.label}</dt>
+                  {!initial && (
+                    <dd className="min-w-0 break-words text-foreground-muted">
+                      <span className="mr-2 text-xs">Before:</span>
+                      {row.before}
+                    </dd>
+                  )}
+                  <dd className="min-w-0 break-words font-medium">
+                    {!initial && (
+                      <span className="mr-2 text-xs font-normal text-muted-foreground">
+                        After:
+                      </span>
+                    )}
+                    {row.after}
+                    {row.note && (
+                      <p className="mt-1 text-xs font-normal text-muted-foreground">
+                        {row.note}
+                      </p>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }

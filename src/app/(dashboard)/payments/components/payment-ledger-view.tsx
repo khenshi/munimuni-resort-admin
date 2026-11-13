@@ -126,7 +126,11 @@ function message(error: unknown) {
 export function ReservationPaymentLedgerView({
   reservationId,
   onUpdated,
+  onBusyChange,
+  summaryTitle,
 }: {
+  summaryTitle?: string;
+  onBusyChange?: (busy: boolean) => void;
   reservationId?: string;
   onUpdated?: () => Promise<void>;
 }) {
@@ -300,9 +304,15 @@ export function ReservationPaymentLedgerView({
           )}
           <Card
             className="mb-4"
-            title={`${ledger.reservation.bookingReference} payment summary`}
+            title={
+              summaryTitle ??
+              `${ledger.reservation.bookingReference} payment summary`
+            }
             action={
-              canCreate && reservation && reservation.status === "CONFIRMED" ? (
+              canCreate &&
+              reservation &&
+              (reservation.status === "CONFIRMED" ||
+                reservation.status === "CHECKED_IN") ? (
                 <Button
                   size="sm"
                   onClick={() => setAction({ type: "payment" })}
@@ -312,7 +322,7 @@ export function ReservationPaymentLedgerView({
               ) : undefined
             }
           >
-            <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
               <Metric
                 label="Total"
                 value={money(ledger.reservation.totalAmount)}
@@ -371,6 +381,7 @@ export function ReservationPaymentLedgerView({
       {action && ledger && (
         <LedgerActionDialog
           action={action}
+          onBusyChange={onBusyChange}
           reservationId={ledger.reservation.id}
           settlements={ledger.refundSettlements}
           onClose={() => setAction(null)}
@@ -653,7 +664,7 @@ export function RefundActionDialog({
   );
 }
 
-function LedgerActionDialog({
+export function LedgerActionDialog({
   action,
   reservationId,
   settlements,
@@ -662,7 +673,11 @@ function LedgerActionDialog({
   onClose,
   onReload,
   onSaved,
+  context,
+  onBusyChange,
 }: {
+  context?: string;
+  onBusyChange?: (busy: boolean) => void;
   action: Action;
   reservationId: string;
   settlements: RefundSettlement[];
@@ -803,6 +818,7 @@ function LedgerActionDialog({
       return;
     }
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
       if (action.type === "payment") {
@@ -865,11 +881,18 @@ function LedgerActionDialog({
       setError(message(caught));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog
+      title={title}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <form onSubmit={submit} className="space-y-4">
+        {context && <p className="text-sm text-muted-foreground">{context}</p>}
         {error && (
           <p
             role="alert"

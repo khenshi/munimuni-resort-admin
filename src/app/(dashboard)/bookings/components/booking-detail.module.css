@@ -1,0 +1,75 @@
+.workspace {
+  min-width: 0;
+}
+.workspace .column > section:not(.standardCard),
+.workspace .sidebar > section,
+.workspace .sidebar > div:not([hidden]) > section {
+  margin-top: 0;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.column,
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.column[hidden],
+.sidebar[hidden] {
+  display: none;
+}
+.workspace .column > section > h3,
+.workspace .sidebar h3 {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.workspace .column > section > dl {
+  margin-top: 16px;
+  column-gap: 24px;
+  row-gap: 16px;
+}
+.workspace .column dd {
+  overflow-wrap: anywhere;
+}
+.workspace .sidebar > section:first-child > div:first-child {
+  gap: 12px;
+}
+.workspace .sidebar > section:first-child > div:first-child > div {
+  flex: 1 1 180px;
+}
+.workspace .sidebar > section:first-child dl {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.workspace .sidebar > section:first-child dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.workspace .sidebar > section:first-child dl dd {
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspace .sidebar > section:first-child ul {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 639px) {
+  .workspace .column > section:not(.standardCard),
+  .workspace .sidebar > section,
+  .workspace .sidebar > div:not([hidden]) > section {
+    padding: 18px;
+  }
+}
+
+.standardCard {
+  min-width: 0;
+}

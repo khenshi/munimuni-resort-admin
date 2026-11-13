@@ -773,3 +773,11 @@ No API route, contract, financial calculation, or backend file is changed.
 
 Authenticated runtime mutation verification remains manual. See
 `docs/VOUCHER_VERIFICATION.md` for contract findings and release steps.
+
+## Dedicated booking detail page — November 12, 2026
+
+`/bookings/[id]` replaces reservation detail modals opened by Bookings and Front
+Desk. It reuses reservation detail/readiness, guests, payment ledger/proof, and
+revision history APIs with existing permissions; no new backend contract.
+Return URLs retain the originating list state. Booking-payment-request review
+continues in its existing dialog until approval creates a reservation.

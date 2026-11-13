@@ -44,14 +44,13 @@ describe("ReservationRevisionHistory", () => {
     render(<ReservationRevisionHistory reservationId="reservation-1" />);
 
     fireEvent.click(screen.getByRole("button", { name: "View history" }));
-    expect(await screen.findByText(/Version 4 · STAFF/)).toBeInTheDocument();
+    expect(await screen.findByText("Booking updated")).toBeInTheDocument();
+    expect(screen.getByText(/Revision 4/)).toHaveTextContent("Staff update");
     expect(screen.getByText("Manual correction")).toBeInTheDocument();
-    const statusRow = screen.getByText("Status").parentElement;
+    const statusRow = screen.getByText("Booking status").parentElement;
     expect(statusRow).toBeInTheDocument();
-    expect(statusRow).toHaveTextContent("Before:PENDING");
-    expect(statusRow).toHaveTextContent("After:CONFIRMED");
-    expect(screen.getByText("View technical snapshot")).toBeInTheDocument();
-    expect(screen.getByText(/\"status\": \"PENDING\"/)).toBeInTheDocument();
+    expect(statusRow).toHaveTextContent("Before:Pending");
+    expect(statusRow).toHaveTextContent("After:Confirmed");
     expect(mocks.list).toHaveBeenCalledWith("reservation-1");
   });
 
@@ -79,15 +78,13 @@ describe("ReservationRevisionHistory", () => {
     render(<ReservationRevisionHistory reservationId="reservation-1" />);
     fireEvent.click(screen.getByRole("button", { name: "View history" }));
 
-    expect(await screen.findByText(/Version 0/)).toBeInTheDocument();
-    expect(screen.getByText("Initial value")).toBeInTheDocument();
-    expect(screen.getByText("Status").parentElement).toHaveTextContent(
-      "Value:CONFIRMED",
-    );
-    expect(screen.getByText("Package / Name").parentElement).toHaveTextContent(
+    expect(await screen.findByText("Booking created")).toBeInTheDocument();
+    expect(screen.getByText("Package").parentElement).toHaveTextContent(
       "Family day pass",
     );
-    expect(screen.queryByText("Before JSON")).not.toBeInTheDocument();
+    expect(screen.getByText("Booking status").parentElement).toHaveTextContent(
+      "Confirmed",
+    );
   });
 
   it("does not render a history control without amendment permission", () => {

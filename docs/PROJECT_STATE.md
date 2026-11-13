@@ -35,6 +35,62 @@ Last updated: 2026-11-13
   Payment status > Payment due, reusing the existing reservation-only balance
   queue and the backend-reported `balanceDue`. Search, lifecycle/source/type/date
   filters, list/calendar views, pagination, and booking actions remain unchanged.
+- Booking payment detail presentation: receipt review has a clearer empty state;
+  voucher savings use a compact code/amount summary and readable charge/date
+  labels without internal IDs. Price breakdown uses the shared table style and
+  combines quantity with its unit. Shared pricing evidence components retain the
+  existing amounts and backend contracts.
+
+
+- Dashboard scroll containment: the shell is pinned to the viewport, with explicit
+  flex shrink bounds and contained vertical scrolling in the content panel. This
+  prevents the outer document from participating in dashboard page scrolling.
+
+
+- Dedicated booking page (2026-11-12): Bookings list/calendar, newly created
+  bookings, reservation notification links, and Front Desk Review open
+  `/bookings/[id]`. A persistent summary sits above Overview, Guests, Payments,
+  and History tabs. Individual actions retain their existing dialogs and APIs.
+  History now presents Booking created and readable field changes, with formatted
+  dates and peso amounts, instead of raw JSON. Missing legacy detail is explained;
+  internal identifiers and unchanged fields are omitted. Initial entries use a
+  compact summary plus Stay, Guest contact, and Pricing & extras groups; later
+  comparisons use the same groups. Empty optional initial fields are omitted,
+  contact names are combined, and day tours omit overnight-only details. Each
+  history entry is collapsed by default, with its event title and timestamp visible.
+  Return URLs restore list filters, view/month, queue, and pagination. Detail
+  loading includes retry, missing, and permission states. Guest drafts survive
+  tab switches; payment, guest-save, and stay submissions guard page navigation.
+  Backend code and contracts are unchanged. A signed-in visual pass now covers
+  all tabs, desktop/mobile layouts, light/dark themes, and opening/cancelling
+  payment entry without recording a payment. The page uses a compact summary,
+  white section cards, a dedicated readiness/action column, and subtle grouping.
+  History loads on tab entry; Payments begins with the ledger. Blue Record payment and Add guest quick actions sit alongside the tabs.
+  Add guest opens the guest-entry form; payment entry refreshes the booking and
+  readiness. The duplicate payment action is hidden in page readiness, while
+  Amend, Revision hold, and Cancel are back in the Booking actions section.
+  Header, summary, and detail cards now use the shared PageHeader/Card primitives,
+  the standard content width, and the same spacing as the other admin routes.
+  Route navigation and booking fetch/retry use a responsive skeleton matching
+  the header, summary, toolbar, and detail columns; reduced motion is respected.
+
+
+- Inventory movement pills (2026-11-12): movement types use three color
+  families in light and dark themes: green shades for stock-in/return/adjustment-in,
+  blue shades for issue/transfer, and amber shades for consume/adjustment-out/dispose.
+  All use soft fills and consistent text/border strength; Dispose has no extra emphasis.
+
+
+- Rental status presentation (2026-11-12): rental list statuses use the shared
+  status pill: blue for Issued, red for Overdue, and green for Returned.
+
+
+- Booking payment shortcuts (2026-11-12): staff with `payments:create` can
+  record payments beside a positive balance in check-in/out readiness and from
+  the Payment column of reservation rows in Bookings, keeping Details compact. Both reuse the live ledger form with the booking
+  selected and cash as the default, then refresh booking/readiness data. Confirmed
+  and checked-in reservations are supported; request rows have no payment shortcut.
+
 
 - Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
   booking contact through the existing reservation-detail endpoint only with

@@ -1,91 +1,128 @@
+import { TicketPercent } from "lucide-react";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui";
 import type { VoucherPricing } from "@/lib/pricing/voucher-evidence";
-function money(v: string) {
-  const [whole, cents = "00"] = v.split(".");
-  return `\u20b1${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents.padEnd(2, "0")}`;
+function money(value: string) {
+  const [whole, cents = "00"] = value.split(".");
+  return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents.padEnd(2, "0")}`;
+}
+function date(value: string | null) {
+  if (!value) return "Not dated";
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeZone: "Asia/Manila",
+  }).format(new Date(`${value}T00:00:00+08:00`));
 }
 export function VoucherPricingEvidence({
   pricing,
 }: {
   pricing: VoucherPricing | undefined;
 }) {
-  if (!pricing) return null;
   if (
-    pricing.voucher === undefined &&
-    pricing.discountAmount === undefined &&
-    pricing.discountAllocations === undefined
+    !pricing ||
+    (pricing.voucher === undefined &&
+      pricing.discountAmount === undefined &&
+      pricing.discountAllocations === undefined)
   )
     return null;
   return (
     <section
       aria-label="Saved voucher evidence"
-      className="mt-4 space-y-2 border-t border-border-soft pt-4 text-sm"
+      className="mt-4 border-t border-border-soft pt-4 text-sm"
     >
-      <h4 className="font-semibold">Voucher discount</h4>
-      {pricing.voucher && (
-        <p>
-          {pricing.voucher.code} /{" "}
-          {pricing.voucher.applicationBasis === "PER_NIGHT"
-            ? "Per charged night"
-            : "Eligible subtotal"}{" "}
-          /{" "}
-          {pricing.voucher.chargeScope === "PACKAGE_ONLY"
-            ? "Package and entrance"
-            : "Package, entrance and eligible extras"}
-        </p>
-      )}
-      {pricing.discountAmount !== undefined && (
-        <p>
-          Saved discount: <strong>{money(pricing.discountAmount)}</strong>
-        </p>
-      )}
-      {!!pricing.discountAllocations?.length && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <caption className="sr-only">Server discount allocations</caption>
-            <thead>
-              <tr>
-                {["Charge", "Saved date", "Eligible amount", "Discount"].map(
-                  (v) => (
-                    <th key={v} className="px-2 py-2">
-                      {v}
-                    </th>
-                  ),
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-semibold">Voucher discount</h3>
+          {pricing.voucher ? (
+            <>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                  <TicketPercent size={14} aria-hidden="true" />
+                  {pricing.voucher.code}
+                </span>
+                {pricing.voucher.applicationBasis === "PER_NIGHT" && (
+                  <span className="text-xs text-muted-foreground">
+                    Applied per charged night
+                  </span>
                 )}
-              </tr>
-            </thead>
-            <tbody>
-              {pricing.discountAllocations.map((r, i) => (
-                <tr key={i} className="border-t border-border-soft">
-                  <td className="px-2 py-2">
-                    {r.type && r.lineId ? (
-                      <>
-                        {r.type}
-                        <span className="block break-all text-muted-foreground">
-                          {r.lineId}
-                        </span>
-                      </>
-                    ) : (
-                      "Aggregate discount"
-                    )}
-                  </td>
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    {r.date ?? "Not dated"}
-                  </td>
-                  <td className="px-2 py-2 tabular-nums">
-                    {money(r.eligibleAmount)}
-                  </td>
-                  <td className="px-2 py-2 tabular-nums">
-                    {money(r.discountAmount)}
-                  </td>
-                </tr>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Applies to{" "}
+                {pricing.voucher.chargeScope === "PACKAGE_ONLY"
+                  ? "package and entrance charges"
+                  : "package, entrance, and eligible extras"}
+                .
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Discount recorded with this booking.
+            </p>
+          )}
+        </div>
+        {pricing.discountAmount !== undefined && (
+          <div className="rounded-lg bg-background px-4 py-3 sm:text-right">
+            <p className="text-xs text-muted-foreground">Discount applied</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums">
+              {money(pricing.discountAmount)}
+            </p>
+          </div>
+        )}
+      </div>
+      {!!pricing.discountAllocations?.length && (
+        <div className="mt-4 border-t border-border-soft pt-2">
+          <Table
+            label="Discount breakdown"
+            columns={[
+              { width: 180 },
+              { width: 140 },
+              { width: 150 },
+              { width: 130 },
+            ]}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Charge</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead align="right" numeric>
+                  Eligible amount
+                </TableHead>
+                <TableHead align="right" numeric>
+                  Discount
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pricing.discountAllocations.map((entry, index) => (
+                <TableRow key={index}>
+                  <TableCell>
+                    {entry.type
+                      ? {
+                          PACKAGE: "Package",
+                          ENTRANCE: "Entrance",
+                          EXTRA: "Extra",
+                        }[entry.type]
+                      : "Booking charges"}
+                  </TableCell>
+                  <TableCell>{date(entry.date)}</TableCell>
+                  <TableCell align="right" numeric>
+                    {money(entry.eligibleAmount)}
+                  </TableCell>
+                  <TableCell align="right" numeric className="font-medium">
+                    {money(entry.discountAmount)}
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">
-        Saved server evidence. Dates describe the returned charge basis.
-      </p>
     </section>
   );
 }

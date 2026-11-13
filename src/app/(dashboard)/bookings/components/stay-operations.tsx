@@ -19,6 +19,8 @@ import type {
   StayReadinessBlocker,
 } from "@/lib/reservations/types";
 
+import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
+
 type InspectionDraftLine = {
   materialId: string;
   usableQuantity: string;
@@ -141,7 +143,7 @@ function actionError(error: unknown): string {
   if (error.status === 409)
     return "Readiness changed before the action completed. Review the refreshed blockers before trying again.";
   if (error.status === 429)
-    return "Too many requests. Please try again later.";
+    return "Too many requests. Please wait before trying again.";
   if (error.status === 503)
     return "Stay operations are temporarily unavailable.";
   return error.message;
@@ -152,13 +154,19 @@ export function StayOperations({
   onUpdated,
   refreshKey = 0,
   onBusyChange,
+  onManageGuests,
+  showPaymentAction = true,
 }: {
+  showPaymentAction?: boolean;
+  onManageGuests?: () => void;
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
   refreshKey?: number;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { user } = useAuth();
+  const [recordingPayment, setRecordingPayment] = useState(false);
+  const canRecordPayment = hasPermission(user, permissions.paymentsCreate);
   const canCheckIn = hasPermission(user, permissions.reservationsCheckIn);
   const canCheckOut = hasPermission(user, permissions.reservationsCheckOut);
   const relevant =
@@ -275,8 +283,7 @@ export function StayOperations({
         <div>
           <h3 className="text-sm font-semibold">Stay readiness</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Advisory only. The backend checks every requirement again when the
-            action runs.
+            Review what needs attention before check-in or check-out.
           </p>
         </div>
         <Button
@@ -318,7 +325,24 @@ export function StayOperations({
             </div>
             <div>
               <dt className="text-muted-foreground">Balance due</dt>
-              <dd>₱{readiness.paymentSummary.balanceDue}</dd>
+              <dd className="flex flex-wrap items-center gap-2">
+                ₱{readiness.paymentSummary.balanceDue}
+                {showPaymentAction &&
+                  canRecordPayment &&
+                  readiness.paymentSummary.balanceDue !== "0.00" && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={Boolean(submitting)}
+                      onClick={() => {
+                        setConfirming(null);
+                        setRecordingPayment(true);
+                      }}
+                    >
+                      Record payment
+                    </Button>
+                  )}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Schedule</dt>
@@ -338,6 +362,17 @@ export function StayOperations({
               ))}
             </ul>
           )}
+          {onManageGuests &&
+            assessment.blockers.includes("INCOMPLETE_OCCUPANTS") && (
+              <Button
+                className="mt-3"
+                size="sm"
+                variant="secondary"
+                onClick={onManageGuests}
+              >
+                Complete guest list
+              </Button>
+            )}
           {canProceed && confirming !== action && (
             <div className="mt-4 flex justify-end">
               <Button size="sm" onClick={beginConfirmation}>
@@ -482,6 +517,28 @@ export function StayOperations({
             </div>
           )}
         </div>
+      )}
+      {recordingPayment && (
+        <RecordReservationPaymentDialog
+          reservationId={reservation.id}
+          reference={reservation.bookingReference}
+          balanceDue={
+            readiness?.paymentSummary.balanceDue ??
+            reservation.paymentSummary.balanceDue
+          }
+          onClose={() => setRecordingPayment(false)}
+          onBusyChange={onBusyChange}
+          onRefresh={async () => {
+            try {
+              onUpdated(await getReservation(reservation.id));
+            } catch {
+              setError(
+                "Payment details could not be refreshed. Refresh the reservation before collecting another payment.",
+              );
+            }
+            await loadReadiness();
+          }}
+        />
       )}
     </section>
   );

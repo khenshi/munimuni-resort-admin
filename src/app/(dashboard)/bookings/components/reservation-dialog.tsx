@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Dialog,
+  PageHeader,
+  Card,
+  Button,
+  Tabs,
   StatusBadge,
   statusTone,
   Table,
@@ -19,12 +23,26 @@ import type {
 } from "@/lib/reservations/types";
 import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
+import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
 import { ReservationActions } from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
 import { ReservationPaymentProofs } from "./reservation-payment-proofs";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
+
+import {
+  useNavigationGuard,
+  useBeforeUnloadWarning,
+} from "@/components/layout/navigation-guard";
+import { ReservationPaymentLedgerView } from "../../payments/components/payment-ledger-view";
+
+import { useAuth } from "@/components/auth/auth-provider";
+import { hasPermission, permissions } from "@/lib/auth/permissions";
+import { getReservation } from "@/lib/reservations/reservations-api";
+
+import styles from "./booking-detail.module.css";
+import { ArrowLeft, CalendarDays, Users, Wallet, Package } from "lucide-react";
 
 const statusLabels = {
   CONFIRMED: "Confirmed",
@@ -72,24 +90,49 @@ export function ReservationDialog({
   reservation,
   onClose,
   onUpdated,
+  page = false,
 }: {
+  page?: boolean;
   reservation: StaffReservation;
   onClose: () => void;
   onUpdated: (reservation: StaffReservation) => void;
 }) {
+  const { user } = useAuth();
   const [readinessRefreshKey, setReadinessRefreshKey] = useState(0);
   const [reviewingPayment, setReviewingPayment] = useState(false);
   const [performingStayAction, setPerformingStayAction] = useState(false);
+  const [tab, setTab] = useState("Overview");
+  const [visitedGuests, setVisitedGuests] = useState(false);
+  const [savingGuests, setSavingGuests] = useState(false);
+  const [actionsBusy, setActionsBusy] = useState(false);
+  const [recordingPayment, setRecordingPayment] = useState(false);
+  const [addGuestRequest, setAddGuestRequest] = useState(0);
+  const [paymentRefreshError, setPaymentRefreshError] = useState<string | null>(
+    null,
+  );
+  const busy =
+    reviewingPayment || performingStayAction || savingGuests || actionsBusy;
+  const { registerNavigationGuard } = useNavigationGuard();
+  useBeforeUnloadWarning(busy);
+  useEffect(() => {
+    if (!page) return;
+    return registerNavigationGuard({
+      shouldBlock: () => busy,
+      onNavigationAttempt: () => undefined,
+    });
+  }, [page, busy, registerNavigationGuard]);
+  const Frame = page ? ReservationPageFrame : Dialog;
+  const show = (name: string) => !page || tab === name;
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
   }
   return (
-    <Dialog
+    <Frame
       title={`Reservation ${reservation.bookingReference}`}
       size="2xl"
       onClose={() => {
-        if (!reviewingPayment && !performingStayAction) onClose();
+        if (!busy) onClose();
       }}
       description={
         <>
@@ -102,23 +145,165 @@ export function ReservationDialog({
           {reservation.bookingType === "WALK_IN" && (
             <StatusBadge tone="neutral">Walk-in</StatusBadge>
           )}
-          <span>
-            {reservation.package.type === "OVERNIGHT"
-              ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
-              : date(reservation.stay.startDate)}
-          </span>
-          <span aria-hidden="true" className="text-border">
-            |
-          </span>
-          <span>
-            <span className="text-foreground-muted">Balance</span>{" "}
-            <span className="font-semibold tabular-nums text-foreground">
-              {money(reservation.paymentSummary.balanceDue)}
-            </span>
-          </span>
+          {!page && (
+            <>
+              <span>
+                {reservation.package.type === "OVERNIGHT"
+                  ? `${date(reservation.stay.startDate)} – ${date(reservation.stay.endDate)}`
+                  : date(reservation.stay.startDate)}
+              </span>
+              <span aria-hidden="true" className="text-border">
+                |
+              </span>
+              <span>
+                <span className="text-foreground-muted">Balance</span>{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {money(reservation.paymentSummary.balanceDue)}
+                </span>
+              </span>
+            </>
+          )}
         </>
       }
     >
+      {page && (
+        <Card
+          className="mb-6"
+          bodyClassName="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4"
+        >
+          {[
+            {
+              label: "Package",
+              value: reservation.package.name,
+              detail:
+                reservation.package.type === "OVERNIGHT"
+                  ? "Overnight stay"
+                  : "Day tour",
+              icon: Package,
+            },
+            {
+              label: "Stay",
+              value: date(reservation.stay.startDate),
+              detail:
+                reservation.package.type === "OVERNIGHT"
+                  ? `Until ${date(reservation.stay.endDate)}`
+                  : `${reservation.schedule.checkInTime} – ${reservation.schedule.checkOutTime} · Manila`,
+              icon: CalendarDays,
+            },
+            {
+              label: "Guests",
+              value: `${reservation.stay.guestCount} ${reservation.stay.guestCount === 1 ? "guest" : "guests"}`,
+              detail: `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
+              icon: Users,
+            },
+            {
+              label: "Balance due",
+              value: money(reservation.paymentSummary.balanceDue),
+              detail:
+                reservation.paymentSummary.balanceDue === "0.00"
+                  ? "Fully paid"
+                  : "Payment outstanding",
+              icon: Wallet,
+            },
+          ].map(({ label, value, detail, icon: Icon }) => (
+            <div key={label} className="min-w-0">
+              <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+                <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
+                {label}
+              </div>
+              <p
+                className={`break-words text-base font-semibold tracking-tight ${label === "Balance due" ? "tabular-nums" : ""}`}
+              >
+                {value}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+            </div>
+          ))}
+        </Card>
+      )}
+      {page && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 [&>[role=tablist]]:mb-0">
+          <Tabs
+            tabs={["Overview", "Guests", "Payments", "History"]}
+            active={tab}
+            onChange={(next) => {
+              if (!busy) {
+                setTab(next);
+                if (next === "Guests") setVisitedGuests(true);
+              }
+            }}
+            ariaLabel="Booking sections"
+          />
+          <div
+            role="group"
+            aria-label="Booking quick actions"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {hasPermission(user, permissions.paymentsCreate) &&
+              (reservation.status === "CONFIRMED" ||
+                reservation.status === "CHECKED_IN") &&
+              reservation.paymentSummary.balanceDue !== "0.00" && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => setRecordingPayment(true)}
+                >
+                  <Wallet size={15} aria-hidden="true" />
+                  Record payment
+                </Button>
+              )}
+            {hasPermission(user, permissions.guestsRead) &&
+              hasPermission(user, permissions.guestsUpdate) &&
+              reservation.status === "CONFIRMED" &&
+              reservation.occupantRegistration.registeredCount <
+                reservation.occupantRegistration.expectedCount && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setVisitedGuests(true);
+                    setTab("Guests");
+                    setAddGuestRequest((value) => value + 1);
+                  }}
+                >
+                  <Users size={15} aria-hidden="true" />
+                  Add guest
+                </Button>
+              )}
+          </div>
+        </div>
+      )}
+      {page && paymentRefreshError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {paymentRefreshError}
+        </p>
+      )}
+      {page && recordingPayment && (
+        <RecordReservationPaymentDialog
+          reservationId={reservation.id}
+          reference={reservation.bookingReference}
+          balanceDue={reservation.paymentSummary.balanceDue}
+          onClose={() => setRecordingPayment(false)}
+          onBusyChange={setReviewingPayment}
+          onRefresh={async () => {
+            try {
+              handleUpdated(await getReservation(reservation.id));
+              setPaymentRefreshError(null);
+            } catch {
+              setPaymentRefreshError(
+                "Payment details could not be refreshed. Refresh this booking before recording another payment.",
+              );
+            }
+          }}
+        />
+      )}
+      {page && busy && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          Saving changes. Please wait before leaving this booking.
+        </p>
+      )}
       {reservation.status === "CANCELLED" && (
         <div className="mb-5 rounded-lg border border-status-neutral-border bg-status-neutral-soft px-4 py-3 text-sm">
           <p className="font-semibold text-status-neutral">
@@ -129,248 +314,384 @@ export function ReservationDialog({
           </p>
         </div>
       )}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]">
-        <div className="order-2 min-w-0 lg:order-1">
-          <Details
-            title="Booking"
-            rows={[
-              ["Status", statusLabels[reservation.status]],
-              ["Booking version", String(reservation.bookingVersion)],
-              ["Change status", changeStatusLabels[reservation.changeStatus]],
-              ["Package", reservation.package.name],
-              ["Arrival", date(reservation.stay.startDate)],
-              [
-                reservation.package.type === "OVERNIGHT"
-                  ? "Checkout"
-                  : "Booking type",
-                reservation.package.type === "OVERNIGHT"
-                  ? date(reservation.stay.endDate)
-                  : "Day tour",
-              ],
-              ["Guests", String(reservation.stay.guestCount)],
-              [
-                "Guest list",
-                `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
-              ],
-            ]}
-          />
-          <Details
-            title="Contact"
-            rows={[
-              ["Name", guestName(reservation)],
-              ["Phone", reservation.contact.phone],
-              ["Email", reservation.contact.email ?? "—"],
-              ["Special requests", reservation.specialRequests ?? "None"],
-            ]}
-          />
-          <ReservationRevisionHistory reservationId={reservation.id} />
-          <section className="mt-6 border-t border-border-soft pt-5">
-            <h3 className="text-sm font-semibold">Saved booking extras</h3>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              These historical values were saved with the reservation and do not
-              change when the live Extras catalog is edited.
-            </p>
-            {reservation.extras.length === 0 ? (
-              <p className="mt-3 text-sm text-foreground-muted">
-                No extras were selected.
-              </p>
-            ) : (
-              <div className="mt-3 min-w-0">
-                <Table
-                  label="Reservations details"
-                  columns={[
-                    { width: 220 },
-                    { width: 150 },
-                    { width: 110 },
-                    { width: 90 },
-                    { width: 110 },
-                  ]}
-                >
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="pr-3">Extra</TableHead>
-                      <TableHead>Pricing</TableHead>
-                      <TableHead numeric>Unit price</TableHead>
-                      <TableHead numeric>Quantity</TableHead>
-                      <TableHead numeric className="pl-3">
-                        Subtotal
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {reservation.extras.map((extra) => (
-                      <TableRow key={extra.id}>
-                        <TableCell className="pr-3">
-                          <p className="font-medium">
-                            <TruncatedText>{extra.name}</TruncatedText>
-                          </p>
-
-                          {extra.effect === "EARLY_CHECK_IN" && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              <TruncatedText>
-                                Early check-in at {extra.earlyCheckInTime}
-                              </TruncatedText>
-                            </p>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {extraPricingLabels[extra.pricingMode]}
-                        </TableCell>
-                        <TableCell numeric className="tabular-nums">
-                          {money(extra.unitPrice)}
-                        </TableCell>
-                        <TableCell numeric className="tabular-nums">
-                          {extra.quantity}
-                        </TableCell>
-                        <TableCell
-                          numeric
-                          className="pl-3 font-medium tabular-nums"
-                        >
-                          {money(extra.subtotal)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </section>
-          <Details
-            title="Saved effective schedule"
-            rows={[
-              [
-                "Check-in",
-                `${dateTime(reservation.schedule.scheduledCheckInAt)} (${reservation.schedule.checkInTime})`,
-              ],
-              [
-                "Check-out",
-                `${dateTime(reservation.schedule.scheduledCheckOutAt)} (${reservation.schedule.checkOutTime})`,
-              ],
-              ["Timezone", reservation.schedule.timezone],
-            ]}
-          />
-          <Details
-            title="Deposit and balance"
-            rows={[
-              ["Reservation total", money(reservation.pricing.totalAmount)],
-              ["Package subtotal", money(reservation.pricing.packageSubtotal)],
-              [
-                "Entrance subtotal",
-                money(reservation.pricing.entranceSubtotal),
-              ],
-              ["Extras subtotal", money(reservation.pricing.extrasSubtotal)],
-              ["Balance due", money(reservation.paymentSummary.balanceDue)],
-              [
-                `Required deposit (${reservation.deposit.percentage}%)`,
-                money(reservation.deposit.requiredAmount),
-              ],
-              [
-                "Deposit",
-                <StatusBadge
-                  key="deposit"
-                  tone={reservation.deposit.satisfied ? "success" : "warning"}
-                >
-                  {reservation.deposit.satisfied ? "Satisfied" : "Outstanding"}
-                </StatusBadge>,
-              ],
-              [
-                "Payment",
-                <StatusBadge
-                  key="payment"
-                  tone={statusTone(reservation.paymentSummary.state)}
-                >
-                  {reservation.paymentSummary.state.replaceAll("_", " ")}
-                </StatusBadge>,
-              ],
-            ]}
-          />
-          <ReservationPaymentProofs
-            key={reservation.id}
-            reservationId={reservation.id}
-            onUpdated={handleUpdated}
-            onBusyChange={setReviewingPayment}
-          />
-          <VoucherPricingEvidence pricing={reservation.pricing} />
-          <PricingBreakdownList
-            breakdown={reservation.pricing.breakdown}
-            title="Saved server pricing breakdown"
-          />
-          {reservation.bookingType === "WALK_IN" && (
-            <WalkInPaymentEvidence reservationId={reservation.id} />
+      <div
+        className={
+          page
+            ? `grid items-start gap-5 ${tab === "Overview" ? "lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`
+            : "grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]"
+        }
+      >
+        <div
+          className={page ? styles.column : "min-w-0"}
+          hidden={page && tab === "Guests"}
+        >
+          {show("Overview") && (
+            <>
+              <Details
+                contained={page}
+                title="Booking"
+                rows={[
+                  ["Status", statusLabels[reservation.status]],
+                  ...(!page
+                    ? [
+                        [
+                          "Booking version",
+                          String(reservation.bookingVersion),
+                        ] as [string, ReactNode],
+                      ]
+                    : []),
+                  [
+                    "Change status",
+                    changeStatusLabels[reservation.changeStatus],
+                  ],
+                  ["Package", reservation.package.name],
+                  ["Arrival", date(reservation.stay.startDate)],
+                  [
+                    reservation.package.type === "OVERNIGHT"
+                      ? "Checkout"
+                      : "Booking type",
+                    reservation.package.type === "OVERNIGHT"
+                      ? date(reservation.stay.endDate)
+                      : "Day tour",
+                  ],
+                  ["Guests", String(reservation.stay.guestCount)],
+                  [
+                    "Guest list",
+                    `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
+                  ],
+                ]}
+              />
+              <Details
+                contained={page}
+                title="Contact"
+                rows={[
+                  ["Name", guestName(reservation)],
+                  ["Phone", reservation.contact.phone],
+                  ["Email", reservation.contact.email ?? "—"],
+                  ["Special requests", reservation.specialRequests ?? "None"],
+                ]}
+              />
+            </>
           )}
-          {reservation.package.accommodationRequirements.length > 0 && (
-            <section className="mt-6 border-t border-border-soft pt-5">
-              <h3 className="text-sm font-semibold">Physical units</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Required:{" "}
-                {reservation.package.accommodationRequirements
-                  .map(
-                    (requirement) =>
-                      `${requirement.quantity}× ${requirement.accommodationTypeName}`,
-                  )
-                  .join(", ")}
-              </p>
-              {reservation.unitAssignments.length ? (
-                <ul className="mt-3 space-y-2">
-                  {reservation.unitAssignments.map((item) => (
-                    <li
-                      key={item.id}
-                      className="rounded-lg bg-background px-3 py-2 text-sm"
-                    >
-                      <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
-                      {item.accommodationType.name}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  No physical units are assigned.
+          {show("History") && (
+            <ReservationRevisionHistory
+              reservationId={reservation.id}
+              autoLoad={page}
+            />
+          )}
+          {show("Overview") && (
+            <>
+              <section className="mt-6 border-t border-border-soft pt-5">
+                <h3 className="text-sm font-semibold">Saved booking extras</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Extras included in this booking.
                 </p>
-              )}
-            </section>
+                {reservation.extras.length === 0 ? (
+                  <p className="mt-3 text-sm text-foreground-muted">
+                    No extras were selected.
+                  </p>
+                ) : (
+                  <div className="mt-3 min-w-0">
+                    <Table
+                      label="Reservations details"
+                      columns={[
+                        { width: 220 },
+                        { width: 150 },
+                        { width: 110 },
+                        { width: 90 },
+                        { width: 110 },
+                      ]}
+                    >
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="pr-3">Extra</TableHead>
+                          <TableHead>Pricing</TableHead>
+                          <TableHead numeric>Unit price</TableHead>
+                          <TableHead numeric>Quantity</TableHead>
+                          <TableHead numeric className="pl-3">
+                            Subtotal
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {reservation.extras.map((extra) => (
+                          <TableRow key={extra.id}>
+                            <TableCell className="pr-3">
+                              <p className="font-medium">
+                                <TruncatedText>{extra.name}</TruncatedText>
+                              </p>
+
+                              {extra.effect === "EARLY_CHECK_IN" && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  <TruncatedText>
+                                    Early check-in at {extra.earlyCheckInTime}
+                                  </TruncatedText>
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {extraPricingLabels[extra.pricingMode]}
+                            </TableCell>
+                            <TableCell numeric className="tabular-nums">
+                              {money(extra.unitPrice)}
+                            </TableCell>
+                            <TableCell numeric className="tabular-nums">
+                              {extra.quantity}
+                            </TableCell>
+                            <TableCell
+                              numeric
+                              className="pl-3 font-medium tabular-nums"
+                            >
+                              {money(extra.subtotal)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </section>
+              <Details
+                contained={page}
+                title={page ? "Stay schedule" : "Saved effective schedule"}
+                rows={[
+                  [
+                    "Check-in",
+                    `${dateTime(reservation.schedule.scheduledCheckInAt)} (${reservation.schedule.checkInTime})`,
+                  ],
+                  [
+                    "Check-out",
+                    `${dateTime(reservation.schedule.scheduledCheckOutAt)} (${reservation.schedule.checkOutTime})`,
+                  ],
+                  ["Timezone", reservation.schedule.timezone],
+                ]}
+              />
+            </>
           )}
+          {show("Payments") && (
+            <>
+              {page && hasPermission(user, permissions.paymentsRead) && (
+                <ReservationPaymentLedgerView
+                  summaryTitle="Payment summary"
+                  reservationId={reservation.id}
+                  onBusyChange={setReviewingPayment}
+                  onUpdated={async () =>
+                    handleUpdated(await getReservation(reservation.id))
+                  }
+                />
+              )}
+              <Details
+                contained={page}
+                title="Deposit and balance"
+                rows={[
+                  ["Reservation total", money(reservation.pricing.totalAmount)],
+                  [
+                    "Package subtotal",
+                    money(reservation.pricing.packageSubtotal),
+                  ],
+                  [
+                    "Entrance subtotal",
+                    money(reservation.pricing.entranceSubtotal),
+                  ],
+                  [
+                    "Extras subtotal",
+                    money(reservation.pricing.extrasSubtotal),
+                  ],
+                  ["Balance due", money(reservation.paymentSummary.balanceDue)],
+                  [
+                    `Required deposit (${reservation.deposit.percentage}%)`,
+                    money(reservation.deposit.requiredAmount),
+                  ],
+                  [
+                    "Deposit",
+                    <StatusBadge
+                      key="deposit"
+                      tone={
+                        reservation.deposit.satisfied ? "success" : "warning"
+                      }
+                    >
+                      {reservation.deposit.satisfied
+                        ? "Satisfied"
+                        : "Outstanding"}
+                    </StatusBadge>,
+                  ],
+                  [
+                    "Payment",
+                    <StatusBadge
+                      key="payment"
+                      tone={statusTone(reservation.paymentSummary.state)}
+                    >
+                      {reservation.paymentSummary.state.replaceAll("_", " ")}
+                    </StatusBadge>,
+                  ],
+                ]}
+              />
+              <ReservationPaymentProofs
+                key={reservation.id}
+                reservationId={reservation.id}
+                onUpdated={handleUpdated}
+                onBusyChange={setReviewingPayment}
+              />
+              <VoucherPricingEvidence pricing={reservation.pricing} />
+              <PricingBreakdownList
+                breakdown={reservation.pricing.breakdown}
+                title={
+                  page ? "Price breakdown" : "Saved server pricing breakdown"
+                }
+              />
+              {reservation.bookingType === "WALK_IN" && (
+                <WalkInPaymentEvidence reservationId={reservation.id} />
+              )}
+            </>
+          )}
+          {show("Overview") &&
+            reservation.package.accommodationRequirements.length > 0 && (
+              <section className="mt-6 border-t border-border-soft pt-5">
+                <h3 className="text-sm font-semibold">Physical units</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Required:{" "}
+                  {reservation.package.accommodationRequirements
+                    .map(
+                      (requirement) =>
+                        `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                    )
+                    .join(", ")}
+                </p>
+                {reservation.unitAssignments.length ? (
+                  <ul className="mt-3 space-y-2">
+                    {reservation.unitAssignments.map((item) => (
+                      <li
+                        key={item.id}
+                        className="rounded-lg bg-background px-3 py-2 text-sm"
+                      >
+                        <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
+                        {item.accommodationType.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    No physical units are assigned.
+                  </p>
+                )}
+              </section>
+            )}
         </div>
-        <aside className="order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6">
-          <StayOperations
-            reservation={reservation}
-            onUpdated={handleUpdated}
-            refreshKey={readinessRefreshKey}
-            onBusyChange={setPerformingStayAction}
-          />
-          <ReservationOccupants
-            reservation={reservation}
-            onReservationUpdated={handleUpdated}
-          />
-          <ReservationActions
-            reservation={reservation}
-            onUpdated={handleUpdated}
-          />
+        <aside
+          hidden={page && tab !== "Overview" && tab !== "Guests"}
+          className={
+            page
+              ? `${styles.sidebar} order-first lg:order-last`
+              : "order-1 min-w-0 [&>section:first-child]:mt-0 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0 lg:order-2 lg:sticky lg:top-0 lg:self-start lg:border-l lg:border-border-soft lg:pl-6"
+          }
+        >
+          {show("Overview") && (
+            <StayOperations
+              reservation={reservation}
+              onUpdated={handleUpdated}
+              refreshKey={readinessRefreshKey}
+              showPaymentAction={!page}
+              onBusyChange={setPerformingStayAction}
+              onManageGuests={
+                page
+                  ? () => {
+                      setVisitedGuests(true);
+                      setTab("Guests");
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {(!page || visitedGuests) && (
+            <div hidden={page && tab !== "Guests"}>
+              <ReservationOccupants
+                reservation={reservation}
+                onReservationUpdated={handleUpdated}
+                onBusyChange={setSavingGuests}
+                addRequest={addGuestRequest}
+              />
+            </div>
+          )}
+          {(page || show("Overview")) && (
+            <ReservationActions
+              showActionLabels={page}
+              onBusyChange={setActionsBusy}
+              reservation={reservation}
+              onUpdated={handleUpdated}
+            />
+          )}
         </aside>
       </div>
-    </Dialog>
+    </Frame>
   );
 }
 
 function Details({
   title,
   rows,
+  contained = false,
 }: {
   title: string;
   rows: Array<[string, ReactNode]>;
+  contained?: boolean;
 }) {
+  const content = (
+    <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-xs font-semibold text-muted-foreground">
+            {label}
+          </dt>
+          <dd className="mt-1 break-words text-foreground">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  if (contained)
+    return (
+      <Card
+        title={title}
+        className={styles.standardCard}
+        bodyClassName="[&>dl]:mt-0"
+      >
+        {content}
+      </Card>
+    );
   return (
     <section className="mt-6 first:mt-0 first:border-0 border-t border-border-soft pt-5 first:pt-0">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <dl className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs font-semibold text-muted-foreground">
-              {label}
-            </dt>
-            <dd className="mt-1 break-words text-foreground">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {content}
     </section>
+  );
+}
+
+function ReservationPageFrame({
+  title,
+  description,
+  children,
+  onClose,
+}: {
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+  size?: string;
+}) {
+  return (
+    <div className={styles.workspace}>
+      <PageHeader
+        title={title}
+        meta={
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {description}
+          </div>
+        }
+      >
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          <ArrowLeft size={15} aria-hidden="true" /> Back to list
+        </Button>
+      </PageHeader>
+      {children}
+    </div>
   );
 }

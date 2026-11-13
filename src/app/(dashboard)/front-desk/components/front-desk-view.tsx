@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Table,
   TableHeader,
@@ -21,12 +22,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
-import {
-  getReservation,
-  listReservations,
-} from "@/lib/reservations/reservations-api";
+import { listReservations } from "@/lib/reservations/reservations-api";
 import type { StaffReservation } from "@/lib/reservations/types";
-import { ReservationDialog } from "../../bookings/components/reservation-dialog";
 
 const views = [
   "Arrivals",
@@ -65,20 +62,22 @@ function errorMessage(error: unknown): string {
 
 export function FrontDeskView({
   initialView = "Arrivals",
+  initialPage = 1,
+  initialLimit = DEFAULT_PAGE_SIZE,
 }: {
   initialView?: View;
+  initialPage?: number;
+  initialLimit?: number;
 }) {
+  const router = useRouter();
   const [active, setActive] = useState<View>(initialView);
   const [items, setItems] = useState<StaffReservation[]>([]);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useState(initialPage);
+  const [pageSize, setPageSize] = useState(initialLimit);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedReservation, setSelectedReservation] =
-    useState<StaffReservation | null>(null);
-  const [loadingDetails, setLoadingDetails] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const invalidateRequests = useCallback(() => {
     requestSequence.current++;
@@ -127,16 +126,11 @@ export function FrontDeskView({
     return invalidateRequests;
   }, [load, invalidateRequests]);
 
-  async function openReservation(id: string) {
-    setLoadingDetails(id);
-    setError(null);
-    try {
-      setSelectedReservation(await getReservation(id));
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setLoadingDetails(null);
-    }
+  function openReservation(id: string) {
+    const returnTo = `/front-desk?${new URLSearchParams({ view: active, page: String(page), limit: String(pageSize) })}`;
+    router.push(
+      `/bookings/${encodeURIComponent(id)}?returnTo=${encodeURIComponent(returnTo)}`,
+    );
   }
 
   return (
@@ -267,10 +261,8 @@ export function FrontDeskView({
                       <TableCell sticky>
                         <ActionButton
                           action="review"
-                          iconOnly={false}
+                          iconOnly
                           size="sm"
-                          loading={loadingDetails === item.id}
-                          disabled={loadingDetails !== null}
                           onClick={() => void openReservation(item.id)}
                         >
                           Review
@@ -299,17 +291,6 @@ export function FrontDeskView({
           />
         )}
       </Card>
-      {selectedReservation && (
-        <ReservationDialog
-          key={selectedReservation.id}
-          reservation={selectedReservation}
-          onClose={() => setSelectedReservation(null)}
-          onUpdated={(updated) => {
-            setSelectedReservation(updated);
-            void load();
-          }}
-        />
-      )}
     </div>
   );
 }

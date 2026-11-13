@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptText, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui";
@@ -144,19 +145,26 @@ export function ReservationPaymentProofs({
       aria-label="Additional payment receipts"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Additional payment receipts</h3>
+        <div>
+          <h3 className="text-sm font-semibold">Additional payment receipts</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Submitted payments count toward the balance only after approval.
+          </p>
+        </div>
         <Button
           size="sm"
           variant="secondary"
           disabled={loading || busy}
           onClick={() => void load().then(refreshReservation)}
         >
+          <RefreshCw
+            size={14}
+            aria-hidden="true"
+            className={loading ? "motion-safe:animate-spin" : ""}
+          />
           Refresh receipts
         </Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Submitted payments count toward the balance only after approval.
-      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
@@ -167,9 +175,17 @@ export function ReservationPaymentProofs({
           Loading payment receipts…
         </p>
       ) : !error && items.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          No payment receipts awaiting review.
-        </p>
+        <div className="mt-4 flex items-center gap-3 rounded-lg bg-background px-4 py-3">
+          <ReceiptText
+            size={18}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className="shrink-0 text-muted-foreground"
+          />
+          <p className="text-sm text-muted-foreground">
+            No payment receipts awaiting review.
+          </p>
+        </div>
       ) : null}
       {!loading && items.length > 1 && (
         <div

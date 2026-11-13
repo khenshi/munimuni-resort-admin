@@ -147,6 +147,10 @@ describe("reservation receipt review", () => {
       expect(screen.getByText("Checkout").parentElement).toHaveTextContent(
         "5:00 PM",
       );
+      fireEvent.click(screen.getByRole("tab", { name: "Guests" }));
+      expect(
+        screen.queryByRole("heading", { name: "Internal notes" }),
+      ).not.toBeInTheDocument();
     },
   );
 

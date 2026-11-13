@@ -36,6 +36,7 @@ export type ReservationActionHandlers = {
 type ReservationActionsProps = {
   onAssignUnits?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  showInternalNotes?: boolean;
   showActionLabels?: boolean;
   showInlineActions?: boolean;
   reservation: StaffReservation;
@@ -69,6 +70,7 @@ export const ReservationActions = forwardRef<
     onUpdated,
     onAssignUnits,
     showActionLabels = false,
+    showInternalNotes = true,
     showInlineActions = true,
     onBusyChange,
   },
@@ -134,7 +136,7 @@ export const ReservationActions = forwardRef<
     [openAmendment, openCancellation, openRevisionHold],
   );
 
-  async function run(task: () => Promise<StaffReservation>, message: string) {
+  async function run(task: () => Promise<StaffReservation>) {
     setSubmitting(true);
     setError(null);
     setNotice(null);
@@ -142,7 +144,6 @@ export const ReservationActions = forwardRef<
       const updated = await task();
       onUpdated(updated);
       setAction(null);
-      setNotice(message);
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {
         try {
@@ -319,58 +320,58 @@ export const ReservationActions = forwardRef<
   );
   return (
     <>
-      <section className="mt-6 border-t border-border-soft pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold">Internal notes</h3>
-          {canUpdate && action !== "notes" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setAction("notes");
-                setError(null);
+      {showInternalNotes && (
+        <section className="mt-6 border-t border-border-soft pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">Internal notes</h3>
+            {canUpdate && action !== "notes" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setAction("notes");
+                  setError(null);
+                }}
+              >
+                {reservation.internalNotes ? "Edit notes" : "Add notes"}
+              </Button>
+            )}
+          </div>
+          {action === "notes" ? (
+            <form
+              className="mt-3 rounded-lg bg-background p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(() =>
+                  updateReservationNotes(reservation.id, notes.trim() || null),
+                );
               }}
             >
-              {reservation.internalNotes ? "Edit notes" : "Add notes"}
-            </Button>
-          )}
-        </div>
-        {action === "notes" ? (
-          <form
-            className="mt-3 rounded-lg bg-background p-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(
-                () =>
-                  updateReservationNotes(reservation.id, notes.trim() || null),
-                "Internal notes updated.",
-              );
-            }}
-          >
-            <Field label="Internal notes">
-              <textarea
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                maxLength={2000}
-                rows={5}
-                className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              <Field label="Internal notes">
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  maxLength={2000}
+                  rows={5}
+                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                />
+              </Field>
+              <p className="mt-1 text-right text-xs text-muted-foreground">
+                {notes.length}/2000
+              </p>
+              <ActionButtons
+                disabled={submitting}
+                onCancel={() => setAction(null)}
+                label="Save notes"
               />
-            </Field>
-            <p className="mt-1 text-right text-xs text-muted-foreground">
-              {notes.length}/2000
+            </form>
+          ) : (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
+              {reservation.internalNotes ?? "No internal notes."}
             </p>
-            <ActionButtons
-              disabled={submitting}
-              onCancel={() => setAction(null)}
-              label="Save notes"
-            />
-          </form>
-        ) : (
-          <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-            {reservation.internalNotes ?? "No internal notes."}
-          </p>
-        )}
-      </section>
+          )}
+        </section>
+      )}
       {showActionSection && (
         <section className="mt-6 border-t border-border-soft pt-5">
           {notice && (

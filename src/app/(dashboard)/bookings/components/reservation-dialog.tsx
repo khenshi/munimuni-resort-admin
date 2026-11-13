@@ -802,6 +802,7 @@ export function ReservationDialog({
               ref={reservationActionsRef}
               onAssignUnits={openPhysicalUnitAssignments}
               showActionLabels={page}
+              showInternalNotes={!page || tab === "Overview"}
               showInlineActions={!page}
               onBusyChange={setActionsBusy}
               reservation={reservation}

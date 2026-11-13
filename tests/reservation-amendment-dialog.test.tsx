@@ -307,6 +307,13 @@ describe("ReservationAmendmentDialog", () => {
   });
 
   it("requires and submits refund timing for a cheaper amendment", async () => {
+    const onClose = vi.fn();
+    const onUpdated = vi.fn();
+    const onNotice = vi.fn();
+    mocks.amend.mockResolvedValueOnce({
+      id: "change-1",
+      status: "APPROVED",
+    });
     mocks.preview.mockResolvedValueOnce({
       ...previewResponse,
       feeQuote: {
@@ -319,8 +326,9 @@ describe("ReservationAmendmentDialog", () => {
     render(
       <ReservationAmendmentDialog
         reservation={reservation}
-        onClose={vi.fn()}
-        onUpdated={vi.fn()}
+        onClose={onClose}
+        onUpdated={onUpdated}
+        onNotice={onNotice}
       />,
     );
 
@@ -357,5 +365,8 @@ describe("ReservationAmendmentDialog", () => {
         refundTiming: "CHECK_IN_DAY",
       }),
     );
+    expect(onNotice).not.toHaveBeenCalled();
+    expect(onUpdated).toHaveBeenCalledWith(reservation);
+    expect(onClose).toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   PaymentReviewCountsProvider,
+  ReviewCount,
   usePaymentReviewCounts,
 } from "@/components/layout/payment-review-counts";
 const mocks = vi.hoisted(() => ({
@@ -97,4 +98,26 @@ it("does not request review queues without review permission", async () => {
   );
   await waitFor(() => expect(mocks.booking).not.toHaveBeenCalled());
   expect(mocks.balance).not.toHaveBeenCalled();
+});
+
+it("hides only zero counts when requested", () => {
+  const { rerender } = render(
+    <ReviewCount
+      value={0}
+      itemLabel="booking changes pending"
+      hideZero
+    />,
+  );
+
+  expect(screen.queryByText("0")).not.toBeInTheDocument();
+
+  rerender(
+    <ReviewCount
+      value={2}
+      itemLabel="booking changes pending"
+      hideZero
+    />,
+  );
+
+  expect(screen.getByText("2")).toBeInTheDocument();
 });

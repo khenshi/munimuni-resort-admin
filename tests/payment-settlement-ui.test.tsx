@@ -197,6 +197,33 @@ describe("ReservationPaymentLedgerView settlement workflow", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("does not render zero-value settlement placeholders", async () => {
+    mocks.history.mockResolvedValue({
+      ...ledger,
+      refundSettlements: [
+        "placeholder-1",
+        "placeholder-2",
+        "placeholder-3",
+      ].map((id) => ({
+        ...ledger.refundSettlements[0],
+        id,
+        changeId: id,
+        agreedAmount: "0.00",
+        retainedFee: "0.00",
+        refundedAmount: "0.00",
+        remainingAmount: "0.00",
+      })),
+      financialAdjustmentsTotal: "0.00",
+    });
+    render(<ReservationPaymentLedgerView reservationId="reservation-1" />);
+
+    await screen.findByText("Transaction history");
+    expect(
+      screen.queryByText("Refund obligations and adjustments"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Settlement obligation")).not.toBeInTheDocument();
+  });
+
   it("keeps refund correction available after checkout and refreshes the restored obligation", async () => {
     const restoredLedger = {
       ...ledger,

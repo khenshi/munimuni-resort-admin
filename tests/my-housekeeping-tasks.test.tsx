@@ -45,8 +45,6 @@ function response(): HousekeepingTaskList {
         priority: "HIGH",
         taskType: null,
         materials: [],
-        roomMaterialTargets: [],
-        roomInspections: [],
         dispositions: [],
         notes: "Replace towels",
         cancellationReason: null,

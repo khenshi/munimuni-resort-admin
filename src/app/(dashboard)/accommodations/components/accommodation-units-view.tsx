@@ -37,12 +37,14 @@ import {
   createAccommodationUnit,
   deleteAccommodationUnit,
   getAccommodationUnit,
+  getAccommodationUnitBookings,
   listAccommodationTypes,
   listAccommodationUnits,
   updateAccommodationUnit,
 } from "@/lib/accommodations/accommodations-api";
 import type {
   AccommodationType,
+  AccommodationUnitBooking,
   AccommodationUnit,
   AccommodationUnitStatus,
   CreateAccommodationUnitInput,
@@ -57,7 +59,12 @@ import { DescriptionPreview } from "./description-preview";
 type StatusFilter = "" | AccommodationUnitStatus;
 type DialogState =
   | { type: "create" }
-  | { type: "details" | "edit" | "status" | "delete"; unit: AccommodationUnit };
+  | {
+      type: "details";
+      unit: AccommodationUnit;
+      bookings: AccommodationUnitBooking[];
+    }
+  | { type: "edit" | "status" | "delete"; unit: AccommodationUnit };
 
 const statusLabels: Record<AccommodationUnitStatus, string> = {
   ACTIVE: "Active",
@@ -169,7 +176,11 @@ export function AccommodationUnitsView() {
   async function openDetails(unit: AccommodationUnit) {
     setError(null);
     try {
-      setDialog({ type: "details", unit: await getAccommodationUnit(unit.id) });
+      const [details, bookings] = await Promise.all([
+        getAccommodationUnit(unit.id),
+        getAccommodationUnitBookings(unit.id),
+      ]);
+      setDialog({ type: "details", unit: details, bookings });
     } catch (caught: unknown) {
       setError(getErrorMessage(caught));
     }
@@ -394,6 +405,7 @@ export function AccommodationUnitsView() {
       {dialog?.type === "details" && (
         <AccommodationUnitDetailsDialog
           unit={dialog.unit}
+          bookings={dialog.bookings}
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => setDialog({ type: "edit", unit: dialog.unit })}
@@ -605,12 +617,14 @@ function AccommodationUnitFormDialog({
 
 function AccommodationUnitDetailsDialog({
   unit,
+  bookings,
   canUpdate,
   onClose,
   onEdit,
   onDelete,
 }: {
   unit: AccommodationUnit;
+  bookings: AccommodationUnitBooking[];
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -691,8 +705,67 @@ function AccommodationUnitDetailsDialog({
           />
         </div>
       </dl>
+      <section className="mt-6 border-t border-border pt-5">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Bookings</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Upcoming and currently checked-in bookings for this unit.
+          </p>
+        </div>
+        {bookings.length === 0 ? (
+          <p className="mt-4 rounded-lg border border-border-soft bg-background px-4 py-3 text-sm text-muted-foreground">
+            No upcoming or checked-in bookings.
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
+            {bookings.map((booking) => (
+              <li
+                key={booking.id}
+                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-foreground">
+                      {booking.bookingReference}
+                    </span>
+                    <StatusBadge
+                      tone={
+                        booking.status === "CHECKED_IN" ? "info" : "success"
+                      }
+                    >
+                      {booking.status === "CHECKED_IN"
+                        ? "Checked in"
+                        : "Upcoming"}
+                    </StatusBadge>
+                  </div>
+                  <p className="mt-1 text-sm text-foreground-soft">
+                    {booking.guestName} · {booking.guestCount} guest
+                    {booking.guestCount === 1 ? "" : "s"}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {booking.packageName}
+                  </p>
+                </div>
+                <p className="shrink-0 text-sm text-muted-foreground sm:text-right">
+                  {formatBookingDate(booking.startDate)} to{" "}
+                  {formatBookingDate(booking.endDate)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Dialog>
   );
+}
+
+function formatBookingDate(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "Asia/Manila",
+  }).format(new Date(`${value}T00:00:00+08:00`));
 }
 
 function AccommodationUnitDeleteDialog({

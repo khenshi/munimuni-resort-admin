@@ -264,7 +264,7 @@ describe("reservation compatibility", () => {
       },
       paymentSummary: reservation().paymentSummary,
       checkIn: { eligible: false, blockers: ["WRONG_STATUS"] },
-      checkOut: { eligible: true, blockers: [] },
+      checkOut: { eligible: true, blockers: [], rooms: [] },
     });
     expect(parsed.schedule.timezone).toBe("Asia/Manila");
     expect(parsed.schedule.scheduledCheckOutAt).toBe(
@@ -286,7 +286,7 @@ describe("reservation compatibility", () => {
           eligible: false,
           blockers: ["BOOKING_PAYMENT_PENDING"],
         },
-        checkOut: { eligible: false, blockers: [] },
+        checkOut: { eligible: false, blockers: [], rooms: [] },
       }),
     ).toMatchObject({
       checkIn: { blockers: ["BOOKING_PAYMENT_PENDING"] },

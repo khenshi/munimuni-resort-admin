@@ -5,6 +5,7 @@ import type {
   CreateHousekeepingMaterialInput,
   HousekeepingMaterial,
   HousekeepingMaterialKind,
+  HousekeepingMaterialPurpose,
   HousekeepingMaterialList,
   HousekeepingMaterialListQuery,
   HousekeepingMaterialStatus,
@@ -14,6 +15,7 @@ import type {
 } from "./types";
 
 const kinds: HousekeepingMaterialKind[] = ["CONSUMABLE", "REUSABLE"];
+const purposes: HousekeepingMaterialPurpose[] = ["WORK_SUPPLY", "LINEN"];
 const statuses: HousekeepingMaterialStatus[] = ["ACTIVE", "INACTIVE"];
 const stockStates: HousekeepingMaterialStockState[] = [
   "IN_STOCK",
@@ -51,6 +53,7 @@ export function parseHousekeepingMaterial(
     typeof value.name !== "string" ||
     (typeof value.description !== "string" && value.description !== null) ||
     !kinds.includes(value.kind as HousekeepingMaterialKind) ||
+    !purposes.includes(value.purpose as HousekeepingMaterialPurpose) ||
     !isQuantity(value.lowStockThreshold) ||
     !isQuantity(value.onHandQuantity) ||
     !isQuantity(value.inUseQuantity) ||
@@ -107,6 +110,7 @@ export async function listHousekeepingMaterials(
   const params = new URLSearchParams();
   if (query.search?.trim()) params.set("search", query.search.trim());
   if (query.kind) params.set("kind", query.kind);
+  if (query.purpose) params.set("purpose", query.purpose);
   if (query.status) params.set("status", query.status);
   if (query.stockState) params.set("stockState", query.stockState);
   if (query.page !== undefined) params.set("page", String(query.page));

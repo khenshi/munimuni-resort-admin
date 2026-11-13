@@ -59,27 +59,15 @@ export interface CancelHousekeepingTaskInput {
   expectedVersion: number;
   reason: string;
   dispositions: HousekeepingTaskDispositionInput[];
-  verifyRoomReady?: boolean;
-  readinessReason?: string;
 }
 
 export interface StartHousekeepingTaskInput {
   operationKey: string;
   expectedVersion: number;
-  inspection: HousekeepingRoomInspectionInput[];
-}
-
-export interface HousekeepingRoomInspectionInput {
-  materialId: string;
-  usableQuantity: string;
-  missingQuantity: string;
-  damagedQuantity: string;
-  note?: string | null;
 }
 
 export interface AmendHousekeepingTaskRequirementsInput {
   materials: Array<{ materialId: string; quantity: string }>;
-  reason: string;
   expectedVersion: number;
 }
 
@@ -123,8 +111,6 @@ export interface HousekeepingTask {
   priority: HousekeepingTaskPriority;
   taskType: HousekeepingTaskTypeSummary | null;
   materials: HousekeepingTaskMaterialRequirement[];
-  roomMaterialTargets: HousekeepingRoomMaterialTarget[];
-  roomInspections: HousekeepingRoomInspection[];
   dispositions: HousekeepingTaskDisposition[];
   notes: string | null;
   cancellationReason: string | null;
@@ -187,6 +173,7 @@ export interface AssignHousekeepingTaskInput {
 }
 
 export type HousekeepingMaterialKind = "CONSUMABLE" | "REUSABLE";
+export type HousekeepingMaterialPurpose = "WORK_SUPPLY" | "LINEN";
 export type HousekeepingMaterialStatus = "ACTIVE" | "INACTIVE";
 export type HousekeepingMaterialStockState =
   "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
@@ -223,21 +210,6 @@ export interface HousekeepingTaskMaterialRequirement {
   quantity: string;
 }
 
-export interface HousekeepingRoomMaterialTarget {
-  materialId: string;
-  quantity: string;
-}
-
-export interface HousekeepingRoomInspection {
-  materialId: string;
-  usableQuantity: string;
-  missingQuantity: string;
-  damagedQuantity: string;
-  note: string | null;
-  createdByUserId: string;
-  createdAt: string;
-}
-
 export interface HousekeepingTaskAllocation {
   id: string;
   material: HousekeepingTaskMaterialSummary;
@@ -262,15 +234,8 @@ export interface HousekeepingTaskStartPreview {
   version: number;
   status: HousekeepingTaskStatus;
   canStart: boolean;
-  requiresInspection: boolean;
   blockers: Array<{ code: string; message: string }>;
   materials: HousekeepingTaskStartPreviewMaterial[];
-  roomTargets: Array<{
-    materialId: string;
-    targetQuantity: string;
-    currentRoomQuantity: string;
-  }>;
-  roomBalances: HousekeepingPreviewBalance[];
 }
 
 export interface HousekeepingTaskCompletionPreview {
@@ -284,13 +249,8 @@ export interface HousekeepingTaskCompletionPreview {
 
 export interface HousekeepingRoomInventoryMaterial {
   material: HousekeepingTaskMaterialSummary;
-  standardQuantity: string;
-  additionQuantity: string;
-  targetQuantity: string;
-  roomQuantity: string;
-  shortage: string;
-  excess: string;
-  balances: HousekeepingPreviewBalance[];
+  requiredQuantity: string;
+  currentQuantity: string;
 }
 
 export interface HousekeepingRoomInventory {
@@ -321,6 +281,7 @@ export interface HousekeepingMaterial {
   name: string;
   description: string | null;
   kind: HousekeepingMaterialKind;
+  purpose: HousekeepingMaterialPurpose;
   unit: HousekeepingMaterialUnitSummary;
   lowStockThreshold: string;
   onHandQuantity: string;
@@ -340,6 +301,7 @@ export interface HousekeepingMaterialList {
 export interface HousekeepingMaterialListQuery {
   search?: string;
   kind?: HousekeepingMaterialKind;
+  purpose?: HousekeepingMaterialPurpose;
   status?: HousekeepingMaterialStatus;
   stockState?: HousekeepingMaterialStockState;
   page?: number;
@@ -351,6 +313,7 @@ export interface CreateHousekeepingMaterialInput {
   name: string;
   description?: string | null;
   kind: HousekeepingMaterialKind;
+  purpose?: HousekeepingMaterialPurpose;
   unitId: string;
   lowStockThreshold?: string;
 }
@@ -361,6 +324,7 @@ export interface UpdateHousekeepingMaterialInput {
   unitId?: string;
   lowStockThreshold?: string;
   status?: HousekeepingMaterialStatus;
+  purpose?: HousekeepingMaterialPurpose;
 }
 
 export type HousekeepingMaterialMovementType =
@@ -389,6 +353,7 @@ export interface HousekeepingMaterialMovement {
   id: string;
   type: HousekeepingMaterialMovementType;
   housekeepingTaskId: string | null;
+  reservationId: string | null;
   reference: string | null;
   reason: string | null;
   createdBy: HousekeepingStaffSummary;
@@ -419,6 +384,7 @@ export interface CreateHousekeepingMaterialMovementInput {
   type: HousekeepingMaterialMovementType;
   idempotencyKey: string;
   housekeepingTaskId?: string | null;
+  reservationId?: string | null;
   sourceLocationId?: string;
   destinationLocationId?: string;
   reference?: string | null;
@@ -471,6 +437,7 @@ export interface HousekeepingCatalogMaterialSummary {
   sku: string;
   name: string;
   kind: HousekeepingMaterialKind;
+  purpose: HousekeepingMaterialPurpose;
   unit: HousekeepingMaterialUnitReference;
 }
 
@@ -527,10 +494,5 @@ export interface HousekeepingRoomMaterial extends HousekeepingTaskTypeMaterial {
 
 export interface AccommodationTypeMaterialStandards {
   accommodationTypeId: string;
-  materials: HousekeepingRoomMaterial[];
-}
-
-export interface AccommodationUnitMaterialAdditions {
-  accommodationUnitId: string;
   materials: HousekeepingRoomMaterial[];
 }

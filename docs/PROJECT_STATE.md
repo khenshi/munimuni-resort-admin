@@ -49,6 +49,24 @@ Last updated: 2026-11-13
   controls. Updates refresh the current queue, and stay submissions prevent
   dialog dismissal until they finish. Bookings uses the same extracted dialog;
   backend endpoints, payloads, permissions, and business rules are unchanged.
+- Housekeeping task material edits (2026-11-13): administrator amendments no
+  longer require or send a reason; version checks and permission boundaries are
+  unchanged. Focused frontend and backend checks pass.
+
+- Physical-unit booking detail (2026-11-13): the unit detail modal now loads
+  confirmed upcoming and currently checked-in bookings through a dedicated
+  permission-gated backend route. The existing unit list/detail contract stays
+  unchanged, and no database schema change is required. Focused frontend and
+  backend tests, lint, formatting, and the backend production build pass.
+
+- Checkout room-material accountability (2026-11-12): room standards now drive
+  LINEN issuance at check-in and the booking detail checkout inspection. Staff
+  split current room stock into usable, damaged, and missing quantities;
+  backend inventory effects transfer usable linen to laundry, dispose damaged
+  linen, and adjust missing linen. Checkout blocks until inspection is complete,
+  then post-checkout housekeeping work is created separately. Physical-unit
+  additions and task-start room inspection are removed. Backend/frontend focused
+  checks pass; migration deployment and authenticated browser proof remain open.
 
 - Payment-gated booking amendments (2026-11-11): stay readiness accepts the
   backend's `BOOKING_PAYMENT_PENDING` blocker. Direct staff amendments use the

@@ -88,7 +88,8 @@ export function parseMaterialBalanceList(
         typeof material.id !== "string" ||
         typeof material.sku !== "string" ||
         typeof material.name !== "string" ||
-        !["CONSUMABLE", "REUSABLE"].includes(String(material.kind))
+        !["CONSUMABLE", "REUSABLE"].includes(String(material.kind)) ||
+        !["WORK_SUPPLY", "LINEN"].includes(String(material.purpose))
       )
         invalid();
       const unit = material.unit;
@@ -106,6 +107,7 @@ export function parseMaterialBalanceList(
           sku: material.sku,
           name: material.name,
           kind: material.kind as "CONSUMABLE" | "REUSABLE",
+          purpose: material.purpose as "WORK_SUPPLY" | "LINEN",
           unit: { id: unit.id, code: unit.code, symbol: unit.symbol },
         },
       };

@@ -13,8 +13,6 @@ import type {
   HousekeepingMaterialUnitReference,
   HousekeepingTaskAllocation,
   HousekeepingPreviewBalance,
-  HousekeepingRoomInspection,
-  HousekeepingRoomMaterialTarget,
   HousekeepingTaskCompletionPreview,
   HousekeepingTaskDisposition,
   HousekeepingTaskDispositionType,
@@ -135,6 +133,7 @@ export function parseHousekeepingTaskMaterialSummary(
     typeof value.sku !== "string" ||
     typeof value.name !== "string" ||
     !["CONSUMABLE", "REUSABLE"].includes(String(value.kind)) ||
+    !["WORK_SUPPLY", "LINEN"].includes(String(value.purpose)) ||
     typeof value.isActive !== "boolean"
   )
     invalidResponse();
@@ -152,33 +151,6 @@ function parseTaskMaterialRequirement(
     material: parseHousekeepingTaskMaterialSummary(value.material),
     quantity: value.quantity,
   };
-}
-
-function parseRoomMaterialTarget(
-  value: unknown,
-): HousekeepingRoomMaterialTarget {
-  if (
-    !isRecord(value) ||
-    typeof value.materialId !== "string" ||
-    typeof value.quantity !== "string"
-  )
-    invalidResponse();
-  return value as unknown as HousekeepingRoomMaterialTarget;
-}
-
-function parseRoomInspection(value: unknown): HousekeepingRoomInspection {
-  if (
-    !isRecord(value) ||
-    typeof value.materialId !== "string" ||
-    typeof value.usableQuantity !== "string" ||
-    typeof value.missingQuantity !== "string" ||
-    typeof value.damagedQuantity !== "string" ||
-    !isNullableString(value.note) ||
-    typeof value.createdByUserId !== "string" ||
-    typeof value.createdAt !== "string"
-  )
-    invalidResponse();
-  return value as unknown as HousekeepingRoomInspection;
 }
 
 export function parseHousekeepingTaskAllocation(
@@ -262,8 +234,6 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
     !priorities.includes(value.priority as HousekeepingTaskPriority) ||
     !Array.isArray(value.dispositions) ||
     !Array.isArray(value.materials) ||
-    !Array.isArray(value.roomMaterialTargets) ||
-    !Array.isArray(value.roomInspections) ||
     !isNullableString(value.notes) ||
     !isNullableString(value.cancellationReason) ||
     typeof value.accommodationUnit.id !== "string" ||
@@ -301,8 +271,6 @@ export function parseHousekeepingTask(value: unknown): HousekeepingTask {
         : parseHousekeepingTaskTypeSummary(value.taskType),
     version: value.version as number,
     materials: value.materials.map(parseTaskMaterialRequirement),
-    roomMaterialTargets: value.roomMaterialTargets.map(parseRoomMaterialTarget),
-    roomInspections: value.roomInspections.map(parseRoomInspection),
     dispositions: value.dispositions.map(parseDisposition),
     reservation: reservation as HousekeepingTask["reservation"],
     assignedTo: parseNullableAssigneeSummary(value.assignedTo),
@@ -435,10 +403,7 @@ function parseStartPreview(value: unknown): HousekeepingTaskStartPreview {
     (value.version as number) < 1 ||
     !statuses.includes(value.status as HousekeepingTaskStatus) ||
     typeof value.canStart !== "boolean" ||
-    typeof value.requiresInspection !== "boolean" ||
-    !Array.isArray(value.materials) ||
-    !Array.isArray(value.roomTargets) ||
-    !Array.isArray(value.roomBalances)
+    !Array.isArray(value.materials)
   )
     invalidResponse();
 
@@ -459,31 +424,13 @@ function parseStartPreview(value: unknown): HousekeepingTaskStartPreview {
       issueQuantity: item.issueQuantity,
     };
   });
-  const roomTargets = value.roomTargets.map((item) => {
-    if (
-      !isRecord(item) ||
-      typeof item.materialId !== "string" ||
-      typeof item.targetQuantity !== "string" ||
-      typeof item.currentRoomQuantity !== "string"
-    )
-      invalidResponse();
-    return {
-      materialId: item.materialId,
-      targetQuantity: item.targetQuantity,
-      currentRoomQuantity: item.currentRoomQuantity,
-    };
-  });
-
   return {
     taskId: value.taskId,
     version: value.version as number,
     status: value.status as HousekeepingTaskStatus,
     canStart: value.canStart as boolean,
-    requiresInspection: value.requiresInspection as boolean,
     blockers: parseBlockers(value.blockers),
     materials,
-    roomTargets,
-    roomBalances: value.roomBalances.map(parseHousekeepingPreviewBalance),
   };
 }
 

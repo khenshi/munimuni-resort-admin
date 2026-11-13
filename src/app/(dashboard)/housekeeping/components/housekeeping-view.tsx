@@ -58,7 +58,6 @@ import {
   replaceHousekeepingTaskMaterials,
   startHousekeepingTask,
   type HousekeepingMaterial,
-  type HousekeepingRoomInspectionInput,
   type HousekeepingTaskType,
   type HousekeepingTaskStartPreview,
   type StartHousekeepingTaskInput,
@@ -73,6 +72,7 @@ import type {
   HousekeepingTaskPriority,
   HousekeepingTaskSource,
   HousekeepingTaskStatus,
+  HousekeepingAvailabilityWarning,
 } from "@/lib/housekeeping";
 import { HousekeepingSectionNav } from "./housekeeping-section-nav";
 
@@ -98,6 +98,17 @@ const priorityLabels: Record<HousekeepingTaskPriority, string> = {
   NORMAL: "Normal",
   HIGH: "High",
   URGENT: "Urgent",
+};
+
+const availabilityWarningLabels: Record<
+  HousekeepingAvailabilityWarning,
+  string
+> = {
+  APPROVED_LEAVE: "Approved leave",
+  DAY_OFF: "Day off",
+  NO_CURRENT_SHIFT: "No current shift",
+  ABSENT_ATTENDANCE: "Absent attendance",
+  EXCUSED_ATTENDANCE: "Excused attendance",
 };
 
 type TaskAction =
@@ -207,18 +218,6 @@ function parseTaskMaterialShortages(
     },
   );
   return shortages;
-}
-
-function isNonNegativeQuantity(value: string): boolean {
-  return /^\d{1,11}(?:\.\d{1,3})?$/.test(value.trim());
-}
-
-function quantitiesMatch(values: string[], target: string): boolean {
-  return (
-    Math.abs(
-      values.reduce((sum, value) => sum + Number(value), 0) - Number(target),
-    ) < 0.0005
-  );
 }
 
 export function HousekeepingView() {
@@ -824,7 +823,6 @@ export function HousekeepingView() {
             task={action.task}
             onClose={() => setAction(null)}
             onRun={applyTaskUpdate}
-            isAdministrator={isAdministrator}
           />
         ) : action.type === "materials" ? (
           <HousekeepingTaskMaterialsDialog
@@ -921,7 +919,7 @@ function HousekeepingTaskDetailsDialog({
           setRoomInventoryError(
             caught instanceof ApiRequestError
               ? caught.message
-              : "Room inventory could not be loaded.",
+              : "Room requirements could not be loaded.",
           );
       })
       .finally(() => {
@@ -1089,9 +1087,7 @@ function HousekeepingTaskDetailsDialog({
                   key={material.id}
                   className="flex justify-between gap-3 rounded-lg border border-border-soft bg-background px-3 py-2"
                 >
-                  <span>
-                    {material.name} ({material.sku})
-                  </span>
+                  <span>{material.name}</span>
                   <span className="font-medium tabular-nums">
                     {quantity} {materialUnitLabel(material.unit)}
                   </span>
@@ -1104,26 +1100,14 @@ function HousekeepingTaskDetailsDialog({
             </p>
           )}
         </div>
-        {task.roomMaterialTargets.length > 0 && (
-          <div className="sm:col-span-2">
-            <Detail
-              label="Room material targets"
-              value={task.roomMaterialTargets
-                .map(
-                  ({ materialId, quantity }) => `${materialId} · ${quantity}`,
-                )
-                .join(", ")}
-            />
-          </div>
-        )}
         {canReadRoomInventory && (
           <div className="sm:col-span-2">
             <dt className="text-xs font-semibold text-muted-foreground">
-              Room inventory
+              Room requirements
             </dt>
             {roomInventoryLoading ? (
               <p className="mt-1 text-sm text-muted-foreground">
-                Loading room inventory…
+                Loading room requirements…
               </p>
             ) : roomInventoryError ? (
               <p role="alert" className="mt-1 text-sm text-destructive">
@@ -1137,25 +1121,19 @@ function HousekeepingTaskDetailsDialog({
                     className="rounded-lg border border-border-soft bg-background px-3 py-2 text-sm"
                   >
                     <div className="flex flex-wrap justify-between gap-2">
-                      <span className="font-medium">
-                        {item.material.name} ({item.material.sku})
-                      </span>
+                      <span className="font-medium">{item.material.name}</span>
                       <span className="tabular-nums">
-                        Room {item.roomQuantity} / Target {item.targetQuantity}{" "}
+                        Current room stock {item.currentQuantity} · Required{" "}
+                        {item.requiredQuantity}{" "}
                         {materialUnitLabel(item.material.unit)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Standard {item.standardQuantity} · Addition{" "}
-                      {item.additionQuantity} · Shortage {item.shortage} ·
-                      Excess {item.excess}
-                    </p>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">
-                No room material targets or location balances are recorded.
+                No room requirements are recorded.
               </p>
             )}
           </div>
@@ -1191,10 +1169,6 @@ function HousekeepingTaskDetailsDialog({
           before starting or completing it.
         </p>
       )}
-      <p className="mt-6 text-xs text-muted-foreground">
-        The backend remains the source of truth for task transitions and room
-        readiness.
-      </p>
     </Dialog>
   );
 }
@@ -1226,7 +1200,6 @@ function HousekeepingTaskMaterialsDialog({
       quantity,
     })),
   );
-  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1244,8 +1217,6 @@ function HousekeepingTaskMaterialsDialog({
       return "Each task material needs an active material and a positive quantity.";
     if (new Set(lines.map((line) => line.materialId)).size !== lines.length)
       return "A material can appear only once in the task plan.";
-    if (isAdministrator && !reason.trim())
-      return "Enter a reason for this administrator amendment.";
     return null;
   }
 
@@ -1260,7 +1231,6 @@ function HousekeepingTaskMaterialsDialog({
         ? () =>
             amendHousekeepingTaskRequirements(task.id, {
               materials: lines,
-              reason: reason.trim(),
               expectedVersion: task.version,
             })
         : () => replaceHousekeepingTaskMaterials(task.id, { materials: lines });
@@ -1297,13 +1267,6 @@ function HousekeepingTaskMaterialsDialog({
           This replaces the complete material plan for this pending task. It
           does not change any global template.
         </p>
-        {task.roomMaterialTargets.length > 0 && (
-          <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-foreground">
-            Replacing this plan also removes its room-material inspection
-            targets. Use this only when the task should become a flat work
-            supply plan.
-          </p>
-        )}
         {lines.map((line, index) => (
           <div
             key={index}
@@ -1375,15 +1338,6 @@ function HousekeepingTaskMaterialsDialog({
         >
           Add material
         </Button>
-        {isAdministrator && (
-          <Field label="Amendment reason" required>
-            <Input
-              value={reason}
-              maxLength={500}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </Field>
-        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -1411,9 +1365,6 @@ function HousekeepingTaskStartDialog({
   const [preview, setPreview] = useState<HousekeepingTaskStartPreview | null>(
     null,
   );
-  const [inspection, setInspection] = useState<
-    HousekeepingRoomInspectionInput[]
-  >([]);
   const [shortages, setShortages] = useState<TaskMaterialShortage[] | null>(
     null,
   );
@@ -1427,17 +1378,7 @@ function HousekeepingTaskStartDialog({
     setLoading(true);
     void previewStartHousekeepingTask(task.id)
       .then((result) => {
-        if (!active) return;
-        setPreview(result);
-        setInspection(
-          result.roomTargets.map((target) => ({
-            materialId: target.materialId,
-            usableQuantity: target.currentRoomQuantity,
-            missingQuantity: "0",
-            damagedQuantity: "0",
-            note: null,
-          })),
-        );
+        if (active) setPreview(result);
       })
       .catch((caught) => {
         if (active)
@@ -1456,20 +1397,9 @@ function HousekeepingTaskStartDialog({
   }, [task.id]);
 
   const blockingMessages =
-    preview?.blockers
-      .filter((blocker) => blocker.code !== "ROOM_INSPECTION_REQUIRED")
-      .map((blocker) => blocker.message) ?? [];
-
-  function updateInspection(
-    index: number,
-    patch: Partial<HousekeepingRoomInspectionInput>,
-  ) {
-    setInspection((current) =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, ...patch } : item,
-      ),
-    );
-  }
+    preview?.blockers.map((blocker) => blocker.message) ?? [];
+  const previewShortages =
+    preview?.materials.filter(({ shortage }) => shortage !== "0") ?? [];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1480,30 +1410,11 @@ function HousekeepingTaskStartDialog({
       setError(blockingMessages[0]);
       return;
     }
-    for (const target of preview.roomTargets) {
-      const line = inspection.find(
-        (item) => item.materialId === target.materialId,
-      );
-      if (
-        !line ||
-        !isNonNegativeQuantity(line.usableQuantity) ||
-        !isNonNegativeQuantity(line.missingQuantity) ||
-        !isNonNegativeQuantity(line.damagedQuantity) ||
-        !quantitiesMatch(
-          [line.usableQuantity, line.missingQuantity, line.damagedQuantity],
-          target.targetQuantity,
-        )
-      ) {
-        setError(
-          "Usable, missing, and damaged quantities must be non-negative and add up to each room target.",
-        );
-        return;
-      }
+    if (!preview.canStart) {
+      setError("The task cannot start in its current state.");
+      return;
     }
-    const fingerprint = JSON.stringify({
-      inspection,
-      expectedVersion: preview.version,
-    });
+    const fingerprint = JSON.stringify({ expectedVersion: preview.version });
     const attempt = getIdempotencyAttempt(
       operationAttempt.current,
       fingerprint,
@@ -1512,7 +1423,6 @@ function HousekeepingTaskStartDialog({
     const input: StartHousekeepingTaskInput = {
       operationKey: attempt.key,
       expectedVersion: preview.version,
-      inspection,
     };
     setBusy(true);
     try {
@@ -1551,7 +1461,11 @@ function HousekeepingTaskStartDialog({
             type="submit"
             form="housekeeping-start-form"
             disabled={
-              busy || loading || !preview || blockingMessages.length > 0
+              busy ||
+              loading ||
+              !preview ||
+              !preview.canStart ||
+              blockingMessages.length > 0
             }
           >
             {busy ? "Starting…" : "Start task"}
@@ -1565,8 +1479,8 @@ function HousekeepingTaskStartDialog({
         className="space-y-4"
       >
         <p className="text-sm text-muted-foreground">
-          Confirm room materials before the backend issues the saved task plan.
-          Starting is atomic; unavailable stock is never issued partially.
+          Starting issues the saved task materials atomically. Room inspection
+          is completed during checkout before this task is created.
         </p>
         {loading ? (
           <p
@@ -1591,8 +1505,7 @@ function HousekeepingTaskStartDialog({
                       className={`flex flex-wrap justify-between gap-3 rounded-lg border p-3 text-sm ${shortage !== "0" ? "border-destructive/40 bg-destructive/5" : "border-border bg-background"}`}
                     >
                       <span>
-                        {material.name} ({material.sku}) ·{" "}
-                        {materialUnitLabel(material.unit)}
+                        {material.name} · {materialUnitLabel(material.unit)}
                       </span>
                       <span className="tabular-nums">
                         Required {required} · Available {available}
@@ -1603,88 +1516,31 @@ function HousekeepingTaskStartDialog({
                 )}
               </div>
             )}
-            {preview.roomTargets.length > 0 && (
-              <div className="space-y-3 rounded-xl border border-border bg-background p-3">
-                <div>
-                  <p className="text-sm font-semibold">
-                    Room material inspection
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Enter quantities that add up to each target. Missing and
-                    damaged values are recorded as inspection facts.
-                  </p>
-                </div>
-                {preview.roomTargets.map((target, index) => {
-                  const line = inspection[index];
-                  const material = preview.materials.find(
-                    (item) => item.material.id === target.materialId,
-                  )?.material;
-                  return (
-                    <div
-                      key={target.materialId}
-                      className="space-y-2 rounded-lg border border-border-soft p-3"
-                    >
-                      <p className="text-sm font-medium">
-                        {material?.name ?? target.materialId} · target{" "}
-                        {target.targetQuantity} · current room{" "}
-                        {target.currentRoomQuantity}
-                      </p>
-                      <div className="grid gap-2 sm:grid-cols-3">
-                        <Field label="Usable" required>
-                          <Input
-                            value={line?.usableQuantity ?? "0"}
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              updateInspection(index, {
-                                usableQuantity: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                        <Field label="Missing">
-                          <Input
-                            value={line?.missingQuantity ?? "0"}
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              updateInspection(index, {
-                                missingQuantity: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                        <Field label="Damaged">
-                          <Input
-                            value={line?.damagedQuantity ?? "0"}
-                            inputMode="decimal"
-                            onChange={(event) =>
-                              updateInspection(index, {
-                                damagedQuantity: event.target.value,
-                              })
-                            }
-                          />
-                        </Field>
-                      </div>
-                      <Field label="Note">
-                        <Input
-                          value={line?.note ?? ""}
-                          maxLength={500}
-                          onChange={(event) =>
-                            updateInspection(index, {
-                              note: event.target.value || null,
-                            })
-                          }
-                        />
-                      </Field>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
             {blockingMessages.length > 0 && (
               <div className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning-foreground">
                 {blockingMessages.map((message) => (
                   <p key={message}>{message}</p>
                 ))}
+              </div>
+            )}
+            {previewShortages.length > 0 && !shortages && (
+              <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+                <p className="font-semibold text-destructive">
+                  Materials are short. Restock or edit the task plan before
+                  retrying.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="button" variant="secondary" onClick={onClose}>
+                    Close and restock
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={onEditMaterials}
+                  >
+                    Edit task materials
+                  </Button>
+                </div>
               </div>
             )}
             {shortages && shortages.length > 0 && (
@@ -1695,9 +1551,9 @@ function HousekeepingTaskStartDialog({
                 </p>
                 {shortages.map((shortage) => (
                   <p key={shortage.materialId}>
-                    {shortage.name} ({shortage.sku}): required{" "}
-                    {shortage.required}, available {shortage.available}, short{" "}
-                    {shortage.shortage} {materialUnitLabel(shortage.unit)}.
+                    {shortage.name}: required {shortage.required}, available{" "}
+                    {shortage.available}, short {shortage.shortage}{" "}
+                    {materialUnitLabel(shortage.unit)}.
                   </p>
                 ))}
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -1759,8 +1615,9 @@ function HousekeepingTaskActionDialog({
   const [materialLines, setMaterialLines] = useState<
     Array<{ materialId: string; quantity: string }>
   >([]);
-  const [assigneeId, setAssigneeId] = useState(task?.assignedTo?.id ?? "");
-  const [unassign, setUnassign] = useState(false);
+  const [assigneeId, setAssigneeId] = useState(
+    task?.assignedTo?.id ?? "unassigned",
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1826,17 +1683,18 @@ function HousekeepingTaskActionDialog({
       message = "Task claimed successfully.";
     }
     if (action.type === "assign") {
-      if (!unassign && !assigneeId) {
-        setError("Select a staff member or choose unassign.");
+      if (!assigneeId) {
+        setError("Select a staff member or choose Unassigned.");
         return;
       }
       operation = () =>
         assignHousekeepingTask(action.task.id, {
-          assignedToStaffId: unassign ? null : assigneeId,
+          assignedToStaffId: assigneeId === "unassigned" ? null : assigneeId,
         });
-      message = unassign
-        ? "Task assignee removed successfully."
-        : "Task assignee updated successfully.";
+      message =
+        assigneeId === "unassigned"
+          ? "Task assignee removed successfully."
+          : "Task assignee updated successfully.";
     }
     if (!operation) return;
     setBusy(true);
@@ -2047,15 +1905,13 @@ function HousekeepingTaskActionDialog({
         )}
         {action.type === "assign" && (
           <>
-            <Field label="Assign staff" required={!unassign}>
+            <Field label="Assign staff">
               <select
                 value={assigneeId}
-                disabled={unassign}
                 onChange={(event) => setAssigneeId(event.target.value)}
-                required={!unassign}
-                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
               >
-                <option value="">Select staff</option>
+                <option value="unassigned">Unassigned</option>
                 {staff.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.firstName} {person.lastName} (
@@ -2065,10 +1921,10 @@ function HousekeepingTaskActionDialog({
               </select>
               <p className="mt-1 text-xs text-muted-foreground">
                 {staff.length
-                  ? "Availability warnings are informational; the backend validates assignment eligibility."
+                  ? "Availability warnings are informational"
                   : "No eligible staff profiles are available in your assignment scope."}
               </p>
-              {!unassign &&
+              {assigneeId !== "unassigned" &&
               assigneeId &&
               staff.find((person) => person.id === assigneeId)
                 ?.availabilityWarnings.length ? (
@@ -2076,18 +1932,13 @@ function HousekeepingTaskActionDialog({
                   Availability:{" "}
                   {staff
                     .find((person) => person.id === assigneeId)
-                    ?.availabilityWarnings.join(", ")}
+                    ?.availabilityWarnings.map(
+                      (warning) => availabilityWarningLabels[warning],
+                    )
+                    .join(", ")}
                 </p>
               ) : null}
             </Field>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={unassign}
-                onChange={(event) => setUnassign(event.target.checked)}
-              />
-              Remove the current assignee
-            </label>
           </>
         )}
         {action.type === "claim" && (

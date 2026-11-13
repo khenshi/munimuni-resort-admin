@@ -1,20 +1,34 @@
 # Route Integration Status
 
+## Checkout room-material accountability (2026-11-12)
+
+The admin now follows the checkout room-material contract. Stay readiness shows
+room-standard LINEN materials and current quantities; check-in is the room issue
+point; checkout collects usable, damaged, and missing quantities and sends them
+to the reservation checkout endpoint. The backend owns validation and records
+usable transfers to laundry, damaged disposal, and missing adjustments. Checkout
+does not create a task in its transaction; the backend creates post-checkout
+housekeeping work afterward.
+
+Housekeeping task detail shows saved materials and room requirements only. Task
+start accepts only its operation/version fields; room inspection is not part of
+the task workflow. Physical-unit material additions and their routes are removed.
+
 ## Location inventory replacement (2026-11-10)
 
 Frontend implementation is connected to the replacement backend contract below.
 Schema application, development reset/seed, and isolated live workflow
 verification are complete; deployed browser proof remains a separate release gate.
 
-| Method | API route | Frontend usage |
-| --- | --- | --- |
-| GET | `/housekeeping/inventory-locations` | Complete paginated location selectors for balances and movement forms |
-| GET | `/housekeeping/material-balances` | `/inventory/locations`, filtered and paginated by the backend |
-| GET | `/housekeeping/materials` | Material summaries with location balances and derived on-hand/in-use quantities |
-| POST | `/housekeeping/material-movements/{stock-in,issue,transfer,return,consume,dispose,adjustment}` | Reviewed, idempotent commands using source/destination location IDs |
-| GET | `/housekeeping/tasks/:id/start-preview` | Room balances and authoritative task-start requirements |
-| GET | `/housekeeping/tasks/:id/completion-preview` | Outstanding task allocations for completion and cancellation |
-| POST | `/housekeeping/tasks/:id/{complete,cancel}` | Versioned split material dispositions using `sourceAllocationId` |
+| Method | API route                                                                                      | Frontend usage                                                                  |
+| ------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| GET    | `/housekeeping/inventory-locations`                                                            | Complete paginated location selectors for balances and movement forms           |
+| GET    | `/housekeeping/material-balances`                                                              | `/inventory/locations`, filtered and paginated by the backend                   |
+| GET    | `/housekeeping/materials`                                                                      | Material summaries with location balances and derived on-hand/in-use quantities |
+| POST   | `/housekeeping/material-movements/{stock-in,issue,transfer,return,consume,dispose,adjustment}` | Reviewed, idempotent commands using source/destination location IDs             |
+| GET    | `/housekeeping/tasks/:id/start-preview`                                                        | Room balances and authoritative task-start requirements                         |
+| GET    | `/housekeeping/tasks/:id/completion-preview`                                                   | Outstanding task allocations for completion and cancellation                    |
+| POST   | `/housekeeping/tasks/:id/{complete,cancel}`                                                    | Versioned split material dispositions using `sourceAllocationId`                |
 
 The former `/housekeeping/material-holdings` client and holding-ID controls are
 removed from the active frontend. Older sections below describe historical
@@ -163,6 +177,7 @@ transaction report is connected below.
 | `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation                                           |
 | `GET`    | `/accommodation-units`                     | Fresh backend search, filtering, pagination, and validated cleanliness data |
 | `GET`    | `/accommodation-units/:id`                 | Physical-unit details with validated cleanliness data                       |
+| `GET`    | `/accommodation-units/:id/bookings`       | Upcoming and checked-in bookings shown in the physical-unit detail modal   |
 | `POST`   | `/accommodation-units`                     | Create a physical unit                                                      |
 | `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                                     |
 | `DELETE` | `/accommodation-units/:id`                 | Permanently delete an inactive, unreferenced unit                           |
@@ -194,30 +209,30 @@ transaction report is connected below.
 
 ### Housekeeping task queue
 
-| Method  | API route                          | Frontend usage                                                                                                     |
-| ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET`   | `/housekeeping/tasks`                         | Permission-gated task queue with source/type filters and pagination                                               |
-| `GET`   | `/housekeeping/tasks/:id`                     | Task detail with version, saved material snapshot, room targets/inspections, unit, reservation, and staff snapshots |
-| `POST`  | `/housekeeping/tasks`                         | Manual task creation with backend-generated snapshot and optional additional materials                            |
-| `POST`  | `/housekeeping/tasks/:id/claim`               | Signed-in staff claim an open task                                                                                 |
-| `GET`   | `/housekeeping/assignees`                     | Eligible HRIS staff-profile discovery with workload and availability warnings                                     |
-| `PATCH` | `/housekeeping/tasks/:id/assignee`            | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                          |
-| `PUT`   | `/housekeeping/tasks/:id/materials`           | Replace the complete pending-task material plan                                                                       |
-| `PATCH` | `/housekeeping/tasks/:id/requirements`        | Administrator amendment of a pending task plan with reason/version                                                |
-| `POST`  | `/housekeeping/tasks/:id/start-preview`       | Read-only stock, room-target, blocker, and inspection preview                                                     |
-| `POST`  | `/housekeeping/tasks/:id/start`               | Versioned, idempotent atomic start that issues the saved task plan                                                |
-| `POST`  | `/housekeeping/tasks/:id/completion-preview`  | Read-only outstanding-holding and blocker preview                                                                  |
-| `POST`  | `/housekeeping/tasks/:id/complete`            | Versioned, idempotent completion with full holding dispositions and refreshed state                               |
-| `POST`  | `/housekeeping/tasks/:id/cancel`              | Versioned, idempotent cancellation with reason, dispositions, and optional admin room-readiness verification      |
+| Method  | API route                                    | Frontend usage                                                                                               |
+| ------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET`   | `/housekeeping/tasks`                        | Permission-gated task queue with source/type filters and pagination                                          |
+| `GET`   | `/housekeeping/tasks/:id`                    | Task detail with version, saved material snapshot, room requirements, unit, reservation, and staff snapshots |
+| `POST`  | `/housekeeping/tasks`                        | Manual task creation with backend-generated snapshot and optional additional materials                       |
+| `POST`  | `/housekeeping/tasks/:id/claim`              | Signed-in staff claim an open task                                                                           |
+| `GET`   | `/housekeeping/assignees`                    | Eligible HRIS staff-profile discovery with workload and availability warnings                                |
+| `PATCH` | `/housekeeping/tasks/:id/assignee`           | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                    |
+| `PUT`   | `/housekeeping/tasks/:id/materials`          | Replace the complete pending-task material plan                                                              |
+| `PATCH` | `/housekeeping/tasks/:id/requirements`       | Administrator amendment of a pending task plan with version                                                 |
+| `POST`  | `/housekeeping/tasks/:id/start-preview`      | Read-only saved-material stock and blocker preview                                                           |
+| `POST`  | `/housekeeping/tasks/:id/start`              | Versioned, idempotent atomic start that issues the saved task plan; no room inspection payload               |
+| `POST`  | `/housekeeping/tasks/:id/completion-preview` | Read-only outstanding-holding and blocker preview                                                            |
+| `POST`  | `/housekeeping/tasks/:id/complete`           | Versioned, idempotent completion with full holding dispositions and refreshed state                          |
+| `POST`  | `/housekeeping/tasks/:id/cancel`             | Versioned, idempotent cancellation with reason, dispositions, and optional admin room-readiness verification |
 
 ### Housekeeping materials
 
-| Method  | API route                     | Frontend usage                                                                |
-| ------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| `GET`   | `/housekeeping/materials`     | Permission-gated catalog search, filters, pagination, and stock-state display |
-| `GET`   | `/housekeeping/materials/:id` | Read-only material detail                                                     |
-| `POST`  | `/housekeeping/materials`     | Permission-gated consumable or reusable catalog creation                      |
-| `PATCH` | `/housekeeping/materials/:id` | Permission-gated catalog metadata and active/inactive lifecycle edits         |
+| Method  | API route                     | Frontend usage                                                                  |
+| ------- | ----------------------------- | ------------------------------------------------------------------------------- |
+| `GET`   | `/housekeeping/materials`     | Permission-gated catalog search, filters, pagination, and stock-state display   |
+| `GET`   | `/housekeeping/materials/:id` | Read-only material detail                                                       |
+| `POST`  | `/housekeeping/materials`     | Permission-gated material creation with WORK_SUPPLY or LINEN purpose            |
+| `PATCH` | `/housekeeping/materials/:id` | Permission-gated catalog metadata, purpose, and active/inactive lifecycle edits |
 
 ### Housekeeping configuration
 
@@ -232,9 +247,7 @@ transaction report is connected below.
 | `PUT`   | `/housekeeping/task-types/:id/materials`      | Replace a task-type material template, including an empty template |
 | `GET`   | `/accommodation-types/:id/material-standards` | Inspect room-type material standards                               |
 | `PUT`   | `/accommodation-types/:id/material-standards` | Replace room-type material standards                               |
-| `GET`   | `/accommodation-units/:id/material-additions` | Inspect physical-unit material additions                           |
-| `PUT`   | `/accommodation-units/:id/material-additions` | Replace physical-unit material additions                           |
-| `GET`   | `/housekeeping/rooms/:id/inventory`           | Read-only combined room standards, additions, room holdings, shortage, and excess |
+| `GET`   | `/housekeeping/rooms/:id/inventory`           | Read-only room standards and current room stock requirements       |
 
 ### Housekeeping material movements
 
@@ -249,7 +262,7 @@ transaction report is connected below.
 | `POST` | `/housekeeping/material-movements/consume`    | Permission-gated consumable holding consumption                                                            |
 | `POST` | `/housekeeping/material-movements/dispose`    | Adjust-authorized in-use holding disposal with a required reason                                           |
 | `POST` | `/housekeeping/material-movements/adjustment` | Adjust-authorized available-stock correction with a required reason                                        |
-| `GET`  | `/housekeeping/material-holdings`             | Paginated holding queue with origin movement, location, room, task, and material context                    |
+| `GET`  | `/housekeeping/material-holdings`             | Paginated holding queue with origin movement, location, room, task, and material context                   |
 
 ### HRIS configuration
 
@@ -327,12 +340,12 @@ distinct from explicitly null clock times and zero-minute breaks.
 There is no direct admin-correction endpoint in the inspected controller; all
 corrections retain the existing request/review workflow.
 
-| Method | API route                          | Frontend usage                                     |
-| ------ | ---------------------------------- | -------------------------------------------------- |
-| `GET`  | `/hris/duties`                     | List published duties and their attendance state   |
-| `POST` | `/hris/duties/:id/attendance`      | Record first attendance                            |
-| `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal             |
-| `GET`  | `/hris/corrections`                | List correction requests for the selected range    |
+| Method | API route                          | Frontend usage                                            |
+| ------ | ---------------------------------- | --------------------------------------------------------- |
+| `GET`  | `/hris/duties`                     | List published duties and their attendance state          |
+| `POST` | `/hris/duties/:id/attendance`      | Record first attendance                                   |
+| `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal                    |
+| `GET`  | `/hris/corrections`                | List correction requests for the selected range           |
 | `POST` | `/hris/corrections/:id/review`     | Approve with optional reason; reject with required reason |
 
 ### HRIS leave
@@ -412,11 +425,11 @@ to historical extra lines.
 
 ### Stay operations
 
-| Method | API route                          | Frontend usage                                              |
-| ------ | ---------------------------------- | ----------------------------------------------------------- |
-| `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness and stable check-in/check-out blockers   |
-| `POST` | `/reservations/:id/check-in`       | Permission-gated check-in from the shared Bookings/Front Desk reservation dialog |
-| `POST` | `/reservations/:id/check-out`      | Permission-gated checkout from the shared Bookings/Front Desk reservation dialog |
+| Method | API route                          | Frontend usage                                                                 |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------ |
+| `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness with checkout room-material lines and blockers              |
+| `POST` | `/reservations/:id/check-in`       | Permission-gated check-in that issues eligible LINEN room standards            |
+| `POST` | `/reservations/:id/check-out`      | Permission-gated checkout with usable/damaged/missing room-material inspection |
 
 ### Equipment-rental operations
 
@@ -452,18 +465,18 @@ the payment-first booking-request workflow above.
 
 ### Payments and proof review
 
-| Method | API route                          | Frontend usage                                                                                                                    |
-| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history                                                                           |
-| `POST` | `/reservations/:id/payments`       | Record an externally collected payment                                                                                            |
-| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                                                                                              |
-| `POST` | `/payments/:id/void`               | Void an incorrect payment                                                                                                         |
-| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                                                                                          |
-| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                                                                                          |
-| `GET`  | `/payment-submissions`             | Review queue with booking-change linkage labels; pending pages matched by reservation ID locally                                  |
-| `GET`  | `/payment-submissions/:id`         | Submission details, linked-change state, and signed proof access                                                                  |
-| `POST` | `/payment-submissions/:id/approve` | Receiving-account approval after linked-change/amount checks                                                                      |
-| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                                                                                               |
+| Method | API route                          | Frontend usage                                                                                   |
+| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history                                          |
+| `POST` | `/reservations/:id/payments`       | Record an externally collected payment                                                           |
+| `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                                                             |
+| `POST` | `/payments/:id/void`               | Void an incorrect payment                                                                        |
+| `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                                                         |
+| `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                                                         |
+| `GET`  | `/payment-submissions`             | Review queue with booking-change linkage labels; pending pages matched by reservation ID locally |
+| `GET`  | `/payment-submissions/:id`         | Submission details, linked-change state, and signed proof access                                 |
+| `POST` | `/payment-submissions/:id/approve` | Receiving-account approval after linked-change/amount checks                                     |
+| `POST` | `/payment-submissions/:id/reject`  | Reject proof with a required reason                                                              |
 
 Ledger and proof mutations reload reservation/payment state so automatic
 confirmation and assignment results come from the backend response rather than
@@ -485,15 +498,15 @@ reason fields remain out of the report surface.
 
 ### Resort settings
 
-| Method   | API route                           | Frontend usage                                                               |
-| -------- | ----------------------------------- | ---------------------------------------------------------------------------- |
+| Method   | API route                           | Frontend usage                                                                                               |
+| -------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `GET`    | `/settings`                         | Load Manila stay clocks, rental hours, booking policy, cutoff windows, payment window, and day-tour capacity |
-| `PATCH`  | `/settings`                         | Submit changed current-contract fields, including protected booking policy windows |
-| `GET`    | `/settings/payment-accounts`        | List active and inactive receiving accounts for settings                     |
-| `POST`   | `/settings/payment-accounts`        | Create a receiving account                                                   |
-| `PATCH`  | `/settings/payment-accounts/:id`    | Edit details, order, or active status                                        |
-| `POST`   | `/settings/payment-accounts/:id/qr` | Upload or replace the optional public QR image                               |
-| `DELETE` | `/settings/payment-accounts/:id/qr` | Remove the optional public QR image                                          |
+| `PATCH`  | `/settings`                         | Submit changed current-contract fields, including protected booking policy windows                           |
+| `GET`    | `/settings/payment-accounts`        | List active and inactive receiving accounts for settings                                                     |
+| `POST`   | `/settings/payment-accounts`        | Create a receiving account                                                                                   |
+| `PATCH`  | `/settings/payment-accounts/:id`    | Edit details, order, or active status                                                                        |
+| `POST`   | `/settings/payment-accounts/:id/qr` | Upload or replace the optional public QR image                                                               |
+| `DELETE` | `/settings/payment-accounts/:id/qr` | Remove the optional public QR image                                                                          |
 
 ### Payment-first booking review
 
@@ -533,18 +546,18 @@ request contract, including fee-quote v2, payment-gated statuses, cutoff and
 deadline data, saved settlements, and reservation-detail preview/decision
 callers. Public booking-management routes remain documented separately.
 
-| Method | API route                                           | Current frontend status                       |
-| ------ | --------------------------------------------------- | --------------------------------------------- |
-| `GET`  | `/booking-change-requests`                          | Permission-gated v2-aware booking-change queue |
-| `GET`  | `/booking-change-requests/:id`                      | Permission-gated detail with payment/cutoff/settlement state |
-| `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval with payment-gated outcome |
+| Method | API route                                           | Current frontend status                                               |
+| ------ | --------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET`  | `/booking-change-requests`                          | Permission-gated v2-aware booking-change queue                        |
+| `GET`  | `/booking-change-requests/:id`                      | Permission-gated detail with payment/cutoff/settlement state          |
+| `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval with payment-gated outcome              |
 | `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection and payment-blocked amendment cancellation UI |
-| `POST` | `/reservations/:id/change-preview`                  | Protected reservation change preview          |
-| `POST` | `/reservations/:id/amend`                           | Protected reservation amendment preview/submit |
-| `POST` | `/reservations/:id/cancel`                          | Protected reservation cancellation workflow   |
-| `POST` | `/reservations/:id/revision-hold`                   | Reservation detail hold UI                    |
-| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Awaiting-contact hold cancellation UI in request detail |
-| `GET`  | `/reservations/:id/revisions`                       | Reservation detail immutable revision history |
+| `POST` | `/reservations/:id/change-preview`                  | Protected reservation change preview                                  |
+| `POST` | `/reservations/:id/amend`                           | Protected reservation amendment preview/submit                        |
+| `POST` | `/reservations/:id/cancel`                          | Protected reservation cancellation workflow                           |
+| `POST` | `/reservations/:id/revision-hold`                   | Reservation detail hold UI                                            |
+| `POST` | `/reservations/:id/revision-hold/:changeId/dismiss` | Awaiting-contact hold cancellation UI in request detail               |
+| `GET`  | `/reservations/:id/revisions`                       | Reservation detail immutable revision history                         |
 
 ### Housekeeping tasks and materials
 
@@ -655,17 +668,17 @@ labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route                | Backend capability not covered by the current guide                                                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`                 | Stay queues are connected; Walk-ins links to creation in Bookings                                                                                  |
+| Frontend route                | Backend capability not covered by the current guide                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `/front-desk`                 | Stay queues are connected; Walk-ins links to creation in Bookings                                                                     |
 | `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page |
-| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                  |
-| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                            |
-| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion                            |
-| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock                     |
-| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                        |
-| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                                          |
-| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                                  |
+| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                 |
+| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                          |
+| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion               |
+| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock        |
+| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                           |
+| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                             |
+| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                     |
 
 ## Regression reconciliation
 

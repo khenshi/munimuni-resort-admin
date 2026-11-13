@@ -36,6 +36,7 @@ import {
   type CreateHousekeepingMaterialInput,
   type HousekeepingMaterial,
   type HousekeepingMaterialKind,
+  type HousekeepingMaterialPurpose,
   type HousekeepingMaterialStatus,
   type HousekeepingMaterialStockState,
   type HousekeepingMaterialUnit,
@@ -64,6 +65,10 @@ const stockStateLabels: Record<HousekeepingMaterialStockState, string> = {
 
 function materialKindLabel(kind: HousekeepingMaterialKind): string {
   return kind === "REUSABLE" ? "Reusable" : "Consumable";
+}
+
+function materialPurposeLabel(purpose: HousekeepingMaterialPurpose): string {
+  return purpose === "LINEN" ? "Linen" : "Work supply";
 }
 
 function materialUnitLabel(unit: {
@@ -368,6 +373,7 @@ export function InventoryView() {
                   { width: 130 },
                   { width: 120 },
                   { width: 120 },
+                  { width: 120 },
                   { width: 130 },
                   { width: 120 },
                   { width: 104, fixed: true },
@@ -377,6 +383,7 @@ export function InventoryView() {
                   <TableRow>
                     <TableHead>Material</TableHead>
                     <TableHead>Kind</TableHead>
+                    <TableHead>Purpose</TableHead>
                     <TableHead numeric>On hand</TableHead>
                     <TableHead numeric>In use</TableHead>
                     <TableHead>Stock state</TableHead>
@@ -396,6 +403,9 @@ export function InventoryView() {
                         </p>
                       </TableCell>
                       <TableCell>{materialKindLabel(material.kind)}</TableCell>
+                      <TableCell>
+                        {materialPurposeLabel(material.purpose)}
+                      </TableCell>
                       <TableCell numeric className="font-medium tabular-nums">
                         {material.onHandQuantity}{" "}
                         {materialUnitLabel(material.unit)}
@@ -675,6 +685,10 @@ function MaterialDetailsDialog({
         <Detail label="SKU" value={material.sku} />
         <Detail label="Kind" value={materialKindLabel(material.kind)} />
         <Detail
+          label="Purpose"
+          value={materialPurposeLabel(material.purpose)}
+        />
+        <Detail
           label="Unit of measure"
           value={materialUnitLabel(material.unit)}
         />
@@ -773,6 +787,9 @@ function MaterialFormDialog({
   const [kind, setKind] = useState<HousekeepingMaterialKind>(
     material?.kind ?? "CONSUMABLE",
   );
+  const [purpose, setPurpose] = useState<HousekeepingMaterialPurpose>(
+    material?.purpose ?? "WORK_SUPPLY",
+  );
   const [unitId, setUnitId] = useState(material?.unit.id ?? "");
   const [lowStockThreshold, setLowStockThreshold] = useState(
     material?.lowStockThreshold ?? "0",
@@ -790,6 +807,8 @@ function MaterialFormDialog({
     else if (!material && sku.trim().length > 64)
       next.sku = "SKU must be 64 characters or fewer.";
     if (!name.trim()) next.name = "Name is required.";
+    if (purpose === "LINEN" && (material?.kind ?? kind) !== "REUSABLE")
+      next.purpose = "Linen materials must be reusable.";
     const selectedUnit = units.find((unit) => unit.id === unitId);
     if (!selectedUnit || !selectedUnit.isActive)
       next.unitId = "Select an active unit of measure.";
@@ -814,12 +833,14 @@ function MaterialFormDialog({
             unitId,
             lowStockThreshold: lowStockThreshold.trim(),
             status,
+            purpose,
           }
         : {
             sku: sku.trim(),
             name: name.trim(),
             description: description.trim() || null,
             kind,
+            purpose,
             unitId,
             lowStockThreshold: lowStockThreshold.trim(),
           };
@@ -895,6 +916,18 @@ function MaterialFormDialog({
             onChange={(event) => setName(event.target.value)}
             maxLength={150}
           />
+        </Field>
+        <Field label="Purpose" required error={errors.purpose}>
+          <select
+            value={purpose}
+            onChange={(event) =>
+              setPurpose(event.target.value as HousekeepingMaterialPurpose)
+            }
+            className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-[13.5px] text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+          >
+            <option value="WORK_SUPPLY">Work supply</option>
+            <option value="LINEN">Linen (issued to rooms)</option>
+          </select>
         </Field>
         <Field label="Unit of measure" required error={errors.unitId}>
           <select

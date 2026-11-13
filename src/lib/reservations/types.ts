@@ -147,7 +147,42 @@ export type StayReadinessBlocker =
   | "UNIT_OCCUPIED"
   | "UNIT_NOT_CLEAN"
   | "RENTAL_ITEMS_OUTSTANDING"
-  | "RENTAL_PAYMENT_DUE";
+  | "RENTAL_PAYMENT_DUE"
+  | "ROOM_MATERIAL_INSPECTION_REQUIRED";
+
+export interface StayRoomMaterialInspectionLineInput {
+  materialId: string;
+  usableQuantity: string;
+  damagedQuantity: string;
+  missingQuantity: string;
+  note?: string | null;
+}
+
+export interface StayRoomMaterialInspectionInput {
+  accommodationUnitId: string;
+  lines: StayRoomMaterialInspectionLineInput[];
+}
+
+export interface StayCheckoutInput {
+  operationKey?: string;
+  inspection?: StayRoomMaterialInspectionInput[];
+}
+
+export interface StayCheckoutRoom {
+  accommodationUnit: { id: string; code: string; name: string };
+  materials: Array<{
+    material: {
+      id: string;
+      sku: string;
+      name: string;
+      kind: "CONSUMABLE" | "REUSABLE";
+      purpose: "WORK_SUPPLY" | "LINEN";
+      unit: { id: string; code: string; symbol: string | null };
+    };
+    requiredQuantity: string;
+    currentQuantity: string;
+  }>;
+}
 
 export interface StayReadiness {
   reservationId: string;
@@ -158,5 +193,9 @@ export interface StayReadiness {
   occupantRegistration: StaffReservation["occupantRegistration"];
   paymentSummary: PaymentSummary;
   checkIn: { eligible: boolean; blockers: StayReadinessBlocker[] };
-  checkOut: { eligible: boolean; blockers: StayReadinessBlocker[] };
+  checkOut: {
+    eligible: boolean;
+    blockers: StayReadinessBlocker[];
+    rooms: StayCheckoutRoom[];
+  };
 }

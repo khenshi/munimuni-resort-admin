@@ -240,8 +240,8 @@ The backend contract remains authoritative if it differs.
 | TASK-042 | Replace plan with an empty list. | Empty plan is supported as documented; start preview shows no task-supply issue unless room targets require work. |
 | TASK-043 | Replace a plan containing inactive material, duplicate material, zero, negative, malformed, or overprecision quantity. | Save is blocked/rejected; pending task remains unchanged. |
 | TASK-044 | Replace a plan on a task with room-material targets. | Warning explains that replacing the plan removes room-material inspection targets; saved result reflects the explicit replacement. |
-| TASK-045 | Amend a pending plan as ADMIN with a reason and expected version. | Amendment saves with reason/version and is distinguishable from ordinary replacement. |
-| TASK-046 | Attempt administrator amendment without reason, with whitespace reason, or as non-admin. | Validation/backend rejects it; no silent plan change occurs. |
+| TASK-045 | Amend a pending plan as ADMIN with the expected version. | Amendment saves with version and is distinguishable from ordinary replacement. |
+| TASK-046 | Attempt administrator amendment as a non-admin. | Backend rejects it; no silent plan change occurs. |
 | TASK-047 | Edit plan while another operator changes the task version. | Backend returns conflict; latest task is reloaded and old plan is not overwritten. |
 | TASK-048 | Edit a task type/template after a task snapshot exists. | Existing task snapshot remains unchanged; only newly created tasks use the changed template. |
 | TASK-049 | Edit room standards/additions after a task snapshot exists. | Existing task targets/snapshot remain stable; new tasks/room inventory use the new configuration according to backend timing. |

@@ -1,5 +1,22 @@
 # Route Integration Status
 
+## Booking date blocks (2026-11-14)
+
+Admin and Superadmin users can create and reopen global date-only booking blocks
+through the permission-gated `/booking-date-blocks` route. The UI uses the
+backend's exclusive end-date contract but presents an inclusive blocked-through
+date. Reasons are optional and reopening has no reason input.
+
+| Method | API route | Frontend usage |
+| ------ | --------- | -------------- |
+| GET | `/booking-date-blocks` | Active/inactive list with date and status filters |
+| POST | `/booking-date-blocks` | Create a global block for new bookings |
+| POST | `/booking-date-blocks/:id/deactivate` | Reopen an active block |
+
+Public package availability and quote responses now accept
+`BOOKING_DATE_BLOCKED` and `bookingDateBlock`; the package detail view shows a
+readable blocked date range. Existing reservations remain unchanged.
+
 ## Checkout room-material accountability (2026-11-12)
 
 The admin now follows the checkout room-material contract. Stay readiness shows

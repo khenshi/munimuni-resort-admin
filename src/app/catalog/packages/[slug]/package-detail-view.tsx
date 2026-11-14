@@ -253,7 +253,32 @@ const reasonLabels: Record<PackageUnavailableReason, string> = {
     "The resort's remaining day-tour capacity is insufficient.",
   ACCOMMODATION_UNAVAILABLE:
     "The required accommodation units are not available for these dates.",
+  BOOKING_DATE_BLOCKED:
+    "The selected dates are currently closed for new bookings.",
 };
+
+function formatDateOnly(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeZone: "Asia/Manila",
+  }).format(new Date(`${value}T00:00:00.000Z`));
+}
+
+function previousDate(value: string): string {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function reasonLabel(
+  reason: PackageUnavailableReason,
+  availability: PackageAvailability,
+): string {
+  if (reason === "BOOKING_DATE_BLOCKED" && availability.bookingDateBlock) {
+    return `New bookings are closed from ${formatDateOnly(availability.bookingDateBlock.startDate)} through ${formatDateOnly(previousDate(availability.bookingDateBlock.endDate))}`;
+  }
+  return reasonLabels[reason];
+}
 
 function manilaToday(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -490,7 +515,7 @@ function QuoteCard({ item }: { item: PublicPackage }) {
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
             {availability.unavailableReasons.map((reason) => (
-              <li key={reason}>{reasonLabels[reason]}</li>
+              <li key={reason}>{reasonLabel(reason, availability)}</li>
             ))}
           </ul>
           <CapacityDetails availability={availability} />
@@ -1346,6 +1371,14 @@ function CapacityDetails({
 }) {
   return (
     <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+      {availability.bookingDateBlock && (
+        <p>
+          Booking block:{" "}
+          {formatDateOnly(availability.bookingDateBlock.startDate)}
+          {" through "}
+          {formatDateOnly(previousDate(availability.bookingDateBlock.endDate))}
+        </p>
+      )}
       {availability.dayTourCapacity && (
         <p>
           Day-tour capacity: {availability.dayTourCapacity.remaining} of{" "}

@@ -66,7 +66,13 @@ export interface PublicPackageList {
 export type PackageUnavailableReason =
   | "GUEST_LIMIT_EXCEEDED"
   | "DAY_TOUR_CAPACITY_EXCEEDED"
-  | "ACCOMMODATION_UNAVAILABLE";
+  | "ACCOMMODATION_UNAVAILABLE"
+  | "BOOKING_DATE_BLOCKED";
+
+export interface BookingDateBlockRange {
+  startDate: string;
+  endDate: string;
+}
 
 export interface DayTourCapacity {
   limit: number;
@@ -90,6 +96,7 @@ export interface PackageAvailability {
   requestedGuests: number;
   available: boolean;
   unavailableReasons: PackageUnavailableReason[];
+  bookingDateBlock: BookingDateBlockRange | null;
   dayTourCapacity: DayTourCapacity | null;
   accommodationCapacity: AccommodationCapacity[];
 }

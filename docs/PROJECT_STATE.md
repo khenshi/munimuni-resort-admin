@@ -4,6 +4,13 @@ Last updated: 2026-11-14
 
 ## Current status
 
+- Booking date blocks (2026-11-14): Admin and Superadmin users can manage
+  global date-only booking blocks at `/booking-date-blocks`. Active blocks are
+  enforced by the backend across public availability/quotes, checkout holds,
+  staff bookings, payment approval, and booking amendments. Existing confirmed
+  bookings are unchanged; block reasons are optional and reopening a block does
+  not require a separate reason.
+
 - Package guest pricing (2026-11-14): package administration now supports
   zero-or-more included guests for fixed day tours and overnight packages,
   optional fixed day-tour additional-guest overrides with Basic Day Tour

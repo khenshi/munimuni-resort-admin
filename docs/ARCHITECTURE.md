@@ -64,6 +64,12 @@ transferred to laundry, damaged stock is explicitly disposed, and missing stock
 uses an adjustment. Housekeeping task start only issues the saved task snapshot;
 it does not inspect the room.
 
+Booking date blocks are managed through the dedicated `/booking-date-blocks`
+route and `src/lib/booking-date-blocks`, with the `reservations:block-dates`
+permission. The backend owns date-range overlap, Manila date policy, and
+availability enforcement; the admin only displays and submits date ranges. The
+public catalog renders the backend's `BOOKING_DATE_BLOCKED` reason and range.
+
 `/inventory` is the Materials landing route, while `/inventory/movements` keeps
 the movement workflow and `/inventory/locations` reads server-paginated
 balances. Inventory movements use source/destination location IDs and readable

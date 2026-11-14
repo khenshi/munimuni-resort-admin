@@ -120,16 +120,18 @@ export function CreateBookingButton({
 export function CreateBookingDialog({
   onClose,
   onCreated,
+  initialMode = "advance",
 }: {
   onClose: () => void;
   onCreated: (booking: StaffReservation) => void;
+  initialMode?: BookingMode;
 }) {
   const { user } = useAuth();
   const canCreate =
     hasPermission(user, permissions.reservationsCreate) &&
     hasPermission(user, permissions.paymentsCreate);
   const formId = useId();
-  const [mode, setMode] = useState<BookingMode>("advance");
+  const [mode, setMode] = useState<BookingMode>(initialMode);
   const [step, setStep] = useState<BookingStep>("booking");
   const [packages, setPackages] = useState<PublicPackage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -153,7 +155,9 @@ export function CreateBookingDialog({
     specialRequests: "",
     externalReference: "",
   });
-  const [method, setMethod] = useState<PaymentMethod>("BANK_TRANSFER");
+  const [method, setMethod] = useState<PaymentMethod>(
+    initialMode === "walk-in" ? "CASH" : "BANK_TRANSFER",
+  );
   const [paymentOption, setPaymentOption] = useState<"FULL" | "DOWNPAYMENT">(
     "FULL",
   );

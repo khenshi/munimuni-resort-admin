@@ -857,8 +857,9 @@ returned rentals.
 Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
 queries for today's confirmed arrivals, active stays within their paid time,
 and overdue stays. Each queue links into reservation details and the Phase 7
-readiness workflow. Walk-in creation is now available in Bookings; the Walk-ins
-tab links staff to that flow.
+readiness workflow. The Walk-ins tab now opens the shared booking dialog in
+walk-in mode, shows a success state after creation with a Book again action,
+and resets the flow when staff leave and return to the tab.
 
 Phase 10 is complete. The rental lifecycle supports full returns with GOOD or
 DAMAGED condition capture, manual charges, full-balance payments, payment voids,

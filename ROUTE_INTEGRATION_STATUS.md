@@ -675,7 +675,7 @@ labeled as loaded-queue information rather than global metrics.
 
 | Frontend route                | Backend capability not covered by the current guide                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `/front-desk`                 | Stay queues are connected; Walk-ins links to creation in Bookings                                                                     |
+| `/front-desk`                 | Stay queues are connected; Walk-ins embeds the shared permission-gated booking creation flow                                         |
 | `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page |
 | `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                 |
 | `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                          |

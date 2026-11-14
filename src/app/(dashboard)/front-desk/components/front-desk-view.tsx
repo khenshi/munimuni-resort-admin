@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
 import {
   Table,
   TableHeader,
@@ -18,6 +18,7 @@ import {
   PageHeader,
   Tabs,
 } from "@/components/ui";
+import { CreateBookingDialog } from "@/app/(dashboard)/bookings/components/create-booking-dialog";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -78,6 +79,12 @@ export function FrontDeskView({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [walkInDialogOpen, setWalkInDialogOpen] = useState(
+    initialView === "Walk-ins",
+  );
+  const [walkInBooking, setWalkInBooking] = useState<StaffReservation | null>(
+    null,
+  );
   const requestSequence = useRef(0);
   const invalidateRequests = useCallback(() => {
     requestSequence.current++;
@@ -89,6 +96,7 @@ export function FrontDeskView({
       setItems([]);
       setTotal(0);
       setPages(0);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -133,6 +141,14 @@ export function FrontDeskView({
     );
   }
 
+  function changeView(value: string) {
+    const nextView = value as View;
+    setActive(nextView);
+    setPage(1);
+    setWalkInBooking(null);
+    setWalkInDialogOpen(nextView === "Walk-ins");
+  }
+
   return (
     <div>
       <PageHeader
@@ -142,10 +158,7 @@ export function FrontDeskView({
       <Tabs
         tabs={[...views]}
         active={active}
-        onChange={(value) => {
-          setActive(value as View);
-          setPage(1);
-        }}
+        onChange={changeView}
         ariaLabel="Front desk queues"
       />
       {error && (
@@ -162,16 +175,37 @@ export function FrontDeskView({
       <Card>
         {active === "Walk-ins" ? (
           <div className="flex flex-col items-center pb-6">
-            <EmptyState
-              title="Create a walk-in booking"
-              description="Open Bookings and choose Walk-in today to record a fully paid reservation."
-            />
-            <Link
-              href="/bookings"
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              Open bookings
-            </Link>
+            {walkInBooking ? (
+              <>
+                <EmptyState
+                  icon={CheckCircle2}
+                  title="Booking made successfully"
+                  description={`${walkInBooking.bookingReference} was created and fully paid.`}
+                />
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setWalkInBooking(null);
+                    setWalkInDialogOpen(true);
+                  }}
+                >
+                  Book again
+                </Button>
+              </>
+            ) : !walkInDialogOpen ? (
+              <>
+                <EmptyState
+                  title="Create a walk-in booking"
+                  description="Complete the booking form to record a fully paid reservation."
+                />
+                <Button
+                  type="button"
+                  onClick={() => setWalkInDialogOpen(true)}
+                >
+                  Open booking form
+                </Button>
+              </>
+            ) : null}
           </div>
         ) : loading ? (
           <p
@@ -291,6 +325,16 @@ export function FrontDeskView({
           />
         )}
       </Card>
+      {active === "Walk-ins" && walkInDialogOpen && !walkInBooking && (
+        <CreateBookingDialog
+          initialMode="walk-in"
+          onClose={() => setWalkInDialogOpen(false)}
+          onCreated={(booking) => {
+            setWalkInBooking(booking);
+            setWalkInDialogOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

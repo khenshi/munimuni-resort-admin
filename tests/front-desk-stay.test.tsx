@@ -27,6 +27,34 @@ vi.mock("@/components/auth/auth-provider", () => ({
 vi.mock("@/lib/reservations/reservations-api", () => ({
   listReservations: mocks.list,
 }));
+vi.mock(
+  "@/app/(dashboard)/bookings/components/create-booking-dialog",
+  () => ({
+    CreateBookingDialog: ({
+      initialMode,
+      onClose,
+      onCreated,
+    }: {
+      initialMode?: "advance" | "walk-in";
+      onClose: () => void;
+      onCreated: (booking: StaffReservation) => void;
+    }) => (
+      <div role="dialog">
+        <p>
+          {initialMode === "walk-in"
+            ? "Walk-in booking form"
+            : "Advance booking form"}
+        </p>
+        <button type="button" onClick={() => onCreated(reservation)}>
+          Create paid booking
+        </button>
+        <button type="button" onClick={onClose}>
+          Close booking form
+        </button>
+      </div>
+    ),
+  }),
+);
 vi.mock("@/app/(dashboard)/bookings/components/reservation-occupants", () => ({
   ReservationOccupants: () => <p>Guest information</p>,
 }));
@@ -116,12 +144,42 @@ describe("Front Desk queue", () => {
     );
   });
 
-  it("renders a bookings link for the walk-in queue", async () => {
+  it("opens the shared booking dialog in walk-in mode", async () => {
     render(<FrontDeskView initialView="Walk-ins" />);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Walk-in booking form")).toBeInTheDocument();
     expect(
-      await screen.findByRole("link", { name: "Open bookings" }),
-    ).toHaveAttribute("href", "/bookings");
+      screen.queryByText("Create a walk-in booking"),
+    ).not.toBeInTheDocument();
     expect(mocks.list).not.toHaveBeenCalled();
+  });
+
+  it("shows the success state and resets the form after switching tabs", async () => {
+    render(<FrontDeskView initialView="Walk-ins" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create paid booking" }),
+    );
+    expect(
+      screen.getByText("Booking made successfully"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${reservation.bookingReference} was created and fully paid.`,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Book again" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Arrivals" }));
+    await screen.findByRole("button", { name: "Review" });
+    fireEvent.click(screen.getByRole("tab", { name: "Walk-ins" }));
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Booking made successfully"),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the selected queue when an earlier request finishes late", async () => {

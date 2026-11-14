@@ -190,6 +190,23 @@ async function nextStep(walkIn = true) {
   });
 }
 describe("staff booking creation", () => {
+  it("can open directly in walk-in mode", () => {
+    render(
+      <CreateBookingDialog
+        initialMode="walk-in"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Walk-in today/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: /Phone \/ advance booking/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("filters letters from the main guest phone input", async () => {
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
     await nextStep();

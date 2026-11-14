@@ -109,6 +109,12 @@ export const ReservationActions = forwardRef<
     setAmendmentOpen(true);
   }, []);
 
+  const openInternalNotes = useCallback(() => {
+    setNotes(reservation.internalNotes ?? "");
+    setAction("notes");
+    setError(null);
+  }, [reservation.internalNotes]);
+
   const openRevisionHold = useCallback(() => {
     setAction("hold");
     setReason("");
@@ -323,52 +329,78 @@ export const ReservationActions = forwardRef<
       {showInternalNotes && (
         <section className="mt-6 border-t border-border-soft pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">Internal notes</h3>
-            {canUpdate && action !== "notes" && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setAction("notes");
-                  setError(null);
-                }}
-              >
-                {reservation.internalNotes ? "Edit notes" : "Add notes"}
-              </Button>
-            )}
+            <div>
+              <h3 className="text-sm font-semibold">Internal notes</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {reservation.internalNotes
+                  ? "Saved staff note"
+                  : "No internal notes saved"}
+              </p>
+            </div>
+            <Button size="sm" variant="secondary" onClick={openInternalNotes}>
+              {canUpdate
+                ? reservation.internalNotes
+                  ? "Edit notes"
+                  : "Add notes"
+                : "View notes"}
+            </Button>
           </div>
-          {action === "notes" ? (
-            <form
-              className="mt-3 rounded-lg bg-background p-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void run(() =>
-                  updateReservationNotes(reservation.id, notes.trim() || null),
-                );
+          {action === "notes" && (
+            <Dialog
+              title="Internal notes"
+              size="md"
+              onClose={() => {
+                if (!submitting) {
+                  setAction(null);
+                  setError(null);
+                }
               }}
             >
-              <Field label="Internal notes">
-                <textarea
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  maxLength={2000}
-                  rows={5}
-                  className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
-                />
-              </Field>
-              <p className="mt-1 text-right text-xs text-muted-foreground">
-                {notes.length}/2000
-              </p>
-              <ActionButtons
-                disabled={submitting}
-                onCancel={() => setAction(null)}
-                label="Save notes"
-              />
-            </form>
-          ) : (
-            <p className="mt-2 whitespace-pre-wrap text-sm text-foreground-muted">
-              {reservation.internalNotes ?? "No internal notes."}
-            </p>
+              {error && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              )}
+              {canUpdate ? (
+                <form
+                  className="rounded-lg bg-background p-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(() =>
+                      updateReservationNotes(
+                        reservation.id,
+                        notes.trim() || null,
+                      ),
+                    );
+                  }}
+                >
+                  <Field label="Internal notes">
+                    <textarea
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      maxLength={2000}
+                      rows={5}
+                      className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                    />
+                  </Field>
+                  <p className="mt-1 text-right text-xs text-muted-foreground">
+                    {notes.length}/2000
+                  </p>
+                  <ActionButtons
+                    disabled={submitting}
+                    onCancel={() => setAction(null)}
+                    label="Save notes"
+                  />
+                </form>
+              ) : (
+                <p className="whitespace-pre-wrap rounded-lg bg-background p-3 text-sm text-foreground-muted">
+                  {reservation.internalNotes ?? "No internal notes."}
+                </p>
+              )}
+            </Dialog>
           )}
         </section>
       )}

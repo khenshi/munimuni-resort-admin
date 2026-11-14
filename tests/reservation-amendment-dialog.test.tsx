@@ -145,6 +145,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ReservationAmendmentDialog", () => {
+  it("shows and blocks an overnight departure before arrival", async () => {
+    render(
+      <ReservationAmendmentDialog
+        reservation={reservation}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    const arrival = await screen.findByLabelText(/^Arrival/);
+    const departure = await screen.findByLabelText(/^Departure/);
+    await waitFor(() => expect(arrival).toBeEnabled());
+    fireEvent.change(arrival, { target: { value: "2026-10-21" } });
+    fireEvent.change(departure, { target: { value: "2026-10-19" } });
+
+    expect(departure).toHaveAttribute("min", "2026-10-22");
+    expect(
+      screen.getByText("Departure date cannot be before arrival date."),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Preview amendment" }));
+
+    expect(mocks.preview).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getAllByRole("alert")
+        .some((node) =>
+          node.textContent?.includes(
+            "Departure date cannot be before arrival date.",
+          ),
+        ),
+    ).toBe(true);
+  });
+
   it("keeps the voucher after a conflict and requires another preview", async () => {
     mocks.preview.mockRejectedValueOnce(
       new ApiRequestError({

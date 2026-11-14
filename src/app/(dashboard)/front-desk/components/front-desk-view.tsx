@@ -79,9 +79,6 @@ export function FrontDeskView({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [walkInDialogOpen, setWalkInDialogOpen] = useState(
-    initialView === "Walk-ins",
-  );
   const [walkInBooking, setWalkInBooking] = useState<StaffReservation | null>(
     null,
   );
@@ -146,7 +143,6 @@ export function FrontDeskView({
     setActive(nextView);
     setPage(1);
     setWalkInBooking(null);
-    setWalkInDialogOpen(nextView === "Walk-ins");
   }
 
   return (
@@ -186,26 +182,20 @@ export function FrontDeskView({
                   type="button"
                   onClick={() => {
                     setWalkInBooking(null);
-                    setWalkInDialogOpen(true);
                   }}
                 >
                   Book again
                 </Button>
               </>
-            ) : !walkInDialogOpen ? (
-              <>
-                <EmptyState
-                  title="Create a walk-in booking"
-                  description="Complete the booking form to record a fully paid reservation."
-                />
-                <Button
-                  type="button"
-                  onClick={() => setWalkInDialogOpen(true)}
-                >
-                  Open booking form
-                </Button>
-              </>
-            ) : null}
+            ) : (
+              <CreateBookingDialog
+                initialMode="walk-in"
+                fixedMode="walk-in"
+                presentation="inline"
+                onClose={() => setWalkInBooking(null)}
+                onCreated={setWalkInBooking}
+              />
+            )}
           </div>
         ) : loading ? (
           <p
@@ -325,16 +315,6 @@ export function FrontDeskView({
           />
         )}
       </Card>
-      {active === "Walk-ins" && walkInDialogOpen && !walkInBooking && (
-        <CreateBookingDialog
-          initialMode="walk-in"
-          onClose={() => setWalkInDialogOpen(false)}
-          onCreated={(booking) => {
-            setWalkInBooking(booking);
-            setWalkInDialogOpen(false);
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -51,18 +51,20 @@ export function ReservationUnitHousekeepingIndicator({
   if (state.housekeepingStatus === "CLEAN") return null;
 
   const housekeepingTaskId = state.housekeepingTask?.id;
-  if (state.housekeepingStatus === "CLEANING" && housekeepingTaskId) {
+  if (housekeepingTaskId) {
+    const isCleaning = state.housekeepingStatus === "CLEANING";
     return (
       <Button
         size="sm"
-        variant="secondary"
+        variant={isCleaning ? "secondary" : "danger"}
+        className={isCleaning ? "" : "rounded-full px-2.5 py-1 text-xs"}
         onClick={() =>
           router.push(
             `/housekeeping?taskId=${encodeURIComponent(housekeepingTaskId)}`,
           )
         }
       >
-        Housekeeping in progress
+        {isCleaning ? "Housekeeping in progress" : "Housekeeping needed"}
       </Button>
     );
   }

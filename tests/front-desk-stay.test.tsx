@@ -32,14 +32,20 @@ vi.mock(
   () => ({
     CreateBookingDialog: ({
       initialMode,
-      onClose,
       onCreated,
+      fixedMode,
+      presentation,
     }: {
       initialMode?: "advance" | "walk-in";
-      onClose: () => void;
+      fixedMode?: "advance" | "walk-in";
+      presentation?: "modal" | "inline";
       onCreated: (booking: StaffReservation) => void;
     }) => (
-      <div role="dialog">
+      <div
+        data-fixed-mode={fixedMode}
+        data-presentation={presentation}
+        data-testid="walk-in-booking-form"
+      >
         <p>
           {initialMode === "walk-in"
             ? "Walk-in booking form"
@@ -47,9 +53,6 @@ vi.mock(
         </p>
         <button type="button" onClick={() => onCreated(reservation)}>
           Create paid booking
-        </button>
-        <button type="button" onClick={onClose}>
-          Close booking form
         </button>
       </div>
     ),
@@ -144,13 +147,13 @@ describe("Front Desk queue", () => {
     );
   });
 
-  it("opens the shared booking dialog in walk-in mode", async () => {
+  it("renders the shared booking form inline in walk-in mode", async () => {
     render(<FrontDeskView initialView="Walk-ins" />);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    const form = await screen.findByTestId("walk-in-booking-form");
+    expect(form).toBeInTheDocument();
+    expect(form).toHaveAttribute("data-presentation", "inline");
+    expect(form).toHaveAttribute("data-fixed-mode", "walk-in");
     expect(screen.getByText("Walk-in booking form")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Create a walk-in booking"),
-    ).not.toBeInTheDocument();
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
@@ -170,13 +173,13 @@ describe("Front Desk queue", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Book again" }));
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByTestId("walk-in-booking-form")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Arrivals" }));
     await screen.findByRole("button", { name: "Review" });
     fireEvent.click(screen.getByRole("tab", { name: "Walk-ins" }));
 
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByTestId("walk-in-booking-form")).toBeInTheDocument();
     expect(
       screen.queryByText("Booking made successfully"),
     ).not.toBeInTheDocument();

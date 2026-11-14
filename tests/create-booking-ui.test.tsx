@@ -478,6 +478,11 @@ describe("staff booking creation", () => {
     fireEvent.change(screen.getByLabelText(/^Method/), {
       target: { value: "BANK_TRANSFER" },
     });
+    expect(
+      await screen.findByRole("option", {
+        name: "BPI · Muni Muni Resort · 09171234567",
+      }),
+    ).toBeInTheDocument();
     const reference = screen.getByLabelText(/^Payment reference/);
     expect(reference).toBeRequired();
     fireEvent.change(reference, { target: { value: "TRANSFER-1" } });

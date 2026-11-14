@@ -89,6 +89,14 @@ function money(value: string) {
   const [whole, decimals = "00"] = value.split(".");
   return `₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decimals}`;
 }
+function isMeaningfulSettlement(settlement: RefundSettlement) {
+  return (
+    settlement.agreedAmount !== "0.00" ||
+    settlement.retainedFee !== "0.00" ||
+    settlement.refundedAmount !== "0.00" ||
+    settlement.remainingAmount !== "0.00"
+  );
+}
 function dateTime(value: string) {
   return new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium",
@@ -149,6 +157,8 @@ export function ReservationPaymentLedgerView({
   const [action, setAction] = useState<Action | null>(null);
   const [loading, setLoading] = useState(Boolean(reservationId));
   const [error, setError] = useState<string | null>(null);
+  const visibleSettlements =
+    ledger?.refundSettlements.filter(isMeaningfulSettlement) ?? [];
 
   async function loadLedger(reservationId: string) {
     const [history, current] = await Promise.all([
@@ -341,12 +351,12 @@ export function ReservationPaymentLedgerView({
               />
             </dl>
           </Card>
-          {(ledger.refundSettlements.length > 0 ||
+          {(visibleSettlements.length > 0 ||
             ledger.financialAdjustmentsTotal !== "0.00") && (
             <Card className="mb-4" title="Refund obligations and adjustments">
-              {ledger.refundSettlements.length > 0 && (
+              {visibleSettlements.length > 0 && (
                 <div className="space-y-3">
-                  {ledger.refundSettlements.map((settlement) => (
+                  {visibleSettlements.map((settlement) => (
                     <RefundSettlementSummary
                       key={settlement.id}
                       settlement={settlement}
@@ -356,7 +366,7 @@ export function ReservationPaymentLedgerView({
               )}
               {ledger.financialAdjustmentsTotal !== "0.00" && (
                 <p
-                  className={`${ledger.refundSettlements.length ? "mt-4 border-t border-border-soft pt-4" : ""} text-sm`}
+                  className={`${visibleSettlements.length ? "mt-4 border-t border-border-soft pt-4" : ""} text-sm`}
                 >
                   Financial adjustments:{" "}
                   {money(ledger.financialAdjustmentsTotal)}
@@ -369,7 +379,7 @@ export function ReservationPaymentLedgerView({
               payments={ledger.payments}
               canRefund={canRefund && reservation?.status !== "CHECKED_OUT"}
               canVoid={canVoid}
-              hasOutstandingSettlement={ledger.refundSettlements.some(
+              hasOutstandingSettlement={visibleSettlements.some(
                 (settlement) => settlement.remainingAmount !== "0.00",
               )}
               canReadEvidence={hasPermission(user, permissions.paymentsRead)}
@@ -383,7 +393,7 @@ export function ReservationPaymentLedgerView({
           action={action}
           onBusyChange={onBusyChange}
           reservationId={ledger.reservation.id}
-          settlements={ledger.refundSettlements}
+          settlements={visibleSettlements}
           onClose={() => setAction(null)}
           onReload={refreshAfterMutation}
           onSaved={async () => {

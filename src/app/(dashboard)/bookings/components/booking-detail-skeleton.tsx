@@ -54,7 +54,7 @@ export function BookingDetailSkeleton() {
             <Placeholder className="h-8 w-24" />
           </div>
         </div>
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.9fr)_minmax(360px,0.9fr)]">
           <div className="flex min-w-0 flex-col gap-4">
             <DetailCard rows={6} />
             <DetailCard />

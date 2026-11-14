@@ -99,6 +99,61 @@ beforeEach(() => {
   mocks.reservation.mockResolvedValue(reloaded);
 });
 describe("reservation receipt review", () => {
+  it(
+    "shows stay times in the page booking card without a separate stay schedule card",
+    () => {
+      const reservation = {
+      ...bookingRequestFixture.booking,
+      package: {
+        ...bookingRequestFixture.booking.package,
+        type: "OVERNIGHT",
+      },
+      id: reservationId,
+      bookingReference: pending.reservation.bookingReference,
+      status: "CONFIRMED",
+      bookingType: "ADVANCE_RESERVATION",
+      bookingVersion: 1,
+      changeStatus: "NONE",
+      deposit: { percentage: 50, requiredAmount: "600.00", satisfied: true },
+      paymentSummary: {
+        paidAmount: "1200.00",
+        refundedAmount: "0.00",
+        netPaidAmount: "1200.00",
+        balanceDue: "0.00",
+        state: "PAID",
+      },
+      occupantRegistration: {
+        expectedCount: 2,
+        registeredCount: 2,
+        complete: true,
+      },
+      unitAssignments: [],
+      internalNotes: null,
+      } as unknown as StaffReservation;
+
+      render(
+        <ReservationDialog
+          page
+          reservation={reservation}
+          onUpdated={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(screen.queryByText("Stay schedule")).not.toBeInTheDocument();
+      expect(screen.getByText("Arrival").parentElement).toHaveTextContent(
+        "8:00 AM",
+      );
+      expect(screen.getByText("Checkout").parentElement).toHaveTextContent(
+        "5:00 PM",
+      );
+      fireEvent.click(screen.getByRole("tab", { name: "Guests" }));
+      expect(
+        screen.queryByRole("heading", { name: "Internal notes" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it("places review below Deposit and balance and refreshes the open booking after approval", async () => {
     const reservation = {
       ...bookingRequestFixture.booking,

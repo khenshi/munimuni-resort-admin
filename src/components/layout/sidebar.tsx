@@ -207,6 +207,7 @@ export function Sidebar({
                         <ReviewCount
                           value={pendingBookingChanges}
                           itemLabel="booking changes pending"
+                          hideZero
                         />
                       )}
                       {item.key === "payment-management" && isCollapsed && (
@@ -239,6 +240,7 @@ export function Sidebar({
                           <ReviewCount
                             value={pendingBookingChanges}
                             itemLabel="booking changes pending"
+                            hideZero
                           />
                         </span>
                       )}

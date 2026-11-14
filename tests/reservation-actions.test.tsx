@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   cancel: vi.fn(),
   hold: vi.fn(),
+  updateNotes: vi.fn(),
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -20,7 +21,7 @@ vi.mock("@/lib/reservations/reservations-api", () => ({
   extendPaymentDeadline: vi.fn(),
   getReservation: vi.fn(),
   replaceReservationAssignments: vi.fn(),
-  updateReservationNotes: vi.fn(),
+  updateReservationNotes: mocks.updateNotes,
   updateReservationStatus: vi.fn(),
 }));
 
@@ -47,11 +48,48 @@ beforeEach(() => {
   mocks.preview.mockReset();
   mocks.cancel.mockReset();
   mocks.hold.mockReset();
+  mocks.updateNotes.mockReset();
 });
 
 afterEach(cleanup);
 
 describe("ReservationActions", () => {
+  it("can hide internal notes when the host tab does not own them", () => {
+    render(
+      <ReservationActions
+        reservation={reservation}
+        onUpdated={vi.fn()}
+        showInternalNotes={false}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("heading", { name: "Internal notes" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not leave a success notice after saving internal notes", async () => {
+    mocks.updateNotes.mockResolvedValue({
+      ...reservation,
+      internalNotes: "Keep unit ready.",
+    });
+    render(<ReservationActions reservation={reservation} onUpdated={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Internal notes" }), {
+      target: { value: "Keep unit ready." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save notes" }));
+
+    await vi.waitFor(() =>
+      expect(mocks.updateNotes).toHaveBeenCalledWith(
+        "booking-1",
+        "Keep unit ready.",
+      ),
+    );
+    expect(screen.queryByText("Internal notes updated.")).not.toBeInTheDocument();
+  });
+
   it("does not expose generic reservation status mutation", () => {
     render(
       <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,

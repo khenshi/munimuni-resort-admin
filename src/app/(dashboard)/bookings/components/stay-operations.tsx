@@ -154,11 +154,9 @@ export function StayOperations({
   onUpdated,
   refreshKey = 0,
   onBusyChange,
-  onManageGuests,
   showPaymentAction = true,
 }: {
   showPaymentAction?: boolean;
-  onManageGuests?: () => void;
   reservation: StaffReservation;
   onUpdated: (reservation: StaffReservation) => void;
   refreshKey?: number;
@@ -362,17 +360,6 @@ export function StayOperations({
               ))}
             </ul>
           )}
-          {onManageGuests &&
-            assessment.blockers.includes("INCOMPLETE_OCCUPANTS") && (
-              <Button
-                className="mt-3"
-                size="sm"
-                variant="secondary"
-                onClick={onManageGuests}
-              >
-                Complete guest list
-              </Button>
-            )}
           {canProceed && confirming !== action && (
             <div className="mt-4 flex justify-end">
               <Button size="sm" onClick={beginConfirmation}>

@@ -117,10 +117,14 @@ export function PaymentReviewCountsProvider({
 export function ReviewCount({
   value,
   itemLabel = "receipts awaiting review",
+  hideZero = false,
 }: {
   value: Count;
   itemLabel?: string;
+  hideZero?: boolean;
 }) {
+  if (hideZero && value === 0) return null;
+
   const label =
     typeof value === "number"
       ? `${value} ${itemLabel}`

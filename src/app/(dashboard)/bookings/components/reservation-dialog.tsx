@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Dialog,
   PageHeader,
@@ -24,9 +24,14 @@ import type {
 import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
 import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
-import { ReservationActions } from "./reservation-actions";
+import {
+  ReservationActions,
+  type ReservationActionHandlers,
+} from "./reservation-actions";
 import { ReservationOccupants } from "./reservation-occupants";
 import { StayOperations } from "./stay-operations";
+import { ReservationUnitHousekeepingIndicator } from "./reservation-unit-housekeeping-indicator";
+import { ReservationUnitAssignments } from "./reservation-unit-assignments";
 import { WalkInPaymentEvidence } from "./walk-in-payment-evidence";
 import { ReservationPaymentProofs } from "./reservation-payment-proofs";
 import { ReservationRevisionHistory } from "./reservation-revision-history";
@@ -42,7 +47,19 @@ import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { getReservation } from "@/lib/reservations/reservations-api";
 
 import styles from "./booking-detail.module.css";
-import { ArrowLeft, CalendarDays, Users, Wallet, Package } from "lucide-react";
+import {
+  ArrowLeft,
+  BedDouble,
+  CalendarDays,
+  CircleX,
+  ClipboardClock,
+  FilePenLine,
+  Package,
+  UserRoundPlus,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 const statusLabels = {
   CONFIRMED: "Confirmed",
@@ -78,6 +95,24 @@ function dateTime(value: string): string {
     timeZone: "Asia/Manila",
   }).format(new Date(value));
 }
+const clockTimeFormat = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+function clockTime(value: string): string {
+  const [hours, minutes] = value.split(":").map(Number);
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  )
+    return value;
+  return clockTimeFormat.format(new Date(2000, 0, 1, hours, minutes));
+}
 function guestName(reservation: StaffReservation): string {
   return (
     [reservation.contact.firstName, reservation.contact.lastName]
@@ -86,6 +121,86 @@ function guestName(reservation: StaffReservation): string {
       .join(" ") || "—"
   );
 }
+type QuickBookingAction = {
+  icon: LucideIcon;
+  label: string;
+  onSelect: () => void;
+};
+
+function QuickBookingActions({
+  disabled,
+  items,
+}: {
+  disabled: boolean;
+  items: QuickBookingAction[];
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div ref={rootRef} className="relative flex">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Quick booking actions"
+        disabled={disabled}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex cursor-pointer items-center justify-center rounded-[9px] border border-border bg-surface px-3 py-2 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Quick booking actions
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-30 mt-2 w-64 rounded-xl border border-border bg-surface p-2 shadow-[0_12px_28px_rgba(0,0,0,0.12)]"
+        >
+          {items.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                disabled={disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-foreground hover:bg-background focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="text-muted-foreground"
+                  size={16}
+                />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ReservationDialog({
   reservation,
   onClose,
@@ -107,11 +222,116 @@ export function ReservationDialog({
   const [actionsBusy, setActionsBusy] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [addGuestRequest, setAddGuestRequest] = useState(0);
+  const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const [assignmentsBusy, setAssignmentsBusy] = useState(false);
   const [paymentRefreshError, setPaymentRefreshError] = useState<string | null>(
     null,
   );
+  const reservationActionsRef = useRef<ReservationActionHandlers | null>(null);
+  const physicalUnitsRef = useRef<HTMLElement>(null);
   const busy =
-    reviewingPayment || performingStayAction || savingGuests || actionsBusy;
+    reviewingPayment ||
+    performingStayAction ||
+    savingGuests ||
+    actionsBusy ||
+    assignmentsBusy;
+  const canRecordPayment =
+    hasPermission(user, permissions.paymentsCreate) &&
+    (reservation.status === "CONFIRMED" ||
+      reservation.status === "CHECKED_IN") &&
+    reservation.paymentSummary.balanceDue !== "0.00";
+  const canAddGuestDetails =
+    hasPermission(user, permissions.guestsRead) &&
+    hasPermission(user, permissions.guestsUpdate) &&
+    reservation.status === "CONFIRMED" &&
+    reservation.occupantRegistration.registeredCount <
+      reservation.occupantRegistration.expectedCount;
+  const canAssignUnits =
+    hasPermission(user, permissions.reservationsAssign) &&
+    reservation.package.accommodationRequirements.length > 0 &&
+    reservation.status === "CONFIRMED";
+  const canReadAccommodationUnits = hasPermission(
+    user,
+    permissions.accommodationsRead,
+  );
+  const canAmendBooking =
+    hasPermission(user, permissions.reservationsAmend) &&
+    reservation.status === "CONFIRMED";
+  const canPlaceRevisionHold =
+    hasPermission(user, permissions.reservationsAmend) &&
+    reservation.changeStatus === "NONE" &&
+    reservation.status === "CONFIRMED";
+  const canCancelBooking =
+    hasPermission(user, permissions.reservationsCancel) &&
+    reservation.status === "CONFIRMED";
+  const quickBookingActions: QuickBookingAction[] = [
+    ...(canRecordPayment
+      ? [
+          {
+            icon: Wallet,
+            label: "Record payment",
+            onSelect: () => setRecordingPayment(true),
+          },
+        ]
+      : []),
+    ...(canAddGuestDetails
+      ? [
+          {
+            icon: UserRoundPlus,
+            label: "Add guest details",
+            onSelect: () => {
+              openGuestList();
+              setAddGuestRequest((value) => value + 1);
+            },
+          },
+        ]
+      : []),
+    ...(canAssignUnits
+      ? [
+          {
+            icon: BedDouble,
+            label: "Assign units",
+            onSelect: openPhysicalUnitAssignments,
+          },
+        ]
+      : []),
+    ...(canAmendBooking
+      ? [
+          {
+            icon: FilePenLine,
+            label: "Amend booking",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.amendBooking();
+            },
+          },
+        ]
+      : []),
+    ...(canPlaceRevisionHold
+      ? [
+          {
+            icon: ClipboardClock,
+            label: "Place revision hold",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.placeRevisionHold();
+            },
+          },
+        ]
+      : []),
+    ...(canCancelBooking
+      ? [
+          {
+            icon: CircleX,
+            label: "Cancel booking",
+            onSelect: () => {
+              setTab("Overview");
+              reservationActionsRef.current?.cancelBooking();
+            },
+          },
+        ]
+      : []),
+  ];
   const { registerNavigationGuard } = useNavigationGuard();
   useBeforeUnloadWarning(busy);
   useEffect(() => {
@@ -121,8 +341,24 @@ export function ReservationDialog({
       onNavigationAttempt: () => undefined,
     });
   }, [page, busy, registerNavigationGuard]);
+  useEffect(() => {
+    if (!assignmentsOpen || tab !== "Overview") return;
+    const section = physicalUnitsRef.current;
+    if (!section) return;
+    const bounds = section.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight)
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [assignmentsOpen, tab]);
   const Frame = page ? ReservationPageFrame : Dialog;
   const show = (name: string) => !page || tab === name;
+  function openPhysicalUnitAssignments() {
+    setTab("Overview");
+    setAssignmentsOpen(true);
+  }
+  function openGuestList() {
+    setVisitedGuests(true);
+    setTab("Guests");
+  }
   function handleUpdated(updated: StaffReservation) {
     setReadinessRefreshKey((current) => current + 1);
     onUpdated(updated);
@@ -187,7 +423,7 @@ export function ReservationDialog({
               detail:
                 reservation.package.type === "OVERNIGHT"
                   ? `Until ${date(reservation.stay.endDate)}`
-                  : `${reservation.schedule.checkInTime} – ${reservation.schedule.checkOutTime} · Manila`,
+                  : `${clockTime(reservation.schedule.checkInTime)} – ${clockTime(reservation.schedule.checkOutTime)} · Manila`,
               icon: CalendarDays,
             },
             {
@@ -234,45 +470,7 @@ export function ReservationDialog({
             }}
             ariaLabel="Booking sections"
           />
-          <div
-            role="group"
-            aria-label="Booking quick actions"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {hasPermission(user, permissions.paymentsCreate) &&
-              (reservation.status === "CONFIRMED" ||
-                reservation.status === "CHECKED_IN") &&
-              reservation.paymentSummary.balanceDue !== "0.00" && (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => setRecordingPayment(true)}
-                >
-                  <Wallet size={15} aria-hidden="true" />
-                  Record payment
-                </Button>
-              )}
-            {hasPermission(user, permissions.guestsRead) &&
-              hasPermission(user, permissions.guestsUpdate) &&
-              reservation.status === "CONFIRMED" &&
-              reservation.occupantRegistration.registeredCount <
-                reservation.occupantRegistration.expectedCount && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => {
-                    setVisitedGuests(true);
-                    setTab("Guests");
-                    setAddGuestRequest((value) => value + 1);
-                  }}
-                >
-                  <Users size={15} aria-hidden="true" />
-                  Add guest
-                </Button>
-              )}
-          </div>
+          <QuickBookingActions disabled={busy} items={quickBookingActions} />
         </div>
       )}
       {page && paymentRefreshError && (
@@ -317,7 +515,7 @@ export function ReservationDialog({
       <div
         className={
           page
-            ? `grid items-start gap-5 ${tab === "Overview" ? "lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`
+            ? `grid min-w-0 items-start gap-6 ${tab === "Overview" ? "lg:grid-cols-[minmax(0,1.9fr)_minmax(360px,0.9fr)]" : ""}`
             : "grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(400px,0.9fr)]"
         }
       >
@@ -345,20 +543,45 @@ export function ReservationDialog({
                     changeStatusLabels[reservation.changeStatus],
                   ],
                   ["Package", reservation.package.name],
-                  ["Arrival", date(reservation.stay.startDate)],
+                  [
+                    "Arrival",
+                    page
+                      ? `${date(reservation.stay.startDate)} · ${clockTime(reservation.schedule.checkInTime)}`
+                      : date(reservation.stay.startDate),
+                  ],
                   [
                     reservation.package.type === "OVERNIGHT"
                       ? "Checkout"
                       : "Booking type",
                     reservation.package.type === "OVERNIGHT"
-                      ? date(reservation.stay.endDate)
+                      ? page
+                        ? `${date(reservation.stay.endDate)} · ${clockTime(reservation.schedule.checkOutTime)}`
+                        : date(reservation.stay.endDate)
                       : "Day tour",
                   ],
                   ["Guests", String(reservation.stay.guestCount)],
                   [
                     "Guest list",
-                    `${reservation.occupantRegistration.registeredCount} of ${reservation.occupantRegistration.expectedCount} registered`,
-                  ],
+                    <div
+                      key="guest-list"
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <span>
+                        {reservation.occupantRegistration.registeredCount} of{" "}
+                        {reservation.occupantRegistration.expectedCount}{" "}
+                        registered
+                      </span>
+                      {page && canAddGuestDetails && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={openGuestList}
+                        >
+                          Complete guest list
+                        </Button>
+                      )}
+                    </div>,
+                  ] as [string, ReactNode],
                 ]}
               />
               <Details
@@ -381,91 +604,24 @@ export function ReservationDialog({
           )}
           {show("Overview") && (
             <>
-              <section className="mt-6 border-t border-border-soft pt-5">
-                <h3 className="text-sm font-semibold">Saved booking extras</h3>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Extras included in this booking.
-                </p>
-                {reservation.extras.length === 0 ? (
-                  <p className="mt-3 text-sm text-foreground-muted">
-                    No extras were selected.
-                  </p>
-                ) : (
-                  <div className="mt-3 min-w-0">
-                    <Table
-                      label="Reservations details"
-                      columns={[
-                        { width: 220 },
-                        { width: 150 },
-                        { width: 110 },
-                        { width: 90 },
-                        { width: 110 },
-                      ]}
-                    >
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="pr-3">Extra</TableHead>
-                          <TableHead>Pricing</TableHead>
-                          <TableHead numeric>Unit price</TableHead>
-                          <TableHead numeric>Quantity</TableHead>
-                          <TableHead numeric className="pl-3">
-                            Subtotal
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {reservation.extras.map((extra) => (
-                          <TableRow key={extra.id}>
-                            <TableCell className="pr-3">
-                              <p className="font-medium">
-                                <TruncatedText>{extra.name}</TruncatedText>
-                              </p>
-
-                              {extra.effect === "EARLY_CHECK_IN" && (
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  <TruncatedText>
-                                    Early check-in at {extra.earlyCheckInTime}
-                                  </TruncatedText>
-                                </p>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {extraPricingLabels[extra.pricingMode]}
-                            </TableCell>
-                            <TableCell numeric className="tabular-nums">
-                              {money(extra.unitPrice)}
-                            </TableCell>
-                            <TableCell numeric className="tabular-nums">
-                              {extra.quantity}
-                            </TableCell>
-                            <TableCell
-                              numeric
-                              className="pl-3 font-medium tabular-nums"
-                            >
-                              {money(extra.subtotal)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </section>
-              <Details
-                contained={page}
-                title={page ? "Stay schedule" : "Saved effective schedule"}
-                rows={[
-                  [
-                    "Check-in",
-                    `${dateTime(reservation.schedule.scheduledCheckInAt)} (${reservation.schedule.checkInTime})`,
-                  ],
-                  [
-                    "Check-out",
-                    `${dateTime(reservation.schedule.scheduledCheckOutAt)} (${reservation.schedule.checkOutTime})`,
-                  ],
-                  ["Timezone", reservation.schedule.timezone],
-                ]}
-              />
+              {!page && <SavedBookingExtras extras={reservation.extras} />}
+              {!page && (
+                <Details
+                  contained={page}
+                  title="Saved effective schedule"
+                  rows={[
+                    [
+                      "Check-in",
+                      `${dateTime(reservation.schedule.scheduledCheckInAt)} (${clockTime(reservation.schedule.checkInTime)})`,
+                    ],
+                    [
+                      "Check-out",
+                      `${dateTime(reservation.schedule.scheduledCheckOutAt)} (${clockTime(reservation.schedule.checkOutTime)})`,
+                    ],
+                    ["Timezone", reservation.schedule.timezone],
+                  ]}
+                />
+              )}
             </>
           )}
           {show("Payments") && (
@@ -554,17 +710,36 @@ export function ReservationDialog({
           )}
           {show("Overview") &&
             reservation.package.accommodationRequirements.length > 0 && (
-              <section className="mt-6 border-t border-border-soft pt-5">
-                <h3 className="text-sm font-semibold">Physical units</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Required:{" "}
-                  {reservation.package.accommodationRequirements
-                    .map(
-                      (requirement) =>
-                        `${requirement.quantity}× ${requirement.accommodationTypeName}`,
-                    )
-                    .join(", ")}
-                </p>
+              <section
+                ref={physicalUnitsRef}
+                id="physical-units"
+                className="mt-6 scroll-mt-6 border-t border-border-soft pt-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">Physical units</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Required:{" "}
+                      {reservation.package.accommodationRequirements
+                        .map(
+                          (requirement) =>
+                            `${requirement.quantity}× ${requirement.accommodationTypeName}`,
+                        )
+                        .join(", ")}
+                    </p>
+                  </div>
+                  {canAssignUnits && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={openPhysicalUnitAssignments}
+                      disabled={busy}
+                    >
+                      <BedDouble aria-hidden="true" size={15} />
+                      Assign units
+                    </Button>
+                  )}
+                </div>
                 {reservation.unitAssignments.length ? (
                   <ul className="mt-3 space-y-2">
                     {reservation.unitAssignments.map((item) => (
@@ -572,8 +747,16 @@ export function ReservationDialog({
                         key={item.id}
                         className="rounded-lg bg-background px-3 py-2 text-sm"
                       >
-                        <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
-                        {item.accommodationType.name}
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+                          <span>
+                            <b>{item.unit.code}</b> · {item.unit.name} ·{" "}
+                            {item.accommodationType.name}
+                          </span>
+                          <ReservationUnitHousekeepingIndicator
+                            enabled={canReadAccommodationUnits}
+                            unitId={item.unit.id}
+                          />
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -582,6 +765,13 @@ export function ReservationDialog({
                     No physical units are assigned.
                   </p>
                 )}
+                <ReservationUnitAssignments
+                  open={assignmentsOpen}
+                  reservation={reservation}
+                  onBusyChange={setAssignmentsBusy}
+                  onClose={() => setAssignmentsOpen(false)}
+                  onUpdated={handleUpdated}
+                />
               </section>
             )}
         </div>
@@ -600,15 +790,10 @@ export function ReservationDialog({
               refreshKey={readinessRefreshKey}
               showPaymentAction={!page}
               onBusyChange={setPerformingStayAction}
-              onManageGuests={
-                page
-                  ? () => {
-                      setVisitedGuests(true);
-                      setTab("Guests");
-                    }
-                  : undefined
-              }
             />
+          )}
+          {page && show("Overview") && (
+            <SavedBookingExtras extras={reservation.extras} />
           )}
           {(!page || visitedGuests) && (
             <div hidden={page && tab !== "Guests"}>
@@ -622,7 +807,11 @@ export function ReservationDialog({
           )}
           {(page || show("Overview")) && (
             <ReservationActions
+              ref={reservationActionsRef}
+              onAssignUnits={openPhysicalUnitAssignments}
               showActionLabels={page}
+              showInternalNotes={!page || tab === "Overview"}
+              showInlineActions={!page}
               onBusyChange={setActionsBusy}
               reservation={reservation}
               onUpdated={handleUpdated}
@@ -631,6 +820,80 @@ export function ReservationDialog({
         </aside>
       </div>
     </Frame>
+  );
+}
+
+function SavedBookingExtras({
+  extras,
+}: {
+  extras: StaffReservation["extras"];
+}) {
+  return (
+    <section className="mt-6 border-t border-border-soft pt-5">
+      <h3 className="text-sm font-semibold">Saved booking extras</h3>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        Extras included in this booking.
+      </p>
+      {extras.length === 0 ? (
+        <p className="mt-3 text-sm text-foreground-muted">
+          No extras were selected.
+        </p>
+      ) : (
+        <div className="mt-3 min-w-0">
+          <Table
+            label="Reservations details"
+            columns={[
+              { width: 220 },
+              { width: 150 },
+              { width: 110 },
+              { width: 90 },
+              { width: 110 },
+            ]}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pr-3">Extra</TableHead>
+                <TableHead>Pricing</TableHead>
+                <TableHead numeric>Unit price</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric className="pl-3">
+                  Subtotal
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {extras.map((extra) => (
+                <TableRow key={extra.id}>
+                  <TableCell className="pr-3">
+                    <p className="font-medium">
+                      <TruncatedText>{extra.name}</TruncatedText>
+                    </p>
+
+                    {extra.effect === "EARLY_CHECK_IN" && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <TruncatedText>
+                          Early check-in at {extra.earlyCheckInTime}
+                        </TruncatedText>
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell>{extraPricingLabels[extra.pricingMode]}</TableCell>
+                  <TableCell numeric className="tabular-nums">
+                    {money(extra.unitPrice)}
+                  </TableCell>
+                  <TableCell numeric className="tabular-nums">
+                    {extra.quantity}
+                  </TableCell>
+                  <TableCell numeric className="pl-3 font-medium tabular-nums">
+                    {money(extra.subtotal)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </section>
   );
 }
 

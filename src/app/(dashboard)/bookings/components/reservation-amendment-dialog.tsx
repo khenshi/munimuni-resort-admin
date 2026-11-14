@@ -299,11 +299,11 @@ export function ReservationAmendmentDialog({
         ...(refundTiming ? { refundTiming } : {}),
       });
       onUpdated(await getReservation(reservation.id));
-      onNotice?.(
-        change.status === "AWAITING_PAYMENT"
-          ? "Amendment recorded and awaiting payment. The original booking remains unchanged until payment is approved."
-          : "Booking amendment submitted successfully.",
-      );
+      if (change.status === "AWAITING_PAYMENT") {
+        onNotice?.(
+          "Amendment recorded and awaiting payment. The original booking remains unchanged until payment is approved.",
+        );
+      }
       onClose();
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 409) {

@@ -15,6 +15,7 @@ import { ApiRequestError } from "@/lib/api";
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
   reservation: vi.fn(),
+  staff: vi.fn(),
   approve: vi.fn(),
   dismiss: vi.fn(),
   list: vi.fn(),
@@ -36,6 +37,10 @@ vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
 
 vi.mock("@/lib/reservations/reservations-api", () => ({
   getReservation: mocks.reservation,
+}));
+
+vi.mock("@/lib/staff/staff-api", () => ({
+  getStaff: mocks.staff,
 }));
 
 const request = {
@@ -88,6 +93,11 @@ beforeEach(() => {
   mocks.reservation
     .mockReset()
     .mockResolvedValue({ bookingReference: "MUNI-A1B2C3D4E5F60708" });
+  mocks.staff.mockReset().mockResolvedValue({
+    firstName: "Mara",
+    lastName: "Reyes",
+    email: "mara@example.com",
+  });
   mocks.approve
     .mockReset()
     .mockResolvedValue({ ...request, status: "APPROVED" });
@@ -143,6 +153,58 @@ describe("BookingChangeRequestsView", () => {
     );
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
     expect(mocks.reservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the resolved actor in the booking changes table", async () => {
+    const staffRequest = {
+      ...request,
+      source: "STAFF",
+      actorUserId: "staff-1",
+    };
+    mocks.permissions = [
+      "reservations:review_requests",
+      "reservations:read",
+      "users:read",
+    ];
+    mocks.list.mockResolvedValue({
+      data: [staffRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Mara Reyes")).toBeInTheDocument();
+    expect(
+      within(table).getByRole("columnheader", { name: "Actor" }),
+    ).toBeInTheDocument();
+    expect(mocks.staff).toHaveBeenCalledWith("staff-1");
+  });
+
+  it("does not expose staff identity without users-read permission", async () => {
+    const staffRequest = {
+      ...request,
+      source: "STAFF",
+      actorUserId: "staff-1",
+    };
+    mocks.list.mockResolvedValue({
+      data: [staffRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Unavailable")).toBeInTheDocument();
+    expect(mocks.staff).not.toHaveBeenCalled();
   });
 
   it("applies a status change immediately while keeping advanced apply hidden", async () => {

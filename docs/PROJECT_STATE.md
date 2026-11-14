@@ -1,6 +1,6 @@
 # Project State
 
-Last updated: 2026-11-14
+Last updated: 2026-11-15
 
 ## Current status
 
@@ -43,6 +43,12 @@ Last updated: 2026-11-14
   permission-gated count provider. It refreshes after booking-change decisions,
   on focus/visibility changes, and every minute; unavailable counts never become
   a false zero.
+
+- Booking-change actor column (2026-11-15): the Booking Changes table now shows
+  `Guest` for guest requests and resolves staff actor names from the existing
+  user-detail endpoint when the viewer has `users:read`. Forbidden or failed
+  lookups remain `Unavailable` without exposing staff IDs; review actions and
+  backend booking-change contracts are unchanged.
 
 - Bookings payment-due filter (2026-11-12): the Bookings filter card now exposes
   Payment status > Payment due, reusing the existing reservation-only balance

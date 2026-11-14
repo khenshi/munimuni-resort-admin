@@ -25,6 +25,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { BookingChangeSummary } from "./booking-change-summary";
+import { useBookingActors } from "./use-booking-actors";
 import { useBookingReferences } from "./use-booking-references";
 import {
   ApiRequestError,
@@ -211,6 +212,7 @@ export function BookingChangeRequestsView() {
     data: StaffBookingChange[];
   } | null>(null);
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
+  const canReadActors = hasPermission(user, permissions.usersRead);
   const hasAdvancedFilters = Boolean(
     filters.kind ||
       filters.source ||
@@ -240,10 +242,35 @@ export function BookingChangeRequestsView() {
     ],
     canReview && canReadReservations,
   );
+  const { actors, retryActors } = useBookingActors(
+    items.flatMap((item) =>
+      item.actorUserId && item.actorUserId !== user?.id
+        ? [item.actorUserId]
+        : [],
+    ),
+    canReview && canReadActors,
+  );
   const referenceLabel = (id: string) =>
     !canReadReservations || references[id] === null
       ? "Unavailable"
       : (references[id] ?? "Loading…");
+  const actorLabel = (request: StaffBookingChange) => {
+    if (!request.actorUserId) {
+      return request.source === "GUEST" ? "Guest" : "Unavailable";
+    }
+    if (request.actorUserId === user?.id && user) {
+      return `${user.firstName} ${user.lastName}`.trim();
+    }
+    if (!canReadActors) return "Unavailable";
+    if (actors[request.actorUserId] === undefined) return "Loading…";
+    return actors[request.actorUserId] ?? "Unavailable";
+  };
+  const actorLookupFailed = items.some(
+    (item) =>
+      item.actorUserId &&
+      item.actorUserId !== user?.id &&
+      actors[item.actorUserId] === null,
+  );
 
   const load = useCallback(async () => {
     if (!canReview) return;
@@ -570,6 +597,14 @@ export function BookingChangeRequestsView() {
           </Button>
         </div>
       ) : null}
+      {canReadActors && actorLookupFailed ? (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span>Some booking-change actors could not be loaded.</span>
+          <Button size="sm" variant="secondary" onClick={retryActors}>
+            Retry actors
+          </Button>
+        </div>
+      ) : null}
       <Card>
         {loading ? (
           <p
@@ -595,6 +630,7 @@ export function BookingChangeRequestsView() {
                 columns={[
                   { width: 225 },
                   { width: 150 },
+                  { width: 180 },
                   { width: 150 },
                   { width: 115 },
                   { width: 170 },
@@ -605,6 +641,7 @@ export function BookingChangeRequestsView() {
                   <TableRow>
                     <TableHead>Booking reference</TableHead>
                     <TableHead>Request</TableHead>
+                    <TableHead>Actor</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead numeric>Version</TableHead>
                     <TableHead>Submitted</TableHead>
@@ -626,6 +663,11 @@ export function BookingChangeRequestsView() {
                             ? "Guest request"
                             : "Staff action"}
                         </p>
+                      </TableCell>
+                      <TableCell>
+                        <span className="whitespace-nowrap font-medium">
+                          {actorLabel(item)}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>

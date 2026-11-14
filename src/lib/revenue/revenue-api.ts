@@ -129,6 +129,8 @@ function transaction(value: unknown): value is RevenueTransaction {
     status(value.status) &&
     (value.voidedAt === null || validDate(value.voidedAt)) &&
     typeof value.includedInTotals === "boolean" &&
+    nullableString(value.externalReference) &&
+    typeof value.hasEvidence === "boolean" &&
     nullableString(value.reservationId) &&
     nullableString(value.bookingReference) &&
     nullableString(value.equipmentRentalId) &&

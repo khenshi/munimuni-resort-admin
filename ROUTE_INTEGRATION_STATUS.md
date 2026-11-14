@@ -44,12 +44,14 @@ release gates.
 Latest focused reconciliation: October 17, 2026 (rental-equipment catalog contract cleanup).
 The remaining route inventory retains its earlier reconciliation scope.
 
-Seasonal package pricing reconciliation: October 29, 2026. The frontend now
+Seasonal package pricing reconciliation: November 14, 2026. The frontend now
 uses the current backend package catalog contract (`basePrice` as the regular
 fallback), manages package price rules through the nested rule routes, and
 renders server-returned dated pricing breakdowns for quotes, holds, saved
-reservations, and amendment previews. Client code does not calculate payable
-totals from catalog prices.
+reservations, amendment previews, and additional-guest lines. Package forms
+capture included guests, optional fixed day-tour overrides, and required
+overnight per-guest-per-night rates when capacity permits additional guests.
+Client code does not calculate payable totals from catalog prices.
 
 This document tracks frontend usage of the backend routes documented in
 `frontend-integration-guide.md`. A route is **connected** only when production
@@ -470,6 +472,7 @@ the payment-first booking-request workflow above.
 | `GET`  | `/reservations/:id/payments`       | Balance, settlement obligations and transaction history                                          |
 | `POST` | `/reservations/:id/payments`       | Record an externally collected payment                                                           |
 | `POST` | `/payments/:id/refunds`            | Settlement-linked refund/evidence UI                                                             |
+| `GET`  | `/payments/:id/evidence`           | Permission-gated private payment evidence viewer                                                 |
 | `POST` | `/payments/:id/void`               | Void an incorrect payment                                                                        |
 | `POST` | `/payment-refunds/:id/void`        | Void an incorrect refund                                                                         |
 | `GET`  | `/payment-refunds/:id/evidence`    | Permission-gated private evidence viewer                                                         |
@@ -493,8 +496,10 @@ signed URL and its expiry rather than persisting a permanent proof URL.
 
 The global ledger does not call the absent `/payments` collection route. It
 renders receipt/refund direction, booking or rental source, signed decimal
-amounts, void state and `includedInTotals`; private contact, proof and internal
-reason fields remain out of the report surface.
+amounts, void state, `includedInTotals`, external references and `hasEvidence`.
+Private evidence contents and URLs remain outside the report response; the
+details modal requests them only through the permission-gated payment/refund
+evidence routes.
 
 ### Resort settings
 

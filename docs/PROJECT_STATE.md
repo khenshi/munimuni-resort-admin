@@ -1,8 +1,21 @@
 # Project State
 
-Last updated: 2026-11-13
+Last updated: 2026-11-14
 
 ## Current status
+
+- Package guest pricing (2026-11-14): package administration now supports
+  zero-or-more included guests for fixed day tours and overnight packages,
+  optional fixed day-tour additional-guest overrides with Basic Day Tour
+  fallback, and overnight additional-guest pricing per guest per night. Quote,
+  hold, reservation, amendment, and payment-review displays use backend-saved
+  pricing evidence; package capacity and payable totals remain server-owned.
+
+- Finance transaction evidence (2026-11-13): non-cash receipt and refund detail
+  dialogs now show the saved external reference and, for authorized payment
+  readers, a private short-lived evidence preview. Cash transactions keep the
+  evidence section hidden; the revenue report exposes only `hasEvidence`, never
+  a permanent media URL.
 
 - Audit-log detail presentation (2026-11-13): the event dialog now renders
   recorded details as readable labels and values, including nested objects,

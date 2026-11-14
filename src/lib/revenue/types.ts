@@ -77,6 +77,8 @@ export interface RevenueTransaction extends ReceivingAccountDetails {
   includedInTotals: boolean;
   paymentId: string;
   paymentReference: string;
+  externalReference: string | null;
+  hasEvidence: boolean;
   reservationId: string | null;
   bookingReference: string | null;
   equipmentRentalId: string | null;

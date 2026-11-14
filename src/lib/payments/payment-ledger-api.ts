@@ -32,6 +32,16 @@ function invalid(): never {
     message: "The server returned an unexpected payment-history response.",
   });
 }
+
+function parseEvidence(value: unknown): { url: string; expiresAt: string } {
+  if (
+    !record(value) ||
+    typeof value.url !== "string" ||
+    typeof value.expiresAt !== "string"
+  )
+    invalid();
+  return { url: value.url, expiresAt: value.expiresAt };
+}
 function method(value: unknown): value is PaymentMethod {
   return ["CASH", "BANK_TRANSFER", "E_WALLET", "CARD", "OTHER"].includes(
     String(value),
@@ -230,16 +240,20 @@ export async function recordRefund(
 export async function getRefundEvidence(
   refundId: string,
 ): Promise<{ url: string; expiresAt: string }> {
-  const value = await apiRequest<unknown>(
-    `/payment-refunds/${encodeURIComponent(refundId)}/evidence`,
+  return parseEvidence(
+    await apiRequest<unknown>(
+      `/payment-refunds/${encodeURIComponent(refundId)}/evidence`,
+    ),
   );
-  if (
-    !record(value) ||
-    typeof value.url !== "string" ||
-    typeof value.expiresAt !== "string"
-  )
-    invalid();
-  return { url: value.url, expiresAt: value.expiresAt };
+}
+export async function getPaymentEvidence(
+  paymentId: string,
+): Promise<{ url: string; expiresAt: string }> {
+  return parseEvidence(
+    await apiRequest<unknown>(
+      `/payments/${encodeURIComponent(paymentId)}/evidence`,
+    ),
+  );
 }
 export async function voidPayment(
   paymentId: string,

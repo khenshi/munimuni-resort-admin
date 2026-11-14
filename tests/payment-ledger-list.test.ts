@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listPaymentLedger } from "@/lib/payments/payment-ledger-api";
+import {
+  getPaymentEvidence,
+  getRefundEvidence,
+  listPaymentLedger,
+} from "@/lib/payments/payment-ledger-api";
 import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
 import { listStaffBookingPaymentRequests } from "@/lib/booking-payments/booking-payments-api";
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
@@ -28,6 +32,33 @@ const entry = {
 const pagination = { page: 1, limit: 10, total: 1, totalPages: 1 };
 beforeEach(() => vi.resetAllMocks());
 describe("Payment list contracts", () => {
+  it("loads private payment and refund evidence through their scoped routes", async () => {
+    mocks.apiRequest
+      .mockResolvedValueOnce({
+        url: "https://media.example/payment-proof",
+        expiresAt: "2026-10-09T04:05:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        url: "https://media.example/refund-proof",
+        expiresAt: "2026-10-09T04:05:00.000Z",
+      });
+
+    await expect(getPaymentEvidence("payment/1")).resolves.toEqual({
+      url: "https://media.example/payment-proof",
+      expiresAt: "2026-10-09T04:05:00.000Z",
+    });
+    await expect(getRefundEvidence("refund/1")).resolves.toEqual({
+      url: "https://media.example/refund-proof",
+      expiresAt: "2026-10-09T04:05:00.000Z",
+    });
+    expect(mocks.apiRequest.mock.calls[0][0]).toBe(
+      "/payments/payment%2F1/evidence",
+    );
+    expect(mocks.apiRequest.mock.calls[1][0]).toBe(
+      "/payment-refunds/refund%2F1/evidence",
+    );
+  });
+
   it("sends server-side ledger filters and preserves exact decimal amounts", async () => {
     mocks.apiRequest.mockResolvedValue({ data: [entry], pagination });
     const result = await listPaymentLedger({

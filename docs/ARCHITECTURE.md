@@ -258,6 +258,11 @@ pagination. The global ledger uses the `revenue:read`-protected
 `includedInTotals` fields intact. Missing reports show an error, never mock
 transactions.
 
+Non-cash transaction details also render the saved external reference and use
+the payment-read permission to request a short-lived private payment or refund
+evidence link. Cash details do not request evidence, and the report exposes
+only the `hasEvidence` indicator rather than a permanent media URL.
+
 `src/lib/payment-accounts` validates uncached public receiving-account choices
 and saved account snapshots used by payment boundaries. The route-local
 `payment-account-choice.tsx` shares explicit account selection between both proof
@@ -315,7 +320,8 @@ default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
-Transaction History keeps its existing UI and actions.
+Transaction History keeps its existing UI and actions, with non-cash details
+showing the external reference and permission-gated private evidence preview.
 
 Sales Summary now shows completed-service recognition and separate cancellation
 fees, with period-based dates and visible missing-snapshot warnings. The existing

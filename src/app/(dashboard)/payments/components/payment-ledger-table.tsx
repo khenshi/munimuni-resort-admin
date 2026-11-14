@@ -21,6 +21,10 @@ import {
   TruncatedText,
 } from "@/components/ui";
 import { ApiRequestError } from "@/lib/api";
+import {
+  getPaymentEvidence,
+  getRefundEvidence,
+} from "@/lib/payments/payment-ledger-api";
 import { listRevenueTransactions } from "@/lib/revenue/revenue-api";
 import type {
   RevenueTransaction,
@@ -77,6 +81,7 @@ export function PaymentLedgerView({
     user,
     permissions.paymentsRead,
   );
+  const canReadPaymentEvidence = canReadReservationHistory;
   const [filters, setFilters] = useState(initialTransactionFilters);
   const [pageSearch, setPageSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -87,12 +92,59 @@ export function PaymentLedgerView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<RevenueTransaction | null>(null);
+  const [evidence, setEvidence] = useState<{
+    url: string;
+    expiresAt: string;
+  } | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
   useEffect(() => {
     if (reservationId && canReadReservationHistory)
       setReservation({ id: reservationId });
     else if (reservationId === null) setReservation(null);
   }, [reservationId, canReadReservationHistory]);
+  useEffect(() => {
+    setEvidence(null);
+    setEvidenceError(null);
+    if (
+      !selected ||
+      selected.method === "CASH" ||
+      !selected.hasEvidence ||
+      !canReadPaymentEvidence
+    ) {
+      setEvidenceLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setEvidenceLoading(true);
+    void (
+      selected.direction === "OUT"
+        ? getRefundEvidence(selected.id)
+        : getPaymentEvidence(selected.paymentId)
+    )
+      .then((value) => {
+        if (!cancelled) setEvidence(value);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled)
+          setEvidenceError(
+            caught instanceof ApiRequestError
+              ? caught.status === 403
+                ? "You do not have permission to view this evidence."
+                : caught.status === 404
+                  ? "No evidence image is available for this transaction."
+                  : caught.message
+              : "Evidence could not be loaded. Try again.",
+          );
+      })
+      .finally(() => {
+        if (!cancelled) setEvidenceLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadPaymentEvidence, selected]);
   const sequence = useRef(0);
   const load = useCallback(async () => {
     const request = ++sequence.current;
@@ -372,6 +424,71 @@ export function PaymentLedgerView({
               </div>
             ))}
           </dl>
+          {selected.method !== "CASH" && (
+            <section className="mt-6 border-t border-border-soft pt-5">
+              <div>
+                <h3 className="text-sm font-semibold">Payment evidence</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Non-cash reference and private payment or refund evidence.
+                </p>
+              </div>
+              <dl className="mt-4 grid gap-x-4 gap-y-4 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    External reference
+                  </dt>
+                  <dd className="mt-1 text-sm wrap-anywhere">
+                    {selected.externalReference ?? "Not provided"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Evidence</dt>
+                  <dd className="mt-1 text-sm">
+                    {!canReadPaymentEvidence
+                      ? "Requires payment-read permission"
+                      : selected.hasEvidence
+                        ? evidenceLoading
+                          ? "Loading private image…"
+                          : evidenceError
+                            ? "Unavailable"
+                            : evidence
+                              ? "Available"
+                              : "Unavailable"
+                        : "No image attached"}
+                  </dd>
+                </div>
+              </dl>
+              {evidenceError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive"
+                >
+                  {evidenceError}
+                </p>
+              )}
+              {evidence && (
+                <>
+                  <object
+                    data={evidence.url}
+                    aria-label={`${selected.direction === "OUT" ? "Refund" : "Payment"} evidence`}
+                    className="mt-3 h-80 w-full rounded-lg border border-border bg-background object-contain"
+                  >
+                    <a
+                      href={evidence.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary underline"
+                    >
+                      Open evidence in a new tab
+                    </a>
+                  </object>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Access expires {date.format(new Date(evidence.expiresAt))}.
+                  </p>
+                </>
+              )}
+            </section>
+          )}
         </Dialog>
       )}
     </div>

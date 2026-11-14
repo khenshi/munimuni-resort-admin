@@ -23,6 +23,8 @@ import {
 const mocks = vi.hoisted(() => ({
   permissions: ["revenue:read", "payments:read", "payments:review"],
   listRevenueTransactions: vi.fn(),
+  getPaymentEvidence: vi.fn(),
+  getRefundEvidence: vi.fn(),
   listStaffBookingPaymentRequests: vi.fn(),
   listPaymentSubmissions: vi.fn(),
   getBookingRequest: vi.fn(),
@@ -54,6 +56,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/revenue/revenue-api", async (original) => ({
   ...(await original<typeof import("@/lib/revenue/revenue-api")>()),
   listRevenueTransactions: mocks.listRevenueTransactions,
+}));
+vi.mock("@/lib/payments/payment-ledger-api", async (original) => ({
+  ...(await original<typeof import("@/lib/payments/payment-ledger-api")>()),
+  getPaymentEvidence: mocks.getPaymentEvidence,
+  getRefundEvidence: mocks.getRefundEvidence,
 }));
 vi.mock("@/lib/booking-payments/booking-payments-api", async (original) => ({
   ...(await original<
@@ -93,6 +100,8 @@ const entry = {
   includedInTotals: true,
   paymentId: "payment-1",
   paymentReference: "PAY-001",
+  externalReference: null,
+  hasEvidence: false,
   reservationId: "reservation-1",
   bookingReference: "MUNI-001",
   equipmentRentalId: null,
@@ -605,4 +614,39 @@ it("uses consistent transaction date presets while preserving status and type fi
       direction: undefined,
     });
   });
+});
+
+it("shows non-cash reference and private evidence in transaction details", async () => {
+  mocks.getPaymentEvidence.mockResolvedValue({
+    url: "https://media.example/payment-proof",
+    expiresAt: "2026-10-09T05:00:00.000Z",
+  });
+  mocks.listRevenueTransactions.mockResolvedValue({
+    currency: "PHP",
+    timezone: "Asia/Manila",
+    generatedAt: "2026-10-09T04:00:00.000Z",
+    filters: { from: null, to: null, source: "ALL", method: null },
+    direction: "ALL",
+    status: "ALL",
+    data: [
+      {
+        ...entry,
+        method: "E_WALLET",
+        externalReference: "GCASH-123456",
+        hasEvidence: true,
+      },
+    ],
+    pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+  });
+
+  render(<PaymentLedgerView />);
+  await screen.findByText("MUNI-001");
+  fireEvent.click(screen.getByRole("button", { name: "View PAY-001" }));
+
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("GCASH-123456")).toBeInTheDocument();
+  expect(mocks.getPaymentEvidence).toHaveBeenCalledWith("payment-1");
+  expect(
+    await within(dialog).findByLabelText("Payment evidence"),
+  ).toHaveAttribute("data", "https://media.example/payment-proof");
 });

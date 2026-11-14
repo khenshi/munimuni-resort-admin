@@ -7,10 +7,7 @@ import { formatPackagePrice } from "@/lib/catalog/public-catalog-api";
 import type { PublicPackage } from "@/lib/catalog/types";
 
 function startingPrice(item: PublicPackage) {
-  return `From ${formatPackagePrice(item.basePrice, item.pricingMode).replace(
-    " per package",
-    item.type === "OVERNIGHT" ? " per night" : " per package",
-  )}`;
+  return `From ${formatPackagePrice(item.basePrice, item.pricingMode, item.type)}`;
 }
 
 export function PackagePicker({

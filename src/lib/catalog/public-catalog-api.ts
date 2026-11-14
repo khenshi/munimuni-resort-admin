@@ -121,6 +121,9 @@ function parsePackage(value: unknown): PublicPackage {
     isPackageType(value.type) &&
     isPricingMode(value.pricingMode) &&
     typeof value.basePrice === "string" &&
+    (typeof value.additionalGuestPrice === "string" ||
+      value.additionalGuestPrice === null ||
+      value.additionalGuestPrice === undefined) &&
     (typeof value.includedGuests === "number" ||
       value.includedGuests === null) &&
     (typeof value.maxGuests === "number" || value.maxGuests === null) &&
@@ -135,6 +138,8 @@ function parsePackage(value: unknown): PublicPackage {
     type: value.type as PackageType,
     pricingMode: value.pricingMode as PackagePricingMode,
     basePrice: value.basePrice as string,
+    additionalGuestPrice: value.additionalGuestPrice as
+      string | null | undefined,
     includedGuests: value.includedGuests as number | null,
     maxGuests: value.maxGuests as number | null,
     requirements: value.requirements.map(parseRequirement),
@@ -235,6 +240,11 @@ function parseQuote(value: unknown): PublicReservationQuote {
     typeof value.package.name !== "string" ||
     !isPackageType(value.package.type) ||
     !isPricingMode(value.package.pricingMode) ||
+    !(
+      typeof value.package.additionalGuestPrice === "string" ||
+      value.package.additionalGuestPrice === null ||
+      value.package.additionalGuestPrice === undefined
+    ) ||
     typeof value.stay.startDate !== "string" ||
     typeof value.stay.endDate !== "string" ||
     typeof value.stay.guestCount !== "number" ||
@@ -248,8 +258,12 @@ function parseQuote(value: unknown): PublicReservationQuote {
       isPricingBreakdown(value.pricing.breakdown)
     ) ||
     typeof value.pricing.chargedEntranceGuestCount !== "number" ||
+    (value.pricing.chargedAdditionalGuestCount !== undefined &&
+      typeof value.pricing.chargedAdditionalGuestCount !== "number") ||
     typeof value.pricing.packageSubtotal !== "string" ||
     typeof value.pricing.entranceSubtotal !== "string" ||
+    (value.pricing.additionalGuestSubtotal !== undefined &&
+      typeof value.pricing.additionalGuestSubtotal !== "string") ||
     typeof value.pricing.extrasSubtotal !== "string" ||
     typeof value.pricing.totalAmount !== "string" ||
     !Array.isArray(value.extras) ||
@@ -381,18 +395,24 @@ export async function quotePublicReservation(
 export function formatPackagePrice(
   amount: string | null,
   pricingMode: PackagePricingMode,
+  type?: PackageType,
 ): string {
   if (amount === null) return "Price unavailable";
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount);
   if (!match) return `₱${amount}`;
   const whole = match[1].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = (match[2] ?? "").padEnd(2, "0").slice(0, 2);
-  const suffix = pricingMode === "PER_PERSON" ? " per person" : " per package";
+  const suffix =
+    type === "OVERNIGHT"
+      ? " per night"
+      : pricingMode === "PER_PERSON"
+        ? " per person"
+        : " per package";
   return `₱${whole}.${fraction}${suffix}`;
 }
 
 export function formatPackagePricing(
-  item: Pick<PublicPackage, "pricingMode" | "basePrice">,
+  item: Pick<PublicPackage, "type" | "pricingMode" | "basePrice">,
 ): string {
-  return formatPackagePrice(item.basePrice, item.pricingMode);
+  return formatPackagePrice(item.basePrice, item.pricingMode, item.type);
 }

@@ -45,6 +45,7 @@ export interface PublicPackage {
   type: PackageType;
   pricingMode: PackagePricingMode;
   basePrice: string;
+  additionalGuestPrice?: string | null;
   includedGuests: number | null;
   maxGuests: number | null;
   requirements: PublicPackageRequirement[];
@@ -108,6 +109,9 @@ export interface PublicReservationQuote {
     name: string;
     type: PackageType;
     pricingMode: PackagePricingMode;
+    additionalGuestPrice?: string | null;
+    includedGuests?: number | null;
+    maxGuests?: number | null;
   };
   stay: {
     startDate: string;
@@ -123,8 +127,10 @@ export interface PublicReservationQuote {
     basePricePerNight: string | null;
     breakdown: PricingBreakdown;
     chargedEntranceGuestCount: number;
+    chargedAdditionalGuestCount?: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    additionalGuestSubtotal?: string;
     extrasSubtotal: string;
     totalAmount: string;
   };

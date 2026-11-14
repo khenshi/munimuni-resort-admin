@@ -44,6 +44,7 @@ export interface BookingChangeProposal {
     type: PackageType;
     pricingMode: PackagePricingMode;
     basePrice: string | null;
+    additionalGuestPrice?: string | null;
     entrancePricePerGuest: string | null;
     includedGuests: number | null;
     inclusions: Array<{ text: string; position: number }>;
@@ -71,8 +72,10 @@ export interface BookingChangeProposal {
   pricing: VoucherPricing & {
     breakdown?: PricingBreakdown;
     chargedEntranceGuestCount: number;
+    chargedAdditionalGuestCount?: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    additionalGuestSubtotal?: string;
     extrasSubtotal: string;
     totalAmount: string;
   };

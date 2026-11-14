@@ -17,6 +17,7 @@ export interface ReservationPackage {
   type: ReservationType;
   pricingMode: ReservationPricingMode;
   basePrice: string | null;
+  additionalGuestPrice?: string | null;
   entrancePricePerGuest: string | null;
   includedGuests: number | null;
   inclusions: string[];
@@ -85,8 +86,10 @@ export interface StaffReservation {
   pricing: VoucherPricing & {
     breakdown: PricingBreakdown | null;
     chargedEntranceGuestCount: number;
+    chargedAdditionalGuestCount?: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    additionalGuestSubtotal?: string;
     extrasSubtotal: string;
     totalAmount: string;
   };

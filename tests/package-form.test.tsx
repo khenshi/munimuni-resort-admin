@@ -36,7 +36,8 @@ const item: StaffPackage = {
   type: "OVERNIGHT",
   pricingMode: "FIXED",
   basePrice: "5000.00",
-  includedGuests: null,
+  additionalGuestPrice: "750.00",
+  includedGuests: 4,
   maxGuests: 6,
   status: "ACTIVE",
   requirements: [{ accommodationType: room, quantity: 2 }],
@@ -115,7 +116,9 @@ describe("simplified package form", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("No changes were made.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No changes were made.",
+    );
   });
 
   it("preserves saved optional fields and room quantities when submitting an edit", async () => {

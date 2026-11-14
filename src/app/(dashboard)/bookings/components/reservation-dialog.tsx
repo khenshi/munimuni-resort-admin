@@ -493,6 +493,14 @@ export function ReservationDialog({
                     "Entrance subtotal",
                     money(reservation.pricing.entranceSubtotal),
                   ],
+                  ...(reservation.pricing.additionalGuestSubtotal !== undefined
+                    ? ([
+                        [
+                          "Additional guest subtotal",
+                          money(reservation.pricing.additionalGuestSubtotal),
+                        ],
+                      ] as [string, ReactNode][])
+                    : []),
                   [
                     "Extras subtotal",
                     money(reservation.pricing.extrasSubtotal),

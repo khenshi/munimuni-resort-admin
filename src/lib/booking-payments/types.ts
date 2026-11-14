@@ -38,6 +38,7 @@ export interface BookingPaymentRequest {
       name: string;
       type: PackageType;
       pricingMode: PackagePricingMode;
+      additionalGuestPrice?: string | null;
       accommodationRequirements: Array<{
         accommodationTypeId: string;
         accommodationTypeName: string;
@@ -61,8 +62,10 @@ export interface BookingPaymentRequest {
     extras: BookingExtraSnapshot[];
     pricing: VoucherPricing & {
       chargedEntranceGuestCount: number;
+      chargedAdditionalGuestCount?: number;
       packageSubtotal: string;
       entranceSubtotal: string;
+      additionalGuestSubtotal?: string;
       extrasSubtotal: string;
       totalAmount: string;
     };

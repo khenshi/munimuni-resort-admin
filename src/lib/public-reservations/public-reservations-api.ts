@@ -158,7 +158,7 @@ function parseReservation(value: unknown): PublicReservation {
       packageValue.entrancePricePerGuest === null
     ) ||
     !(
-      isPositiveInteger(packageValue.includedGuests) ||
+      isNonNegativeInteger(packageValue.includedGuests) ||
       packageValue.includedGuests === null
     ) ||
     !Array.isArray(packageValue.inclusions) ||
@@ -240,6 +240,8 @@ function parseReservation(value: unknown): PublicReservation {
       type: packageValue.type,
       pricingMode: packageValue.pricingMode,
       basePrice: packageValue.basePrice,
+      additionalGuestPrice: packageValue.additionalGuestPrice as
+        string | null | undefined,
       entrancePricePerGuest: packageValue.entrancePricePerGuest,
       includedGuests: packageValue.includedGuests,
       inclusions: packageValue.inclusions,
@@ -297,8 +299,12 @@ function parseReservation(value: unknown): PublicReservation {
       discountAllocations: (pricing as VoucherPricing).discountAllocations,
       breakdown: pricing.breakdown ?? null,
       chargedEntranceGuestCount: pricing.chargedEntranceGuestCount,
+      chargedAdditionalGuestCount: pricing.chargedAdditionalGuestCount as
+        number | undefined,
       packageSubtotal: pricing.packageSubtotal,
       entranceSubtotal: pricing.entranceSubtotal,
+      additionalGuestSubtotal: pricing.additionalGuestSubtotal as
+        string | undefined,
       extrasSubtotal: pricing.extrasSubtotal,
       totalAmount: pricing.totalAmount,
     },

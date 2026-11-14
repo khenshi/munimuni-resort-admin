@@ -166,7 +166,7 @@ function isProposal(value: unknown): value is BookingManagementProposal {
     (isMoney(packageValue.basePrice) || packageValue.basePrice === null) &&
     (isMoney(packageValue.entrancePricePerGuest) ||
       packageValue.entrancePricePerGuest === null) &&
-    (isPositiveInteger(packageValue.includedGuests) ||
+    (isNonNegativeInteger(packageValue.includedGuests) ||
       packageValue.includedGuests === null) &&
     isIsoDate(stay.startDate) &&
     isIsoDate(stay.endDate) &&
@@ -246,6 +246,7 @@ function projectProposal(
       type: value.package.type,
       pricingMode: value.package.pricingMode,
       basePrice: value.package.basePrice,
+      additionalGuestPrice: value.package.additionalGuestPrice,
       entrancePricePerGuest: value.package.entrancePricePerGuest,
       includedGuests: value.package.includedGuests,
       inclusions: value.package.inclusions.map(({ text, position }) => ({
@@ -308,8 +309,10 @@ function projectProposal(
         ? { breakdown: value.pricing.breakdown }
         : {}),
       chargedEntranceGuestCount: value.pricing.chargedEntranceGuestCount,
+      chargedAdditionalGuestCount: value.pricing.chargedAdditionalGuestCount,
       packageSubtotal: value.pricing.packageSubtotal,
       entranceSubtotal: value.pricing.entranceSubtotal,
+      additionalGuestSubtotal: value.pricing.additionalGuestSubtotal,
       extrasSubtotal: value.pricing.extrasSubtotal,
       totalAmount: value.pricing.totalAmount,
     },

@@ -21,7 +21,10 @@ function isIsoDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
     return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
 }
 
 export function isPricingBreakdown(value: unknown): value is PricingBreakdown {
@@ -36,15 +39,23 @@ export function isPricingBreakdown(value: unknown): value is PricingBreakdown {
         isUuid(entry.sourcePackageId) &&
         typeof entry.sourcePackageName === "string" &&
         (entry.ruleId === null || isUuid(entry.ruleId)) &&
-        (ruleKind === "BASE" || ruleKind === "DATE_RANGE" || ruleKind === "WEEKDAY") &&
+        (ruleKind === "BASE" ||
+          ruleKind === "DATE_RANGE" ||
+          ruleKind === "WEEKDAY") &&
         typeof entry.rateName === "string" &&
-        (unit === "PER_PACKAGE" || unit === "PER_NIGHT" || unit === "PER_GUEST") &&
+        (unit === "PER_PACKAGE" ||
+          unit === "PER_NIGHT" ||
+          unit === "PER_GUEST") &&
+        (entry.chargeType === undefined ||
+          entry.chargeType === "PACKAGE" ||
+          entry.chargeType === "ENTRANCE" ||
+          entry.chargeType === "ADDITIONAL_GUEST") &&
         isMoney(entry.unitPrice) &&
         typeof entry.quantity === "number" &&
         Number.isInteger(entry.quantity) &&
         entry.quantity > 0 &&
         isMoney(entry.subtotal) &&
-        ((ruleKind === "BASE") === (entry.ruleId === null)) &&
+        (ruleKind === "BASE") === (entry.ruleId === null) &&
         (unit === "PER_GUEST" || entry.quantity === 1)
       );
     })

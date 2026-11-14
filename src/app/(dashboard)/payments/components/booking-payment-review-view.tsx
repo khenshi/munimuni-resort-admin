@@ -678,6 +678,12 @@ export function BookingPaymentReviewDialog({
             label="Entrance subtotal"
             value={money(request.booking.pricing.entranceSubtotal)}
           />
+          {request.booking.pricing.additionalGuestSubtotal !== undefined && (
+            <Detail
+              label="Additional guest subtotal"
+              value={money(request.booking.pricing.additionalGuestSubtotal)}
+            />
+          )}
           <Detail
             label="Extras subtotal"
             value={money(request.booking.pricing.extrasSubtotal)}

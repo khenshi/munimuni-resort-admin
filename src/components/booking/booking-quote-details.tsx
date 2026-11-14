@@ -42,6 +42,12 @@ export function BookingQuoteDetails({
           label="Entrance subtotal"
           value={money(quote.pricing.entranceSubtotal)}
         />
+        {quote.pricing.additionalGuestSubtotal !== undefined && (
+          <Detail
+            label="Additional guest subtotal"
+            value={money(quote.pricing.additionalGuestSubtotal)}
+          />
+        )}
         <Detail
           label="Extras subtotal"
           value={money(quote.pricing.extrasSubtotal)}

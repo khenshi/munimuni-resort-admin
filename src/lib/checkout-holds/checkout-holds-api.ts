@@ -134,7 +134,7 @@ function parseHold(value: unknown, referencePattern: RegExp): CheckoutHold {
       packageValue.entrancePricePerGuest === null
     ) ||
     !(
-      isPositiveInteger(packageValue.includedGuests) ||
+      isNonNegativeInteger(packageValue.includedGuests) ||
       packageValue.includedGuests === null
     ) ||
     !Array.isArray(packageValue.inclusions) ||

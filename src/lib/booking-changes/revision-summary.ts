@@ -104,6 +104,11 @@ const fields: Field[] = [
   { path: "package.pricingMode", label: "Pricing", format: label },
   { path: "package.basePrice", label: "Package rate", format: money },
   {
+    path: "package.additionalGuestPrice",
+    label: "Additional guest rate",
+    format: money,
+  },
+  {
     path: "package.entrancePricePerGuest",
     label: "Entrance rate per guest",
     format: money,
@@ -113,6 +118,15 @@ const fields: Field[] = [
   {
     path: "pricing.entranceSubtotal",
     label: "Entrance subtotal",
+    format: money,
+  },
+  {
+    path: "pricing.chargedAdditionalGuestCount",
+    label: "Charged additional guests",
+  },
+  {
+    path: "pricing.additionalGuestSubtotal",
+    label: "Additional guest subtotal",
     format: money,
   },
   { path: "pricing.extrasSubtotal", label: "Extras subtotal", format: money },

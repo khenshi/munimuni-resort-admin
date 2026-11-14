@@ -47,8 +47,10 @@ export interface PublicReservation {
   pricing: VoucherPricing & {
     breakdown: PricingBreakdown | null;
     chargedEntranceGuestCount: number;
+    chargedAdditionalGuestCount?: number;
     packageSubtotal: string;
     entranceSubtotal: string;
+    additionalGuestSubtotal?: string;
     extrasSubtotal: string;
     totalAmount: string;
   };

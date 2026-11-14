@@ -67,6 +67,9 @@ function parsePackage(value: unknown): StaffPackage {
     isPackageType(value.type) &&
     isPricingMode(value.pricingMode) &&
     typeof value.basePrice === "string" &&
+    (typeof value.additionalGuestPrice === "string" ||
+      value.additionalGuestPrice === null ||
+      value.additionalGuestPrice === undefined) &&
     (typeof value.includedGuests === "number" ||
       value.includedGuests === null) &&
     (typeof value.maxGuests === "number" || value.maxGuests === null) &&

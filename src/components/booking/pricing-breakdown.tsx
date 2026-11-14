@@ -29,8 +29,11 @@ function unitLabel(unit: PricingBreakdown[number]["unit"]): string {
 }
 
 function sourceLabel(entry: PricingBreakdown[number]): string {
-  if (entry.ruleKind === "BASE") return "Standard rate";
-  return entry.rateName;
+  const rate = entry.ruleKind === "BASE" ? "Standard rate" : entry.rateName;
+  if (entry.chargeType === "ADDITIONAL_GUEST")
+    return `${rate} · Additional guest`;
+  if (entry.chargeType === "ENTRANCE") return `${rate} · Entrance`;
+  return rate;
 }
 
 export function PricingBreakdownList({

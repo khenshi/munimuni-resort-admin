@@ -206,6 +206,12 @@ export function PackageDetailView({ slug }: { slug: string }) {
                     fixed package price.
                   </p>
                 )}
+                {item.additionalGuestPrice != null && (
+                  <p className="text-foreground-muted">
+                    Additional guests: ₱{item.additionalGuestPrice} per guest
+                    {item.type === "OVERNIGHT" ? " per night" : ""}.
+                  </p>
+                )}
               </div>
             </Card>
           </div>

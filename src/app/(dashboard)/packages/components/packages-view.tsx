@@ -95,8 +95,7 @@ function getErrorMessage(error: unknown): string {
     return "This package no longer exists. Refresh the list and try again.";
   if (error.status === 409)
     return "A package with this name or package code already exists.";
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The package service is temporarily unavailable.";
   return error.message;
@@ -118,8 +117,9 @@ function hasPackageChanges(
   item: StaffPackage,
   input: UpdatePackageInput,
 ): boolean {
-  const inputRequirements = [...(input.requirements ?? [])].sort((left, right) =>
-    left.accommodationTypeId.localeCompare(right.accommodationTypeId),
+  const inputRequirements = [...(input.requirements ?? [])].sort(
+    (left, right) =>
+      left.accommodationTypeId.localeCompare(right.accommodationTypeId),
   );
   const savedRequirements = item.requirements
     .map(({ accommodationType, quantity }) => ({
@@ -138,6 +138,7 @@ function hasPackageChanges(
     input.type === item.type &&
     input.pricingMode === item.pricingMode &&
     input.basePrice === item.basePrice &&
+    input.additionalGuestPrice === item.additionalGuestPrice &&
     input.includedGuests === item.includedGuests &&
     input.maxGuests === item.maxGuests &&
     inputRequirements.length === savedRequirements.length &&
@@ -239,11 +240,7 @@ export function PackagesView() {
 
   function afterGalleryMutation(images: MediaImage[]) {
     setDialog((current) => {
-      if (
-        !current ||
-        current.type === "create" ||
-        current.type === "status"
-      )
+      if (!current || current.type === "create" || current.type === "status")
         return current;
       return { ...current, item: { ...current.item, images } };
     });
@@ -714,26 +711,89 @@ export function PackageFormDialog({
       });
       return;
     }
+    const includedGuestFieldVisible =
+      (type === "DAY_TOUR" && pricingMode === "FIXED") || type === "OVERNIGHT";
+    const includedGuestsRaw = String(data.get("includedGuests") || "").trim();
+    const includedGuests = Number(includedGuestsRaw);
+    if (
+      includedGuestFieldVisible &&
+      (!includedGuestsRaw ||
+        !Number.isInteger(includedGuests) ||
+        includedGuests < 0 ||
+        includedGuests > 1000)
+    ) {
+      setFieldErrors({
+        includedGuests: "Enter an included guest count from 0 to 1,000.",
+      });
+      return;
+    }
+    const additionalGuestPriceRaw = String(
+      data.get("additionalGuestPrice") || "",
+    ).trim();
+    if (
+      additionalGuestPriceRaw &&
+      (!moneyPattern.test(additionalGuestPriceRaw) ||
+        Number(additionalGuestPriceRaw) <= 0)
+    ) {
+      setFieldErrors({
+        additionalGuestPrice:
+          "Enter a positive amount with up to 2 decimal places.",
+      });
+      return;
+    }
+    const maxGuests =
+      type === "OVERNIGHT" ? Number(data.get("maxGuests") || 0) : null;
+    if (
+      type === "OVERNIGHT" &&
+      maxGuests !== null &&
+      includedGuests > maxGuests
+    ) {
+      setFieldErrors({
+        includedGuests: "Included guests cannot exceed maximum guests.",
+      });
+      return;
+    }
+    if (
+      type === "OVERNIGHT" &&
+      maxGuests !== null &&
+      includedGuests < maxGuests &&
+      !additionalGuestPriceRaw
+    ) {
+      setFieldErrors({
+        additionalGuestPrice:
+          "Enter the price charged per additional guest per night.",
+      });
+      return;
+    }
     const input: CreatePackageInput | UpdatePackageInput = item
       ? {
           ...common,
           basePrice,
+          additionalGuestPrice: additionalGuestPriceRaw || null,
           includedGuests:
             type === "DAY_TOUR" && pricingMode === "FIXED"
-              ? Number(data.get("includedGuests"))
-              : null,
-          maxGuests:
-            type === "OVERNIGHT" ? Number(data.get("maxGuests")) : null,
+              ? includedGuests
+              : type === "OVERNIGHT"
+                ? includedGuests
+                : null,
+          maxGuests: type === "OVERNIGHT" ? maxGuests : null,
         }
       : {
           ...common,
           basePrice,
+          ...((type === "DAY_TOUR" && pricingMode === "FIXED") ||
+          type === "OVERNIGHT"
+            ? {
+                additionalGuestPrice: additionalGuestPriceRaw || null,
+              }
+            : {}),
           ...(type === "DAY_TOUR" &&
             pricingMode === "FIXED" && {
-              includedGuests: Number(data.get("includedGuests")),
+              includedGuests,
             }),
           ...(type === "OVERNIGHT" && {
-            maxGuests: Number(data.get("maxGuests")),
+            includedGuests,
+            maxGuests,
           }),
         };
     if (item && !hasPackageChanges(item, input)) {
@@ -878,9 +938,11 @@ export function PackageFormDialog({
               </div>
               <Field
                 label={
-                  pricingMode === "PER_PERSON"
-                    ? "Base price per guest"
-                    : "Base price per package"
+                  type === "OVERNIGHT"
+                    ? "Base price per night"
+                    : pricingMode === "PER_PERSON"
+                      ? "Base price per guest"
+                      : "Base price per package"
                 }
                 required
               >
@@ -900,26 +962,43 @@ export function PackageFormDialog({
                 <FieldError message={fieldErrors.basePrice} />
               </Field>
               {type === "OVERNIGHT" && (
-                <Field label="Maximum guests" required>
-                  <Input
-                    name="maxGuests"
-                    type="number"
-                    defaultValue={item?.maxGuests ?? ""}
-                    min={1}
-                    max={100}
-                    onChange={(event) =>
-                      setMaxGuestsInput(Number(event.target.value) || 0)
-                    }
-                    onInput={(event) => {
-                      if (event.currentTarget.valueAsNumber > 100) {
-                        event.currentTarget.value = "100";
-                        setMaxGuestsInput(100);
+                <>
+                  <Field label="Included guests (free entrance)" required>
+                    <Input
+                      name="includedGuests"
+                      type="number"
+                      defaultValue={item?.includedGuests ?? ""}
+                      min={0}
+                      max={100}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Guests above this count are charged the additional rate
+                      per guest per night.
+                    </p>
+                    <FieldError message={fieldErrors.includedGuests} />
+                  </Field>
+                  <Field label="Maximum guests" required>
+                    <Input
+                      name="maxGuests"
+                      type="number"
+                      defaultValue={item?.maxGuests ?? ""}
+                      min={1}
+                      max={100}
+                      onChange={(event) =>
+                        setMaxGuestsInput(Number(event.target.value) || 0)
                       }
-                    }}
-                    required
-                  />
-                  <FieldError message={fieldErrors.maxGuests} />
-                </Field>
+                      onInput={(event) => {
+                        if (event.currentTarget.valueAsNumber > 100) {
+                          event.currentTarget.value = "100";
+                          setMaxGuestsInput(100);
+                        }
+                      }}
+                      required
+                    />
+                    <FieldError message={fieldErrors.maxGuests} />
+                  </Field>
+                </>
               )}
               {type === "DAY_TOUR" && pricingMode === "FIXED" && (
                 <Field label="Included guests (good for)" required>
@@ -927,8 +1006,8 @@ export function PackageFormDialog({
                     name="includedGuests"
                     type="number"
                     defaultValue={item?.includedGuests ?? ""}
-                    min={1}
-                    max={100}
+                    min={0}
+                    max={1000}
                     onInput={(event) => {
                       if (event.currentTarget.valueAsNumber > 100) {
                         event.currentTarget.value = "100";
@@ -937,6 +1016,37 @@ export function PackageFormDialog({
                     required
                   />
                   <FieldError message={fieldErrors.includedGuests} />
+                </Field>
+              )}
+              {((type === "DAY_TOUR" && pricingMode === "FIXED") ||
+                type === "OVERNIGHT") && (
+                <Field
+                  label={
+                    type === "OVERNIGHT"
+                      ? "Additional guest price per guest per night"
+                      : "Additional guest price per guest"
+                  }
+                >
+                  <Input
+                    name="additionalGuestPrice"
+                    defaultValue={item?.additionalGuestPrice ?? ""}
+                    inputMode="decimal"
+                    pattern={moneyPattern.source}
+                    placeholder={
+                      type === "OVERNIGHT" ? "0.00" : "Basic Day Tour rate"
+                    }
+                    onChange={(event) => {
+                      event.currentTarget.value = sanitizeMoneyInput(
+                        event.currentTarget.value,
+                      );
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {type === "OVERNIGHT"
+                      ? "Required when maximum guests exceeds included guests."
+                      : "Leave blank to use the active Basic Day Tour entrance rate."}
+                  </p>
+                  <FieldError message={fieldErrors.additionalGuestPrice} />
                 </Field>
               )}
               <details
@@ -1175,6 +1285,21 @@ function PackageDetailsDialog({
               value={item.type === "DAY_TOUR" ? "Day tour" : "Overnight"}
             />
             <Detail label="Price" value={formatPackagePricing(item)} />
+            {item.additionalGuestPrice !== undefined &&
+              item.additionalGuestPrice !== null && (
+                <Detail
+                  label={
+                    item.type === "OVERNIGHT"
+                      ? "Additional guest / night"
+                      : "Additional guest"
+                  }
+                  value={
+                    item.type === "OVERNIGHT"
+                      ? `${item.additionalGuestPrice} per guest per night`
+                      : item.additionalGuestPrice
+                  }
+                />
+              )}
             {item.maxGuests !== null && (
               <Detail label="Maximum guests" value={String(item.maxGuests)} />
             )}

@@ -25,6 +25,7 @@ export interface StaffPackage {
   type: PackageType;
   pricingMode: PackagePricingMode;
   basePrice: string;
+  additionalGuestPrice?: string | null;
   includedGuests: number | null;
   maxGuests: number | null;
   status: PackageStatus;
@@ -66,6 +67,7 @@ export interface CreatePackageInput {
   type: PackageType;
   pricingMode: PackagePricingMode;
   basePrice: string;
+  additionalGuestPrice?: string | null;
   includedGuests?: number | null;
   maxGuests?: number | null;
   requirements?: PackageRequirementInput[];

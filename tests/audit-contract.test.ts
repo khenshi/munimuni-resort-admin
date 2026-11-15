@@ -138,6 +138,61 @@ describe("audit log response contract", () => {
       ],
     });
   });
+
+  it("accepts booking date block audit events from the seeded backend", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          {
+            id: "9fcaf02e-4b79-43ad-be2e-73438ec81da5",
+            actor: null,
+            action: "BOOKING_DATE_BLOCK_CREATED",
+            targetType: "BOOKING_DATE_BLOCK",
+            targetId: "f3cc0389-4b87-481a-a769-1d8244906d55",
+            details: {
+              startDate: "2026-12-01",
+              endDate: "2026-12-04",
+              status: "ACTIVE",
+            },
+            detailLabels: {},
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-11-15T08:42:00.000Z",
+          },
+          {
+            id: "afcaf02e-4b79-43ad-be2e-73438ec81da6",
+            actor: null,
+            action: "BOOKING_DATE_BLOCK_DEACTIVATED",
+            targetType: "BOOKING_DATE_BLOCK",
+            targetId: "f3cc0389-4b87-481a-a769-1d8244906d55",
+            details: {
+              beforeStatus: "ACTIVE",
+              afterStatus: "INACTIVE",
+            },
+            detailLabels: {},
+            ipAddress: null,
+            userAgent: null,
+            createdAt: "2026-11-15T08:43:00.000Z",
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listAuditLogs({ page: 1, limit: 20 })).resolves.toMatchObject({
+      data: [
+        expect.objectContaining({
+          action: "BOOKING_DATE_BLOCK_CREATED",
+          targetType: "BOOKING_DATE_BLOCK",
+        }),
+        expect.objectContaining({
+          action: "BOOKING_DATE_BLOCK_DEACTIVATED",
+          targetType: "BOOKING_DATE_BLOCK",
+        }),
+      ],
+    });
+  });
 });
 
 function jsonResponse(body: unknown): Response {

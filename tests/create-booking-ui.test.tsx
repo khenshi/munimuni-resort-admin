@@ -207,6 +207,23 @@ describe("staff booking creation", () => {
     ).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("opens the shared modal in fixed walk-in mode", async () => {
+    render(
+      <CreateBookingButton
+        label="Walk-in"
+        initialMode="walk-in"
+        fixedMode="walk-in"
+        onCreated={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Walk-in" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Booking type" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders a fixed walk-in form inline without a dialog", () => {
     render(
       <CreateBookingDialog

@@ -283,9 +283,9 @@ Staff booking creation lives beside Bookings in `create-booking-dialog.tsx`.
 request and evidence fingerprint; existing catalog/payment domain helpers own
 quotes and advance payment-proof submissions. Both creation permissions are
 required. Confirmed walk-ins invalidate the list/calendar cache and open existing
-reservation details from Bookings. The Front Desk Walk-ins tab renders this
-same form inline in fixed walk-in mode, keeps the success result local for a
-Book again action, and resets that local flow on tab changes. Advance requests
+reservation details from Bookings. The Front Desk standalone Walk-in button
+opens this same component in modal, fixed walk-in mode; successful creation
+refreshes the current queue and its backend-derived tab totals. Advance requests
 retain their review/reconciliation outcome and never synthesize a reservation.
 Nullable email is validated at reservation and guest-profile boundaries.
 

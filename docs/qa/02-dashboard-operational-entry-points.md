@@ -106,9 +106,9 @@ policy:
 | Payment proof attention row | `/payment-management?view=proofs` | Opens the review queue |
 | Front Desk sidebar | `/front-desk` | Opens Arrivals by default |
 | Front Desk action deep link | `/front-desk?action=check-out` | Opens Active stays |
-| Front Desk walk-in deep link | `/front-desk?action=walk-in` | Opens Walk-ins |
+| Front Desk walk-in deep link | `/front-desk?action=walk-in` | Opens Arrivals and the shared Walk-in modal |
 | Front Desk Review | Current Front Desk page | Loads fresh reservation details and opens the shared reservation dialog in place |
-| Front Desk Walk-ins CTA | `/bookings` | Opens Bookings to start the real walk-in flow |
+| Front Desk Walk-in CTA | Current Front Desk page | Opens the shared fixed walk-in modal |
 
 ## Dashboard expected states
 
@@ -178,28 +178,29 @@ policy:
 | --- | --- | --- |
 | FD-001 | Open `/front-desk` with O-A. | The page title is `Arrivals & departures`; Arrivals is selected by default and the description says the queues use saved Manila schedules. |
 | FD-002 | Open `/front-desk?action=check-out`. | Active stays is selected on first load. |
-| FD-003 | Open `/front-desk?action=walk-in`. | Walk-ins is selected on first load and no reservation list request is made for that view. |
+| FD-003 | Open `/front-desk?action=walk-in`. | Arrivals remains selected and the shared fixed walk-in modal opens; queue data and counts still load. |
 | FD-004 | Open `/front-desk?action=unknown`. | The page safely defaults to Arrivals. |
 | FD-005 | Select Arrivals. | The queue uses confirmed reservations whose saved check-in date is today in Asia/Manila. The schedule column shows the saved scheduled check-in time. |
 | FD-006 | Select Active stays. | The queue uses the backend’s `overdue=false` filter. Verify returned membership against backend stay state; do not recalculate “active” in the browser. |
 | FD-007 | Select Overdue stays. | The queue uses the backend’s `overdue=true` filter and displays the saved scheduled check-out time. |
 | FD-008 | Test a reservation exactly at the scheduled departure minute, just before it, and just after it. | The row membership follows the backend’s returned overdue value and exact boundary policy. The browser must not shift the result because of the tester’s local timezone. |
-| FD-009 | Select Walk-ins. | The page shows `Create a walk-in booking`, explains that the real flow is in Bookings, and provides Open bookings. No fake front-desk record is created. |
-| FD-010 | Click Open bookings in Walk-ins. | The browser opens `/bookings`, where the real walk-in creation flow can be started by an authorized user. |
-| FD-011 | Switch between Arrivals, Active stays, Overdue stays, and Walk-ins after visiting page 2. | Each tab resets pagination to page 1 and loads the selected view. |
-| FD-012 | Use an empty Arrivals, Active stays, or Overdue stays response. | The card shows `No arrivals`, `No active stays`, or `No overdue stays` as appropriate, with no stale rows from the previous tab. |
-| FD-013 | Use a populated queue and inspect each table row. | Columns show Reservation, Guest, Package, Schedule, Readiness summary, and Action. Guest count, registered/expected occupants, balance, and assigned unit codes match the backend response. |
-| FD-014 | Use a row with no assigned units. | The readiness summary omits the Units line rather than inventing a unit. |
-| FD-015 | Use a row with incomplete occupants. | The registered/expected guest count is visually marked as a problem and the exact counts remain readable. |
-| FD-016 | Use a row with a non-zero balance. | The balance is shown as a decimal-safe amount from the backend; no client-side recalculation changes it. |
-| FD-017 | Click Review, including for a booking reference containing spaces or punctuation. | Fresh details load by reservation ID in the shared dialog without leaving Front Desk. Confirm check-in/out when eligible; updates refresh the current queue. |
-| FD-018 | Use more rows than the default page size. | Pagination shows the current range/total and supports the shared page-size choices. Previous/Next state is correct at page boundaries. |
-| FD-019 | Change Front Desk page size. | The page resets to page 1 and reloads the active queue with the new limit. |
-| FD-020 | Make the queue request return 403. | The alert says `You do not have permission to view reservation queues.` and does not show stale queue data as current. |
-| FD-021 | Make the queue request return 503 or a connection failure. | The alert is plain language, the page remains usable, and Retry makes another request. |
-| FD-022 | Switch tabs while a previous tab request is delayed. | The current tab’s response wins; a late response from another tab must not replace the selected tab’s rows. |
-| FD-023 | Open `/front-desk` without `reservations:read` or through a direct URL. | The route-level permission guard prevents reservation queue content from loading. |
-| FD-024 | Open Front Desk at a mobile viewport with long references and package names. | The table remains usable with the shared responsive table behavior; the sticky Action column does not hide the review control. |
+| FD-009 | Inspect the Front Desk tabs with positive and zero queue totals. | Arrivals, Active stays, and Overdue stays show their backend totals only when positive; a zero total shows only the tab name. |
+| FD-010 | Click Walk-in. | The exact shared booking modal opens with fixed walk-in mode, preserving its existing fields, validation, permissions, and submission behavior. |
+| FD-011 | Submit a valid walk-in from Front Desk. | The shared modal closes after success and the current queue plus all three tab totals refresh. |
+| FD-012 | Switch between Arrivals, Active stays, and Overdue stays after visiting page 2. | Each tab resets pagination to page 1 and loads the selected queue. |
+| FD-013 | Use an empty Arrivals, Active stays, or Overdue stays response. | The card shows `No arrivals`, `No active stays`, or `No overdue stays` as appropriate, with no stale rows from the previous tab. |
+| FD-014 | Use a populated queue and inspect each table row. | Columns show Reservation, Guest, Package, Schedule, Readiness summary, and Action. Guest count, registered/expected occupants, balance, and assigned unit codes match the backend response. |
+| FD-015 | Use a row with no assigned units. | The readiness summary omits the Units line rather than inventing a unit. |
+| FD-016 | Use a row with incomplete occupants. | The registered/expected guest count is visually marked as a problem and the exact counts remain readable. |
+| FD-017 | Use a row with a non-zero balance. | The balance is shown as a decimal-safe amount from the backend; no client-side recalculation changes it. |
+| FD-018 | Click Review, including for a booking reference containing spaces or punctuation. | Fresh details load by reservation ID in the shared dialog without leaving Front Desk. Confirm check-in/out when eligible; updates refresh the current queue. |
+| FD-019 | Use more rows than the default page size. | Pagination shows the current range/total and supports the shared page-size choices. Previous/Next state is correct at page boundaries. |
+| FD-020 | Change Front Desk page size. | The page resets to page 1 and reloads the active queue with the new limit. |
+| FD-021 | Make the queue request return 403. | The alert says `You do not have permission to view reservation queues.` and does not show stale queue data as current. |
+| FD-022 | Make the queue request return 503 or a connection failure. | The alert is plain language, the page remains usable, and Retry makes another request. |
+| FD-023 | Switch tabs while a previous tab request is delayed. | The current tab’s response wins; a late response from another tab must not replace the selected tab’s rows. |
+| FD-024 | Open `/front-desk` without `reservations:read` or through a direct URL. | The route-level permission guard prevents reservation queue content from loading. |
+| FD-025 | Open Front Desk at a mobile viewport with long references and package names. | The table remains usable with the shared responsive table behavior; the sticky Action column does not hide the review control. |
 
 ## Business scenarios and edge cases
 
@@ -250,10 +251,6 @@ business outcome.
 3. Booking-review links open `/payment-management?view=booking-requests`,
    which requires `payments:review`. Reservation-read access still governs
    loading the dashboard's booking-request counts.
-4. Front Desk Walk-ins correctly links to the real Bookings flow, while the
-   unused `front-desk-dialog.tsx` contains a non-persistent preview form. Keep
-   the preview component out of manual acceptance testing unless it is wired to
-   a route in a future change.
 
 ## Source references
 

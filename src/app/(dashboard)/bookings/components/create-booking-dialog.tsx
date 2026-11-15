@@ -95,11 +95,19 @@ const formatHoldTime = (milliseconds: number) => {
 
 export function CreateBookingButton({
   onCreated,
+  label = "Create booking",
+  initialMode = "advance",
+  fixedMode,
+  initialOpen = false,
 }: {
   onCreated: (booking: StaffReservation) => void;
+  label?: string;
+  initialMode?: BookingMode;
+  fixedMode?: BookingMode;
+  initialOpen?: boolean;
 }) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   if (
     !hasPermission(user, permissions.reservationsCreate) ||
     !hasPermission(user, permissions.paymentsCreate)
@@ -109,10 +117,12 @@ export function CreateBookingButton({
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus size={16} aria-hidden="true" />
-        Create booking
+        {label}
       </Button>
       {open && (
         <CreateBookingDialog
+          initialMode={initialMode}
+          fixedMode={fixedMode}
           onClose={() => setOpen(false)}
           onCreated={(booking) => {
             setOpen(false);
@@ -123,7 +133,6 @@ export function CreateBookingButton({
     </>
   );
 }
-
 export function CreateBookingDialog({
   onClose,
   onCreated,

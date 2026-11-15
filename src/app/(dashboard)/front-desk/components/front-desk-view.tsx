@@ -1,6 +1,5 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { CheckCircle2 } from "lucide-react";
 import {
   Table,
   TableHeader,
@@ -18,21 +17,50 @@ import {
   PageHeader,
   Tabs,
 } from "@/components/ui";
-import { CreateBookingDialog } from "@/app/(dashboard)/bookings/components/create-booking-dialog";
+import { CreateBookingButton } from "@/app/(dashboard)/bookings/components/create-booking-dialog";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
 import { listReservations } from "@/lib/reservations/reservations-api";
-import type { StaffReservation } from "@/lib/reservations/types";
+import type {
+  ReservationList,
+  ReservationListQuery,
+  StaffReservation,
+} from "@/lib/reservations/types";
 
 const views = [
   "Arrivals",
   "Active stays",
   "Overdue stays",
-  "Walk-ins",
 ] as const;
 type View = (typeof views)[number];
+type QueueCounts = Record<View, number | null>;
+type QueueLoadResult =
+  | { kind: "success"; view: View; result: ReservationList }
+  | { kind: "error"; view: View; error: unknown };
+
+function emptyQueueCounts(): QueueCounts {
+  return {
+    Arrivals: null,
+    "Active stays": null,
+    "Overdue stays": null,
+  };
+}
+
+function queueFilters(view: View, today: string): ReservationListQuery {
+  return {
+    status: view === "Arrivals" ? "CONFIRMED" : undefined,
+    from: view === "Arrivals" ? today : undefined,
+    to: view === "Arrivals" ? today : undefined,
+    overdue:
+      view === "Overdue stays"
+        ? true
+        : view === "Active stays"
+          ? false
+          : undefined,
+  };
+}
 
 function todayInManila(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -65,10 +93,12 @@ export function FrontDeskView({
   initialView = "Arrivals",
   initialPage = 1,
   initialLimit = DEFAULT_PAGE_SIZE,
+  initialWalkInOpen = false,
 }: {
   initialView?: View;
   initialPage?: number;
   initialLimit?: number;
+  initialWalkInOpen?: boolean;
 }) {
   const router = useRouter();
   const [active, setActive] = useState<View>(initialView);
@@ -77,11 +107,11 @@ export function FrontDeskView({
   const [pageSize, setPageSize] = useState(initialLimit);
   const [pages, setPages] = useState(0);
   const [total, setTotal] = useState(0);
+  const [queueCounts, setQueueCounts] = useState<QueueCounts>(
+    emptyQueueCounts,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [walkInBooking, setWalkInBooking] = useState<StaffReservation | null>(
-    null,
-  );
   const requestSequence = useRef(0);
   const invalidateRequests = useCallback(() => {
     requestSequence.current++;
@@ -89,38 +119,44 @@ export function FrontDeskView({
 
   const load = useCallback(async () => {
     const request = ++requestSequence.current;
-    if (active === "Walk-ins") {
-      setItems([]);
-      setTotal(0);
-      setPages(0);
-      setError(null);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError(null);
+    setQueueCounts(emptyQueueCounts());
     try {
       const today = todayInManila();
-      const result = await listReservations({
-        status: active === "Arrivals" ? "CONFIRMED" : undefined,
-        from: active === "Arrivals" ? today : undefined,
-        to: active === "Arrivals" ? today : undefined,
-        overdue:
-          active === "Overdue stays"
-            ? true
-            : active === "Active stays"
-              ? false
-              : undefined,
-        page,
-        limit: pageSize,
-      });
+      const results = await Promise.all(
+        views.map(async (view): Promise<QueueLoadResult> => {
+          try {
+            const result = await listReservations({
+              ...queueFilters(view, today),
+              page: view === active ? page : 1,
+              limit: view === active ? pageSize : 1,
+            });
+            return { kind: "success", view, result };
+          } catch (caught) {
+            return { kind: "error", view, error: caught };
+          }
+        }),
+      );
       if (request !== requestSequence.current) return;
-      setItems(result.data);
-      setTotal(result.pagination.total);
-      setPages(result.pagination.totalPages);
-    } catch (caught) {
-      if (request !== requestSequence.current) return;
-      setError(errorMessage(caught));
+      const nextCounts = emptyQueueCounts();
+      for (const result of results) {
+        if (result.kind === "success") {
+          nextCounts[result.view] = result.result.pagination.total;
+        }
+      }
+      setQueueCounts(nextCounts);
+
+      const activeResult = results.find((result) => result.view === active);
+      if (!activeResult) {
+        setError("The front-desk queue could not be loaded.");
+      } else if (activeResult.kind === "error") {
+        setError(errorMessage(activeResult.error));
+      } else {
+        setItems(activeResult.result.data);
+        setTotal(activeResult.result.pagination.total);
+        setPages(activeResult.result.pagination.totalPages);
+      }
     } finally {
       if (request === requestSequence.current) setLoading(false);
     }
@@ -139,10 +175,10 @@ export function FrontDeskView({
   }
 
   function changeView(value: string) {
-    const nextView = value as View;
+    const nextView = views.find((view) => view === value);
+    if (!nextView) return;
     setActive(nextView);
     setPage(1);
-    setWalkInBooking(null);
   }
 
   return (
@@ -151,12 +187,24 @@ export function FrontDeskView({
         title="Arrivals & departures"
         description="Review a reservation here to complete guest information, resolve readiness blockers, and confirm check-in or check-out. Times follow the saved Manila schedule."
       />
-      <Tabs
-        tabs={[...views]}
-        active={active}
-        onChange={changeView}
-        ariaLabel="Front desk queues"
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3 [&>[role=tablist]]:mb-0">
+        <Tabs
+          tabs={[...views]}
+          counts={queueCounts}
+          active={active}
+          onChange={changeView}
+          ariaLabel="Front desk queues"
+        />
+        <CreateBookingButton
+          label="Walk-in"
+          initialMode="walk-in"
+          fixedMode="walk-in"
+          initialOpen={initialWalkInOpen}
+          onCreated={() => {
+            void load();
+          }}
+        />
+      </div>
       {error && (
         <div
           role="alert"
@@ -169,35 +217,7 @@ export function FrontDeskView({
         </div>
       )}
       <Card>
-        {active === "Walk-ins" ? (
-          <div className="flex flex-col items-center pb-6">
-            {walkInBooking ? (
-              <>
-                <EmptyState
-                  icon={CheckCircle2}
-                  title="Booking made successfully"
-                  description={`${walkInBooking.bookingReference} was created and fully paid.`}
-                />
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setWalkInBooking(null);
-                  }}
-                >
-                  Book again
-                </Button>
-              </>
-            ) : (
-              <CreateBookingDialog
-                initialMode="walk-in"
-                fixedMode="walk-in"
-                presentation="inline"
-                onClose={() => setWalkInBooking(null)}
-                onCreated={setWalkInBooking}
-              />
-            )}
-          </div>
-        ) : loading ? (
+        {loading ? (
           <p
             role="status"
             className="py-20 text-center text-sm text-muted-foreground"

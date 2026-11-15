@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getStaff } from "@/lib/staff/staff-api";
+import type { StaffUser } from "@/lib/staff/types";
+
+export type BookingActor = Pick<StaffUser, "firstName" | "lastName" | "email">;
 
 /** Resolve visible booking-change actors without caching guest data. */
 export function useBookingActors(ids: string[], enabled: boolean) {
   const key = JSON.stringify([...new Set(ids)].sort());
-  const cache = useRef(new Map<string, string>());
-  const [actors, setActors] = useState<Record<string, string | null>>({});
+  const cache = useRef(new Map<string, BookingActor>());
+  const [actors, setActors] = useState<Record<string, BookingActor | null>>({});
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -22,7 +25,7 @@ export function useBookingActors(ids: string[], enabled: boolean) {
     const requested = Array.isArray(parsed)
       ? parsed.filter((id): id is string => typeof id === "string")
       : [];
-    const next: Record<string, string | null> = {};
+    const next: Record<string, BookingActor | null> = {};
 
     for (const id of requested) {
       const saved = cache.current.get(id);
@@ -38,8 +41,11 @@ export function useBookingActors(ids: string[], enabled: boolean) {
         try {
           const actor = await getStaff(id);
           if (!active) return;
-          next[id] =
-            `${actor.firstName} ${actor.lastName}`.trim() || actor.email;
+          next[id] = {
+            firstName: actor.firstName,
+            lastName: actor.lastName,
+            email: actor.email,
+          };
           cache.current.set(id, next[id]);
           if (cache.current.size > 100) {
             const oldest = cache.current.keys().next().value;

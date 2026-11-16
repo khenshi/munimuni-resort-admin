@@ -681,11 +681,14 @@ secondary. Booking Extras reserves equal-width status actions so View and Edit
 stay aligned across active and inactive rows. Shared buttons retain pointer
 cursors when enabled and unavailable cursors when disabled.
 
-Package forms use two columns on desktop: details/pricing on the left and
+Package forms retain two columns on desktop: details/pricing on the left and
 accommodations on the right, with images spanning both columns below. Narrow
-screens stack the sections. Concise headings, collapsed optional copy, and a
-compact advisory room capacity summary keep the form focused. Collapsed fields still submit saved
-values and reopen for validation errors; pricing and requirement rules are unchanged.
+screens stack the sections. Included accommodation types have editable unit counts
+and explicit removal. An inline searchable, five-item paginated browser adds types;
+inactive/unavailable choices are hidden by default, while saved inactive selections
+stay visible for correction. Included rooms scroll within a 320px maximum-height list; the count, add control,
+and capacity feedback remain outside it. Capacity feedback,
+collapsed optional copy, saved fields, and pricing/requirement rules are preserved.
 
 Dashboard search/filter submissions use primary-blue buttons. Table headers
 retain their plain white styling and muted labels; table bodies, neutral tabs,
@@ -1093,3 +1096,31 @@ next to Review Refunds, with a compact title badge, scope tooltip, and neutral
 zero state. Review Refunds uses normal client navigation to the refund queue;
 its existing payment-review permission gate and financial calculation remain
 unchanged.
+
+## Package accommodation content (2026-11-16)
+
+Package create/edit and detail views now preview included accommodation
+quantities, capacities, inherited images and active amenities, together with the
+effective customer-facing cover. Package uploads are labeled optional promotional
+photos and inclusions explain their separate role for meals/activities. Source
+photos and amenities are not copied into package records. Existing package-cover
+selection and accommodation-cover fallback use the current backend unchanged;
+arbitrary cross-owner cover references remain unsupported by that API.
+
+Verification: eight focused package-form/inherited-content tests, typecheck,
+lint and production build pass. Changed source/test files pass formatting.
+Repository-wide format checking still reports 19 existing unformatted files
+outside the changed package source. Backend files are unchanged and no catalog
+or media mutations were performed during verification.
+
+Package gallery clarification (2026-11-16): inherited accommodation galleries now
+mark only the effective package cover, suppressing their source cover badge when
+a promotional package cover takes priority. Photo groups are labeled
+Accommodation photos / Package promotional photos, and inherited amenity chips
+have an explicit Amenities heading. Source accommodation cover settings are
+unchanged.
+
+Package presentation cleanup (2026-11-17): removed the customer-facing cover
+summary card, repeated promotional-photo heading and inheritance instructions.
+Included accommodation facts, amenities, photos and the effective cover badge
+remain visible alongside the existing package image controls.

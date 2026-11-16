@@ -417,3 +417,15 @@ reuses the ledger mutation form with a fixed reservation ID. Payment creation
 requires `payments:create`; successful saves refresh the booking list or the
 reservation and stay readiness. The form preserves ledger validation and
 idempotency and blocks dismissal while submitting.
+
+## Inherited package content
+
+Package create/edit and detail dialogs render `PackageInheritedContent` from
+selected accommodation requirements and the existing accommodation catalog.
+Room photos and active amenities remain owned by their accommodation; optional
+package promotional images remain editable through the existing package gallery.
+Cover previews share `selectPackageCoverImage` with the package list. No media
+is copied and no amenities are written into editable inclusions. Missing catalog
+access is shown explicitly while package-returned room photos remain visible.
+The existing API cannot persist an arbitrary accommodation image as a
+package-specific cover; changing an inherited cover belongs to its source room.

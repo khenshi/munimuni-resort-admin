@@ -1,7 +1,7 @@
 "use client";
 
-import { Ban, CalendarOff, Plus, RefreshCw, XCircle } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Ban, CalendarOff, RefreshCw, XCircle } from "lucide-react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import {
   Button,
   Card,
@@ -72,6 +72,8 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function BookingDateBlocksView() {
   const today = manilaToday();
+  const createFormId = useId();
+  const [createOpen, setCreateOpen] = useState(false);
   const [blocks, setBlocks] = useState<BookingDateBlock[]>([]);
   const [status, setStatus] = useState<StatusFilter>("ACTIVE");
   const [from, setFrom] = useState("");
@@ -113,8 +115,13 @@ export function BookingDateBlocksView() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setFormError(null);
     setNotice(null);
+    if (!startDate || !blockedThrough) {
+      setFormError("Select a start date and blocked-through date.");
+      return;
+    }
     if (startDate < today) {
       setFormError("The block cannot start in the past.");
       return;
@@ -142,6 +149,7 @@ export function BookingDateBlocksView() {
       ...(reason.trim() ? { reason: reason.trim() } : {}),
     })
       .then(() => {
+        setCreateOpen(false);
         setReason("");
         setNotice("Booking dates blocked successfully.");
         return load();
@@ -185,6 +193,17 @@ export function BookingDateBlocksView() {
           <RefreshCw aria-hidden="true" size={15} />
           Refresh
         </Button>
+        <Button
+          onClick={() => {
+            setStartDate(today);
+            setBlockedThrough(today);
+            setReason("");
+            setFormError(null);
+            setCreateOpen(true);
+          }}
+        >
+          <CalendarOff aria-hidden="true" size={15} /> Block booking dates
+        </Button>
       </PageHeader>
 
       {error && (
@@ -204,55 +223,9 @@ export function BookingDateBlocksView() {
         </p>
       )}
 
-      <Card title="Block new booking dates" className="mb-5">
-        <form className="space-y-4" noValidate onSubmit={submit}>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Field label="Start date" required>
-              <Input
-                type="date"
-                min={today}
-                value={startDate}
-                disabled={saving}
-                onChange={(event) => setStartDate(event.target.value)}
-              />
-            </Field>
-            <Field label="Blocked through" required>
-              <Input
-                type="date"
-                min={startDate || today}
-                value={blockedThrough}
-                disabled={saving}
-                onChange={(event) => setBlockedThrough(event.target.value)}
-              />
-            </Field>
-            <Field label="Reason">
-              <Input
-                maxLength={500}
-                value={reason}
-                disabled={saving}
-                placeholder="Optional"
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </Field>
-          </div>
-          {formError && (
-            <p role="alert" className="m-0 text-sm text-destructive">
-              {formError}
-            </p>
-          )}
-          <div className="flex justify-end">
-            <Button type="submit" loading={saving}>
-              <Plus aria-hidden="true" size={15} />
-              Block dates
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      <Card
-        title="Booking date blocks"
-        action={
-          <div className="flex flex-wrap items-center gap-2">
+      <Card className="mb-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Status">
             <Select
               aria-label="Block status"
               value={status}
@@ -264,10 +237,7 @@ export function BookingDateBlocksView() {
               <option value="INACTIVE">Inactive</option>
               <option value="">All statuses</option>
             </Select>
-          </div>
-        }
-      >
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          </Field>
           <Field label="From">
             <Input
               type="date"
@@ -284,6 +254,9 @@ export function BookingDateBlocksView() {
             />
           </Field>
         </div>
+      </Card>
+
+      <Card>
         {loading ? (
           <p
             role="status"
@@ -373,6 +346,85 @@ export function BookingDateBlocksView() {
           </Table>
         )}
       </Card>
+
+      {createOpen && (
+        <Dialog
+          title="Block booking dates"
+          description="Prevent new bookings for a date range."
+          size="md"
+          onClose={() => {
+            if (!saving) setCreateOpen(false);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                disabled={saving}
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button form={createFormId} type="submit" loading={saving}>
+                <CalendarOff aria-hidden="true" size={15} /> Block dates
+              </Button>
+            </div>
+          }
+        >
+          <p className="mb-4 rounded-lg border border-warning-border bg-warning-soft p-3 text-sm">
+            New day-tour and overnight bookings will be unavailable for these
+            dates. Existing confirmed bookings stay unchanged. Both dates are
+            included.
+          </p>
+          <form
+            id={createFormId}
+            className="space-y-4"
+            noValidate
+            onSubmit={submit}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Start date" required>
+                <Input
+                  type="date"
+                  required
+                  min={today}
+                  value={startDate}
+                  disabled={saving}
+                  onChange={(event) => {
+                    const nextStart = event.target.value;
+                    setStartDate(nextStart);
+                    if (blockedThrough < nextStart)
+                      setBlockedThrough(nextStart);
+                  }}
+                />
+              </Field>
+              <Field label="Blocked through" required>
+                <Input
+                  type="date"
+                  required
+                  min={startDate || today}
+                  value={blockedThrough}
+                  disabled={saving}
+                  onChange={(event) => setBlockedThrough(event.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Reason (optional)">
+              <Input
+                maxLength={500}
+                value={reason}
+                disabled={saving}
+                placeholder="e.g. Resort maintenance"
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </Field>
+            {formError && (
+              <p role="alert" className="m-0 text-sm text-destructive">
+                {formError}
+              </p>
+            )}
+          </form>
+        </Dialog>
+      )}
 
       {deactivateTarget && (
         <Dialog

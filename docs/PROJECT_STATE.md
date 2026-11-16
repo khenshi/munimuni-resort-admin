@@ -4,6 +4,8 @@ Last updated: 2026-11-14
 
 ## Current status
 
+- Booking date block creation (2026-11-16): a primary Block booking dates action opens a focused dialog with inclusive date-range guidance, booking impact, optional reason, and fixed footer actions. The page keeps list filters separate from creation; submission locks dismissal and retains errors for correction.
+
 - Booking date blocks (2026-11-14): Admin and Superadmin users can manage
   global date-only booking blocks at `/booking-date-blocks`. Active blocks are
   enforced by the backend across public availability/quotes, checkout holds,

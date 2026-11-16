@@ -409,9 +409,11 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Seasonal pricing integration (2026-10-29): package administration now uses
   the current backend catalog contract with a regular decimal-string
   `basePrice`, exposes permission-gated seasonal price-rule management in the
-  package details workflow, and supports create/edit/deactivate/reactivate
-  without deleting rules. Quick price adjustments use dropdowns for direction
-  and type, support flat or percentage increases and decreases, and keep the
+  package details workflow, and supports create/edit/deactivate/reactivate for
+  both weekday and date-range rules without deleting rules. New rules let staff
+  explicitly choose recurring weekday or date-range pricing; quick price
+  adjustments use dropdowns for direction and type, support flat or percentage
+  increases and decreases, and keep the
   Apply action visible responsively. Public quotes, checkout holds, saved
   reservations, staff and guest amendment previews, and change-request review preserve and
   display the backend's dated pricing breakdown. All payable totals and

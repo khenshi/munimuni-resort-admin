@@ -349,10 +349,10 @@ source in the test record.
 | SEASON-001 | Open the Seasonal pricing tab with P-A. | Rules load grouped by package with active/inactive status and date/weekday scope. |
 | SEASON-002 | Open the Seasonal pricing tab with no rules. | An empty state explains that seasonal pricing can be added; no fabricated prices appear. |
 | SEASON-003 | Open Seasonal pricing without package read access or with package loading failure. | The page shows the access/service error and does not offer a package selector with incomplete data. |
-| SEASON-004 | With P-C, open Add seasonal pricing. | The form shows name, inclusive start/end dates, weekday checkboxes, quick adjustment, package price rows, and the supported pricing unit. |
+| SEASON-004 | With P-C, open Add seasonal pricing. | The form shows name, an explicit Recurring weekday/Date range choice, inclusive start/end dates, the relevant weekday or all-days scope, quick adjustment, package price rows, and the supported pricing unit. |
 | SEASON-005 | Submit blank, whitespace, maximum-length, and over-limit seasonal names. | Required/length validation behaves correctly and no rule is partially created. |
 | SEASON-006 | Set start date before end date, equal dates, end before start, and month/year boundaries. | Equal and cross-boundary inclusive ranges follow the backend contract; reversed ranges are rejected. |
-| SEASON-007 | Select no weekdays, one weekday, all weekdays, and toggle days repeatedly. | At least one weekday is required; the selected set is saved exactly once with no duplicate weekday rule. |
+| SEASON-007 | Choose Recurring weekday, then select no weekdays, one weekday, all weekdays, and toggle days repeatedly. | At least one weekday is required for recurring rules; the selected set is saved exactly once with no duplicate weekday rule. Date-range rules skip weekday selection and apply to every day. |
 | SEASON-008 | Add a day-tour per-person package rule. | The rule uses `PER_GUEST` and the selected amount is displayed as the seasonal price. |
 | SEASON-009 | Add a day-tour fixed package rule. | The rule uses `PER_PACKAGE` and does not incorrectly multiply the amount by guests. |
 | SEASON-010 | Add an overnight package rule. | The rule uses `PER_NIGHT` and quote behavior applies the server’s dated/nightly interpretation. |
@@ -368,7 +368,7 @@ source in the test record.
 | SEASON-020 | Confirm overlap replacement. | Existing conflicting rules are deactivated through supported operations, the new rule is saved, and the history remains inspectable. |
 | SEASON-021 | Save overlapping rules for different packages or non-overlapping weekdays. | Rules remain independent when the backend contract says they do not conflict. |
 | SEASON-022 | Edit a weekday rule’s name, dates, weekdays, amount, and status. | Supported changes persist; the rule group reflects the authoritative result. |
-| SEASON-023 | Open a date-range rule and inspect edit availability. | The UI follows the current contract for date-range rules; it does not expose an unsupported edit/delete action. |
+| SEASON-023 | Open a date-range rule and inspect edit availability. | The UI exposes the edit action, preserves the date-range/all-days semantics, and submits supported changes without exposing delete. |
 | SEASON-024 | Deactivate a rule, then create another rule over the same dates/weekdays. | An inactive rule does not block the new active rule unless the backend explicitly treats it as a conflict. |
 | SEASON-025 | Reactivate an overlapping inactive rule. | Backend overlap validation applies; reactivation is blocked or requires the supported replacement path. |
 | SEASON-026 | Cause a multi-package save to fail after one rule is created. | The UI reports the failure and the supported rollback deactivates created rules rather than leaving an unexplained partial active set. |

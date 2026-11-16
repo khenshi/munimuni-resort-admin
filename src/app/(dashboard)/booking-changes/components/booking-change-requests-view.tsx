@@ -176,8 +176,7 @@ function errorMessage(error: unknown): string {
     return "You do not have permission to review booking changes.";
   if (error.status === 409)
     return `${error.message} The current booking change was reloaded.`;
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Booking changes are temporarily unavailable.";
   return error.message;
@@ -213,18 +212,11 @@ export function BookingChangeRequestsView() {
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
   const hasAdvancedFilters = Boolean(
     filters.kind ||
-      filters.source ||
-      filters.search.trim() ||
-      filters.from ||
-      filters.to,
-  );
-  const advancedFilterCount = [
-    filters.kind,
-    filters.source,
-    filters.search.trim(),
-    filters.from,
+    filters.source ||
+    filters.search.trim() ||
+    filters.from ||
     filters.to,
-  ].filter(Boolean).length;
+  );
   const activeFilterCount = [
     filters.status,
     filters.kind,
@@ -365,125 +357,106 @@ export function BookingChangeRequestsView() {
           }}
         >
           <div
-            className="flex flex-wrap items-end gap-3"
             role="group"
             aria-label="Booking change filters"
+            className="grid gap-3 md:grid-cols-3"
           >
-            <div className="sm:min-w-56">
-              <Field label="Status">
-                <Select
-                  aria-label="Filter by request status"
-                  value={draftFilters.status}
-                  onChange={(event) => {
-                    const nextStatus = event.target.value as
-                      | BookingChangeStatus
-                      | "";
-                    setFilterError(null);
-                    setPage(1);
-                    setDraftFilters((current) => ({
-                      ...current,
-                      status: nextStatus,
-                    }));
-                    setFilters((current) => ({
-                      ...current,
-                      status: nextStatus,
-                    }));
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {Object.entries(statusLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="mt-1 h-auto"
-                aria-expanded={moreFiltersOpen}
-                aria-controls={moreFiltersId}
-                onClick={() => setMoreFiltersOpen((open) => !open)}
-              >
-                More filters
-                {advancedFilterCount > 0
-                  ? " (" + advancedFilterCount + ")"
-                  : ""}
-                <ChevronDown
-                  aria-hidden="true"
-                  size={14}
-                  className={
-                    "transition-transform duration-150 motion-reduce:transition-none " +
-                    (moreFiltersOpen ? "rotate-180" : "")
-                  }
-                />
-              </Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {activeFilterCount > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {activeFilterCount} active{" "}
-                  {activeFilterCount === 1 ? "filter" : "filters"}
-                </span>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPage(1);
+            <Field label="Status">
+              <Select
+                aria-label="Filter by request status"
+                value={draftFilters.status}
+                onChange={(event) => {
+                  const nextStatus = event.target.value as
+                    BookingChangeStatus | "";
                   setFilterError(null);
-                  setDraftFilters(emptyBookingChangeFilters);
-                  setFilters(emptyBookingChangeFilters);
+                  setPage(1);
+                  setDraftFilters((current) => ({
+                    ...current,
+                    status: nextStatus,
+                  }));
+                  setFilters((current) => ({
+                    ...current,
+                    status: nextStatus,
+                  }));
                 }}
               >
-                Clear filters
-              </Button>
-            </div>
+                <option value="">All statuses</option>
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Request type">
+              <Select
+                aria-label="Filter by request type"
+                value={draftFilters.kind}
+                onChange={(event) => {
+                  setPage(1);
+                  setFilterError(null);
+                  setDraftFilters((current) => ({
+                    ...current,
+                    kind: event.target.value as BookingChangeKind | "",
+                  }));
+                  setFilters((current) => ({
+                    ...current,
+                    kind: event.target.value as BookingChangeKind | "",
+                  }));
+                }}
+              >
+                <option value="">All request types</option>
+                {Object.entries(kindLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Source">
+              <Select
+                aria-label="Filter by request source"
+                value={draftFilters.source}
+                onChange={(event) => {
+                  setPage(1);
+                  setFilterError(null);
+                  setDraftFilters((current) => ({
+                    ...current,
+                    source: event.target.value as
+                      StaffBookingChange["source"] | "",
+                  }));
+                  setFilters((current) => ({
+                    ...current,
+                    source: event.target.value as
+                      StaffBookingChange["source"] | "",
+                  }));
+                }}
+              >
+                <option value="">All sources</option>
+                {Object.entries(sourceLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
           <div id={moreFiltersId} hidden={!moreFiltersOpen}>
-            <div className="grid gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Request type">
-                <Select
-                  aria-label="Filter by request type"
-                  value={draftFilters.kind}
+            <div className="grid items-end gap-3 border-t border-border-soft pt-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]">
+              <Field label="Search requests">
+                <Input
+                  aria-label="Search booking changes"
+                  type="search"
+                  maxLength={100}
+                  value={draftFilters.search}
                   onChange={(event) =>
                     setDraftFilters((current) => ({
                       ...current,
-                      kind: event.target.value as BookingChangeKind | "",
+                      search: event.target.value,
                     }))
                   }
-                >
-                  <option value="">All request types</option>
-                  {Object.entries(kindLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Source">
-                <Select
-                  aria-label="Filter by request source"
-                  value={draftFilters.source}
-                  onChange={(event) =>
-                    setDraftFilters((current) => ({
-                      ...current,
-                      source: event.target.value as
-                        | StaffBookingChange["source"]
-                        | "",
-                    }))
-                  }
-                >
-                  <option value="">All sources</option>
-                  {Object.entries(sourceLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
+                  placeholder="Request, reservation, guest or reason"
+                />
               </Field>
               <Field label="From date">
                 <Input
@@ -512,27 +485,50 @@ export function BookingChangeRequestsView() {
                   }
                 />
               </Field>
-              <div className="sm:col-span-2 lg:col-span-4">
-                <Field label="Search requests">
-                  <Input
-                    aria-label="Search booking changes"
-                    type="search"
-                    maxLength={100}
-                    value={draftFilters.search}
-                    onChange={(event) =>
-                      setDraftFilters((current) => ({
-                        ...current,
-                        search: event.target.value,
-                      }))
-                    }
-                    placeholder="Request, reservation, guest or reason"
-                  />
-                </Field>
-              </div>
-            </div>
-            <div className="mt-4 flex justify-end border-t border-border-soft pt-3">
-              <Button type="submit" loading={loading}>
+              <Button
+                type="submit"
+                loading={loading}
+                className="justify-center"
+              >
                 Apply filters
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-expanded={moreFiltersOpen}
+              aria-controls={moreFiltersId}
+              onClick={() => setMoreFiltersOpen((open) => !open)}
+            >
+              More filters
+              <ChevronDown
+                aria-hidden="true"
+                size={14}
+                className={`transition-transform duration-150 motion-reduce:transition-none ${moreFiltersOpen ? "rotate-180" : ""}`}
+              />
+            </Button>
+            <div className="flex items-center gap-2">
+              {activeFilterCount > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {activeFilterCount} active{" "}
+                  {activeFilterCount === 1 ? "filter" : "filters"}
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setPage(1);
+                  setFilterError(null);
+                  setDraftFilters(emptyBookingChangeFilters);
+                  setFilters(emptyBookingChangeFilters);
+                }}
+              >
+                Clear filters
               </Button>
             </div>
           </div>
@@ -541,7 +537,7 @@ export function BookingChangeRequestsView() {
               {filterError}
             </p>
           )}
-          <p className="text-xs text-muted-foreground" aria-live="polite">
+          <p className="sr-only" aria-live="polite">
             {activeFilterCount === 0
               ? "All booking changes"
               : activeFilterCount +

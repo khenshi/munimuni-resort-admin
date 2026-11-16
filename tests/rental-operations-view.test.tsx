@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RentalOperationsView } from "@/app/(dashboard)/equipment/components/rental-operations-view";
+import { ApiRequestError } from "@/lib/api";
 
 const mocks = vi.hoisted(() => ({
   getRentalAvailability: vi.fn(),
@@ -164,5 +165,100 @@ describe("equipment rental issue form", () => {
 
     fireEvent.blur(payment);
     expect(payment).toHaveValue("350.00");
+  });
+
+  it("explains when equipment cannot be issued outside rental hours", async () => {
+    mocks.issueRental.mockRejectedValue(
+      new ApiRequestError({
+        status: 409,
+        message: "Outside rental operating hours",
+      }),
+    );
+
+    render(<RentalOperationsView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Issue equipment" }),
+    );
+    await screen.findByRole("option", { name: "Kayak" });
+
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Checked-in reservation" }),
+      { target: { value: "reservation-1" } },
+    );
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Rentable equipment" }),
+      { target: { value: "type-1" } },
+    );
+    await screen.findByText(/available.*350\.00/);
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Full received payment" }),
+      { target: { value: "350.00" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Issue and record payment" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Equipment cannot be issued outside rental operating hours.",
+    );
+    expect(alert).not.toHaveTextContent("Rental details were refreshed");
+  });
+
+  it("blocks a received payment above the rental cost", async () => {
+    render(<RentalOperationsView />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Issue equipment" }),
+    );
+    await screen.findByRole("option", { name: "Kayak" });
+
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Checked-in reservation" }),
+      { target: { value: "reservation-1" } },
+    );
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Rentable equipment" }),
+      { target: { value: "type-1" } },
+    );
+    await screen.findByText(/available.*350\.00/);
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Full received payment" }),
+      { target: { value: "400.00" } },
+    );
+
+    expect(
+      screen.getByText(
+        /Received payment cannot exceed the estimated rental cost of .*350\.00\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue("400.00"),
+    ).toHaveAttribute("aria-invalid", "true");
+    expect(
+      screen.getByRole("button", { name: "Issue and record payment" }),
+    ).toBeDisabled();
+    expect(mocks.issueRental).not.toHaveBeenCalled();
+  });
+
+  it("allows a positive received payment below the rental cost to be submitted", async () => {
+    mocks.issueRental.mockRejectedValue(new Error("stop after request"));
+    render(<RentalOperationsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Issue equipment" }));
+    await screen.findByRole("option", { name: "Kayak" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Checked-in reservation" }), {
+      target: { value: "reservation-1" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Rentable equipment" }), {
+      target: { value: "type-1" },
+    });
+    await screen.findByText(/available.*350\.00/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Full received payment" }), {
+      target: { value: "100.00" },
+    });
+    expect(screen.getByRole("button", { name: "Issue and record payment" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Issue and record payment" }));
+    await waitFor(() => expect(mocks.issueRental).toHaveBeenCalledWith(
+      expect.objectContaining({ payment: { amount: "100.00", method: "CASH" } }),
+    ));
   });
 });

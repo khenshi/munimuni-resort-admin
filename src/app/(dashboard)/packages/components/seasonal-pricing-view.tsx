@@ -58,6 +58,7 @@ const weekdayLabels: Record<PackagePriceRuleWeekday, string> = {
 
 type SeasonalFormState = {
   name: string;
+  kind: PackagePriceRule["kind"];
   startDate: string;
   endDate: string;
   weekdays: PackagePriceRuleWeekday[];
@@ -96,6 +97,7 @@ type SeasonalPackageEntry = {
 
 type SeasonalSavePayload = {
   name: string;
+  kind: PackagePriceRule["kind"];
   packageEntries: SeasonalPackageEntry[];
   editor: "create" | SeasonalPricingGroup;
 };
@@ -105,7 +107,7 @@ type SeasonalOverlapConflict = {
   packageName: string;
   ruleId: string;
   ruleName: string;
-  weekday: PackagePriceRuleWeekday;
+  weekday: PackagePriceRuleWeekday | null;
   existingAmount: string;
   existingStartDate: string | null;
   existingEndDate: string | null;
@@ -190,6 +192,10 @@ function shiftIsoDate(value: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function nullableExclusiveEndDate(value: string): string | null {
+  return value ? shiftIsoDate(value, 1) : null;
+}
+
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError))
     return "The seasonal pricing request could not be completed.";
@@ -200,13 +206,14 @@ function errorMessage(error: unknown): string {
   if (error.status === 404)
     return "This package or seasonal pricing rule no longer exists.";
   if (error.status === 409)
-    return "These dates overlap another active seasonal pricing rule for one of the selected days.";
+    return "These dates overlap another active seasonal pricing rule.";
   return error.message;
 }
 
 function emptyForm(): SeasonalFormState {
   return {
     name: "",
+    kind: "WEEKDAY",
     startDate: "",
     endDate: "",
     weekdays: [],
@@ -218,6 +225,7 @@ function emptyForm(): SeasonalFormState {
 function formFromGroup(group: SeasonalPricingGroup): SeasonalFormState {
   return {
     name: group.name,
+    kind: group.kind,
     startDate: group.startDate ?? "",
     endDate: group.endDate ? shiftIsoDate(group.endDate, -1) : "",
     weekdays: group.weekdays,
@@ -387,7 +395,6 @@ export function SeasonalPricingView({
   }
 
   function openEdit(group: SeasonalPricingGroup) {
-    if (group.kind !== "WEEKDAY") return;
     setError(null);
     setNotice(null);
     setForm(formFromGroup(group));
@@ -496,6 +503,7 @@ export function SeasonalPricingView({
     packageEntries: SeasonalPackageEntry[],
     selectedWeekdays: PackagePriceRuleWeekday[],
     currentEditor: "create" | SeasonalPricingGroup,
+    ruleKind: PackagePriceRule["kind"],
     startDate: string,
     endDateExclusive: string,
   ): SeasonalOverlapConflict[] {
@@ -506,22 +514,39 @@ export function SeasonalPricingView({
     );
     const rules = groups.flatMap((group) => group.rules);
 
-    return packageEntries.flatMap((entry) =>
-      selectedWeekdays.flatMap((weekday) =>
-        rules
-          .filter(
-            (rule) =>
-              rule.status === "ACTIVE" &&
-              !ignoredRuleIds.has(rule.id) &&
-              rule.packageId === entry.packageId &&
-              rule.unit === compatibleUnit(entry.package) &&
-              rule.kind === "WEEKDAY" &&
-              rule.dayOfWeek === weekday &&
-              (!rule.endDate ||
-                rule.startDate === null ||
-                rule.startDate < endDateExclusive) &&
-              (!rule.endDate || startDate < rule.endDate),
-          )
+    const overlaps = (rule: PackagePriceRule) =>
+      (!rule.endDate || !startDate || startDate < rule.endDate) &&
+      (!rule.startDate ||
+        !endDateExclusive ||
+        rule.startDate < endDateExclusive);
+
+    return packageEntries.flatMap((entry): SeasonalOverlapConflict[] => {
+      const matchingRules = rules.filter(
+        (rule) =>
+          rule.status === "ACTIVE" &&
+          !ignoredRuleIds.has(rule.id) &&
+          rule.packageId === entry.packageId &&
+          rule.unit === compatibleUnit(entry.package) &&
+          rule.kind === ruleKind &&
+          overlaps(rule),
+      );
+
+      if (ruleKind === "DATE_RANGE")
+        return matchingRules.map((rule) => ({
+          packageId: entry.packageId,
+          packageName: entry.package.name,
+          ruleId: rule.id,
+          ruleName: rule.name,
+          weekday: null,
+          existingAmount: rule.amount,
+          existingStartDate: rule.startDate,
+          existingEndDate: rule.endDate,
+          proposedAmount: entry.amount,
+        }));
+
+      return selectedWeekdays.flatMap((weekday) =>
+        matchingRules
+          .filter((rule) => rule.dayOfWeek === weekday)
           .map((rule) => ({
             packageId: entry.packageId,
             packageName: entry.package.name,
@@ -533,8 +558,8 @@ export function SeasonalPricingView({
             existingEndDate: rule.endDate,
             proposedAmount: entry.amount,
           })),
-      ),
-    );
+      );
+    });
   }
 
   async function saveSeasonalPricing(
@@ -559,16 +584,18 @@ export function SeasonalPricingView({
           [];
         try {
           for (const entry of payload.packageEntries) {
-            for (const weekday of form.weekdays) {
+            const weekdaysToCreate: Array<PackagePriceRuleWeekday | null> =
+              payload.kind === "DATE_RANGE" ? [null] : form.weekdays;
+            for (const weekday of weekdaysToCreate) {
               created.push({
                 packageId: entry.package.id,
                 rule: await createPackagePriceRule(entry.package.id, {
                   name: payload.name,
                   unit: compatibleUnit(entry.package),
                   amount: entry.amount,
-                  kind: "WEEKDAY",
-                  startDate: form.startDate,
-                  endDate: shiftIsoDate(form.endDate, 1),
+                  kind: payload.kind,
+                  startDate: form.startDate || null,
+                  endDate: nullableExclusiveEndDate(form.endDate),
                   dayOfWeek: weekday,
                   status: "ACTIVE",
                 }),
@@ -609,10 +636,10 @@ export function SeasonalPricingView({
               name: payload.name,
               unit: compatibleUnit(entry.package),
               amount: entry.amount,
-              kind: "WEEKDAY",
-              startDate: form.startDate,
-              endDate: shiftIsoDate(form.endDate, 1),
-              dayOfWeek: rule.dayOfWeek,
+              kind: payload.kind,
+              startDate: form.startDate || null,
+              endDate: nullableExclusiveEndDate(form.endDate),
+              dayOfWeek: payload.kind === "DATE_RANGE" ? null : rule.dayOfWeek,
               status: "INACTIVE",
               reason: "Deactivated from seasonal pricing management.",
             });
@@ -622,6 +649,37 @@ export function SeasonalPricingView({
           await loadData();
           return;
         }
+
+        if (payload.kind === "DATE_RANGE") {
+          for (const entry of payload.packageEntries) {
+            const packageRules = payload.editor.rules.filter(
+              (rule) => rule.packageId === entry.package.id,
+            );
+            const input = {
+              name: payload.name,
+              unit: compatibleUnit(entry.package),
+              amount: entry.amount,
+              kind: "DATE_RANGE" as const,
+              startDate: form.startDate,
+              endDate: nullableExclusiveEndDate(form.endDate),
+              dayOfWeek: null,
+              status: "ACTIVE" as const,
+            };
+
+            if (packageRules.length === 0) {
+              await createPackagePriceRule(entry.package.id, input);
+            } else {
+              for (const rule of packageRules) {
+                await updatePackagePriceRule(entry.package.id, rule.id, input);
+              }
+            }
+          }
+          setNotice("Seasonal pricing updated successfully.");
+          setEditor(null);
+          await loadData();
+          return;
+        }
+
         const selectedDays = new Set(form.weekdays);
 
         for (const entry of payload.packageEntries) {
@@ -648,9 +706,9 @@ export function SeasonalPricingView({
               name: payload.name,
               unit: compatibleUnit(entry.package),
               amount: entry.amount,
-              kind: "WEEKDAY" as const,
-              startDate: form.startDate,
-              endDate: shiftIsoDate(form.endDate, 1),
+              kind: payload.kind,
+              startDate: form.startDate || null,
+              endDate: nullableExclusiveEndDate(form.endDate),
               dayOfWeek: weekday,
               status: form.status,
             };
@@ -716,11 +774,17 @@ export function SeasonalPricingView({
       setError("Enter a positive seasonal price for every package.");
       return;
     }
-    if (!form.startDate || !form.endDate || form.startDate > form.endDate) {
+    const hasInvalidDateRange =
+      form.startDate && form.endDate && form.startDate > form.endDate;
+    if (
+      (form.kind === "DATE_RANGE" && (!form.startDate || !form.endDate)) ||
+      hasInvalidDateRange
+    ) {
       setError("Choose an end date on or after the start date.");
       return;
     }
-    if (form.weekdays.length === 0) {
+    if (!editor) return;
+    if (form.kind !== "DATE_RANGE" && form.weekdays.length === 0) {
       setError("Choose at least one affected day.");
       return;
     }
@@ -732,9 +796,9 @@ export function SeasonalPricingView({
       setError("One of the selected packages is no longer available.");
       return;
     }
-    if (!editor) return;
     const payload: SeasonalSavePayload = {
       name,
+      kind: form.kind,
       packageEntries: packageEntries as SeasonalPackageEntry[],
       editor,
     };
@@ -742,6 +806,7 @@ export function SeasonalPricingView({
       payload.packageEntries,
       form.weekdays,
       editor,
+      payload.kind,
       form.startDate,
       shiftIsoDate(form.endDate, 1),
     );
@@ -819,7 +884,7 @@ export function SeasonalPricingView({
                     {scopeLabel(group)}
                   </p>
                 </div>
-                {canUpdate && group.kind === "WEEKDAY" && (
+                {canUpdate && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -842,7 +907,11 @@ export function SeasonalPricingView({
               ? "Add seasonal pricing"
               : "Edit seasonal pricing"
           }
-          description="Choose the package, date range, affected weekdays, and the server-resolved seasonal price."
+          description={
+            form.kind === "DATE_RANGE"
+              ? "Choose the date range, package prices, and status for this all-days seasonal price."
+              : "Choose the package, optional date window, affected weekdays, and the server-resolved seasonal price."
+          }
           onClose={closeEditor}
           size="lg"
         >
@@ -863,78 +932,120 @@ export function SeasonalPricingView({
               />
             </Field>
 
+            <Field label="Pricing rule type" required>
+              <Select
+                aria-label="Pricing rule type"
+                value={form.kind}
+                required
+                disabled={saving || editor !== "create"}
+                onChange={(event) => {
+                  const kind = event.target.value as PackagePriceRule["kind"];
+                  setForm((current) => ({
+                    ...current,
+                    kind,
+                    weekdays: kind === "DATE_RANGE" ? [] : current.weekdays,
+                  }));
+                  setError(null);
+                }}
+              >
+                <option value="WEEKDAY">Recurring weekday</option>
+                <option value="DATE_RANGE">Date range</option>
+              </Select>
+              {editor !== "create" && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  The rule type is fixed when editing an existing seasonal
+                  price.
+                </p>
+              )}
+            </Field>
+
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Start date" required>
+              <Field label="Start date" required={form.kind === "DATE_RANGE"}>
                 <Input
                   type="date"
                   value={form.startDate}
-                  required
+                  required={form.kind === "DATE_RANGE"}
                   disabled={saving}
                   onChange={(event) =>
                     setField("startDate", event.target.value)
                   }
                 />
               </Field>
-              <Field label="End date" required>
+              <Field label="End date" required={form.kind === "DATE_RANGE"}>
                 <Input
                   type="date"
                   value={form.endDate}
                   min={form.startDate || undefined}
-                  required
+                  required={form.kind === "DATE_RANGE"}
                   disabled={saving}
                   onChange={(event) => setField("endDate", event.target.value)}
                 />
               </Field>
             </div>
             <p className="-mt-2 text-xs text-muted-foreground">
-              Both the start and end dates are included.
+              {form.kind === "DATE_RANGE"
+                ? "Both the start and end dates are included."
+                : "Dates are optional. Leave both blank for a recurring rule with no end date."}
             </p>
 
-            <fieldset
-              disabled={saving}
-              className={`rounded-xl border p-3 ${
-                error === "Choose at least one affected day."
-                  ? "border-destructive bg-destructive/5"
-                  : "border-border-soft"
-              }`}
-            >
-              <legend className="mb-1.5 block text-[12.5px] font-semibold text-foreground-soft">
-                Affected days{" "}
-                <span aria-hidden="true" className="ml-[3px] text-destructive">
-                  *
-                </span>
-              </legend>
-              <p className="mb-3 text-xs text-muted-foreground">
-                Select the days that receive this seasonal price.
-              </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {weekdays.map((weekday) => {
-                  const checked = form.weekdays.includes(weekday);
-                  return (
-                    <label
-                      key={weekday}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border-soft bg-background px-3 py-2.5 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleWeekday(weekday)}
-                        className="size-4 accent-primary"
-                      />
-                      {weekdayLabels[weekday]}
-                    </label>
-                  );
-                })}
-              </div>
-              {error === "Choose at least one affected day." && (
-                <p
-                  role="alert"
-                  className="mt-3 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
-                >
-                  Choose at least one affected day before saving.
+            {form.kind === "DATE_RANGE" ? (
+              <div className="rounded-xl border border-border-soft bg-surface p-4 text-sm">
+                <p className="font-semibold">Applies to every day</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Date-range seasonal pricing applies to every day between the
+                  selected start and end dates.
                 </p>
-              )}
-            </fieldset>
+              </div>
+            ) : (
+              <fieldset
+                disabled={saving}
+                className={`rounded-xl border p-3 ${
+                  error === "Choose at least one affected day."
+                    ? "border-destructive bg-destructive/5"
+                    : "border-border-soft"
+                }`}
+              >
+                <legend className="mb-1.5 block text-[12.5px] font-semibold text-foreground-soft">
+                  Affected days{" "}
+                  <span
+                    aria-hidden="true"
+                    className="ml-[3px] text-destructive"
+                  >
+                    *
+                  </span>
+                </legend>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Select the days that receive this seasonal price.
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {weekdays.map((weekday) => {
+                    const checked = form.weekdays.includes(weekday);
+                    return (
+                      <label
+                        key={weekday}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border-soft bg-background px-3 py-2.5 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleWeekday(weekday)}
+                          className="size-4 accent-primary"
+                        />
+                        {weekdayLabels[weekday]}
+                      </label>
+                    );
+                  })}
+                </div>
+                {error === "Choose at least one affected day." && (
+                  <p
+                    role="alert"
+                    className="mt-3 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+                  >
+                    Choose at least one affected day before saving.
+                  </p>
+                )}
+              </fieldset>
+            )}
 
             <section className="rounded-xl border border-border-soft bg-surface p-3 sm:p-4">
               <div>
@@ -1222,7 +1333,9 @@ export function SeasonalPricingView({
                       {conflict.packageName}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {weekdayLabels[conflict.weekday]}
+                      {conflict.weekday
+                        ? weekdayLabels[conflict.weekday]
+                        : "All days"}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">

@@ -237,6 +237,7 @@ export function HousekeepingView() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<HousekeepingTask | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [loadingTaskId, setLoadingTaskId] = useState<string | null>(null);
   const [action, setAction] = useState<TaskAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [lookupUnits, setLookupUnits] = useState<AccommodationUnit[]>([]);
@@ -413,6 +414,7 @@ export function HousekeepingView() {
   }
 
   async function openTask(task: HousekeepingTask) {
+    setLoadingTaskId(task.id);
     setIsLoadingDetail(true);
     setError(null);
     try {
@@ -420,6 +422,7 @@ export function HousekeepingView() {
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
+      setLoadingTaskId(null);
       setIsLoadingDetail(false);
     }
   }
@@ -754,7 +757,7 @@ export function HousekeepingView() {
                             action="details"
                             size="sm"
                             disabled={isLoadingDetail}
-                            loading={isLoadingDetail}
+                            loading={loadingTaskId === task.id}
                             onClick={() => void openTask(task)}
                           >
                             Details

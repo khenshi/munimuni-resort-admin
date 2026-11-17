@@ -369,4 +369,72 @@ describe("voucher contracts", () => {
     );
     expect(screen.getByText("Access denied")).toBeVisible();
   });
+
+  it("uses date-only validity inputs and applies default day boundaries", async () => {
+    mocks.permissions = ["vouchers:read", "vouchers:create"];
+    mocks.apiRequest.mockImplementation(
+      (path: string, options?: RequestInit) => {
+        if (path.startsWith("/packages"))
+          return Promise.resolve({
+            data: [],
+            pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+          });
+        if (options?.method === "POST")
+          return Promise.resolve({
+            ...voucher,
+            code: "RANGE10",
+            name: "Date range discount",
+            startsAt: "2026-11-03T00:00:00+08:00",
+            endsAt: "2026-11-04T23:59:59+08:00",
+          });
+        return Promise.resolve({
+          data: [voucher],
+          pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        });
+      },
+    );
+    render(<VouchersView />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add voucher" }));
+
+    const fromDate = screen.getByLabelText(/^From date/);
+    const toDate = screen.getByLabelText(/^To date/);
+    expect(fromDate).toHaveAttribute("type", "date");
+    expect(toDate).toHaveAttribute("type", "date");
+
+    fireEvent.change(fromDate, { target: { value: "2026-11-03" } });
+    expect(toDate).toHaveAttribute("min", "2026-11-03");
+    fireEvent.change(toDate, { target: { value: "2026-11-02" } });
+    expect(toDate).toHaveValue("");
+
+    fireEvent.change(toDate, { target: { value: "2026-11-04" } });
+    fireEvent.change(screen.getByLabelText(/^Code/), {
+      target: { value: "RANGE10" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Name/), {
+      target: { value: "Date range discount" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Value/), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Reason/), {
+      target: { value: "Set date range" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save voucher" }));
+
+    await waitFor(() =>
+      expect(
+        mocks.apiRequest.mock.calls.find(
+          ([path, options]) =>
+            path === "/vouchers" && options?.method === "POST",
+        ),
+      ).toBeDefined(),
+    );
+    const createCall = mocks.apiRequest.mock.calls.find(
+      ([path, options]) => path === "/vouchers" && options?.method === "POST",
+    );
+    expect(JSON.parse(createCall![1].body)).toMatchObject({
+      startsAt: "2026-11-03T00:00:00+08:00",
+      endsAt: "2026-11-04T23:59:59+08:00",
+    });
+  });
 });

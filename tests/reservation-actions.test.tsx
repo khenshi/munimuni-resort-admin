@@ -73,7 +73,9 @@ describe("ReservationActions", () => {
       ...reservation,
       internalNotes: "Keep unit ready.",
     });
-    render(<ReservationActions reservation={reservation} onUpdated={vi.fn()} />);
+    render(
+      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Internal notes" }), {
@@ -87,7 +89,28 @@ describe("ReservationActions", () => {
         "Keep unit ready.",
       ),
     );
-    expect(screen.queryByText("Internal notes updated.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Internal notes updated."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the internal notes editor in a popup", () => {
+    render(
+      <ReservationActions reservation={reservation} onUpdated={vi.fn()} />,
+    );
+
+    expect(
+      screen.queryByRole("dialog", { name: "Internal notes" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add notes" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "Internal notes" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Internal notes" }),
+    ).toBeVisible();
   });
 
   it("does not expose generic reservation status mutation", () => {

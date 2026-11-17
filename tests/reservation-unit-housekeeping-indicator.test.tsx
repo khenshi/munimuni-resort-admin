@@ -40,6 +40,21 @@ describe("reservation unit housekeeping indicator", () => {
     expect(mocks.getUnit).toHaveBeenCalledWith("unit-1");
   });
 
+  it("opens the needed housekeeping task when one is available", async () => {
+    mocks.getUnit.mockResolvedValue({
+      housekeepingStatus: "DIRTY",
+      housekeepingTask: { id: "task-1" },
+    });
+
+    render(<ReservationUnitHousekeepingIndicator enabled unitId="unit-1" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Housekeeping needed" }),
+    );
+
+    expect(mocks.push).toHaveBeenCalledWith("/housekeeping?taskId=task-1");
+  });
+
   it("keeps the assigned unit row unchanged when it is clean", async () => {
     mocks.getUnit.mockResolvedValue({ housekeepingStatus: "CLEAN" });
 

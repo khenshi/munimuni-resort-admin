@@ -14,6 +14,11 @@ import {
 import type { NotificationItem } from "@/lib/notifications/types";
 
 const POLL_INTERVAL = 30_000;
+type NotificationErrorSource = "count" | "list" | "action";
+type NotificationError = {
+  message: string;
+  source: NotificationErrorSource;
+};
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiRequestError)) {
@@ -70,7 +75,7 @@ export function NotificationsMenu() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [workingId, setWorkingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<NotificationError | null>(null);
   const countSequence = useRef(0);
   const listSequence = useRef(0);
   const lifecycleGeneration = useRef(0);
@@ -80,7 +85,10 @@ export function NotificationsMenu() {
     const request = ++countSequence.current;
     try {
       const result = await getNotificationUnreadCount();
-      if (request === countSequence.current) setUnreadCount(result.unreadCount);
+      if (request === countSequence.current) {
+        setUnreadCount(result.unreadCount);
+        setError((current) => (current?.source === "count" ? null : current));
+      }
     } catch (caught) {
       if (request === countSequence.current) {
         if (
@@ -90,7 +98,7 @@ export function NotificationsMenu() {
           setItems([]);
           setUnreadCount(0);
         }
-        setError(errorMessage(caught));
+        setError({ message: errorMessage(caught), source: "count" });
       }
     }
   }, [authenticated]);
@@ -112,7 +120,7 @@ export function NotificationsMenu() {
           setItems([]);
           setUnreadCount(0);
         }
-        setError(errorMessage(caught));
+        setError({ message: errorMessage(caught), source: "list" });
       }
     } finally {
       if (request === listSequence.current) setLoadingList(false);
@@ -169,7 +177,7 @@ export function NotificationsMenu() {
       router.push(notificationPath(item));
       await Promise.all([loadCount(), loadList()]);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError({ message: errorMessage(caught), source: "action" });
     } finally {
       setWorkingId(null);
     }
@@ -183,7 +191,7 @@ export function NotificationsMenu() {
       if (generation !== lifecycleGeneration.current || !authenticated) return;
       await Promise.all([loadCount(), loadList()]);
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError({ message: errorMessage(caught), source: "action" });
     } finally {
       setWorkingId(null);
     }
@@ -241,7 +249,7 @@ export function NotificationsMenu() {
               role="alert"
               className="border-b border-border-soft px-4 py-3 text-sm text-destructive"
             >
-              {error}
+              {error.message}
             </p>
           )}
 

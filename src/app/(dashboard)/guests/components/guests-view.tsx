@@ -31,7 +31,7 @@ import {
 } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
-import { ApiRequestError } from "@/lib/api";
+import { ApiRequestError, getValidationErrorMessage } from "@/lib/api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { getGuest, listGuests, updateGuest } from "@/lib/guests/guests-api";
 import type {
@@ -39,9 +39,10 @@ import type {
   GuestProfileDetail,
   UpdateGuestProfileInput,
 } from "@/lib/guests/types";
+import { philippinePhoneError } from "@/lib/reservations/create-booking";
 
-const duplicateGuestProfileMessage =
-  "Another guest profile already uses this email and phone number. Choose a different email or phone number.";
+const duplicateGuestEmailMessage =
+  "This email is already used by another guest. Choose a different email.";
 
 function message(error: unknown) {
   if (!(error instanceof ApiRequestError))
@@ -51,10 +52,102 @@ function message(error: unknown) {
   if (error.status === 404) return "This guest profile no longer exists.";
   return error.message;
 }
-function guestUpdateMessage(error: unknown) {
-  if (error instanceof ApiRequestError && error.status === 409)
-    return duplicateGuestProfileMessage;
-  return message(error);
+type GuestEditValues = Required<
+  Omit<UpdateGuestProfileInput, "address" | "email">
+> & {
+  address: string;
+  email: string;
+};
+type GuestEditErrors = Partial<Record<keyof GuestEditValues, string>>;
+
+function guestEmail(value: string | null) {
+  return value?.trim().toLowerCase() || null;
+}
+
+async function guestEmailIsInUse(email: string, currentGuestId: string) {
+  let page = 1;
+  while (true) {
+    const result = await listGuests({
+      search: email.slice(0, 200),
+      page,
+      limit: 100,
+    });
+    if (
+      result.data.some(
+        (item) =>
+          item.id !== currentGuestId && guestEmail(item.email) === email,
+      )
+    )
+      return true;
+    if (page >= result.pagination.totalPages) return false;
+    page += 1;
+  }
+}
+
+function validEmail(value: string) {
+  const input = document.createElement("input");
+  input.type = "email";
+  input.value = value;
+  return input.validity.valid;
+}
+
+function guestEditErrors(values: GuestEditValues): GuestEditErrors {
+  const errors: GuestEditErrors = {};
+  const firstName = values.firstName.trim();
+  const lastName = values.lastName.trim();
+  const email = values.email.trim();
+  const phone = values.phone.trim();
+  const address = values.address.trim();
+
+  if (!firstName) errors.firstName = "First name is required.";
+  else if (firstName.length > 100)
+    errors.firstName = "Use no more than 100 characters.";
+  if (!lastName) errors.lastName = "Last name is required.";
+  else if (lastName.length > 100)
+    errors.lastName = "Use no more than 100 characters.";
+  if (email) {
+    if (values.email.length > 320)
+      errors.email = "Use no more than 320 characters.";
+    else if (!validEmail(email)) errors.email = "Enter a valid email address.";
+  }
+  if (!phone) errors.phone = "Phone is required.";
+  else if (values.phone.length < 7) errors.phone = "Use at least 7 characters.";
+  else if (values.phone.length > 30)
+    errors.phone = "Use no more than 30 characters.";
+  else {
+    const phoneError = philippinePhoneError(values.phone);
+    if (phoneError) errors.phone = phoneError;
+  }
+  if (address.length > 500) errors.address = "Use no more than 500 characters.";
+  return errors;
+}
+
+function guestEditField(value: unknown): keyof GuestEditValues | null {
+  switch (value) {
+    case "firstName":
+    case "lastName":
+    case "email":
+    case "phone":
+    case "address":
+      return value;
+    default:
+      return null;
+  }
+}
+
+function guestServerFieldErrors(error: ApiRequestError): GuestEditErrors {
+  const errors: GuestEditErrors = {};
+  for (const issue of error.body?.errors ?? []) {
+    const field = guestEditField(issue.path[0]);
+    if (field) errors[field] = getValidationErrorMessage(issue);
+  }
+  return errors;
+}
+
+function invalidFieldClass(error?: string) {
+  return error
+    ? "border-destructive focus:border-destructive focus:ring-destructive/30"
+    : "";
 }
 function date(value: string) {
   return new Intl.DateTimeFormat("en-PH", {
@@ -373,12 +466,7 @@ function GuestEdit({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [values, setValues] = useState<
-    Required<Omit<UpdateGuestProfileInput, "address" | "email">> & {
-      address: string;
-      email: string;
-    }
-  >({
+  const [values, setValues] = useState<GuestEditValues>({
     firstName: guest.firstName,
     lastName: guest.lastName,
     email: guest.email ?? "",
@@ -387,32 +475,64 @@ function GuestEdit({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function submit(event: FormEvent) {
+  const [errors, setErrors] = useState<GuestEditErrors>({});
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    setErrors({});
+    const nextErrors = guestEditErrors(values);
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setBusy(true);
+    const email = guestEmail(values.email);
     try {
+      if (
+        email &&
+        email !== guestEmail(guest.email) &&
+        (await guestEmailIsInUse(email, guest.id))
+      ) {
+        setErrors({ email: duplicateGuestEmailMessage });
+        return;
+      }
       await updateGuest(guest.id, {
         ...values,
-        email: values.email.trim() || null,
+        email,
         address: values.address.trim() || null,
       });
       await onSaved();
     } catch (caught) {
-      setError(guestUpdateMessage(caught));
+      if (caught instanceof ApiRequestError && caught.status === 409) {
+        setErrors({ email: duplicateGuestEmailMessage });
+      } else if (caught instanceof ApiRequestError) {
+        const fieldErrors = guestServerFieldErrors(caught);
+        setErrors(fieldErrors);
+        if (Object.keys(fieldErrors).length === 0) setError(message(caught));
+      } else {
+        setError(message(caught));
+      }
     } finally {
       setBusy(false);
     }
   }
-  const set = (key: keyof typeof values, value: string) =>
+  const set = (key: keyof GuestEditValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
+    setError(null);
+    setErrors((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
   return (
     <Dialog title="Correct guest profile" onClose={onClose}>
       <p className="mb-4 text-sm text-muted-foreground">
         Changes update canonical contact information only; historical
         reservation snapshots remain unchanged.
       </p>
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         {error && (
           <p
             role="alert"
@@ -421,47 +541,75 @@ function GuestEdit({
             {error}
           </p>
         )}
-        <Field label="First name" required>
+        <Field label="First name" required error={errors.firstName}>
           <Input
+            name="firstName"
             value={values.firstName}
             onChange={(event) => set("firstName", event.target.value)}
             maxLength={100}
             required
+            disabled={busy}
+            aria-invalid={Boolean(errors.firstName)}
+            className={invalidFieldClass(errors.firstName)}
           />
         </Field>
-        <Field label="Last name" required>
+        <Field label="Last name" required error={errors.lastName}>
           <Input
+            name="lastName"
             value={values.lastName}
             onChange={(event) => set("lastName", event.target.value)}
             maxLength={100}
             required
+            disabled={busy}
+            aria-invalid={Boolean(errors.lastName)}
+            className={invalidFieldClass(errors.lastName)}
           />
         </Field>
-        <Field label="Email">
+        <Field label="Email" error={errors.email}>
           <Input
+            name="email"
             type="email"
             value={values.email}
             onChange={(event) => set("email", event.target.value)}
             maxLength={320}
+            autoComplete="email"
+            disabled={busy}
+            aria-invalid={Boolean(errors.email)}
+            className={invalidFieldClass(errors.email)}
           />
         </Field>
-        <Field label="Phone" required>
+        <Field label="Phone" required error={errors.phone}>
           <Input
-            value={values.phone}
-            onChange={(event) => set("phone", event.target.value)}
+            name="phone"
+            type="tel"
             minLength={7}
             maxLength={30}
             required
+            pattern="[0-9+() -]*"
+            autoComplete="tel"
+            value={values.phone}
+            onChange={(event) =>
+              set(
+                "phone",
+                event.target.value.replace(/[^0-9+() -]/g, "").slice(0, 30),
+              )
+            }
+            disabled={busy}
+            aria-invalid={Boolean(errors.phone)}
+            className={invalidFieldClass(errors.phone)}
           />
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Address">
+          <Field label="Address" error={errors.address}>
             <textarea
+              name="address"
               value={values.address}
               onChange={(event) => set("address", event.target.value)}
               maxLength={500}
               rows={3}
-              className="w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+              disabled={busy}
+              aria-invalid={Boolean(errors.address)}
+              className={`w-full resize-y rounded-[9px] border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-primary/30 ${invalidFieldClass(errors.address)}`}
             />
           </Field>
         </div>

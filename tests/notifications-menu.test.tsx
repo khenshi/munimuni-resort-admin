@@ -144,4 +144,37 @@ describe("NotificationsMenu", () => {
     });
     expect(mocks.getCount).toHaveBeenCalledTimes(unmountedCalls);
   });
+
+  it("clears a transient count error after a successful poll", async () => {
+    vi.useFakeTimers();
+    render(<NotificationsMenu />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    mocks.getCount.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 503,
+        message: "Notifications are unavailable",
+      }),
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Notifications are temporarily unavailable.",
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

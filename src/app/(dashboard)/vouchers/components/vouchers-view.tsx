@@ -78,6 +78,16 @@ function dateTime(value: string | null) {
       }).format(new Date(value))
     : "None";
 }
+function dateInputValue(value: string | null) {
+  if (!value) return "";
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp)
+    ? new Date(timestamp + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : "";
+}
+function validityTimestamp(date: string, endOfDay: boolean) {
+  return date ? `${date}T${endOfDay ? "23:59:59" : "00:00:00"}+08:00` : null;
+}
 const initial: VoucherDefinition = {
   code: "",
   name: "",
@@ -379,21 +389,54 @@ function VoucherDialog({
       setForm((f) => ({ ...f, [key]: value })),
     [],
   );
+  const startDate = dateInputValue(form.startsAt);
+  const endDate = dateInputValue(form.endsAt);
+  const validityError =
+    startDate && endDate && endDate < startDate
+      ? "The to date must be the same as or after the from date."
+      : undefined;
+  function setValidityDate(key: "startsAt" | "endsAt", value: string) {
+    if (key === "endsAt" && value && startDate && value < startDate) return;
+    setError(null);
+    setForm((current) => {
+      if (key === "startsAt") {
+        const currentEndDate = dateInputValue(current.endsAt);
+        return {
+          ...current,
+          startsAt: validityTimestamp(value, false),
+          endsAt:
+            value && currentEndDate && currentEndDate < value
+              ? validityTimestamp(value, true)
+              : current.endsAt,
+        };
+      }
+      return { ...current, endsAt: validityTimestamp(value, true) };
+    });
+  }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (validityError) {
+      setError(validityError);
+      return;
+    }
     if (lock.current || !permitted) return;
     lock.current = true;
     setBusy(true);
     setError(null);
+    const payload: VoucherDefinition = {
+      ...form,
+      startsAt: validityTimestamp(startDate, false),
+      endsAt: validityTimestamp(endDate, true),
+    };
     try {
       if (kind === "status" && voucher)
         await updateVoucher(voucher.id, {
           status: voucher.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
           reason,
         });
-      else if (kind === "create") await createVoucher({ ...form });
+      else if (kind === "create") await createVoucher({ ...payload });
       else if (voucher) {
-        const { code: _code, ...fields } = form;
+        const { code: _code, ...fields } = payload;
         await updateVoucher(voucher.id, { ...fields, reason });
       }
       onSaved();
@@ -682,29 +725,36 @@ function VoucherDialog({
               </section>
               <section
                 className="space-y-4 border-t border-border-soft pt-5"
-                aria-label="Validity"
+                aria-label="Validity period"
               >
-                <h3 className="text-sm font-semibold">Validity</h3>
+                <h3 className="text-sm font-semibold">Validity period</h3>
                 <p className="text-xs text-muted-foreground">
-                  Leave either date empty for no limit. Enter a timestamp with
-                  its time zone.
+                  Choose the dates when this voucher can be used. Leave either
+                  date empty for no limit. It starts at 12:00 AM on the first
+                  date and ends at 11:59 PM on the last date (Asia/Manila).
                 </p>
-                {(["startsAt", "endsAt"] as const).map((key) => (
-                  <Field
-                    key={key}
-                    label={
-                      key === "startsAt"
-                        ? "Starts at (optional)"
-                        : "Ends at (optional)"
-                    }
-                  >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="From date (optional)">
                     <Input
-                      value={form[key] ?? ""}
-                      placeholder="2026-11-01T00:00:00+08:00"
-                      onChange={(e) => set(key, e.target.value || null)}
+                      type="date"
+                      value={startDate}
+                      onChange={(e) =>
+                        setValidityDate("startsAt", e.target.value)
+                      }
                     />
                   </Field>
-                ))}
+                  <Field label="To date (optional)" error={validityError}>
+                    <Input
+                      type="date"
+                      min={startDate || undefined}
+                      value={endDate}
+                      aria-invalid={validityError ? true : undefined}
+                      onChange={(e) =>
+                        setValidityDate("endsAt", e.target.value)
+                      }
+                    />
+                  </Field>
+                </div>
               </section>
             </div>
           </fieldset>

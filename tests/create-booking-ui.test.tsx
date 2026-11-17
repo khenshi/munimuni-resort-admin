@@ -190,6 +190,60 @@ async function nextStep(walkIn = true) {
   });
 }
 describe("staff booking creation", () => {
+  it("can open directly in walk-in mode", () => {
+    render(
+      <CreateBookingDialog
+        initialMode="walk-in"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Walk-in today/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: /Phone \/ advance booking/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("opens the shared modal in fixed walk-in mode", async () => {
+    render(
+      <CreateBookingButton
+        label="Walk-in"
+        initialMode="walk-in"
+        fixedMode="walk-in"
+        onCreated={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Walk-in" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Booking type" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders a fixed walk-in form inline without a dialog", () => {
+    render(
+      <CreateBookingDialog
+        initialMode="walk-in"
+        fixedMode="walk-in"
+        presentation="inline"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Create a walk-in booking" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Booking type" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("filters letters from the main guest phone input", async () => {
     render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
     await nextStep();
@@ -357,6 +411,35 @@ describe("staff booking creation", () => {
       screen.queryByRole("option", { name: /Day tour/ }),
     ).not.toBeInTheDocument();
     expect(mocks.quote).not.toHaveBeenCalled();
+  });
+  it("shows an error and blocks an overnight departure before arrival", async () => {
+    const overnight = {
+      ...packageItem,
+      id: "overnight-1",
+      slug: "overnight",
+      name: "Family overnight",
+      type: "OVERNIGHT",
+    };
+    mocks.list.mockResolvedValue({
+      data: [overnight],
+      pagination: { totalPages: 1 },
+    });
+    render(<CreateBookingDialog onClose={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Overnight" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Arrival/)).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText(/^Arrival/), {
+      target: { value: "2026-10-10" },
+    });
+    const departure = screen.getByLabelText(/^Departure/);
+    expect(departure).toHaveAttribute("min", "2026-10-11");
+    fireEvent.change(departure, { target: { value: "2026-10-08" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Departure date cannot be before arrival date.",
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(mocks.availability).not.toHaveBeenCalled();
   });
   it("ignores an older availability response after dates change", async () => {
     let finishOld!: (value: { available: boolean }) => void;

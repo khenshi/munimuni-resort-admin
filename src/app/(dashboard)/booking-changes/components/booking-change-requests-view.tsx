@@ -25,6 +25,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { BookingChangeSummary } from "./booking-change-summary";
+import { useBookingActors, type BookingActor } from "./use-booking-actors";
 import { useBookingReferences } from "./use-booking-references";
 import {
   ApiRequestError,
@@ -44,6 +45,7 @@ import type {
   BookingChangeStatus,
   StaffBookingChange,
 } from "@/lib/booking-changes/types";
+import type { StaffReservation } from "@/lib/reservations/types";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   useCallback,
@@ -118,6 +120,49 @@ function bookingChangeSearchText(request: StaffBookingChange): string {
     .filter((value) => value !== null && value !== undefined)
     .join(" ")
     .toLocaleLowerCase();
+}
+
+type ActorDisplay = {
+  name: string;
+  email: string | null;
+  kind: "Staff" | "Guest";
+};
+
+function normalizedText(value: string | null | undefined): string | null {
+  const normalized = value?.trim();
+  return normalized ? normalized : null;
+}
+
+function fullName(
+  firstName: string | null | undefined,
+  lastName: string | null | undefined,
+): string | null {
+  const name = [normalizedText(firstName), normalizedText(lastName)]
+    .filter((value): value is string => value !== null)
+    .join(" ");
+  return name || null;
+}
+
+function staffActorDisplay(
+  actor: BookingActor | null | undefined,
+): ActorDisplay {
+  return {
+    name: fullName(actor?.firstName, actor?.lastName) ?? "Unknown staff",
+    email: normalizedText(actor?.email),
+    kind: "Staff",
+  };
+}
+
+function guestActorDisplay(
+  contact: StaffReservation["contact"] | null | undefined,
+): ActorDisplay {
+  return {
+    name:
+      fullName(contact?.firstName, contact?.lastName) ??
+      "Guest contact unavailable",
+    email: normalizedText(contact?.email),
+    kind: "Guest",
+  };
 }
 
 function matchesBookingChange(
@@ -210,6 +255,7 @@ export function BookingChangeRequestsView() {
     data: StaffBookingChange[];
   } | null>(null);
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
+  const canReadActors = hasPermission(user, permissions.usersRead);
   const hasAdvancedFilters = Boolean(
     filters.kind ||
     filters.source ||
@@ -225,17 +271,51 @@ export function BookingChangeRequestsView() {
     filters.from,
     filters.to,
   ].filter(Boolean).length;
-  const { references, retryReferences } = useBookingReferences(
+  const { references, contacts, retryReferences } = useBookingReferences(
     [
       ...items.map((item) => item.reservationId),
       ...(selected ? [selected.reservationId] : []),
     ],
     canReview && canReadReservations,
   );
+  const { actors, retryActors } = useBookingActors(
+    items.flatMap((item) =>
+      item.source === "STAFF" &&
+      item.actorUserId &&
+      item.actorUserId !== user?.id
+        ? [item.actorUserId]
+        : [],
+    ),
+    canReview && canReadActors,
+  );
   const referenceLabel = (id: string) =>
     !canReadReservations || references[id] === null
       ? "Unavailable"
       : (references[id] ?? "Loading…");
+  const actorDisplay = (request: StaffBookingChange): ActorDisplay => {
+    if (request.source === "GUEST") {
+      return guestActorDisplay(
+        request.proposal?.contact ?? contacts[request.reservationId],
+      );
+    }
+    if (!request.actorUserId) return staffActorDisplay(null);
+    if (request.actorUserId === user?.id && user) {
+      return staffActorDisplay(user);
+    }
+    if (!canReadActors) return staffActorDisplay(null);
+    const actor = actors[request.actorUserId];
+    if (actor === undefined) {
+      return { name: "Loading…", email: null, kind: "Staff" };
+    }
+    return staffActorDisplay(actor);
+  };
+  const actorLookupFailed = items.some(
+    (item) =>
+      item.source === "STAFF" &&
+      item.actorUserId &&
+      item.actorUserId !== user?.id &&
+      actors[item.actorUserId] === null,
+  );
 
   const load = useCallback(async () => {
     if (!canReview) return;
@@ -566,6 +646,14 @@ export function BookingChangeRequestsView() {
           </Button>
         </div>
       ) : null}
+      {canReadActors && actorLookupFailed ? (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span>Some booking-change staff identities could not be loaded.</span>
+          <Button size="sm" variant="secondary" onClick={retryActors}>
+            Retry actors
+          </Button>
+        </div>
+      ) : null}
       <Card>
         {loading ? (
           <p
@@ -591,8 +679,8 @@ export function BookingChangeRequestsView() {
                 columns={[
                   { width: 225 },
                   { width: 150 },
+                  { width: 220 },
                   { width: 150 },
-                  { width: 115 },
                   { width: 170 },
                   { width: 60, fixed: true },
                 ]}
@@ -601,8 +689,8 @@ export function BookingChangeRequestsView() {
                   <TableRow>
                     <TableHead>Booking reference</TableHead>
                     <TableHead>Request</TableHead>
+                    <TableHead>Actor</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead numeric>Version</TableHead>
                     <TableHead>Submitted</TableHead>
                     <TableHead sticky>Details</TableHead>
                   </TableRow>
@@ -624,12 +712,44 @@ export function BookingChangeRequestsView() {
                         </p>
                       </TableCell>
                       <TableCell>
+                        {(() => {
+                          const actor = actorDisplay(item);
+                          return (
+                            <div className="min-w-0">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span
+                                  className="min-w-0 truncate font-medium"
+                                  title={actor.name}
+                                >
+                                  {actor.name}
+                                </span>
+                                <span
+                                  className="shrink-0 text-[10px] font-medium tracking-[0.08em] text-muted-foreground uppercase"
+                                  title={
+                                    actor.kind === "Guest"
+                                      ? "Booking contact; not a verified request submitter"
+                                      : "Staff account"
+                                  }
+                                >
+                                  {actor.kind}
+                                </span>
+                              </div>
+                              {actor.email ? (
+                                <p
+                                  className="mt-1 truncate text-[11px] text-muted-foreground"
+                                  title={actor.email}
+                                >
+                                  {actor.email}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+                      </TableCell>
+                      <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
                           {statusLabels[item.status]}
                         </StatusBadge>
-                      </TableCell>
-                      <TableCell numeric className="tabular-nums">
-                        {item.bookingVersion}
                       </TableCell>
                       <TableCell>{dateTime(item.createdAt)}</TableCell>
                       <TableCell sticky>

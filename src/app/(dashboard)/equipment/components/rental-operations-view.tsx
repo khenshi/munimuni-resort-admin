@@ -130,6 +130,13 @@ function message(error: unknown) {
     return "The rental request could not be completed.";
   if (error.status === 403)
     return "You do not have permission to perform this rental action.";
+  if (error.status === 409 && error.message === "Outside rental operating hours")
+    return "Equipment cannot be issued outside rental operating hours.";
+  if (
+    error.status === 409 &&
+    error.message === "Settle outstanding rental charges before extending"
+  )
+    return "This rental has an outstanding balance. Settle it before extending the rental.";
   if (error.status === 409)
     return `${error.message} Rental details were refreshed; review current capacity, rate, and status.`;
   return error.message;
@@ -488,6 +495,15 @@ function RentalDialog({
     extensionRate?.quantity ?? 0,
     extensionBlocks,
   );
+  const extensionBalanceDue = formatMoneyInput(rental.paymentSummary.balanceDue);
+  const hasExtensionBalance = extensionBalanceDue !== "0.00";
+  const normalizedExtensionPayment = formatMoneyInput(amount);
+  const extensionPaymentExceedsCost =
+    action === "extend" &&
+    Boolean(normalizedExtensionPayment) &&
+    extensionCost !== null &&
+    BigInt(normalizedExtensionPayment.replace(".", "")) >
+      BigInt(extensionCost.replace(".", ""));
   const permission =
     action === "return"
       ? permissions.rentalsReturn
@@ -535,6 +551,12 @@ function RentalDialog({
         : action === "extend" || action === "charge"
           ? formatMoneyInput(amount)
           : amount;
+    if (action === "extend" && hasExtensionBalance) {
+      setError(
+        `This rental has an outstanding balance of ${money(extensionBalanceDue)}. Settle it before extending the rental.`,
+      );
+      return;
+    }
     if (action === "payment" || action === "extend") {
       const validation = paymentRuleErrors({
         method,
@@ -543,6 +565,23 @@ function RentalDialog({
       });
       if (Object.keys(validation).length) {
         setError(Object.values(validation)[0]);
+        return;
+      }
+    }
+    if (action === "extend") {
+      if (!extensionCost) {
+        setError(
+          "The extension cost could not be calculated. Refresh the rental and try again.",
+        );
+        return;
+      }
+      if (
+        BigInt(normalizedAmount.replace(".", "")) >
+        BigInt(extensionCost.replace(".", ""))
+      ) {
+        setError(
+          `Payment for additional rental time cannot exceed the expected extension cost of ${money(extensionCost)}.`,
+        );
         return;
       }
     }
@@ -792,6 +831,12 @@ function RentalDialog({
           )}
           {action === "extend" && (
             <>
+              {hasExtensionBalance && (
+                <p className="rounded-lg bg-destructive-soft p-3 text-sm text-destructive">
+                  This rental has an outstanding balance of {money(extensionBalanceDue)}.
+                  Settle it before extending the rental.
+                </p>
+              )}
               {extensionUsesPeriods && (
                 <Field label="Additional rental periods" required>
                   <Input
@@ -812,9 +857,10 @@ function RentalDialog({
                   Expected extension cost: {money(extensionCost)}
                 </p>
               )}
-              <Field label="Full extension payment" required>
+              <Field label="Payment for additional rental time" required>
                 <Input
                   value={amount}
+                  aria-invalid={extensionPaymentExceedsCost}
                   pattern="\d+\.\d{2}"
                   onChange={(e) =>
                     setAmount(sanitizeMoneyInput(e.target.value))
@@ -822,6 +868,19 @@ function RentalDialog({
                   onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
                   required
                 />
+                {extensionCost && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Enter the payment received, up to {money(extensionCost)}, for
+                    the added rental time. Partial payments are allowed. This
+                    does not settle the current rental balance.
+                  </p>
+                )}
+                {extensionPaymentExceedsCost && extensionCost && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Payment cannot exceed the expected extension cost of{" "}
+                    {money(extensionCost)}.
+                  </p>
+                )}
               </Field>
             </>
           )}
@@ -900,9 +959,18 @@ function RentalDialog({
             </Button>
             <Button
               type="submit"
-              disabled={busy || !hasPermission(user, permission)}
+              disabled={
+                busy ||
+                !hasPermission(user, permission) ||
+                (action === "extend" &&
+                  (hasExtensionBalance || extensionPaymentExceedsCost))
+              }
             >
-              {busy ? "Working…" : "Confirm"}
+              {busy
+                ? "Working…"
+                : action === "extend"
+                  ? "Confirm extension"
+                  : "Confirm"}
             </Button>
           </div>
         </form>
@@ -1008,6 +1076,12 @@ function IssueDialog({
     Number(quantity),
     usesRentalPeriods(availability?.rate?.pricingMode) ? Number(blocks) : 1,
   );
+  const normalizedPaymentAmount = formatMoneyInput(amount);
+  const paymentExceedsCost =
+    Boolean(normalizedPaymentAmount) &&
+    estimatedCost !== null &&
+    BigInt(normalizedPaymentAmount.replace(".", "")) >
+      BigInt(estimatedCost.replace(".", ""));
   useEffect(() => {
     let alive = true;
     void listActiveStaffPaymentAccounts()
@@ -1097,6 +1171,26 @@ function IssueDialog({
     const normalizedAmount = formatMoneyInput(amount);
     if (!normalizedAmount || normalizedAmount === "0.00") {
       setError("Enter a received payment greater than zero.");
+      return;
+    }
+    const expectedAmount = estimatedRentalCost(
+      availability.rate,
+      quantityValue,
+      blocksValue,
+    );
+    if (!expectedAmount) {
+      setError(
+        "The rental cost could not be calculated. Refresh availability and try again.",
+      );
+      return;
+    }
+    if (
+      BigInt(normalizedAmount.replace(".", "")) >
+      BigInt(expectedAmount.replace(".", ""))
+    ) {
+      setError(
+        `Received payment cannot exceed the estimated rental cost of ${money(expectedAmount)}.`,
+      );
       return;
     }
     const payload = {
@@ -1208,12 +1302,19 @@ function IssueDialog({
         <Field label="Full received payment" required>
           <Input
             value={amount}
+            aria-invalid={paymentExceedsCost}
             pattern="\d+\.\d{2}"
             placeholder="0.00"
             onChange={(e) => setAmount(sanitizeMoneyInput(e.target.value))}
             onBlur={(e) => setAmount(formatMoneyInput(e.target.value))}
             required
           />
+          {paymentExceedsCost && estimatedCost && (
+            <p className="mt-1 text-xs text-destructive">
+              Received payment cannot exceed the estimated rental
+              cost of {money(estimatedCost)}.
+            </p>
+          )}
         </Field>
         <Field label="Payment method" required>
           <select
@@ -1286,7 +1387,8 @@ function IssueDialog({
               busy ||
               !reservationId ||
               !availability?.rate ||
-              !availability.rentable
+              !availability.rentable ||
+              paymentExceedsCost
             }
           >
             {busy ? "Issuing…" : "Issue and record payment"}

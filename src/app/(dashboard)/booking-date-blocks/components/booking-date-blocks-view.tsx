@@ -1,8 +1,10 @@
 "use client";
 
-import { Ban, CalendarOff, RefreshCw, XCircle } from "lucide-react";
+import { Ban, CalendarOff, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import {
+  ActionButton,
+  ActionPill,
   Button,
   Card,
   Dialog,
@@ -324,14 +326,16 @@ export function BookingDateBlocksView() {
                   </TableCell>
                   <TableCell align="right">
                     {block.status === "ACTIVE" ? (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => setDeactivateTarget(block)}
-                      >
-                        <XCircle aria-hidden="true" size={14} />
-                        Reopen
-                      </Button>
+                      <ActionPill name="booking date block">
+                        <ActionButton
+                          action="reopen"
+                          iconOnly
+                          aria-label="Reopen booking dates"
+                          onClick={() => setDeactivateTarget(block)}
+                        >
+                          Reopen dates
+                        </ActionButton>
+                      </ActionPill>
                     ) : (
                       <span className="text-xs text-muted-foreground">
                         {block.deactivatedBy?.name

@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { PackageSectionToolbar } from "./package-section-toolbar";
 import { ApiRequestError } from "@/lib/api";
 import {
+  ActionButton,
   Button,
   Card,
   Dialog,
@@ -820,14 +821,14 @@ export function SeasonalPricingView({
                   </p>
                 </div>
                 {canUpdate && group.kind === "WEEKDAY" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
+                  <ActionButton
+                    action="edit"
+                    aria-label={`Edit ${group.name}`}
                     size="sm"
                     onClick={() => openEdit(group)}
                   >
                     Edit
-                  </Button>
+                  </ActionButton>
                 )}
               </article>
             ))}

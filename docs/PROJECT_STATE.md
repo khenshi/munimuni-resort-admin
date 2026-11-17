@@ -1138,3 +1138,16 @@ have separate labels above the form. The reference uses emphasized wrapping text
 the balance uses a larger tabular peso amount with thousands separators. The
 summary stacks on narrow screens. Payment amounts and submission behavior are
 unchanged; no test files changed.
+
+Optional-extra row alignment (2026-11-17): each extra now has details on the left
+and a right-hand price/quantity column. Quantity is inline beside its label,
+avoiding a separate full-width row and the resulting empty space. Lists with
+more than five extras measure the first five row heights and scroll after that
+boundary; ResizeObserver keeps the limit correct when selection, descriptions or
+viewport width changes. Quantities remain whole units within the catalog limit.
+All extras remain available. No test files changed.
+Validation: typecheck, lint, build and changed-file formatting pass. A browser
+fixture rendered the actual admin picker with eight options: five rows determined
+the scroll height, all eight remained present, and the quantity and price right
+edges aligned. The 390px viewport had no horizontal page overflow. No real
+booking, catalog or payment operations were performed.

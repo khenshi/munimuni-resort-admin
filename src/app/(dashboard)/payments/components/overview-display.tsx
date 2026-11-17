@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Info } from "lucide-react";
+import { CalendarDays, Info } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -75,7 +75,6 @@ export function ReportFilters({
   loading,
   salesOnly = false,
   extraControls,
-  activeDetails,
   extraEdited = false,
 }: {
   draft: OverviewFilters;
@@ -88,7 +87,6 @@ export function ReportFilters({
   loading: boolean;
   salesOnly?: boolean;
   extraControls?: ReactNode;
-  activeDetails?: string;
   extraEdited?: boolean;
 }) {
   const [preset, setPreset] = useState<DatePreset>(() => {
@@ -99,43 +97,71 @@ export function ReportFilters({
     return "custom";
   });
   const edited = JSON.stringify(draft) !== JSON.stringify(filters);
+  const actions = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => {
+          setPreset("year");
+          onClear();
+        }}
+      >
+        Reset
+      </Button>
+      <Button type="submit" disabled={loading}>
+        {loading ? "Loading…" : "Apply filters"}
+      </Button>
+    </>
+  );
   return (
     <Card>
-      <form onSubmit={onApply} className="space-y-3">
-        <div
-          role="group"
-          aria-label="Quick date range"
-          className="flex flex-wrap gap-1.5"
-        >
-          {(
-            [
-              ["today", "Today"],
-              ["week", "This Week"],
-              ["month", "This Month"],
-              ["year", "This Year"],
-              ["custom", "Custom"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={preset === key}
-              onClick={() => {
-                setPreset(key);
-                if (key !== "custom") onPreset(key);
-              }}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${preset === key ? "border-primary/20 bg-primary-soft text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
-            >
-              {label}
-            </button>
-          ))}
+      <form onSubmit={onApply} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <CalendarDays
+              size={16}
+              className="text-muted-foreground"
+              aria-hidden="true"
+            />
+            Reporting period
+          </h2>
+          <div
+            role="group"
+            aria-label="Quick date range"
+            className="flex flex-wrap gap-1.5"
+          >
+            {(
+              [
+                ["today", "Today"],
+                ["week", "This Week"],
+                ["month", "This Month"],
+                ["year", "This Year"],
+                ["custom", "Custom"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={preset === key}
+                onClick={() => {
+                  setPreset(key);
+                  if (key !== "custom") onPreset(key);
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${preset === key ? "border-primary/20 bg-primary-soft text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div
-          className={`grid items-end gap-3 sm:grid-cols-2 ${salesOnly ? "lg:grid-cols-[1fr_1fr_auto]" : "xl:grid-cols-[1fr_1fr_1fr_1fr_auto]"}`}
+          className={`grid items-end gap-3 sm:grid-cols-2 ${salesOnly ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : extraControls ? "xl:grid-cols-4" : "xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]"}`}
         >
-          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+          <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
             Start date
             <Input
+              className="h-10 min-w-0"
               aria-label="From"
               type="date"
               value={draft.from}
@@ -145,9 +171,10 @@ export function ReportFilters({
               }}
             />
           </label>
-          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+          <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
             End date
             <Input
+              className="h-10 min-w-0"
               aria-label="To"
               type="date"
               value={draft.to}
@@ -160,9 +187,10 @@ export function ReportFilters({
           </label>
           {!salesOnly && (
             <>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
                 Source
                 <Select
+                  className="h-10 min-w-0"
                   aria-label="Source"
                   value={draft.source}
                   onChange={(e) =>
@@ -179,9 +207,10 @@ export function ReportFilters({
                   ))}
                 </Select>
               </label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
                 Payment method
                 <Select
+                  className="h-10 min-w-0"
                   aria-label="Method"
                   value={draft.method}
                   onChange={(e) =>
@@ -201,21 +230,13 @@ export function ReportFilters({
               </label>
             </>
           )}
-          <div className="flex gap-2">
-            <Button type="submit" disabled={loading}>
-              {loading ? "Loading..." : "Apply"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setPreset("year");
-                onClear();
-              }}
+          {!extraControls && (
+            <div
+              className={`flex h-10 shrink-0 items-center justify-end gap-2 sm:col-span-2 ${salesOnly ? "lg:col-span-1" : "xl:col-span-1"}`}
             >
-              Reset
-            </Button>
-          </div>
+              {actions}
+            </div>
+          )}
         </div>
         {extraControls}
         {formError && (
@@ -223,31 +244,20 @@ export function ReportFilters({
             {formError}
           </p>
         )}
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {filters.from && filters.to
-            ? `${date(filters.from)} to ${date(filters.to)}`
-            : filters.from
-              ? `From ${date(filters.from)}`
-              : filters.to
-                ? `Through ${date(filters.to)}`
-                : "All dates"}{" "}
-          {!salesOnly && (
-            <>
-              {" "}
-              | {sources[filters.source]} |{" "}
-              {filters.method ? methods[filters.method] : "All payment methods"}
-            </>
-          )}
-          {salesOnly && (
-            <span> | Completed services and cancellation settlements</span>
-          )}
-          {activeDetails && <span> | {activeDetails}</span>}
-          {(edited || extraEdited) && (
-            <span className="ml-2 font-medium text-primary">
-              Changes not applied
-            </span>
-          )}
-        </p>
+        {(extraControls || edited || extraEdited) && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 ${extraControls ? "border-t border-border-soft pt-3" : ""}`}
+          >
+            <p role="status" className="text-xs font-medium text-primary">
+              {edited || extraEdited ? "Changes not applied" : ""}
+            </p>
+            {extraControls && (
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                {actions}
+              </div>
+            )}
+          </div>
+        )}
       </form>
     </Card>
   );
@@ -318,7 +328,7 @@ export function OverviewDisplay({
       )}
       {summary && trends && (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <OverviewMetric
               label="Total Collected"
               value={money(summary.totals.moneyReceived)}
@@ -330,6 +340,7 @@ export function OverviewDisplay({
               help="Refunds paid during the selected period."
             />
             <OverviewMetric
+              primary
               label="Net Collections"
               value={money(summary.totals.netRevenue)}
               help="Payments received minus refunds paid during the selected period. The all-time figure includes all dates, sources, and methods."
@@ -345,7 +356,7 @@ export function OverviewDisplay({
           </div>
           <section
             aria-label="Pending guest refunds"
-            className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="min-w-0">
               <div className="relative flex flex-wrap items-center gap-2">
@@ -397,6 +408,7 @@ export function OverviewDisplay({
               {canReviewPayments && (
                 <Button
                   size="sm"
+                  variant="secondary"
                   onClick={() =>
                     router.push("/payment-management?view=refunds")
                   }
@@ -416,26 +428,28 @@ export function OverviewDisplay({
               </p>
             </div>
           )}
-          <CollectionTrends
-            trends={trends}
-            grouping={grouping}
-            onGrouping={onGrouping}
-          />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <CompactBreakdown
-              title="By Source"
-              rows={summary.bySource.map((row) => ({
-                ...row,
-                label: sources[row.source],
-              }))}
+          <div className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <CollectionTrends
+              trends={trends}
+              grouping={grouping}
+              onGrouping={onGrouping}
             />
-            <CompactBreakdown
-              title="By Payment Method"
-              rows={summary.byMethod.map((row) => ({
-                ...row,
-                label: methods[row.method],
-              }))}
-            />
+            <div className="grid min-w-0 gap-4 lg:grid-cols-2 2xl:grid-cols-1">
+              <CompactBreakdown
+                title="By Source"
+                rows={summary.bySource.map((row) => ({
+                  ...row,
+                  label: sources[row.source],
+                }))}
+              />
+              <CompactBreakdown
+                title="By Payment Method"
+                rows={summary.byMethod.map((row) => ({
+                  ...row,
+                  label: methods[row.method],
+                }))}
+              />
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">
             Updated{" "}
@@ -551,7 +565,8 @@ function CollectionTrends({
   const active = hovered === null ? null : rows[hovered];
   return (
     <Card
-      title="Collection Trends"
+      title="Collection trends"
+      className="min-w-0"
       action={
         <Select
           aria-label="Trend grouping"

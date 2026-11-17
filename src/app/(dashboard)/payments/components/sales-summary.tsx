@@ -11,10 +11,9 @@ export function SalesSummary({ sales }: { sales: RevenueSalesResponse }) {
   const missing = sales.legacyCompletedStaysWithoutSnapshot;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Recognized sales reflect completed resort services. Collected payments
-        may be received earlier or later. Retained cancellation fees are shown
-        separately and are not included in the completed-service total.
+      <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+        Sales are recognized when services are completed. Payment collection
+        dates may differ; cancellation fees are reported separately below.
       </p>
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <ReportMetric
@@ -30,38 +29,58 @@ export function SalesSummary({ sales }: { sales: RevenueSalesResponse }) {
           help="Checked-out stays with a saved sales snapshot in the selected period. Stays missing a snapshot are excluded."
         />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <ReportMetric
-          label="Gross Booking Sales"
-          value={money(sales.bookingGrossSales)}
-          help="Completed net booking sales plus saved voucher discounts, including extras and approved financial adjustments."
-        />
-        <ReportMetric
-          label="Voucher Discounts"
-          value={money(sales.bookingDiscounts)}
-          help="Saved voucher discounts for completed stays. Reporting only; these are not collections, refunds or cash movements."
-        />
-        <ReportMetric
-          label="Net Booking Sales"
-          value={money(sales.bookingSales)}
-          help="Completed net booking sales after saved voucher discounts."
-        />
-        <ReportMetric
-          label="Rental Sales"
-          value={money(sales.rentalSales)}
-          help="Saved rental sales recognized with completed stays during the selected period."
-        />
-        <ReportMetric
-          label="Retained Cancellation Fees"
-          value={money(sales.retainedCancellationFees)}
-          help="Fees retained on approved cancellations settled during the selected period. Separate from completed-service sales."
-        />
-        <ReportMetric
-          label="Approved Cancellations"
-          value={String(sales.cancellationCount)}
-          help="Approved cancellation settlements recorded during the selected period."
-        />
-      </div>
+      <section aria-labelledby="completed-sales-heading" className="space-y-3">
+        <h2 id="completed-sales-heading" className="text-sm font-semibold">
+          Completed-service breakdown
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <ReportMetric
+            label="Gross Booking Sales"
+            value={money(sales.bookingGrossSales)}
+            help="Completed net booking sales plus saved voucher discounts, including extras and approved financial adjustments."
+          />
+          <ReportMetric
+            label="Voucher Discounts"
+            value={money(sales.bookingDiscounts)}
+            help="Saved voucher discounts for completed stays. Reporting only; these are not collections, refunds or cash movements."
+          />
+          <ReportMetric
+            label="Net Booking Sales"
+            value={money(sales.bookingSales)}
+            help="Completed net booking sales after saved voucher discounts."
+          />
+          <ReportMetric
+            label="Rental Sales"
+            value={money(sales.rentalSales)}
+            help="Saved rental sales recognized with completed stays during the selected period."
+          />
+        </div>
+      </section>
+      <section
+        aria-labelledby="cancellation-sales-heading"
+        className="space-y-3 border-t border-border pt-5"
+      >
+        <div>
+          <h2 id="cancellation-sales-heading" className="text-sm font-semibold">
+            Cancellation settlements
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Reported separately from total recognized sales.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ReportMetric
+            label="Retained Cancellation Fees"
+            value={money(sales.retainedCancellationFees)}
+            help="Fees retained on approved cancellations settled during the selected period. Separate from completed-service sales."
+          />
+          <ReportMetric
+            label="Approved Cancellations"
+            value={String(sales.cancellationCount)}
+            help="Approved cancellation settlements recorded during the selected period."
+          />
+        </div>
+      </section>
       {sales.completedStayCount === 0 &&
         sales.cancellationCount === 0 &&
         missing === 0 && (

@@ -80,12 +80,12 @@ export function TransactionReportFilters({
         extraEdited={
           draft.status !== filters.status || draft.kind !== filters.kind
         }
-        activeDetails={`${statuses[filters.status as keyof typeof statuses]} | ${kinds[filters.kind as keyof typeof kinds]}`}
         extraControls={
-          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+          <div className="grid items-end gap-3 border-t border-border-soft pt-4 sm:grid-cols-2 xl:grid-cols-4">
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
               Status
               <Select
+                className="h-10 min-w-0"
                 aria-label="Status"
                 value={draft.status}
                 onChange={(event) =>
@@ -102,9 +102,10 @@ export function TransactionReportFilters({
                 ))}
               </Select>
             </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground">
               Transaction type
               <Select
+                className="h-10 min-w-0"
                 aria-label="Transaction"
                 value={draft.kind}
                 onChange={(event) =>
@@ -121,9 +122,10 @@ export function TransactionReportFilters({
                 ))}
               </Select>
             </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground sm:col-span-2">
+            <label className="flex min-w-0 flex-col gap-1.5 text-xs leading-5 font-medium text-muted-foreground sm:col-span-2">
               Search this page
               <Input
+                className="h-10 min-w-0"
                 type="search"
                 value={pageSearch}
                 maxLength={100}

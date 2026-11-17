@@ -326,7 +326,12 @@ default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
-Transaction History keeps its existing UI and actions, with non-cash details
+Report filters group presets, dates, and optional transaction fields above a shared
+action row for transaction history; other reports align actions with their fields.
+The visible inputs replace redundant filter summaries, with a pending-change
+indicator shown only while edits have not been applied. Net collections and recognized sales receive
+primary emphasis; completed-service breakdowns and cancellation settlements are
+visually separate. Transaction History retains its actions, with non-cash details
 showing the external reference and permission-gated private evidence preview.
 
 Sales Summary now shows completed-service recognition and separate cancellation

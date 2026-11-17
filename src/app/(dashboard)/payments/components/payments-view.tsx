@@ -106,8 +106,7 @@ function errorMessage(error: unknown): string {
     return "You do not have permission to review payment proofs.";
   if (error.status === 409)
     return `${error.message} The submission has been reloaded.`;
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The payment service is temporarily unavailable.";
   return error.message;
@@ -139,7 +138,7 @@ export function PaymentsView() {
     <div>
       <PageHeader
         title="Financial Reports"
-        description="Understand cash movement, completed sales, and recorded transactions."
+        description="Collections, completed sales, and transaction records."
       />
       <div
         role="group"
@@ -162,13 +161,6 @@ export function PaymentsView() {
           </button>
         ))}
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {current === "overview"
-          ? "Review collections, refunds, and net collections. Use filters to compare financial activity for a selected period."
-          : current === "sales"
-            ? "Review recognized sales from completed services and retained cancellation fees. Use date filters to select the reporting period."
-            : "Browse recorded payments and refunds. Use filters to narrow the history or open a transaction for details."}
-      </p>
       {canRead && (
         <div hidden={current === "history"}>
           <RevenueOverview

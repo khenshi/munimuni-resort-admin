@@ -232,7 +232,7 @@ export function PaymentLedgerView({
     );
 
   return (
-    <div>
+    <div className="space-y-4">
       <TransactionReportFilters
         filters={filters}
         loading={loading}
@@ -255,7 +255,7 @@ export function PaymentLedgerView({
         </div>
       )}
       <Card
-        title="Revenue transactions"
+        title="Transaction history"
         action={
           canCreate ? (
             <Button size="sm" onClick={() => setReservation({})}>
@@ -327,7 +327,10 @@ export function PaymentLedgerView({
                     </span>
                   </TableCell>
                   <TableCell>{methods[entry.method]}</TableCell>
-                  <TableCell numeric className="font-medium tabular-nums">
+                  <TableCell
+                    numeric
+                    className={`font-semibold tabular-nums ${entry.status === "VOIDED" || !entry.includedInTotals ? "text-muted-foreground" : entry.direction === "OUT" ? "text-warning" : "text-foreground"}`}
+                  >
                     {money(entry.amount)}
                   </TableCell>
                   <TableCell>

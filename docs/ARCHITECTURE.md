@@ -429,3 +429,15 @@ is copied and no amenities are written into editable inclusions. Missing catalog
 access is shown explicitly while package-returned room photos remain visible.
 The existing API cannot persist an arbitrary accommodation image as a
 package-specific cover; changing an inherited cover belongs to its source room.
+
+## Reservation additional charges
+
+`src/lib/payments/additional-charges-api.ts` validates the existing additional-charge
+GET/POST responses. `ReservationCharges` owns charge history and a nested Add
+charge form. The booking toolbar exposes creation only for users with
+`reservations:update` on confirmed/checked-in bookings; closed bookings retain
+history. Unknown submission results lock edits and reuse the same request key;
+a confirmed save followed by a read failure offers refresh without another POST.
+Booking refresh updates the server-owned balance and readiness; a charge revision
+remounts the embedded payment ledger. Its summary separately displays the API's
+additional-charge total without recomputing payable balances in the browser.

@@ -1151,3 +1151,40 @@ fixture rendered the actual admin picker with eight options: five rows determine
 the scroll height, all eight remained present, and the quantity and price right
 edges aligned. The 390px viewport had no horizontal page overflow. No real
 booking, catalog or payment operations were performed.
+
+Booking-detail action hierarchy (2026-11-17): eligible Record payment is a visible
+primary toolbar action beside the soft-accent Quick booking actions dropdown,
+with a chevron that reflects open state. Payment was removed from the dropdown
+to avoid duplication. Guest-list completion, unit assignment, readiness refresh
+and notes use soft-primary accents. Existing permissions, positive-balance and
+lifecycle checks, busy guards and shared payment dialog remain unchanged. No test
+files changed; authenticated browser verification was not performed.
+
+Transaction-history payment action (2026-11-17): the reservation payment ledger
+now hides Record payment when the ledger reports a zero balance, matching the
+booking-page action. Permissions and confirmed/checked-in lifecycle requirements
+remain in force. Backend overpayment rejection is unchanged. No test files changed.
+
+Reservation additional-charge workflow (2026-11-17): Add charge is available beside
+payment actions for confirmed/checked-in bookings with `reservations:update`.
+Overview and Payments show saved charge names, descriptions, quantities, unit
+prices, subtotals, recording staff and dates. The form validates the existing
+backend limits and uses payload-bound idempotency. Unknown results retain their
+request for exact retry; confirmed saves followed by refresh failure cannot be
+resubmitted as a new charge. Booking balance, readiness and embedded payment
+history refresh after creation. Payment summaries distinguish the original
+booking total from the backend-reported additional charges. No inventory or
+backend changes were made.
+
+Validation: typecheck, lint and production build pass. Browser fixtures exercised
+a ₱500 charge and history/balance update, lost-response replay without duplicate
+charges, refresh-only recovery without another POST, and invalid-name/zero-price
+rejection with no POST. A 390px dialog inspection showed no horizontal overflow.
+These were isolated frontend fixtures, not authenticated deployed API or database
+verification. No test files were created or modified and no live financial
+records were written.
+
+Booking-detail color balance (2026-11-17): Quick booking actions now uses the
+solid primary blue. Add charge, assignment, readiness refresh and notes return
+to neutral white buttons; Record payment and Complete guest list retain soft
+blue accents. Dialog submit actions keep the existing primary treatment.

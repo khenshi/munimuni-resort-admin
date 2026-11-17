@@ -320,6 +320,7 @@ export function ReservationPaymentLedgerView({
             }
             action={
               canCreate &&
+              ledger.paymentSummary.balanceDue !== "0.00" &&
               reservation &&
               (reservation.status === "CONFIRMED" ||
                 reservation.status === "CHECKED_IN") ? (
@@ -332,11 +333,20 @@ export function ReservationPaymentLedgerView({
               ) : undefined
             }
           >
-            <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
+            <dl
+              className={`grid grid-cols-2 gap-4 text-sm ${ledger.reservation.additionalChargesTotal && ledger.reservation.additionalChargesTotal !== "0.00" ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+            >
               <Metric
-                label="Total"
+                label="Booking total"
                 value={money(ledger.reservation.totalAmount)}
               />
+              {ledger.reservation.additionalChargesTotal &&
+                ledger.reservation.additionalChargesTotal !== "0.00" && (
+                  <Metric
+                    label="Additional charges"
+                    value={money(ledger.reservation.additionalChargesTotal)}
+                  />
+                )}
               <Metric
                 label="Net paid"
                 value={money(ledger.paymentSummary.netPaidAmount)}

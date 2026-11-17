@@ -78,6 +78,16 @@ Last updated: 2026-11-17
   on focus/visibility changes, and every minute; unavailable counts never become
   a false zero.
 
+- Booking-change table identity and version presentation (2026-11-16): the
+  main table omits booking version while the details modal continues to show it.
+  Staff rows show the resolved name and account email from the existing
+  user-detail endpoint when the viewer has `users:read`; failed or restricted
+  lookups use `Unknown staff` without exposing staff IDs. Guest rows show the
+  saved proposal or reservation contact as a `Guest` contact, never as a
+  verified request actor, and use `Guest contact unavailable` when absent.
+  Review actions, concurrency validation, and backend booking-change contracts
+  are unchanged.
+
 - Bookings payment-due filter (2026-11-12): the Bookings filter card now exposes
   Payment status > Payment due, reusing the existing reservation-only balance
   queue and the backend-reported `balanceDue`. Search, lifecycle/source/type/date
@@ -892,8 +902,10 @@ returned rentals.
 Phase 9 is complete. The Front Desk now uses authoritative paginated reservation
 queries for today's confirmed arrivals, active stays within their paid time,
 and overdue stays. Each queue links into reservation details and the Phase 7
-readiness workflow. Walk-in creation is now available in Bookings; the Walk-ins
-tab links staff to that flow.
+readiness workflow. The queue tabs display backend totals when positive, and a
+standalone Walk-in button opens the shared permission-gated booking modal in
+fixed walk-in mode. Successful walk-in creation refreshes the current queue and
+all tab totals without changing the existing booking contract.
 
 Phase 10 is complete. The rental lifecycle supports full returns with GOOD or
 DAMAGED condition capture, manual charges, full-balance payments, payment voids,

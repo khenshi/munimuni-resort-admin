@@ -12,19 +12,15 @@ export default async function Page({
 }) {
   const { action, view, page, limit } = await searchParams;
   const initialView =
-    view === "Arrivals" ||
-    view === "Active stays" ||
-    view === "Overdue stays" ||
-    view === "Walk-ins"
+    view === "Arrivals" || view === "Active stays" || view === "Overdue stays"
       ? view
       : action === "check-out"
         ? "Active stays"
-        : action === "walk-in"
-          ? "Walk-ins"
-          : "Arrivals";
+        : "Arrivals";
   return (
     <FrontDeskView
       initialView={initialView}
+      initialWalkInOpen={action === "walk-in" || view === "Walk-ins"}
       initialPage={
         Number.isSafeInteger(Number(page)) ? Math.max(1, Number(page)) : 1
       }

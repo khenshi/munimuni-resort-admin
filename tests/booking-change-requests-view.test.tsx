@@ -15,6 +15,7 @@ import { ApiRequestError } from "@/lib/api";
 const mocks = vi.hoisted(() => ({
   permissions: [] as string[],
   reservation: vi.fn(),
+  staff: vi.fn(),
   approve: vi.fn(),
   dismiss: vi.fn(),
   list: vi.fn(),
@@ -36,6 +37,10 @@ vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
 
 vi.mock("@/lib/reservations/reservations-api", () => ({
   getReservation: mocks.reservation,
+}));
+
+vi.mock("@/lib/staff/staff-api", () => ({
+  getStaff: mocks.staff,
 }));
 
 const request = {
@@ -88,6 +93,11 @@ beforeEach(() => {
   mocks.reservation
     .mockReset()
     .mockResolvedValue({ bookingReference: "MUNI-A1B2C3D4E5F60708" });
+  mocks.staff.mockReset().mockResolvedValue({
+    firstName: "Mara",
+    lastName: "Reyes",
+    email: "mara@example.com",
+  });
   mocks.approve
     .mockReset()
     .mockResolvedValue({ ...request, status: "APPROVED" });
@@ -116,13 +126,21 @@ describe("BookingChangeRequestsView", () => {
       await screen.findByText("MUNI-A1B2C3D4E5F60708"),
     ).toBeInTheDocument();
     expect(screen.queryByText("reservation-1")).not.toBeInTheDocument();
+    const table = within(
+      screen.getByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(
+      within(table).queryByRole("columnheader", { name: "Version" }),
+    ).not.toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledWith({
       status: undefined,
       page: 1,
       limit: 10,
     });
     fireEvent.click(screen.getByRole("button", { name: "View" }));
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Net refund");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Net refund");
+    expect(dialog).toHaveTextContent("Booking version");
     fireEvent.click(screen.getByRole("button", { name: "Approve request" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Internal reason" }), {
       target: { value: "Approved after review" },
@@ -143,6 +161,127 @@ describe("BookingChangeRequestsView", () => {
     );
     expect(mocks.detail).toHaveBeenCalledWith("change-1");
     expect(mocks.reservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the resolved actor in the booking changes table", async () => {
+    const staffRequest = {
+      ...request,
+      source: "STAFF",
+      actorUserId: "staff-1",
+    };
+    mocks.permissions = [
+      "reservations:review_requests",
+      "reservations:read",
+      "users:read",
+    ];
+    mocks.list.mockResolvedValue({
+      data: [staffRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Mara Reyes")).toBeInTheDocument();
+    expect(
+      await within(table).findByText("mara@example.com"),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByText("Staff", { exact: true }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByRole("columnheader", { name: "Actor" }),
+    ).toBeInTheDocument();
+    expect(mocks.staff).toHaveBeenCalledWith("staff-1");
+  });
+
+  it("shows the booking contact for guest requests without treating it as an actor account", async () => {
+    mocks.reservation.mockResolvedValue({
+      bookingReference: "MUNI-A1B2C3D4E5F60708",
+      contact: {
+        firstName: "Ana",
+        lastName: "Santos",
+        email: "ana@example.com",
+        phone: "09171234567",
+      },
+    });
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Ana Santos")).toBeInTheDocument();
+    expect(
+      await within(table).findByText("ana@example.com"),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByText("Guest", { exact: true }),
+    ).toBeInTheDocument();
+    expect(
+      within(table).getByTitle(
+        "Booking contact; not a verified request submitter",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("does not expose staff identity without users-read permission", async () => {
+    const staffRequest = {
+      ...request,
+      source: "STAFF",
+      actorUserId: "staff-1",
+    };
+    mocks.list.mockResolvedValue({
+      data: [staffRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Unknown staff")).toBeInTheDocument();
+    expect(
+      within(table).getByText("Staff", { exact: true }),
+    ).toBeInTheDocument();
+    expect(mocks.staff).not.toHaveBeenCalled();
+  });
+
+  it("falls back when the staff actor record cannot be resolved", async () => {
+    const staffRequest = {
+      ...request,
+      source: "STAFF",
+      actorUserId: "staff-1",
+    };
+    mocks.permissions = [
+      "reservations:review_requests",
+      "reservations:read",
+      "users:read",
+    ];
+    mocks.list.mockResolvedValue({
+      data: [staffRequest],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    mocks.staff.mockRejectedValueOnce(new Error("Staff account not found"));
+
+    render(<BookingChangeRequestsView />);
+
+    const table = within(
+      await screen.findByRole("region", { name: "Booking changes table" }),
+    ).getByRole("table");
+    expect(await within(table).findByText("Unknown staff")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Retry actors" }),
+    ).toBeInTheDocument();
   });
 
   it("applies a status change immediately while keeping advanced apply hidden", async () => {

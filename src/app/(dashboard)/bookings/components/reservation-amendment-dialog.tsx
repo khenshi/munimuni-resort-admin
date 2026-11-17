@@ -73,6 +73,13 @@ function capGuestCount(value: string, maxGuests: number | null): string {
     : value;
 }
 
+function nextCalendarDate(value: string): string {
+  const date = new Date(value + "T00:00:00Z");
+  if (Number.isNaN(date.getTime())) return value;
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function ReservationAmendmentDialog({
   reservation,
   onClose,
@@ -148,6 +155,15 @@ export function ReservationAmendmentDialog({
       : undefined;
   const guestInputMax = packageMaxGuests ?? 1000;
   const requiresEmail = reservation.bookingType !== "WALK_IN";
+  const departureError =
+    packageType === "OVERNIGHT" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(startDate) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
+    endDate <= startDate
+      ? endDate < startDate
+        ? "Departure date cannot be before arrival date."
+        : "Departure date must be after the arrival date."
+      : undefined;
 
   useEffect(() => {
     let alive = true;
@@ -236,6 +252,10 @@ export function ReservationAmendmentDialog({
 
   async function previewAmendment(event: FormEvent) {
     event.preventDefault();
+    if (departureError) {
+      setError(departureError);
+      return;
+    }
     const input = details();
     if (!input) {
       setError(
@@ -423,11 +443,12 @@ export function ReservationAmendmentDialog({
                 />
               </Field>
               {packageType === "OVERNIGHT" && (
-                <Field label="Departure" required>
+                <Field label="Departure" required error={departureError}>
                   <Input
                     type="date"
                     value={endDate}
-                    min={startDate}
+                    min={startDate ? nextCalendarDate(startDate) : undefined}
+                    aria-invalid={!!departureError}
                     onChange={(event) => {
                       setEndDate(event.target.value);
                       resetPreview();

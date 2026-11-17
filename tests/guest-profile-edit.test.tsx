@@ -50,6 +50,109 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("guest profile corrections", () => {
+  async function openEditor() {
+    render(<GuestsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Correct profile" }),
+    );
+  }
+
+  it("matches create booking contact validation", async () => {
+    await openEditor();
+
+    const email = screen.getByLabelText("Email");
+    const phone = screen.getByLabelText(/^Phone/);
+    expect(email).toHaveAttribute("type", "email");
+    expect(email).toHaveAttribute("maxLength", "320");
+    expect(email).toHaveAttribute("autoComplete", "email");
+    expect(phone).toHaveAttribute("type", "tel");
+    expect(phone).toHaveAttribute("minLength", "7");
+    expect(phone).toHaveAttribute("maxLength", "30");
+    expect(phone).toHaveAttribute("pattern", "[0-9+() -]*");
+
+    fireEvent.change(phone, { target: { value: "+63917abc123" } });
+    expect(phone).toHaveValue("+63917123");
+  });
+
+  it("blocks a malformed email before saving", async () => {
+    await openEditor();
+
+    const email = screen.getByLabelText("Email");
+    fireEvent.change(email, { target: { value: "not-an-email" } });
+    expect(email).toBeInvalid();
+    fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-Philippine phone number before saving", async () => {
+    await openEditor();
+
+    fireEvent.change(screen.getByLabelText(/^Phone/), {
+      target: { value: "+14155552671" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+
+    expect(
+      await screen.findByText(
+        "Enter a valid Philippine phone number, such as 0917 123 4567 or +63 917 123 4567.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Phone/)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(screen.getByLabelText(/^Phone/)).toHaveClass("border-destructive");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks an email already used by another guest before saving", async () => {
+    mocks.list
+      .mockResolvedValueOnce({
+        data: [profile],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      })
+      .mockResolvedValueOnce({
+        data: [
+          profile,
+          { ...profile, id: "guest-2", email: "used@example.com" },
+        ],
+        pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+      });
+
+    await openEditor();
+
+    const email = screen.getByLabelText("Email");
+    fireEvent.change(email, { target: { value: " USED@example.com " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+
+    expect(
+      await screen.findByText(
+        "This email is already used by another guest. Choose a different email.",
+      ),
+    ).toBeInTheDocument();
+    expect(email).toHaveValue("USED@example.com");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveClass("border-destructive");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("highlights a malformed email before saving", async () => {
+    await openEditor();
+
+    const email = screen.getByLabelText("Email");
+    fireEvent.change(email, { target: { value: "not-an-email" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
+
+    expect(
+      await screen.findByText("Enter a valid email address."),
+    ).toBeInTheDocument();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveClass("border-destructive");
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   it("shows the duplicate email conflict and keeps the edit draft", async () => {
     mocks.update.mockRejectedValueOnce(
       new ApiRequestError({
@@ -58,20 +161,18 @@ describe("guest profile corrections", () => {
       }),
     );
 
-    render(<GuestsView />);
-    fireEvent.click(await screen.findByRole("button", { name: "View" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Correct profile" }),
-    );
+    await openEditor();
 
     const email = screen.getByLabelText("Email");
     fireEvent.change(email, { target: { value: "used@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Save corrections" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Another guest profile already uses this email and phone number. Choose a different email or phone number.",
+      "This email is already used by another guest. Choose a different email.",
     );
     expect(email).toHaveValue("used@example.com");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveClass("border-destructive");
     expect(
       screen.getByRole("button", { name: "Save corrections" }),
     ).toBeEnabled();

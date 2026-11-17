@@ -66,6 +66,7 @@ import { useBookingAvailability } from "./use-booking-availability";
 
 type BookingMode = "advance" | "walk-in";
 type BookingStep = "booking" | "guest" | "payment";
+type BookingPresentation = "modal" | "inline";
 const paymentMethods: { value: PaymentMethod; label: string }[] = [
   { value: "CASH", label: "Cash" },
   { value: "BANK_TRANSFER", label: "Bank transfer" },
@@ -80,6 +81,12 @@ const dateLabel = (value: string) =>
     dateStyle: "medium",
     timeZone: "Asia/Manila",
   }).format(new Date(`${value}T00:00:00+08:00`));
+const nextCalendarDate = (value: string) => {
+  const date = new Date(value + "T00:00:00Z");
+  if (Number.isNaN(date.getTime())) return value;
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+};
 const formatHoldTime = (milliseconds: number) => {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(totalSeconds / 60);
@@ -89,11 +96,19 @@ const formatHoldTime = (milliseconds: number) => {
 
 export function CreateBookingButton({
   onCreated,
+  label = "Create booking",
+  initialMode = "advance",
+  fixedMode,
+  initialOpen = false,
 }: {
   onCreated: (booking: StaffReservation) => void;
+  label?: string;
+  initialMode?: BookingMode;
+  fixedMode?: BookingMode;
+  initialOpen?: boolean;
 }) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   if (
     !hasPermission(user, permissions.reservationsCreate) ||
     !hasPermission(user, permissions.paymentsCreate)
@@ -103,10 +118,12 @@ export function CreateBookingButton({
     <>
       <Button onClick={() => setOpen(true)}>
         <Plus size={16} aria-hidden="true" />
-        Create booking
+        {label}
       </Button>
       {open && (
         <CreateBookingDialog
+          initialMode={initialMode}
+          fixedMode={fixedMode}
           onClose={() => setOpen(false)}
           onCreated={(booking) => {
             setOpen(false);
@@ -117,20 +134,25 @@ export function CreateBookingButton({
     </>
   );
 }
-
 export function CreateBookingDialog({
   onClose,
   onCreated,
+  initialMode = "advance",
+  fixedMode,
+  presentation = "modal",
 }: {
   onClose: () => void;
   onCreated: (booking: StaffReservation) => void;
+  initialMode?: BookingMode;
+  fixedMode?: BookingMode;
+  presentation?: BookingPresentation;
 }) {
   const { user } = useAuth();
   const canCreate =
     hasPermission(user, permissions.reservationsCreate) &&
     hasPermission(user, permissions.paymentsCreate);
   const formId = useId();
-  const [mode, setMode] = useState<BookingMode>("advance");
+  const [mode, setMode] = useState<BookingMode>(fixedMode ?? initialMode);
   const [step, setStep] = useState<BookingStep>("booking");
   const [packages, setPackages] = useState<PublicPackage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,7 +176,9 @@ export function CreateBookingDialog({
     specialRequests: "",
     externalReference: "",
   });
-  const [method, setMethod] = useState<PaymentMethod>("BANK_TRANSFER");
+  const [method, setMethod] = useState<PaymentMethod>(
+    (fixedMode ?? initialMode) === "walk-in" ? "CASH" : "BANK_TRANSFER",
+  );
   const [paymentOption, setPaymentOption] = useState<"FULL" | "DOWNPAYMENT">(
     "FULL",
   );
@@ -189,6 +213,15 @@ export function CreateBookingDialog({
     [packages, packageType],
   );
   const arrival = mode === "walk-in" ? manilaBookingToday() : startDate;
+  const departureError =
+    packageType === "OVERNIGHT" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(arrival) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(endDate) &&
+    endDate <= arrival
+      ? endDate < arrival
+        ? "Departure date cannot be before arrival date."
+        : "Departure date must be after the arrival date."
+      : errors.endDate;
   const validCriteria =
     !!packageType &&
     /^\d{4}-\d{2}-\d{2}$/.test(arrival) &&
@@ -759,26 +792,28 @@ export function CreateBookingDialog({
 
   const footer = (
     <div className="flex items-center justify-between gap-3">
-      <Button
-        variant="secondary"
-        onClick={() => {
-          if (step === "payment") {
-            close();
-          } else if (step === "guest") {
-            setQuote(null);
-            resetSelection();
-            setAvailabilityRetry((value) => value + 1);
-            setError(null);
-            setErrors({});
-            setStep("booking");
-          } else {
-            close();
-          }
-        }}
-        disabled={busy}
-      >
-        {step === "booking" || step === "payment" ? "Cancel" : "Back"}
-      </Button>
+      {(!fixedMode || step !== "booking") && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            if (step === "payment") {
+              close();
+            } else if (step === "guest") {
+              setQuote(null);
+              resetSelection();
+              setAvailabilityRetry((value) => value + 1);
+              setError(null);
+              setErrors({});
+              setStep("booking");
+            } else {
+              close();
+            }
+          }}
+          disabled={busy}
+        >
+          {step === "booking" || step === "payment" ? "Cancel" : "Back"}
+        </Button>
+      )}
       {step === "payment" && holdExpired ? (
         <Button
           onClick={() => {
@@ -823,9 +858,8 @@ export function CreateBookingDialog({
     </div>
   );
 
-  return (
-    <Dialog title="Create booking" size="lg" onClose={close} footer={footer}>
-      <>
+  const content = (
+    <>
         <ol
           aria-label="Booking steps"
           className="mb-5 flex gap-4 border-b border-border pb-4 text-sm"
@@ -871,7 +905,8 @@ export function CreateBookingDialog({
         {step === "booking" ? (
           <form id={formId} onSubmit={checkBooking} className="space-y-5">
             <fieldset disabled={busy || !canCreate} className="space-y-5">
-              <div
+              {!fixedMode && (
+                <div
                 role="group"
                 aria-label="Booking type"
                 className="grid gap-3 sm:grid-cols-2"
@@ -916,7 +951,8 @@ export function CreateBookingDialog({
                     </span>
                   </button>
                 ))}
-              </div>
+                </div>
+              )}
               <div
                 role="group"
                 aria-label="Stay type"
@@ -958,11 +994,12 @@ export function CreateBookingDialog({
                   />
                 </Field>
                 {packageType === "OVERNIGHT" && (
-                  <Field label="Departure" required error={errors.endDate}>
+                  <Field label="Departure" required error={departureError}>
                     <Input
                       type="date"
                       required
-                      min={startDate}
+                      min={arrival ? nextCalendarDate(arrival) : undefined}
+                      aria-invalid={!!departureError}
                       value={endDate}
                       onChange={(event) => {
                         resetSelection();
@@ -1536,7 +1573,27 @@ export function CreateBookingDialog({
             )}
           </form>
         ) : null}
-      </>
+    </>
+  );
+
+  if (presentation === "inline") {
+    return (
+      <div className="space-y-5 p-1 sm:p-2">
+        <header className="border-b border-border pb-4">
+          <h2 className="text-lg font-semibold">Create a walk-in booking</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Record a fully paid reservation for a guest arriving today.
+          </p>
+        </header>
+        {content}
+        <footer className="border-t border-border pt-4">{footer}</footer>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog title="Create booking" size="lg" onClose={close} footer={footer}>
+      {content}
     </Dialog>
   );
 }

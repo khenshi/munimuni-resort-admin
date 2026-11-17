@@ -7,6 +7,7 @@ interface TabsProps {
   active: string;
   onChange: (tab: string) => void;
   ariaLabel?: string;
+  counts?: Partial<Record<string, number | null>>;
 }
 
 export function Tabs({
@@ -14,6 +15,7 @@ export function Tabs({
   active,
   onChange,
   ariaLabel = "Sections",
+  counts,
 }: TabsProps) {
   const buttonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -43,6 +45,8 @@ export function Tabs({
     >
       {tabs.map((tab, index) => {
         const isActive = active === tab;
+        const count = counts?.[tab];
+        const showCount = typeof count === "number" && count > 0;
         return (
           <button
             ref={(button) => {
@@ -52,6 +56,7 @@ export function Tabs({
             type="button"
             role="tab"
             aria-selected={isActive}
+            aria-label={showCount ? `${tab} (${count})` : tab}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab)}
             onKeyDown={(event) => handleKeyDown(event, index)}
@@ -61,7 +66,10 @@ export function Tabs({
                 : "bg-transparent font-medium text-muted-foreground"
             }`}
           >
-            {tab}
+            <span className="inline-flex items-center gap-1.5">
+              {tab}
+              {showCount && <span className="tabular-nums">({count})</span>}
+            </span>
           </button>
         );
       })}

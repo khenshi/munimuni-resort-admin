@@ -326,8 +326,9 @@ default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
-Report filters group presets, dates, and optional transaction fields above a shared
-action row for transaction history; other reports align actions with their fields.
+Report filters group presets and dates with aligned actions. Transaction History
+uses the compact list-filter pattern: search, status, and transaction type in the
+first row; dates, source, method, and actions in the second row.
 The visible inputs replace redundant filter summaries, with a pending-change
 indicator shown only while edits have not been applied. Net collections and recognized sales receive
 primary emphasis; completed-service breakdowns and cancellation settlements are

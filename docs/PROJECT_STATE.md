@@ -10,7 +10,8 @@ Last updated: 2026-11-14
   report data, exact trend values, transaction filters, evidence, and payment actions
   remain available; backend contracts are unchanged. Date preset changes show
   layout-matched report skeletons and transaction placeholder rows during loading,
-  with accessible status text and reduced-motion support.
+  with accessible status text and reduced-motion support. Transaction History uses
+  compact list-style filter rows with inline actions and a brief page-search scope note.
 
 - Booking date block creation (2026-11-16): a primary Block booking dates action opens a focused dialog with inclusive date-range guidance, booking impact, optional reason, and fixed footer actions. The page keeps list filters separate from creation; submission locks dismissal and retains errors for correction.
 

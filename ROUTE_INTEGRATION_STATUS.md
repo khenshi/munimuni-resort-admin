@@ -1,5 +1,22 @@
 # Route Integration Status
 
+## Booking date blocks (2026-11-14)
+
+Admin and Superadmin users can create and reopen global date-only booking blocks
+through the permission-gated `/booking-date-blocks` route. The UI uses the
+backend's exclusive end-date contract but presents an inclusive blocked-through
+date. Reasons are optional and reopening has no reason input.
+
+| Method | API route | Frontend usage |
+| ------ | --------- | -------------- |
+| GET | `/booking-date-blocks` | Active/inactive list with date and status filters |
+| POST | `/booking-date-blocks` | Create a global block for new bookings |
+| POST | `/booking-date-blocks/:id/deactivate` | Reopen an active block |
+
+Public package availability and quote responses now accept
+`BOOKING_DATE_BLOCKED` and `bookingDateBlock`; the package detail view shows a
+readable blocked date range. Existing reservations remain unchanged.
+
 ## Checkout room-material accountability (2026-11-12)
 
 The admin now follows the checkout room-material contract. Stay readiness shows
@@ -300,9 +317,10 @@ backend calls and mutation permissions are unchanged.
 | `POST`  | `/staff/:id/employment` | End employment or rehire with version, reason, and end date when applicable  |
 | `GET`   | `/staff/:id/history`    | Load immutable personnel history for users with `staff:manage`               |
 
-The frontend validates the versioned history response and loads it from the
-staff details dialog only for users with `staff:manage`. Read-only staff viewers
-can still see the privacy-scoped profile summary without requesting this route.
+The frontend validates the versioned history response, including the recording
+account's name and email, and loads it from the staff details dialog only for
+users with `staff:manage`. Read-only staff viewers can still see the
+privacy-scoped profile summary without requesting this route.
 
 ### HRIS roster planning
 
@@ -345,6 +363,7 @@ corrections retain the existing request/review workflow.
 | Method | API route                          | Frontend usage                                            |
 | ------ | ---------------------------------- | --------------------------------------------------------- |
 | `GET`  | `/hris/duties`                     | List published duties and their attendance state          |
+| `GET`  | `/hris/summary`                    | Load staff-scoped attendance totals for the profile dialog |
 | `POST` | `/hris/duties/:id/attendance`      | Record first attendance                                   |
 | `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal                    |
 | `GET`  | `/hris/corrections`                | List correction requests for the selected range           |
@@ -360,7 +379,7 @@ and self-review actions are excluded.
 
 | Method | API route                 | Frontend usage                                                                |
 | ------ | ------------------------- | ----------------------------------------------------------------------------- |
-| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range and department                     |
+| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range, staff, and department             |
 | `POST` | `/hris/leaves`            | Submit an administrative staff leave request with dates and reason            |
 | `POST` | `/hris/leaves/:id/review` | Approve or reject; approval releases overlapping duties transactionally       |
 | `POST` | `/hris/leaves/:id/cancel` | Administratively cancel a request with a required reason; no duty restoration |
@@ -786,3 +805,16 @@ Desk. It reuses reservation detail/readiness, guests, payment ledger/proof, and
 revision history APIs with existing permissions; no new backend contract.
 Return URLs retain the originating list state. Booking-payment-request review
 continues in its existing dialog until approval creates a reservation.
+
+## Reservation additional charges (2026-11-17)
+
+| Method | Route | Frontend workflow |
+| --- | --- | --- |
+| GET | `/reservations/:id/additional-charges` | Additional-charge history on booking Overview/Payments, gated by `reservations:update` |
+| POST | `/reservations/:id/additional-charges` | Add charge for confirmed/checked-in bookings, with quantity, unit price, optional description and stable idempotency key |
+
+The existing backend computes saved subtotals and outstanding balance. A saved
+charge refreshes booking details, readiness and the embedded payment ledger;
+recording its payment remains the normal reservation payment workflow. Inventory
+damage recording is separate and does not automatically bill the guest. The
+additional-charge decline route is not integrated in this workflow.

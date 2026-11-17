@@ -52,6 +52,7 @@ const actions = {
   rehire: { icon: CircleCheck, label: "Rehire", color: "text-success" },
   approve: { icon: CircleCheck, label: "Approve", color: "text-success" },
   reject: { icon: CircleX, label: "Reject", color: "text-destructive" },
+  reopen: { icon: CircleX, label: "Reopen dates", color: "text-destructive" },
   cancelBooking: {
     icon: CircleX,
     label: "Cancel booking",

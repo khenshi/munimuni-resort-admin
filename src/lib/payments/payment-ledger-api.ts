@@ -138,6 +138,8 @@ function parseLedger(value: unknown): PaymentLedger {
     typeof value.reservation.id !== "string" ||
     typeof value.reservation.bookingReference !== "string" ||
     !money(value.reservation.totalAmount) ||
+    (value.reservation.additionalChargesTotal !== undefined &&
+      !money(value.reservation.additionalChargesTotal)) ||
     (value.refundSettlements !== undefined &&
       (!Array.isArray(value.refundSettlements) ||
         !value.refundSettlements.every(settlement))) ||

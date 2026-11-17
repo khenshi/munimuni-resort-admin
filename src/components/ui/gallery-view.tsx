@@ -3,12 +3,16 @@ import { MediaImageView } from "./media-image";
 
 interface GalleryViewProps {
   images: readonly MediaImage[];
+  title?: string;
+  coverImageId?: string | null;
   emptyLabel?: string;
   className?: string;
 }
 
 export function GalleryView({
   images,
+  title = "Gallery",
+  coverImageId,
   emptyLabel = "No gallery images have been added.",
   className = "",
 }: GalleryViewProps) {
@@ -18,7 +22,7 @@ export function GalleryView({
 
   return (
     <section className={`mt-5 border-t border-border-soft pt-5 ${className}`}>
-      <h3 className="text-sm font-semibold">Gallery</h3>
+      <h3 className="text-sm font-semibold">{title}</h3>
       {orderedImages.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (
@@ -41,7 +45,9 @@ export function GalleryView({
                   <span className="truncate">
                     {image.altText || "No alternative text"}
                   </span>
-                  {image.isCover && (
+                  {(coverImageId === undefined
+                    ? image.isCover
+                    : image.id === coverImageId) && (
                     <span className="ml-auto shrink-0 rounded-full bg-primary-soft px-2 py-0.5 font-semibold text-primary">
                       Cover
                     </span>

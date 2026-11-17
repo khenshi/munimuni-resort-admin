@@ -1,8 +1,8 @@
 "use client";
+
 import { useState } from "react";
-import { Input, Select } from "@/components/ui";
-import { ReportFilters, type OverviewFilters } from "./overview-display";
-import { overviewDateRange } from "./overview-presentation";
+import { Button, Card, Input, Select } from "@/components/ui";
+import { overviewDateRange, type DatePreset } from "./overview-presentation";
 import {
   emptyPaymentFilters,
   type PaymentFilterValues,
@@ -17,6 +17,20 @@ const kinds = {
   PAYMENT: "Payments",
   REFUND: "Refunds",
 };
+const sources = {
+  "": "All sources",
+  BOOKING: "Bookings",
+  EQUIPMENT_RENTAL: "Equipment rentals",
+};
+const methods = {
+  "": "All payment methods",
+  CASH: "Cash",
+  BANK_TRANSFER: "Bank transfer",
+  E_WALLET: "E-wallet",
+  CARD: "Card",
+  OTHER: "Other",
+};
+
 export function TransactionReportFilters({
   filters,
   loading,
@@ -32,36 +46,25 @@ export function TransactionReportFilters({
 }) {
   const [draft, setDraft] = useState(filters);
   const [error, setError] = useState<string | null>(null);
-  function view(values: PaymentFilterValues): OverviewFilters {
-    return {
-      from: values.from,
-      to: values.to,
-      source: (values.source || "ALL") as OverviewFilters["source"],
-      method: values.method as OverviewFilters["method"],
-    };
+  const [preset, setPreset] = useState<DatePreset>(() => {
+    for (const candidate of ["year", "month", "week", "today"] as const) {
+      const range = overviewDateRange(candidate);
+      if (filters.from === range.from && filters.to === range.to)
+        return candidate;
+    }
+    return "custom";
+  });
+  const edited = JSON.stringify(draft) !== JSON.stringify(filters);
+  function update(key: keyof PaymentFilterValues, value: string) {
+    setError(null);
+    setDraft((current) => ({ ...current, [key]: value }));
+    if (key === "from" || key === "to") setPreset("custom");
   }
   return (
-    <div className="mb-4">
-      <ReportFilters
-        draft={view(draft)}
-        filters={view(filters)}
-        loading={loading}
-        formError={error}
-        onDraft={(value) => {
-          setError(null);
-          setDraft((current) => ({
-            ...current,
-            ...value,
-            source: value.source === "ALL" ? "" : value.source,
-          }));
-        }}
-        onPreset={(preset) => {
-          const next = { ...draft, ...overviewDateRange(preset) };
-          setDraft(next);
-          setError(null);
-          onApply(next);
-        }}
-        onApply={(event) => {
+    <Card>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
           event.preventDefault();
           if (draft.from && draft.to && draft.from > draft.to) {
             setError("End date must be on or after start date.");
@@ -70,78 +73,160 @@ export function TransactionReportFilters({
           setError(null);
           onApply(draft);
         }}
-        onClear={() => {
-          onPageSearchChange("");
-          const next = initialTransactionFilters();
-          setDraft(next);
-          setError(null);
-          onApply(next);
-        }}
-        extraEdited={
-          draft.status !== filters.status || draft.kind !== filters.kind
-        }
-        activeDetails={`${statuses[filters.status as keyof typeof statuses]} | ${kinds[filters.kind as keyof typeof kinds]}`}
-        extraControls={
-          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              Status
-              <Select
-                aria-label="Status"
-                value={draft.status}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    status: event.target.value,
-                  }))
+      >
+        <div
+          role="group"
+          aria-label="Quick date range"
+          className="flex flex-wrap gap-1.5"
+        >
+          {(
+            [
+              ["today", "Today"],
+              ["week", "This Week"],
+              ["month", "This Month"],
+              ["year", "This Year"],
+              ["custom", "Custom"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={preset === key}
+              onClick={() => {
+                setPreset(key);
+                if (key !== "custom") {
+                  const next = { ...draft, ...overviewDateRange(key) };
+                  setDraft(next);
+                  setError(null);
+                  onApply(next);
                 }
-              >
-                {Object.entries(statuses).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground">
-              Transaction type
-              <Select
-                aria-label="Transaction"
-                value={draft.kind}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    kind: event.target.value,
-                  }))
-                }
-              >
-                {Object.entries(kinds).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="space-y-1 text-xs font-medium text-muted-foreground sm:col-span-2">
-              Search this page
-              <Input
-                type="search"
-                value={pageSearch}
-                maxLength={100}
-                onChange={(event) => onPageSearchChange(event.target.value)}
-                placeholder="Transaction, booking or rental reference"
-                aria-describedby="transaction-search-scope"
-              />
-            </label>
-            <p
-              id="transaction-search-scope"
-              className="text-xs text-muted-foreground sm:col-span-2 xl:col-span-4"
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-primary ${preset === key ? "border-primary/20 bg-primary-soft text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
             >
-              Reference search matches the loaded page only. The other filters
-              apply to all transactions.
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Input
+            className="h-10 min-w-0 sm:col-span-2"
+            aria-label="Search this page"
+            type="search"
+            value={pageSearch}
+            maxLength={100}
+            onChange={(event) => onPageSearchChange(event.target.value)}
+            placeholder="Search transaction, booking or rental reference"
+            aria-describedby="transaction-search-scope"
+          />
+          <Select
+            className="h-10 min-w-0"
+            aria-label="Status"
+            value={draft.status}
+            onChange={(event) => update("status", event.target.value)}
+          >
+            {Object.entries(statuses).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            className="h-10 min-w-0"
+            aria-label="Transaction"
+            value={draft.kind}
+            onChange={(event) => update("kind", event.target.value)}
+          >
+            {Object.entries(kinds).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto_auto]">
+          <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            Start date
+            <Input
+              className="h-10 min-w-0"
+              aria-label="From"
+              type="date"
+              value={draft.from}
+              onChange={(event) => update("from", event.target.value)}
+            />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            End date
+            <Input
+              className="h-10 min-w-0"
+              aria-label="To"
+              type="date"
+              min={draft.from || undefined}
+              value={draft.to}
+              onChange={(event) => update("to", event.target.value)}
+            />
+          </label>
+          <Select
+            className="h-10 min-w-0"
+            aria-label="Source"
+            value={draft.source}
+            onChange={(event) => update("source", event.target.value)}
+          >
+            {Object.entries(sources).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            className="h-10 min-w-0"
+            aria-label="Method"
+            value={draft.method}
+            onChange={(event) => update("method", event.target.value)}
+          >
+            {Object.entries(methods).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button
+            className="h-10 justify-center"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? "Loading…" : "Apply filters"}
+          </Button>
+          <Button
+            className="h-10 justify-center"
+            variant="ghost"
+            onClick={() => {
+              onPageSearchChange("");
+              const next = initialTransactionFilters();
+              setDraft(next);
+              setPreset("year");
+              setError(null);
+              onApply(next);
+            }}
+          >
+            Clear
+          </Button>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          <p id="transaction-search-scope">
+            Search matches this page only. Filters apply to all transactions.
+          </p>
+          {edited && (
+            <p role="status" className="font-medium text-primary">
+              Changes not applied
             </p>
-          </div>
-        }
-      />
-    </div>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </form>
+    </Card>
   );
 }

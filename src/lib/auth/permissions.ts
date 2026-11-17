@@ -52,6 +52,7 @@ export const permissions = {
   reservationsReviewRequests: "reservations:review_requests",
   reservationsAmend: "reservations:amend",
   reservationsCancel: "reservations:cancel",
+  reservationsBlockDates: "reservations:block-dates",
   guestsRead: "guests:read",
   guestsUpdate: "guests:update",
   paymentsRead: "payments:read",

@@ -294,6 +294,7 @@ export function HrisView({
                 jobTitles={jobTitles}
                 users={users}
                 canManage={canConfigure}
+                canViewSummary={hasPermission(user, permissions.hrisRead)}
               />
             ) : (
               <Card>

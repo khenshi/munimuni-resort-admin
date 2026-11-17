@@ -231,3 +231,151 @@ describe("seasonal pricing quick adjustment", () => {
     expect(mocks.createPackagePriceRule).toHaveBeenCalled();
   });
 });
+
+describe("seasonal pricing date-range editing", () => {
+  it("allows open-ended recurring weekday rules", async () => {
+    mocks.createPackagePriceRule.mockResolvedValue({});
+
+    render(<SeasonalPricingView canUpdate />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add seasonal pricing" }),
+    );
+    fireEvent.change(screen.getByPlaceholderText("Peak season"), {
+      target: { value: "Permanent Friday pricing" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Friday" }));
+    fireEvent.change(screen.getByLabelText("Package 1"), {
+      target: { value: "package-1" },
+    });
+    fireEvent.change(screen.getByLabelText("New seasonal price"), {
+      target: { value: "150.00" },
+    });
+
+    expect(screen.getByLabelText("Start date")).not.toBeRequired();
+    expect(screen.getByLabelText("End date")).not.toBeRequired();
+    const saveButtons = screen.getAllByRole("button", {
+      name: "Add seasonal pricing",
+    });
+    fireEvent.click(saveButtons[saveButtons.length - 1]);
+
+    await waitFor(() =>
+      expect(mocks.createPackagePriceRule).toHaveBeenCalledWith(
+        "package-1",
+        expect.objectContaining({
+          name: "Permanent Friday pricing",
+          kind: "WEEKDAY",
+          startDate: null,
+          endDate: null,
+          dayOfWeek: "FRIDAY",
+          status: "ACTIVE",
+        }),
+      ),
+    );
+  });
+
+  it("lets users choose a date-range rule when creating seasonal pricing", async () => {
+    mocks.createPackagePriceRule.mockResolvedValue({});
+
+    render(<SeasonalPricingView canUpdate />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add seasonal pricing" }),
+    );
+    fireEvent.change(screen.getByLabelText("Pricing rule type"), {
+      target: { value: "DATE_RANGE" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Peak season"), {
+      target: { value: "Holiday pricing" },
+    });
+    const dateInputs = screen
+      .getAllByDisplayValue("")
+      .filter(
+        (element): element is HTMLInputElement =>
+          element instanceof HTMLInputElement && element.type === "date",
+      );
+    fireEvent.change(dateInputs[0], {
+      target: { value: "2026-12-16" },
+    });
+    fireEvent.change(dateInputs[1], {
+      target: { value: "2026-12-17" },
+    });
+    fireEvent.change(screen.getByLabelText("Package 1"), {
+      target: { value: "package-1" },
+    });
+    fireEvent.change(screen.getByLabelText("New seasonal price"), {
+      target: { value: "150.00" },
+    });
+    const saveButtons = screen.getAllByRole("button", {
+      name: "Add seasonal pricing",
+    });
+    fireEvent.click(saveButtons[saveButtons.length - 1]);
+
+    await waitFor(() =>
+      expect(mocks.createPackagePriceRule).toHaveBeenCalledWith(
+        "package-1",
+        expect.objectContaining({
+          name: "Holiday pricing",
+          kind: "DATE_RANGE",
+          startDate: "2026-12-16",
+          endDate: "2026-12-18",
+          dayOfWeek: null,
+          status: "ACTIVE",
+        }),
+      ),
+    );
+  });
+
+  it("shows the edit action and saves date-range rules", async () => {
+    const dateRangeRule = {
+      id: "date-range-rule-1",
+      packageId: "package-1",
+      name: "Holiday rate",
+      unit: "PER_PACKAGE" as const,
+      amount: "140.00",
+      kind: "DATE_RANGE" as const,
+      startDate: "2026-12-16",
+      endDate: "2026-12-18",
+      dayOfWeek: null,
+      status: "ACTIVE" as const,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+    };
+    mocks.listPackagePriceRules.mockImplementation(async (packageId: string) =>
+      packageId === "package-1" ? [dateRangeRule] : [],
+    );
+    mocks.updatePackagePriceRule.mockResolvedValue(dateRangeRule);
+
+    render(<SeasonalPricingView canUpdate />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit Holiday rate" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Edit seasonal pricing" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Applies to every day")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Peak season"), {
+      target: { value: "Holiday pricing" },
+    });
+    fireEvent.change(screen.getByLabelText("New seasonal price"), {
+      target: { value: "150.00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(mocks.updatePackagePriceRule).toHaveBeenCalledWith(
+        "package-1",
+        "date-range-rule-1",
+        expect.objectContaining({
+          name: "Holiday pricing",
+          amount: "150.00",
+          kind: "DATE_RANGE",
+          startDate: "2026-12-16",
+          endDate: "2026-12-18",
+          dayOfWeek: null,
+          status: "ACTIVE",
+        }),
+      ),
+    );
+  });
+});

@@ -152,6 +152,7 @@ const unavailableReasons: PackageUnavailableReason[] = [
   "GUEST_LIMIT_EXCEEDED",
   "DAY_TOUR_CAPACITY_EXCEEDED",
   "ACCOMMODATION_UNAVAILABLE",
+  "BOOKING_DATE_BLOCKED",
 ];
 
 function isUnavailableReason(
@@ -175,6 +176,17 @@ function parseCapacity(value: unknown) {
 }
 
 function parseAvailabilityFields(value: Record<string, unknown>) {
+  const bookingDateBlock =
+    value.bookingDateBlock === undefined || value.bookingDateBlock === null
+      ? null
+      : isRecord(value.bookingDateBlock) &&
+          typeof value.bookingDateBlock.startDate === "string" &&
+          typeof value.bookingDateBlock.endDate === "string"
+        ? {
+            startDate: value.bookingDateBlock.startDate,
+            endDate: value.bookingDateBlock.endDate,
+          }
+        : invalidResponse();
   if (
     typeof value.available !== "boolean" ||
     !Array.isArray(value.unavailableReasons) ||
@@ -200,6 +212,7 @@ function parseAvailabilityFields(value: Record<string, unknown>) {
   return {
     available: value.available,
     unavailableReasons: value.unavailableReasons,
+    bookingDateBlock,
     dayTourCapacity: value.dayTourCapacity,
     accommodationCapacity: value.accommodationCapacity,
   } as PublicReservationQuote["availability"];

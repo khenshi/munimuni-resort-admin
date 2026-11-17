@@ -2,10 +2,7 @@ import { voucherConflictMessage } from "@/lib/vouchers/conflicts";
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type { BookingExtraSelection } from "@/lib/booking-extras";
 import type { PaymentMethod } from "@/lib/payments/types";
-import {
-  formatMoneyInput,
-  paymentFields,
-} from "@/lib/payments/payment-rules";
+import { formatMoneyInput, paymentFields } from "@/lib/payments/payment-rules";
 import { parseReservation } from "./reservations-api";
 
 export function bookingQuoteError(error: unknown): string {
@@ -35,6 +32,54 @@ export function philippinePhoneError(value: string): string | null {
   return philippinePhonePattern.test(normalized)
     ? null
     : "Enter a valid Philippine phone number, such as 0917 123 4567 or +63 917 123 4567.";
+}
+
+export function normalizeBookingPhone(value: string): string {
+  let digits = value.replace(/\D/g, "");
+  if (
+    value.trim().startsWith("+63") ||
+    (digits.startsWith("63") && digits.length >= 12)
+  ) {
+    digits = digits.slice(2);
+  }
+  digits = digits.replace(/^0+/, "").slice(0, 10);
+  return digits ? `+63${digits}` : "";
+}
+
+export function mainGuestErrors(
+  guest: {
+    firstName: string;
+    lastName: string;
+    phone: string;
+    email: string;
+    specialRequests: string;
+  },
+  emailRequired: boolean,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const [key, label] of [
+    ["firstName", "First name"],
+    ["lastName", "Last name"],
+  ] as const) {
+    const value = guest[key].trim();
+    if (!value) errors[key] = `${label} is required.`;
+    else if (value.length > 100)
+      errors[key] = `${label} must be 100 characters or fewer.`;
+  }
+  if (!/^\+63[1-9]\d{9}$/.test(guest.phone)) {
+    errors.phone = "Enter 10 digits after +63, without the leading 0.";
+  }
+  const email = guest.email.trim();
+  if (!email && emailRequired) errors.email = "Email is required.";
+  else if (
+    email &&
+    (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  ) {
+    errors.email = "Enter a valid email address.";
+  }
+  if (guest.specialRequests.length > 2000)
+    errors.specialRequests = "Use 2000 characters or fewer.";
+  return errors;
 }
 
 export interface WalkInBookingInput {
@@ -80,7 +125,9 @@ export async function createWalkInBooking(input: WalkInBookingInput) {
         : value;
     form.set(
       key,
-      normalizedValue instanceof File ? normalizedValue : String(normalizedValue),
+      normalizedValue instanceof File
+        ? normalizedValue
+        : String(normalizedValue),
     );
   }
   return parseReservation(

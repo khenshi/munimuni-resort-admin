@@ -106,7 +106,12 @@ export interface LedgerPayment extends ReceivingAccountDetails {
   voidedBy: PaymentStaffIdentity | null;
 }
 export interface PaymentLedger {
-  reservation: { id: string; bookingReference: string; totalAmount: string };
+  reservation: {
+    id: string;
+    bookingReference: string;
+    totalAmount: string;
+    additionalChargesTotal?: string;
+  };
   paymentSummary: import("@/lib/reservations/types").PaymentSummary;
   refundSettlements: RefundSettlement[];
   financialAdjustmentsTotal: string;

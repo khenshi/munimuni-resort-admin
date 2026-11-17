@@ -61,6 +61,10 @@ import {
   usePaymentReviewCounts,
 } from "@/components/layout/payment-review-counts";
 import { RevenueOverview } from "./revenue-overview";
+import {
+  FinancialReportActionsProvider,
+  FinancialReportActionsSlot,
+} from "./financial-report-actions";
 
 import {
   PaymentFilters,
@@ -106,8 +110,7 @@ function errorMessage(error: unknown): string {
     return "You do not have permission to review payment proofs.";
   if (error.status === 409)
     return `${error.message} The submission has been reloaded.`;
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "The payment service is temporarily unavailable.";
   return error.message;
@@ -136,58 +139,56 @@ export function PaymentsView() {
       ]
     : [["history", "Transaction History"]];
   return (
-    <div>
-      <PageHeader
-        title="Financial Reports"
-        description="Understand cash movement, completed sales, and recorded transactions."
-      />
-      <div
-        role="group"
-        aria-label="Financial report views"
-        className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
-      >
-        {tabs.map(([key, label]) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={current === key}
-            onClick={() => {
-              setSelectionMade(true);
-              setActive(key);
-              if (key === "history") setHistoryVisited(true);
-            }}
-            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+    <FinancialReportActionsProvider active={current === "history"}>
+      <div>
+        <PageHeader
+          title="Financial Reports"
+          description="Collections, completed sales, and transaction records."
+        />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Financial report views"
+            className="flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {current === "overview"
-          ? "Review collections, refunds, and net collections. Use filters to compare financial activity for a selected period."
-          : current === "sales"
-            ? "Review recognized sales from completed services and retained cancellation fees. Use date filters to select the reporting period."
-            : "Browse recorded payments and refunds. Use filters to narrow the history or open a transaction for details."}
-      </p>
-      {canRead && (
-        <div hidden={current === "history"}>
-          <RevenueOverview
-            section={current === "sales" ? "sales" : "overview"}
-          />
+            {tabs.map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={current === key}
+                onClick={() => {
+                  setSelectionMade(true);
+                  setActive(key);
+                  if (key === "history") setHistoryVisited(true);
+                }}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <FinancialReportActionsSlot />
         </div>
-      )}
-      {(historyVisited || current === "history") && (
-        <div hidden={current !== "history"}>
-          {canRead ? (
-            <PaymentLedgerView reservationId={requestedReservationId} />
-          ) : (
-            <ReservationPaymentLedgerView
-              reservationId={requestedReservationId || undefined}
+        {canRead && (
+          <div hidden={current === "history"}>
+            <RevenueOverview
+              section={current === "sales" ? "sales" : "overview"}
             />
-          )}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+        {(historyVisited || current === "history") && (
+          <div hidden={current !== "history"}>
+            {canRead ? (
+              <PaymentLedgerView reservationId={requestedReservationId} />
+            ) : (
+              <ReservationPaymentLedgerView
+                reservationId={requestedReservationId || undefined}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </FinancialReportActionsProvider>
   );
 }
 

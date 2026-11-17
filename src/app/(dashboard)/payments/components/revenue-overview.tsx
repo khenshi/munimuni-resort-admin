@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { ReportSkeleton } from "./report-skeleton";
 import { SalesSummary } from "./sales-summary";
 import {
   OverviewDisplay,
@@ -96,8 +97,7 @@ function errorMessage(error: unknown): string {
     return "Revenue reporting could not be loaded. Please try again.";
   if (error.status === 403)
     return "You do not have permission to view revenue reporting.";
-  if (error.status === 429)
-    return "Too many requests. Please try again later.";
+  if (error.status === 429) return "Too many requests. Please try again later.";
   if (error.status === 503)
     return "Revenue reporting is temporarily unavailable while the ledger is being completed.";
   return error.message;
@@ -211,6 +211,9 @@ export function RevenueOverview({
   if (["overview", "sales"].includes(section)) {
     function preset(value: Exclude<DatePreset, "custom">) {
       const next = { ...draft, ...overviewDateRange(value) };
+      setLoading(true);
+      setSnapshot(null);
+      setError(null);
       setDraft(next);
       setFilters(next);
       setFormError(null);
@@ -249,12 +252,8 @@ export function RevenueOverview({
               </Button>
             </div>
           )}
-          {loading && (
-            <p role="status" className="py-6 text-sm text-muted-foreground">
-              Loading sales summary...
-            </p>
-          )}
-          {snapshot && <SalesSummary sales={snapshot.sales} />}
+          {loading && <ReportSkeleton sales />}
+          {!loading && snapshot && <SalesSummary sales={snapshot.sales} />}
         </div>
       );
     return (

@@ -205,6 +205,12 @@ export interface AttendanceHistoryEntry {
 export interface StaffHistoryEntry {
   version: number;
   actorId: string;
+  actor: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
   reason: string | null;
   createdAt: string;
   snapshot: Record<string, unknown>;

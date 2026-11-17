@@ -1,6 +1,7 @@
 "use client";
 
-import { Field, Input } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui";
 import type {
   BookingExtraSelection,
   BookingExtraPricingMode,
@@ -36,6 +37,28 @@ export function BookingExtrasPicker({
   onRetry: () => void;
   onChange: (selected: BookingExtraSelection[]) => void;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listHeight, setListHeight] = useState<number>();
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || extras.length <= 5) return;
+    const rows = Array.from(list.children).slice(0, 5);
+    const measure = () => {
+      const spacing = parseFloat(getComputedStyle(list).rowGap) || 0;
+      const height = rows.reduce(
+        (total, row) => total + row.getBoundingClientRect().height,
+        0,
+      );
+      setListHeight(Math.ceil(height + spacing * (rows.length - 1)));
+    };
+    const observer = new ResizeObserver(measure);
+    rows.forEach((row) => observer.observe(row));
+    observer.observe(list);
+    measure();
+    return () => observer.disconnect();
+  }, [extras, loading, error]);
+
   return (
     <section
       aria-label="Optional booking extras"
@@ -71,7 +94,18 @@ export function BookingExtrasPicker({
           No optional extras are currently available.
         </p>
       ) : (
-        <div className="space-y-3">
+        <div
+          ref={listRef}
+          role="region"
+          aria-label="Available optional extras"
+          tabIndex={extras.length > 5 ? 0 : undefined}
+          style={
+            extras.length > 5 && listHeight
+              ? { maxHeight: listHeight }
+              : undefined
+          }
+          className="flex flex-col gap-2 overflow-y-auto overscroll-contain focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-primary"
+        >
           {extras.map((extra) => {
             const selection = selected.find(
               (item) => item.extraId === extra.id,
@@ -79,9 +113,9 @@ export function BookingExtrasPicker({
             return (
               <div
                 key={extra.id}
-                className="rounded-lg border border-border-soft bg-surface p-3"
+                className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg border border-border-soft bg-surface p-3"
               >
-                <label className="flex items-start gap-3">
+                <label className="flex min-w-0 items-start gap-3">
                   <input
                     type="checkbox"
                     aria-label={`Add ${extra.name}`}
@@ -106,11 +140,8 @@ export function BookingExtrasPicker({
                     }}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">
-                      <span>{extra.name}</span>
-                      <span className="tabular-nums text-primary">
-                        {money(extra.price)} {pricingLabels[extra.pricingMode]}
-                      </span>
+                    <span className="block text-sm font-semibold">
+                      {extra.name}
                     </span>
                     {extra.description && (
                       <span className="mt-1 block text-xs text-muted-foreground">
@@ -119,36 +150,44 @@ export function BookingExtrasPicker({
                     )}
                   </span>
                 </label>
-                {selection && extra.pricingMode === "PER_QUANTITY" && (
-                  <div className="mt-3 max-w-32 pl-7">
-                    <Field label={`${extra.name} quantity`} required>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={extra.maxQuantity ?? 100}
-                        step={1}
-                        value={selection.quantity ?? 1}
-                        disabled={disabled}
-                        onChange={(event) => {
-                          const quantity = Math.max(
-                            1,
-                            Math.min(
-                              extra.maxQuantity ?? 100,
-                              Number(event.target.value) || 1,
-                            ),
-                          );
-                          onChange(
-                            selected.map((item) =>
-                              item.extraId === extra.id
-                                ? { ...item, quantity }
-                                : item,
-                            ),
-                          );
-                        }}
-                      />
-                    </Field>
-                  </div>
-                )}
+                <div className="max-w-40 text-right">
+                  <p className="text-sm font-semibold tabular-nums text-primary">
+                    {money(extra.price)} {pricingLabels[extra.pricingMode]}
+                  </p>
+                  {selection && extra.pricingMode === "PER_QUANTITY" && (
+                    <label className="mt-2 flex items-center justify-end gap-2 text-xs text-foreground-muted">
+                      Quantity
+                      <span className="block w-20 shrink-0">
+                        <Input
+                          type="number"
+                          aria-label={`${extra.name} quantity`}
+                          required
+                          min={1}
+                          max={extra.maxQuantity ?? 100}
+                          step={1}
+                          value={selection.quantity ?? 1}
+                          disabled={disabled}
+                          onChange={(event) => {
+                            const quantity = Math.max(
+                              1,
+                              Math.min(
+                                extra.maxQuantity ?? 100,
+                                Math.trunc(Number(event.target.value) || 1),
+                              ),
+                            );
+                            onChange(
+                              selected.map((item) =>
+                                item.extraId === extra.id
+                                  ? { ...item, quantity }
+                                  : item,
+                              ),
+                            );
+                          }}
+                        />
+                      </span>
+                    </label>
+                  )}
+                </div>
               </div>
             );
           })}

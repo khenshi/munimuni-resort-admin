@@ -57,7 +57,8 @@ import {
   createWalkInBooking,
   manilaBookingToday,
   paymentProofError,
-  philippinePhoneError,
+  mainGuestErrors,
+  normalizeBookingPhone,
 } from "@/lib/reservations/create-booking";
 import type { StaffReservation } from "@/lib/reservations/types";
 import { PackagePicker } from "./package-picker";
@@ -192,9 +193,9 @@ export function CreateBookingDialog({
   const holdAttempt = useRef<IdempotencyAttempt | null>(null);
   const completionAttempt = useRef<IdempotencyAttempt | null>(null);
   const [staffHold, setStaffHold] = useState<StaffCheckoutHold | null>(null);
-  const [paymentAccounts, setPaymentAccounts] = useState<
-    StaffPaymentAccount[]
-  >([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<StaffPaymentAccount[]>(
+    [],
+  );
   const [paymentAccountId, setPaymentAccountId] = useState("");
   const [paymentAccountsError, setPaymentAccountsError] = useState<
     string | null
@@ -377,7 +378,9 @@ export function CreateBookingDialog({
   useEffect(() => {
     if (!usesPaymentAccount(method)) setPaymentAccountId("");
     else if (
-      !matchingPaymentAccounts.some((account) => account.id === paymentAccountId)
+      !matchingPaymentAccounts.some(
+        (account) => account.id === paymentAccountId,
+      )
     )
       setPaymentAccountId(matchingPaymentAccounts[0]?.id ?? "");
   }, [method, paymentAccountId, matchingPaymentAccounts]);
@@ -441,6 +444,12 @@ export function CreateBookingDialog({
   }, [onClose]);
   function setGuestField(key: keyof typeof guest, value: string) {
     setGuest((current) => ({ ...current, [key]: value }));
+    setErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
   }
   function changePaymentMethod(next: PaymentMethod) {
     setMethod(next);
@@ -566,9 +575,9 @@ export function CreateBookingDialog({
     setError(null);
     setErrorReference(null);
     setErrors({});
-    const phoneError = philippinePhoneError(guest.phone);
-    if (phoneError) {
-      setErrors({ phone: phoneError });
+    const guestErrors = mainGuestErrors(guest, mode === "advance");
+    if (Object.keys(guestErrors).length) {
+      setErrors(guestErrors);
       return;
     }
     busyRef.current = true;
@@ -618,9 +627,9 @@ export function CreateBookingDialog({
       return;
     setError(null);
     setErrors({});
-    const phoneError = philippinePhoneError(guest.phone);
-    if (phoneError) {
-      setErrors({ phone: phoneError });
+    const guestErrors = mainGuestErrors(guest, mode === "advance");
+    if (Object.keys(guestErrors).length) {
+      setErrors(guestErrors);
       return;
     }
     if (fileError) return;
@@ -644,9 +653,7 @@ export function CreateBookingDialog({
     setBusy(true);
     try {
       if (mode === "advance" && holdExpired) {
-        setError(
-          "The payment window expired. Start the payment step again.",
-        );
+        setError("The payment window expired. Start the payment step again.");
         return;
       }
       const input = {
@@ -1212,23 +1219,53 @@ export function CreateBookingDialog({
                     />
                   </Field>
                   <Field label="Phone" required error={errors.phone}>
-                    <Input
-                      type="tel"
-                      required
-                      minLength={7}
-                      maxLength={30}
-                      pattern="[0-9+() -]*"
-                      autoComplete="tel"
-                      value={guest.phone}
-                      onChange={(event) =>
-                        setGuestField(
-                          "phone",
-                          event.target.value
-                            .replace(/[^0-9+() -]/g, "")
-                            .slice(0, 30),
-                        )
-                      }
-                    />
+                    <div className="relative">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[13.5px] font-medium text-foreground-muted"
+                      >
+                        +63
+                      </span>
+                      <Input
+                        type="tel"
+                        inputMode="numeric"
+                        required
+                        minLength={10}
+                        maxLength={10}
+                        pattern="[1-9][0-9]{9}"
+                        autoComplete="tel-national"
+                        className="pl-13"
+                        placeholder="9171234567"
+                        aria-describedby={`${formId}-phone-help`}
+                        aria-invalid={Boolean(errors.phone)}
+                        value={
+                          guest.phone.startsWith("+63")
+                            ? guest.phone.slice(3)
+                            : guest.phone
+                        }
+                        onChange={(event) =>
+                          setGuestField(
+                            "phone",
+                            normalizeBookingPhone(event.target.value),
+                          )
+                        }
+                        onPaste={(event) => {
+                          event.preventDefault();
+                          setGuestField(
+                            "phone",
+                            normalizeBookingPhone(
+                              event.clipboardData.getData("text"),
+                            ),
+                          );
+                        }}
+                      />
+                    </div>
+                    <span
+                      id={`${formId}-phone-help`}
+                      className="mt-1.5 block text-xs font-normal text-muted-foreground"
+                    >
+                      10 digits, without the leading 0
+                    </span>
                   </Field>
                   <Field
                     label={mode === "walk-in" ? "Email (optional)" : "Email"}
@@ -1428,9 +1465,7 @@ export function CreateBookingDialog({
                     <Select
                       value={method}
                       onChange={(event) =>
-                        changePaymentMethod(
-                          event.target.value as PaymentMethod,
-                        )
+                        changePaymentMethod(event.target.value as PaymentMethod)
                       }
                     >
                       {paymentMethods.map((entry) => (
@@ -1441,29 +1476,29 @@ export function CreateBookingDialog({
                     </Select>
                   </Field>
                   {usesPaymentAccount(method) && (
-                  <Field
-                    label="Receiving account"
-                    required
-                    error={errors.paymentAccountId}
-                  >
-                    <Select
+                    <Field
+                      label="Receiving account"
                       required
-                      value={paymentAccountId}
-                      onChange={(event) =>
-                        setPaymentAccountId(event.target.value)
-                      }
+                      error={errors.paymentAccountId}
                     >
-                      <option value="">Choose an account</option>
-                      {matchingPaymentAccounts.map((account) => (
-                        <option key={account.id} value={account.id}>
-                          {account.institution} · {account.accountName} ·{" "}
-                          {account.method === "BANK_TRANSFER"
-                            ? "Bank transfer"
-                            : "E-wallet"}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
+                      <Select
+                        required
+                        value={paymentAccountId}
+                        onChange={(event) =>
+                          setPaymentAccountId(event.target.value)
+                        }
+                      >
+                        <option value="">Choose an account</option>
+                        {matchingPaymentAccounts.map((account) => (
+                          <option key={account.id} value={account.id}>
+                            {account.institution} · {account.accountName} ·{" "}
+                            {account.method === "BANK_TRANSFER"
+                              ? "Bank transfer"
+                              : "E-wallet"}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
                   )}
                   {usesPaymentAccount(method) && selectedPaymentAccount && (
                     <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm sm:col-span-2">
@@ -1499,34 +1534,34 @@ export function CreateBookingDialog({
                     />
                   </Field>
                   {method !== "CASH" && (
-                  <Field
-                    label="Payment proof"
-                    required
-                    error={fileError ?? errors.file}
-                  >
-                    <Input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      required={!file}
-                      onChange={(event) => {
-                        const selected = event.target.files?.[0] ?? null;
-                        const issue = paymentProofError(selected);
-                        setFileError(issue);
-                        setFile(issue ? null : selected);
-                      }}
-                    />
-                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                      JPEG, PNG or WebP · up to 5 MB
-                    </span>
-                    {file && (
-                      <span
-                        className="mt-1 block truncate text-xs font-normal text-foreground"
-                        title={file.name}
-                      >
-                        Selected: {file.name}
+                    <Field
+                      label="Payment proof"
+                      required
+                      error={fileError ?? errors.file}
+                    >
+                      <Input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        required={!file}
+                        onChange={(event) => {
+                          const selected = event.target.files?.[0] ?? null;
+                          const issue = paymentProofError(selected);
+                          setFileError(issue);
+                          setFile(issue ? null : selected);
+                        }}
+                      />
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        JPEG, PNG or WebP · up to 5 MB
                       </span>
-                    )}
-                  </Field>
+                      {file && (
+                        <span
+                          className="mt-1 block truncate text-xs font-normal text-foreground"
+                          title={file.name}
+                        >
+                          Selected: {file.name}
+                        </span>
+                      )}
+                    </Field>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">

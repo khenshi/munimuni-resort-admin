@@ -86,14 +86,6 @@ export function InitialImagePicker({
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-[12.5px] font-semibold text-foreground-soft">
-        Initial images
-      </legend>
-      <p className="text-xs text-muted-foreground">
-        Optional. Images upload one at a time after the record is created. The
-        cover image is the primary image shown for this item, and only one can
-        be selected.
-      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

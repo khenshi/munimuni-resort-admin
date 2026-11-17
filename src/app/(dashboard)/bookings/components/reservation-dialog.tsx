@@ -23,6 +23,7 @@ import type {
 } from "@/lib/reservations/types";
 import { VoucherPricingEvidence } from "@/components/booking/voucher-pricing-evidence";
 import { PricingBreakdownList } from "@/components/booking/pricing-breakdown";
+import { ReservationCharges } from "./reservation-charges";
 import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
 import {
   ReservationActions,
@@ -51,10 +52,12 @@ import {
   ArrowLeft,
   BedDouble,
   CalendarDays,
+  ChevronDown,
   CircleX,
   ClipboardClock,
   FilePenLine,
   Package,
+  Plus,
   UserRoundPlus,
   Users,
   Wallet,
@@ -156,17 +159,22 @@ function QuickBookingActions({
 
   return (
     <div ref={rootRef} className="relative flex">
-      <button
-        type="button"
+      <Button
+        variant="primary"
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Quick booking actions"
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex cursor-pointer items-center justify-center rounded-[9px] border border-border bg-surface px-3 py-2 text-[13.5px] font-semibold text-foreground transition-colors hover:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+        className="justify-center gap-2"
       >
         Quick booking actions
-      </button>
+        <ChevronDown
+          aria-hidden="true"
+          size={16}
+          className={`shrink-0 transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        />
+      </Button>
       {open && (
         <div
           role="menu"
@@ -221,6 +229,9 @@ export function ReservationDialog({
   const [savingGuests, setSavingGuests] = useState(false);
   const [actionsBusy, setActionsBusy] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
+  const [addingCharge, setAddingCharge] = useState(false);
+  const [chargesBusy, setChargesBusy] = useState(false);
+  const [chargeRevision, setChargeRevision] = useState(0);
   const [addGuestRequest, setAddGuestRequest] = useState(0);
   const [assignmentsOpen, setAssignmentsOpen] = useState(false);
   const [assignmentsBusy, setAssignmentsBusy] = useState(false);
@@ -234,7 +245,12 @@ export function ReservationDialog({
     performingStayAction ||
     savingGuests ||
     actionsBusy ||
-    assignmentsBusy;
+    assignmentsBusy ||
+    chargesBusy;
+  const canReadCharges = hasPermission(user, permissions.reservationsUpdate);
+  const canAddCharge =
+    canReadCharges &&
+    (reservation.status === "CONFIRMED" || reservation.status === "CHECKED_IN");
   const canRecordPayment =
     hasPermission(user, permissions.paymentsCreate) &&
     (reservation.status === "CONFIRMED" ||
@@ -265,15 +281,6 @@ export function ReservationDialog({
     hasPermission(user, permissions.reservationsCancel) &&
     reservation.status === "CONFIRMED";
   const quickBookingActions: QuickBookingAction[] = [
-    ...(canRecordPayment
-      ? [
-          {
-            icon: Wallet,
-            label: "Record payment",
-            onSelect: () => setRecordingPayment(true),
-          },
-        ]
-      : []),
     ...(canAddGuestDetails
       ? [
           {
@@ -470,7 +477,31 @@ export function ReservationDialog({
             }}
             ariaLabel="Booking sections"
           />
-          <QuickBookingActions disabled={busy} items={quickBookingActions} />
+          <div className="flex flex-wrap items-center gap-2">
+            {canAddCharge && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setTab("Overview");
+                  setAddingCharge(true);
+                }}
+              >
+                <Plus aria-hidden="true" size={16} /> Add charge
+              </Button>
+            )}
+            {canRecordPayment && (
+              <Button
+                variant="soft-primary"
+                disabled={busy}
+                onClick={() => setRecordingPayment(true)}
+              >
+                <Wallet aria-hidden="true" size={16} />
+                Record payment
+              </Button>
+            )}
+            <QuickBookingActions disabled={busy} items={quickBookingActions} />
+          </div>
         </div>
       )}
       {page && paymentRefreshError && (
@@ -574,7 +605,7 @@ export function ReservationDialog({
                       {page && canAddGuestDetails && (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="soft-primary"
                           onClick={openGuestList}
                         >
                           Complete guest list
@@ -624,10 +655,38 @@ export function ReservationDialog({
               )}
             </>
           )}
+          {canReadCharges && (
+            <ReservationCharges
+              reservationId={reservation.id}
+              reference={reservation.bookingReference}
+              actorId={user?.id ?? ""}
+              canAdd={canAddCharge}
+              visible={show("Overview") || show("Payments")}
+              open={addingCharge}
+              onOpen={() => setAddingCharge(true)}
+              onClose={() => setAddingCharge(false)}
+              onBusyChange={setChargesBusy}
+              refreshKey={readinessRefreshKey}
+              showAddButton={!page}
+              onAdded={async () => {
+                try {
+                  handleUpdated(await getReservation(reservation.id));
+                  setChargeRevision((value) => value + 1);
+                  setPaymentRefreshError(null);
+                } catch (caught) {
+                  setPaymentRefreshError(
+                    "A charge was saved, but booking details could not be refreshed. Refresh before recording payment.",
+                  );
+                  throw caught;
+                }
+              }}
+            />
+          )}
           {show("Payments") && (
             <>
               {page && hasPermission(user, permissions.paymentsRead) && (
                 <ReservationPaymentLedgerView
+                  key={`${reservation.id}:${chargeRevision}`}
                   summaryTitle="Payment summary"
                   reservationId={reservation.id}
                   onBusyChange={setReviewingPayment}

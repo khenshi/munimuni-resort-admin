@@ -1,8 +1,42 @@
 # Project State
 
-Last updated: 2026-11-16
+Last updated: 2026-11-17
 
 ## Current status
+
+- Staff profile attendance summary (2026-11-17): the Team staff details dialog
+  now shows a permission-gated, Manila-date-range summary of scheduled shifts,
+  present, absent, excused, pending, days off, approved leave days, worked
+  time, late time, undertime, and matching leave requests. It reuses the
+  backend's staff-scoped HRIS summary and leave filters. Personnel-history
+  entries now include the recording user's name and account email instead of
+  showing only an account ID; no database change was required.
+
+- Reservation payment selection (2026-11-17): staff with reservation-read access can
+  search and paginate reservations from Financial Reports before viewing payment
+  history or recording a payment. The default outstanding-balance list filters
+  all matching reservation pages before pagination; All reservations uses server
+  pagination. The existing ledger reloads current details before offering payment
+  entry, and its permissions and financial actions remain unchanged. Both ledger
+  and reservation-list back actions sit beside the Financial Reports tabs.
+
+- Financial Reports presentation (2026-11-17): `/payments` uses compact report navigation,
+  grouped reporting filters with aligned controls and actions, prominent net collections,
+  and separate completed-service and cancellation sales sections. All existing
+  report data, exact trend values, transaction filters, evidence, and payment actions
+  remain available; backend contracts are unchanged. Date preset changes show
+  layout-matched report skeletons and transaction placeholder rows during loading,
+  with accessible status text and reduced-motion support. Transaction History uses
+  compact list-style filter rows with inline actions and a brief page-search scope note.
+
+- Booking date block creation (2026-11-16): a primary Block booking dates action opens a focused dialog with inclusive date-range guidance, booking impact, optional reason, and fixed footer actions. The page keeps list filters separate from creation; submission locks dismissal and retains errors for correction.
+
+- Booking date blocks (2026-11-14): Admin and Superadmin users can manage
+  global date-only booking blocks at `/booking-date-blocks`. Active blocks are
+  enforced by the backend across public availability/quotes, checkout holds,
+  staff bookings, payment approval, and booking amendments. Existing confirmed
+  bookings are unchanged; block reasons are optional and reopening a block does
+  not require a separate reason.
 
 - Package guest pricing (2026-11-14): package administration now supports
   zero-or-more included guests for fixed day tours and overnight packages,
@@ -64,11 +98,9 @@ Last updated: 2026-11-16
   combines quantity with its unit. Shared pricing evidence components retain the
   existing amounts and backend contracts.
 
-
 - Dashboard scroll containment: the shell is pinned to the viewport, with explicit
   flex shrink bounds and contained vertical scrolling in the content panel. This
   prevents the outer document from participating in dashboard page scrolling.
-
 
 - Dedicated booking page (2026-11-12): Bookings list/calendar, newly created
   bookings, reservation notification links, and Front Desk Review open
@@ -98,23 +130,19 @@ Last updated: 2026-11-16
   Route navigation and booking fetch/retry use a responsive skeleton matching
   the header, summary, toolbar, and detail columns; reduced motion is respected.
 
-
 - Inventory movement pills (2026-11-12): movement types use three color
   families in light and dark themes: green shades for stock-in/return/adjustment-in,
   blue shades for issue/transfer, and amber shades for consume/adjustment-out/dispose.
   All use soft fills and consistent text/border strength; Dispose has no extra emphasis.
 
-
 - Rental status presentation (2026-11-12): rental list statuses use the shared
   status pill: blue for Issued, red for Overdue, and green for Returned.
-
 
 - Booking payment shortcuts (2026-11-12): staff with `payments:create` can
   record payments beside a positive balance in check-in/out readiness and from
   the Payment column of reservation rows in Bookings, keeping Details compact. Both reuse the live ledger form with the booking
   selected and cash as the default, then refresh booking/readiness data. Confirmed
   and checked-in reservations are supported; request rows have no payment shortcut.
-
 
 - Rental list guest/payment presentation (2026-11-12): Guest resolves the linked
   booking contact through the existing reservation-detail endpoint only with
@@ -412,9 +440,11 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Seasonal pricing integration (2026-10-29): package administration now uses
   the current backend catalog contract with a regular decimal-string
   `basePrice`, exposes permission-gated seasonal price-rule management in the
-  package details workflow, and supports create/edit/deactivate/reactivate
-  without deleting rules. Quick price adjustments use dropdowns for direction
-  and type, support flat or percentage increases and decreases, and keep the
+  package details workflow, and supports create/edit/deactivate/reactivate for
+  both weekday and date-range rules without deleting rules. New rules let staff
+  explicitly choose recurring weekday or date-range pricing; quick price
+  adjustments use dropdowns for direction and type, support flat or percentage
+  increases and decreases, and keep the
   Apply action visible responsively. Public quotes, checkout holds, saved
   reservations, staff and guest amendment previews, and change-request review preserve and
   display the backend's dated pricing breakdown. All payable totals and
@@ -444,6 +474,8 @@ The dashboard is an actively integrated admin frontend, not a data-free prototyp
 - Attendance and leave contract alignment (2026-10-29): initial attendance sends only outcome, nullable actual times, and break minutes; the backend supplies the `Attendance recorded` audit label. Existing attendance uses versioned correction requests with a required correction reason, including the `/hris/me` route for staff. Leave requests contain dates and a required reason only. Approval submits `{ decision: "APPROVED" }` and the backend releases overlapping duties transactionally; rejection requires a reason. Own leave requests use `/hris/me/leaves`, with pending withdrawal and administrative cancellation kept as separate workflows. Manila time validation and attendance history remain in place.
 
 - Booking references in change requests (2026-10-24): the queue and review header display the human-readable booking reference instead of a reservation UUID. A route-local resolver uses the existing validated reservation detail endpoint only with `reservations:read`, deduplicates visible/selected reservations, limits concurrent reads to four and caches at most 100 reference strings per mounted queue. It discards stale results and keeps the queue usable on failed/forbidden reference reads, with an explicit unavailable state and retry for failures. No customer contact data is cached and no backend changes are required. Focused tests cover resolved references, shared-reservation lookup reuse, permissions and failure recovery.
+
+- Booking-change filters (2026-11-16): status, request type, and source share one responsive row and apply immediately. Search and dates expand through More filters; the toggle and Clear filters sit at opposite ends of the toolbar, matching Housekeeping. Secondary filters retain Apply and date validation.
 
 - Booking-change request review layout (2026-10-24): the queue filter now uses the shared Select, standard compact Card spacing and Clear filters action, matching the other admin tabs. Request metadata is condensed above a proposed-booking card and a separate financial-impact summary. Package, formatted stay dates, guests, saved extras with subtotals and proposed contact details are grouped together; guest/staff notes retain their full text. Quoted total, balance, refund and applied fee receive clear emphasis, with supporting quote rows and saved refund settlement amounts kept distinct. The shared dialog footer keeps review/confirmation controls visible while the content scrolls, and internal/guest-facing decision messages use separate columns on desktop. Existing permission gates, fee-waiver rules, decimal amounts, API payloads and conflict/retry behavior remain unchanged. Focused request-review and contract regressions pass against mocked data; backend files unchanged.
 
@@ -680,11 +712,14 @@ secondary. Booking Extras reserves equal-width status actions so View and Edit
 stay aligned across active and inactive rows. Shared buttons retain pointer
 cursors when enabled and unavailable cursors when disabled.
 
-Package forms use two columns on desktop: details/pricing on the left and
+Package forms retain two columns on desktop: details/pricing on the left and
 accommodations on the right, with images spanning both columns below. Narrow
-screens stack the sections. Concise headings, collapsed optional copy, and a
-compact advisory room capacity summary keep the form focused. Collapsed fields still submit saved
-values and reopen for validation errors; pricing and requirement rules are unchanged.
+screens stack the sections. Included accommodation types have editable unit counts
+and explicit removal. An inline searchable, five-item paginated browser adds types;
+inactive/unavailable choices are hidden by default, while saved inactive selections
+stay visible for correction. Included rooms scroll within a 320px maximum-height list; the count, add control,
+and capacity feedback remain outside it. Capacity feedback,
+collapsed optional copy, saved fields, and pricing/requirement rules are preserved.
 
 Dashboard search/filter submissions use primary-blue buttons. Table headers
 retain their plain white styling and muted labels; table bodies, neutral tabs,
@@ -1094,3 +1129,95 @@ next to Review Refunds, with a compact title badge, scope tooltip, and neutral
 zero state. Review Refunds uses normal client navigation to the refund queue;
 its existing payment-review permission gate and financial calculation remain
 unchanged.
+
+## Package accommodation content (2026-11-16)
+
+Package create/edit and detail views now preview included accommodation
+quantities, capacities, inherited images and active amenities, together with the
+effective customer-facing cover. Package uploads are labeled optional promotional
+photos and inclusions explain their separate role for meals/activities. Source
+photos and amenities are not copied into package records. Existing package-cover
+selection and accommodation-cover fallback use the current backend unchanged;
+arbitrary cross-owner cover references remain unsupported by that API.
+
+Verification: eight focused package-form/inherited-content tests, typecheck,
+lint and production build pass. Changed source/test files pass formatting.
+Repository-wide format checking still reports 19 existing unformatted files
+outside the changed package source. Backend files are unchanged and no catalog
+or media mutations were performed during verification.
+
+Package gallery clarification (2026-11-16): inherited accommodation galleries now
+mark only the effective package cover, suppressing their source cover badge when
+a promotional package cover takes priority. Photo groups are labeled
+Accommodation photos / Package promotional photos, and inherited amenity chips
+have an explicit Amenities heading. Source accommodation cover settings are
+unchanged.
+
+Package presentation cleanup (2026-11-17): removed the customer-facing cover
+summary card, repeated promotional-photo heading and inheritance instructions.
+Included accommodation facts, amenities, photos and the effective cover badge
+remain visible alongside the existing package image controls.
+
+Staff booking guest form (2026-11-17): main guest phone uses a fixed +63 prefix
+with ten national digits and no leading zero;
+pasted local/international numbers are normalized before display and submission.
+Both advance checkout and final booking submission validate trimmed names,
+required/optional email by booking mode, the canonical phone and special-request
+length before mutation. Field errors clear when edited. No tests or backend
+files changed; authenticated browser verification was not performed.
+
+Record-payment context hierarchy (2026-11-17): booking reference and balance due
+have separate labels above the form. The reference uses emphasized wrapping text;
+the balance uses a larger tabular peso amount with thousands separators. The
+summary stacks on narrow screens. Payment amounts and submission behavior are
+unchanged; no test files changed.
+
+Optional-extra row alignment (2026-11-17): each extra now has details on the left
+and a right-hand price/quantity column. Quantity is inline beside its label,
+avoiding a separate full-width row and the resulting empty space. Lists with
+more than five extras measure the first five row heights and scroll after that
+boundary; ResizeObserver keeps the limit correct when selection, descriptions or
+viewport width changes. Quantities remain whole units within the catalog limit.
+All extras remain available. No test files changed.
+Validation: typecheck, lint, build and changed-file formatting pass. A browser
+fixture rendered the actual admin picker with eight options: five rows determined
+the scroll height, all eight remained present, and the quantity and price right
+edges aligned. The 390px viewport had no horizontal page overflow. No real
+booking, catalog or payment operations were performed.
+
+Booking-detail action hierarchy (2026-11-17): eligible Record payment is a visible
+primary toolbar action beside the soft-accent Quick booking actions dropdown,
+with a chevron that reflects open state. Payment was removed from the dropdown
+to avoid duplication. Guest-list completion, unit assignment, readiness refresh
+and notes use soft-primary accents. Existing permissions, positive-balance and
+lifecycle checks, busy guards and shared payment dialog remain unchanged. No test
+files changed; authenticated browser verification was not performed.
+
+Transaction-history payment action (2026-11-17): the reservation payment ledger
+now hides Record payment when the ledger reports a zero balance, matching the
+booking-page action. Permissions and confirmed/checked-in lifecycle requirements
+remain in force. Backend overpayment rejection is unchanged. No test files changed.
+
+Reservation additional-charge workflow (2026-11-17): Add charge is available beside
+payment actions for confirmed/checked-in bookings with `reservations:update`.
+Overview and Payments show saved charge names, descriptions, quantities, unit
+prices, subtotals, recording staff and dates. The form validates the existing
+backend limits and uses payload-bound idempotency. Unknown results retain their
+request for exact retry; confirmed saves followed by refresh failure cannot be
+resubmitted as a new charge. Booking balance, readiness and embedded payment
+history refresh after creation. Payment summaries distinguish the original
+booking total from the backend-reported additional charges. No inventory or
+backend changes were made.
+
+Validation: typecheck, lint and production build pass. Browser fixtures exercised
+a ₱500 charge and history/balance update, lost-response replay without duplicate
+charges, refresh-only recovery without another POST, and invalid-name/zero-price
+rejection with no POST. A 390px dialog inspection showed no horizontal overflow.
+These were isolated frontend fixtures, not authenticated deployed API or database
+verification. No test files were created or modified and no live financial
+records were written.
+
+Booking-detail color balance (2026-11-17): Quick booking actions now uses the
+solid primary blue. Add charge, assignment, readiness refresh and notes return
+to neutral white buttons; Record payment and Complete guest list retain soft
+blue accents. Dialog submit actions keep the existing primary treatment.

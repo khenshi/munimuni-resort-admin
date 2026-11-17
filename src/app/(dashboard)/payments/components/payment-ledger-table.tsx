@@ -1,4 +1,5 @@
 "use client";
+import { FinancialReportAction } from "./financial-report-actions";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -36,6 +37,7 @@ import {
   TransactionReportFilters,
   initialTransactionFilters,
 } from "./transaction-report-filters";
+import { SkeletonBlock } from "./report-skeleton";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 const statuses = { ACTIVE: "Recorded", VOIDED: "Voided" };
@@ -99,6 +101,7 @@ export function PaymentLedgerView({
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
+  const [reservationBusy, setReservationBusy] = useState(false);
   useEffect(() => {
     if (reservationId && canReadReservationHistory)
       setReservation({ id: reservationId });
@@ -215,30 +218,36 @@ export function PaymentLedgerView({
   if (reservation)
     return (
       <div className="space-y-4">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setReservation(null);
-            void load();
-          }}
-        >
-          Back to ledger
-        </Button>
+        <FinancialReportAction>
+          <Button
+            variant="primary"
+            disabled={reservationBusy}
+            onClick={() => {
+              setReservation(null);
+              void load();
+            }}
+          >
+            Back to ledger
+          </Button>
+        </FinancialReportAction>
         <ReservationPaymentLedgerView
           reservationId={reservation.id}
+          onBusyChange={setReservationBusy}
           onUpdated={load}
         />
       </div>
     );
 
   return (
-    <div>
+    <div className="space-y-4">
       <TransactionReportFilters
         filters={filters}
         loading={loading}
         pageSearch={pageSearch}
         onPageSearchChange={setPageSearch}
         onApply={(values) => {
+          setLoading(true);
+          setError(null);
           setPage(1);
           setFilters(values);
         }}
@@ -254,16 +263,12 @@ export function PaymentLedgerView({
           </Button>
         </div>
       )}
-      <Card
-        title="Revenue transactions"
-        action={
-          canCreate ? (
-            <Button size="sm" onClick={() => setReservation({})}>
-              Record payment
-            </Button>
-          ) : undefined
-        }
-      >
+      {canCreate && (
+        <FinancialReportAction>
+          <Button onClick={() => setReservation({})}>Record payment</Button>
+        </FinancialReportAction>
+      )}
+      <Card>
         <Table
           label="Revenue transactions"
           columns={[
@@ -288,18 +293,34 @@ export function PaymentLedgerView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading || error || !visibleTransactions.length ? (
+            {loading ? (
+              Array.from({ length: 5 }, (_, index) => (
+                <TableRow key={index}>
+                  <TableCell colSpan={7}>
+                    {index === 0 && (
+                      <span role="status" className="sr-only">
+                        Loading transactions…
+                      </span>
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="grid grid-cols-7 gap-6 py-2"
+                    >
+                      {Array.from({ length: 7 }, (_, column) => (
+                        <SkeletonBlock key={column} className="h-5 w-full" />
+                      ))}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : error || !visibleTransactions.length ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-muted-foreground">
-                  {loading ? (
-                    <span role="status">Loading transactions…</span>
-                  ) : error ? (
-                    "Transactions are unavailable."
-                  ) : term ? (
-                    "No transactions on this page match your search."
-                  ) : (
-                    "No transactions match these filters."
-                  )}
+                  {error
+                    ? "Transactions are unavailable."
+                    : term
+                      ? "No transactions on this page match your search."
+                      : "No transactions match these filters."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -327,7 +348,10 @@ export function PaymentLedgerView({
                     </span>
                   </TableCell>
                   <TableCell>{methods[entry.method]}</TableCell>
-                  <TableCell numeric className="font-medium tabular-nums">
+                  <TableCell
+                    numeric
+                    className={`font-semibold tabular-nums ${entry.status === "VOIDED" || !entry.includedInTotals ? "text-muted-foreground" : entry.direction === "OUT" ? "text-warning" : "text-foreground"}`}
+                  >
                     {money(entry.amount)}
                   </TableCell>
                   <TableCell>

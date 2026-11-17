@@ -185,7 +185,7 @@ export function FrontDeskView({
     <div>
       <PageHeader
         title="Arrivals & departures"
-        description="Review a reservation here to complete guest information, resolve readiness blockers, and confirm check-in or check-out. Times follow the saved Manila schedule."
+        description="Review a reservation here to complete guest information, resolve readiness blockers, and confirm check-in or check-out."
       />
       <div className="flex flex-wrap items-start justify-between gap-3 [&>[role=tablist]]:mb-0">
         <Tabs

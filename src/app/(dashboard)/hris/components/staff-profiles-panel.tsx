@@ -29,6 +29,8 @@ import { ApiRequestError } from "@/lib/api";
 import {
   createStaffProfile,
   getStaffProfile,
+  getStaffSummary,
+  listLeaves,
   listStaffHistory,
   listStaffProfiles,
   updateStaffAccountLink,
@@ -36,13 +38,17 @@ import {
   updateStaffProfile,
 } from "@/lib/hris";
 import { hrisErrorMessage, hrisFieldErrors } from "@/lib/hris/error-messages";
-import { formatHrisDate } from "./hris-date";
+import { formatHrisDate, formatHrisDateRange } from "./hris-date";
+import { dateRangeForPreset, manilaToday } from "./hris-filter-controls";
+import { HrisStatus } from "./hris-status";
 import type {
   CreateStaffProfileInput,
   EmploymentStatus,
   EmploymentType,
   HrisCatalogItem,
   HrisDepartment,
+  HrisLeave,
+  HrisSummary,
   StaffHistoryEntry,
   HrisUserOption,
   StaffProfile,
@@ -76,17 +82,40 @@ function snapshotValue(value: unknown) {
   return JSON.stringify(value);
 }
 
+function formatMinutes(value: number) {
+  return `${Math.floor(value / 60)}h ${value % 60}m`;
+}
+
+function SummaryMetric({
+  label,
+  value,
+}: {
+  label: string;
+  value: number | string;
+}) {
+  return (
+    <div className="border-b border-border-soft pb-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 export function StaffProfilesPanel({
   departments,
   jobTitles,
   users,
   canManage,
+  canViewSummary,
   toolbarTarget,
 }: {
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
   users: HrisUserOption[];
   canManage: boolean;
+  canViewSummary: boolean;
   toolbarTarget?: HTMLElement | null;
 }) {
   const [profiles, setProfiles] = useState<StaffProfile[]>([]);
@@ -546,6 +575,7 @@ export function StaffProfilesPanel({
           profile={dialog.profile}
           departments={departments}
           jobTitles={jobTitles}
+          canViewSummary={canViewSummary}
           canViewHistory={canManage}
           onClose={() => setDialog(null)}
         />
@@ -988,12 +1018,14 @@ function HistoryDialog({
   profile,
   departments,
   jobTitles,
+  canViewSummary,
   canViewHistory,
   onClose,
 }: {
   profile: StaffProfile;
   departments: HrisDepartment[];
   jobTitles: HrisCatalogItem[];
+  canViewSummary: boolean;
   canViewHistory: boolean;
   onClose: () => void;
 }) {
@@ -1001,6 +1033,15 @@ function HistoryDialog({
     canViewHistory ? null : [],
   );
   const [error, setError] = useState<string | null>(null);
+  const [summaryRange, setSummaryRange] = useState(() =>
+    dateRangeForPreset("this-month", manilaToday()),
+  );
+  const [draftFrom, setDraftFrom] = useState(summaryRange.from);
+  const [draftTo, setDraftTo] = useState(summaryRange.to);
+  const [summary, setSummary] = useState<HrisSummary | null>(null);
+  const [leaves, setLeaves] = useState<HrisLeave[] | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(canViewSummary);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -1032,6 +1073,68 @@ function HistoryDialog({
       active = false;
     };
   }, [canViewHistory, profile.id]);
+
+  useEffect(() => {
+    let active = true;
+    if (!canViewSummary) {
+      setSummaryLoading(false);
+      setSummary(null);
+      setLeaves(null);
+      setSummaryError(null);
+      return () => {
+        active = false;
+      };
+    }
+    setSummaryLoading(true);
+    setSummary(null);
+    setLeaves(null);
+    setSummaryError(null);
+    void Promise.all([
+      getStaffSummary({
+        staffId: profile.id,
+        from: summaryRange.from,
+        to: summaryRange.to,
+      }),
+      listLeaves({
+        staffId: profile.id,
+        from: summaryRange.from,
+        to: summaryRange.to,
+      }),
+    ])
+      .then(([nextSummary, nextLeaves]) => {
+        if (!active) return;
+        setSummary(nextSummary);
+        setLeaves(nextLeaves);
+      })
+      .catch((caught) => {
+        if (!active) return;
+        setSummaryError(
+          hrisErrorMessage(
+            caught,
+            "Attendance and leave summary could not be loaded. Try again.",
+            "attendance records",
+          ),
+        );
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [canViewSummary, profile.id, summaryRange.from, summaryRange.to]);
+
+  function applySummaryRange() {
+    if (!draftFrom || !draftTo || draftFrom > draftTo) {
+      setSummaryError("Choose an end date on or after the start date.");
+      return;
+    }
+    if ((Date.parse(draftTo) - Date.parse(draftFrom)) / 86400000 > 92) {
+      setSummaryError("Choose a date range of up to 93 days.");
+      return;
+    }
+    setSummaryRange({ from: draftFrom, to: draftTo });
+  }
 
   return (
     <Dialog
@@ -1089,6 +1192,126 @@ function HistoryDialog({
             </div>
           </dl>
         </section>
+        <section
+          aria-label="Attendance and leave summary"
+          className="space-y-4 rounded-xl border border-border-soft bg-background p-4"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold">
+                Attendance and leave summary
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Summary for the selected range, including approved and pending
+                leave requests.
+              </p>
+            </div>
+            {canViewSummary && (
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  applySummaryRange();
+                }}
+              >
+                <Field label="From">
+                  <Input
+                    type="date"
+                    value={draftFrom}
+                    onChange={(event) => setDraftFrom(event.target.value)}
+                  />
+                </Field>
+                <Field label="To">
+                  <Input
+                    type="date"
+                    value={draftTo}
+                    min={draftFrom || undefined}
+                    onChange={(event) => setDraftTo(event.target.value)}
+                  />
+                </Field>
+                <Button type="submit" variant="secondary">
+                  Apply
+                </Button>
+              </form>
+            )}
+          </div>
+          {!canViewSummary ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Attendance and leave summaries require HRIS read access.
+            </p>
+          ) : summaryError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {summaryError}
+            </p>
+          ) : summaryLoading ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Loading attendance and leave summary…
+            </p>
+          ) : summary ? (
+            <>
+              <p className="text-xs text-muted-foreground">
+                {formatHrisDateRange(summaryRange.from, summaryRange.to)}
+              </p>
+              <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-5">
+                <SummaryMetric
+                  label="Scheduled shifts"
+                  value={summary.scheduled}
+                />
+                <SummaryMetric label="Present" value={summary.present} />
+                <SummaryMetric label="Absent" value={summary.absent} />
+                <SummaryMetric label="Excused" value={summary.excused} />
+                <SummaryMetric
+                  label="Awaiting attendance"
+                  value={summary.pending}
+                />
+                <SummaryMetric label="Days off" value={summary.dayOffs} />
+                <SummaryMetric
+                  label="Approved leave days"
+                  value={summary.leaveDays}
+                />
+                <SummaryMetric
+                  label="Hours worked"
+                  value={formatMinutes(summary.workedMinutes)}
+                />
+                <SummaryMetric
+                  label="Late time"
+                  value={formatMinutes(summary.lateMinutes)}
+                />
+                <SummaryMetric
+                  label="Undertime"
+                  value={formatMinutes(summary.undertimeMinutes)}
+                />
+              </dl>
+              <div className="border-t border-border-soft pt-4">
+                <h4 className="text-sm font-semibold">Leave requests</h4>
+                {leaves?.length ? (
+                  <ul className="mt-3 space-y-2">
+                    {leaves.map((leave) => (
+                      <li
+                        key={leave.id}
+                        className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border-soft bg-surface p-3 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {formatHrisDateRange(leave.from, leave.to)}
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                            {leave.reason}
+                          </p>
+                        </div>
+                        <HrisStatus value={leave.status} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    No leave requests in this range.
+                  </p>
+                )}
+              </div>
+            </>
+          ) : null}
+        </section>
         <section aria-label="Personnel history" className="space-y-3">
           <h3 className="text-sm font-semibold">Personnel history</h3>
           {!canViewHistory ? (
@@ -1123,7 +1346,8 @@ function HistoryDialog({
                     {item.reason ?? "No reason provided"}
                   </p>
                   <p className="mt-2 break-all text-xs text-muted-foreground">
-                    Recorded by · {item.actorId}
+                    Recorded by · {item.actor.firstName} {item.actor.lastName} (
+                    {item.actor.email})
                   </p>
                   <details className="mt-2 rounded-lg border border-border-soft bg-surface-soft px-3 py-2 text-sm">
                     <summary className="cursor-pointer font-medium">

@@ -3,6 +3,7 @@ import {
   createStaffProfile,
   getMyProfile,
   getMySummary,
+  getStaffSummary,
   listMyDuties,
   listStaffHistory,
   listStaffProfiles,
@@ -129,6 +130,12 @@ describe("HRIS staff profile API", () => {
       {
         version: 1,
         actorId: "actor-1",
+        actor: {
+          id: "actor-1",
+          firstName: "Ava",
+          lastName: "Reyes",
+          email: "ava@example.com",
+        },
         reason: "Profile created",
         createdAt: "2026-10-01T00:00:00Z",
         snapshot: { status: "ACTIVE", employeeNumber: "EMP-001" },
@@ -251,5 +258,37 @@ describe("HRIS self-service API", () => {
       "/api/backend/hris/me/summary?from=2026-10-05&to=2026-10-11",
       "/api/backend/hris/me/duties?from=2026-10-05&to=2026-10-11",
     ]);
+  });
+});
+
+describe("HRIS staff summary API", () => {
+  it("loads a staff-scoped attendance summary with the selected range", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        scheduled: 5,
+        pending: 1,
+        incomplete: 0,
+        present: 2,
+        absent: 1,
+        excused: 1,
+        dayOffs: 1,
+        leaveDays: 2,
+        workedMinutes: 960,
+        lateMinutes: 15,
+        undertimeMinutes: 30,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getStaffSummary({
+      staffId: "staff-1",
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/backend/hris/summary?from=2026-10-01&to=2026-10-31&staffId=staff-1",
+      expect.anything(),
+    );
   });
 });

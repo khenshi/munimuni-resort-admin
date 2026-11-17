@@ -138,7 +138,13 @@ component shares name/status/details/action layout; existing catalog dialogs
 and permission gates remain unchanged.
 The staff details dialog keeps the privacy-scoped profile summary available to
 readers and loads versioned personnel history with expandable snapshots only
-for users with `staff:manage`.
+for users with `staff:manage`; the backend includes the recording account's
+name and email so the dialog does not perform per-entry user lookups. Users
+with `hris:read` also get a compact,
+staff-scoped attendance and leave summary for a selectable Manila date range of
+up to 93 days. The summary uses `/hris/summary?staffId=...` and
+`/hris/leaves?staffId=...`; attendance recording, correction review, and leave
+decisions remain in their Team tabs.
 The template form derives `overnight` from valid Manila clock values using
 `endTime <= startTime`, matching the backend template schema. Equal times
 represent a 24-hour shift and are explicitly labeled in the form. List timing

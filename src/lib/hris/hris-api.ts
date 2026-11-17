@@ -290,6 +290,11 @@ function parseStaffHistoryEntry(value: unknown): StaffHistoryEntry {
     !Number.isInteger(value.version) ||
     (value.version as number) < 1 ||
     typeof value.actorId !== "string" ||
+    !isRecord(value.actor) ||
+    typeof value.actor.id !== "string" ||
+    typeof value.actor.firstName !== "string" ||
+    typeof value.actor.lastName !== "string" ||
+    typeof value.actor.email !== "string" ||
     !(typeof value.reason === "string" || value.reason === null) ||
     typeof value.createdAt !== "string" ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
@@ -789,6 +794,18 @@ export async function getMySummary(query: {
 }): Promise<HrisSummary> {
   const p = new URLSearchParams(query);
   return parseSummary(await apiRequest<unknown>(`/hris/me/summary?${p}`));
+}
+export async function getStaffSummary(query: {
+  staffId: string;
+  from: string;
+  to: string;
+}): Promise<HrisSummary> {
+  const p = new URLSearchParams({
+    from: query.from,
+    to: query.to,
+    staffId: query.staffId,
+  });
+  return parseSummary(await apiRequest<unknown>(`/hris/summary?${p}`));
 }
 export async function listMyDuties(query: {
   from: string;

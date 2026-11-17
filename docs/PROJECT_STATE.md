@@ -1,8 +1,16 @@
 # Project State
 
-Last updated: 2026-11-14
+Last updated: 2026-11-17
 
 ## Current status
+
+- Staff profile attendance summary (2026-11-17): the Team staff details dialog
+  now shows a permission-gated, Manila-date-range summary of scheduled shifts,
+  present, absent, excused, pending, days off, approved leave days, worked
+  time, late time, undertime, and matching leave requests. It reuses the
+  backend's staff-scoped HRIS summary and leave filters. Personnel-history
+  entries now include the recording user's name and account email instead of
+  showing only an account ID; no database change was required.
 
 - Booking date blocks (2026-11-14): Admin and Superadmin users can manage
   global date-only booking blocks at `/booking-date-blocks`. Active blocks are

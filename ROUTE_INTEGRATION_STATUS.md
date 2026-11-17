@@ -317,9 +317,10 @@ backend calls and mutation permissions are unchanged.
 | `POST`  | `/staff/:id/employment` | End employment or rehire with version, reason, and end date when applicable  |
 | `GET`   | `/staff/:id/history`    | Load immutable personnel history for users with `staff:manage`               |
 
-The frontend validates the versioned history response and loads it from the
-staff details dialog only for users with `staff:manage`. Read-only staff viewers
-can still see the privacy-scoped profile summary without requesting this route.
+The frontend validates the versioned history response, including the recording
+account's name and email, and loads it from the staff details dialog only for
+users with `staff:manage`. Read-only staff viewers can still see the
+privacy-scoped profile summary without requesting this route.
 
 ### HRIS roster planning
 
@@ -362,6 +363,7 @@ corrections retain the existing request/review workflow.
 | Method | API route                          | Frontend usage                                            |
 | ------ | ---------------------------------- | --------------------------------------------------------- |
 | `GET`  | `/hris/duties`                     | List published duties and their attendance state          |
+| `GET`  | `/hris/summary`                    | Load staff-scoped attendance totals for the profile dialog |
 | `POST` | `/hris/duties/:id/attendance`      | Record first attendance                                   |
 | `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal                    |
 | `GET`  | `/hris/corrections`                | List correction requests for the selected range           |
@@ -377,7 +379,7 @@ and self-review actions are excluded.
 
 | Method | API route                 | Frontend usage                                                                |
 | ------ | ------------------------- | ----------------------------------------------------------------------------- |
-| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range and department                     |
+| `GET`  | `/hris/leaves`            | Filter leave requests by Manila date range, staff, and department             |
 | `POST` | `/hris/leaves`            | Submit an administrative staff leave request with dates and reason            |
 | `POST` | `/hris/leaves/:id/review` | Approve or reject; approval releases overlapping duties transactionally       |
 | `POST` | `/hris/leaves/:id/cancel` | Administratively cancel a request with a required reason; no duty restoration |

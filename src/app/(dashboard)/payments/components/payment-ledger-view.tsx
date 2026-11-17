@@ -4,7 +4,7 @@ import {
   ReceivingAccountHistory,
 } from "./payment-account-choice";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -686,7 +686,7 @@ export function LedgerActionDialog({
   context,
   onBusyChange,
 }: {
-  context?: string;
+  context?: ReactNode;
   onBusyChange?: (busy: boolean) => void;
   action: Action;
   reservationId: string;
@@ -902,7 +902,7 @@ export function LedgerActionDialog({
       }}
     >
       <form onSubmit={submit} className="space-y-4">
-        {context && <p className="text-sm text-muted-foreground">{context}</p>}
+        {context && <div>{context}</div>}
         {error && (
           <p
             role="alert"

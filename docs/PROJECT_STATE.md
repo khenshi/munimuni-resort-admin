@@ -1132,3 +1132,9 @@ Both advance checkout and final booking submission validate trimmed names,
 required/optional email by booking mode, the canonical phone and special-request
 length before mutation. Field errors clear when edited. No tests or backend
 files changed; authenticated browser verification was not performed.
+
+Record-payment context hierarchy (2026-11-17): booking reference and balance due
+have separate labels above the form. The reference uses emphasized wrapping text;
+the balance uses a larger tabular peso amount with thousands separators. The
+summary stacks on narrow screens. Payment amounts and submission behavior are
+unchanged; no test files changed.

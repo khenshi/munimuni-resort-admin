@@ -270,6 +270,19 @@ pagination. The global ledger uses the `revenue:read`-protected
 `includedInTotals` fields intact. Missing reports show an error, never mock
 transactions.
 
+The reservation payment picker uses the shared table and booking-list API with
+source=RESERVATION. Outstanding-balance selection follows the existing booking
+queue pattern: read all matching pages through the booking-view cache, filter on
+server-reported balance, then paginate locally. All-reservation selection retains
+server pagination. The picker stays mounted while a ledger is open to preserve
+search and page state; returning or saving a payment invalidates its cache. A
+record shortcut opens the existing dialog only after refreshing current ledger
+and reservation eligibility. Staff without reservation-read access retain the
+existing direct-ID lookup. Financial Reports provides a navigation action slot
+beside its tabs; Record payment and nested ledger back buttons render there while
+Transaction History is active. The transaction table omits the redundant card
+heading. Embedded ledgers outside that page retain local navigation.
+
 Non-cash transaction details also render the saved external reference and use
 the payment-read permission to request a short-lived private payment or refund
 evidence link. Cash details do not request evidence, and the report exposes
@@ -332,7 +345,13 @@ default), compact collection metrics, and collection/refund bar charts with
 chart-local grouping (monthly by default) and exact values. Weekly presentation groups returned daily
 rows into Monday weeks using integer centavos; API groupBy remains DAY or MONTH.
 Breakdown bars scale visually while monetary labels retain server decimal strings.
-Transaction History keeps its existing UI and actions, with non-cash details
+Report filters group presets and dates with aligned actions. Transaction History
+uses the compact list-filter pattern: search, status, and transaction type in the
+first row; dates, source, method, and actions in the second row.
+The visible inputs replace redundant filter summaries, with a pending-change
+indicator shown only while edits have not been applied. Net collections and recognized sales receive
+primary emphasis; completed-service breakdowns and cancellation settlements are
+visually separate. Transaction History retains its actions, with non-cash details
 showing the external reference and permission-gated private evidence preview.
 
 Sales Summary now shows completed-service recognition and separate cancellation
@@ -423,3 +442,27 @@ reuses the ledger mutation form with a fixed reservation ID. Payment creation
 requires `payments:create`; successful saves refresh the booking list or the
 reservation and stay readiness. The form preserves ledger validation and
 idempotency and blocks dismissal while submitting.
+
+## Inherited package content
+
+Package create/edit and detail dialogs render `PackageInheritedContent` from
+selected accommodation requirements and the existing accommodation catalog.
+Room photos and active amenities remain owned by their accommodation; optional
+package promotional images remain editable through the existing package gallery.
+Cover previews share `selectPackageCoverImage` with the package list. No media
+is copied and no amenities are written into editable inclusions. Missing catalog
+access is shown explicitly while package-returned room photos remain visible.
+The existing API cannot persist an arbitrary accommodation image as a
+package-specific cover; changing an inherited cover belongs to its source room.
+
+## Reservation additional charges
+
+`src/lib/payments/additional-charges-api.ts` validates the existing additional-charge
+GET/POST responses. `ReservationCharges` owns charge history and a nested Add
+charge form. The booking toolbar exposes creation only for users with
+`reservations:update` on confirmed/checked-in bookings; closed bookings retain
+history. Unknown submission results lock edits and reuse the same request key;
+a confirmed save followed by a read failure offers refresh without another POST.
+Booking refresh updates the server-owned balance and readiness; a charge revision
+remounts the embedded payment ledger. Its summary separately displays the API's
+additional-charge total without recomputing payable balances in the browser.

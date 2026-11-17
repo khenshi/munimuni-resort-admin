@@ -805,3 +805,16 @@ Desk. It reuses reservation detail/readiness, guests, payment ledger/proof, and
 revision history APIs with existing permissions; no new backend contract.
 Return URLs retain the originating list state. Booking-payment-request review
 continues in its existing dialog until approval creates a reservation.
+
+## Reservation additional charges (2026-11-17)
+
+| Method | Route | Frontend workflow |
+| --- | --- | --- |
+| GET | `/reservations/:id/additional-charges` | Additional-charge history on booking Overview/Payments, gated by `reservations:update` |
+| POST | `/reservations/:id/additional-charges` | Add charge for confirmed/checked-in bookings, with quantity, unit price, optional description and stable idempotency key |
+
+The existing backend computes saved subtotals and outstanding balance. A saved
+charge refreshes booking details, readiness and the embedded payment ledger;
+recording its payment remains the normal reservation payment workflow. Inventory
+damage recording is separate and does not automatically bill the guest. The
+additional-charge decline route is not integrated in this workflow.

@@ -58,6 +58,8 @@ import type {
 import { selectPackageCoverImage, type MediaImage } from "@/lib/media/types";
 import { uploadGalleryImage } from "@/lib/media/media-api";
 import { PackageSectionToolbar } from "./package-section-toolbar";
+import { PackageInheritedContent } from "./package-inherited-content";
+import { PackageAccommodationsEditor } from "./package-accommodations-editor";
 import { SeasonalPricingView } from "./seasonal-pricing-view";
 
 type DialogState =
@@ -513,6 +515,8 @@ export function PackagesView() {
       {dialog?.type === "details" && (
         <PackageDetailsDialog
           item={dialog.item}
+          typeOptions={typeOptions}
+          typeOptionsError={typeOptionsError}
           canUpdate={canUpdate}
           onClose={() => setDialog(null)}
           onEdit={() => void openEdit(dialog.item)}
@@ -645,7 +649,7 @@ export function PackageFormDialog({
     const requirements = typeOptions
       .map((option) => ({
         accommodationTypeId: option.id,
-        quantity: Number(data.get(`requirement:${option.id}`) || 0),
+        quantity: requirementQuantities[option.id] ?? 0,
       }))
       .filter(({ quantity }) => quantity > 0);
     const excessiveRequirement = requirements.find((requirement) => {
@@ -902,7 +906,9 @@ export function PackageFormDialog({
                   <FieldError message={fieldErrors.slug} />
                 </Field>
               </div>
-              <h3 className="text-sm font-semibold">Pricing & guest limits</h3>
+              <h3 className="border-t border-border-soft pt-4 text-sm font-semibold">
+                Pricing & guest limits
+              </h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Package type" required>
                   <select
@@ -962,7 +968,7 @@ export function PackageFormDialog({
                 <FieldError message={fieldErrors.basePrice} />
               </Field>
               {type === "OVERNIGHT" && (
-                <>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Included guests (free entrance)" required>
                     <Input
                       name="includedGuests"
@@ -972,10 +978,6 @@ export function PackageFormDialog({
                       max={100}
                       required
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Guests above this count are charged the additional rate
-                      per guest per night.
-                    </p>
                     <FieldError message={fieldErrors.includedGuests} />
                   </Field>
                   <Field label="Maximum guests" required>
@@ -998,7 +1000,11 @@ export function PackageFormDialog({
                     />
                     <FieldError message={fieldErrors.maxGuests} />
                   </Field>
-                </>
+                  <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
+                    Guests above the included count are charged the additional
+                    rate per guest per night.
+                  </p>
+                </div>
               )}
               {type === "DAY_TOUR" && pricingMode === "FIXED" && (
                 <Field label="Included guests (good for)" required>
@@ -1081,21 +1087,20 @@ export function PackageFormDialog({
                   />
                   <FieldError message={fieldErrors.description} />
                 </Field>
-                <Field label="Inclusions">
+                <Field label="Package inclusions">
                   <textarea
                     name="inclusions"
                     defaultValue={item?.inclusions.join("\n") ?? ""}
                     rows={4}
                     className={textareaClasses}
-                    placeholder="Enter one inclusion per line"
+                    placeholder="Breakfast, guided activities, or other package benefits — one per line"
                   />
                   <FieldError message={fieldErrors.inclusions} />
                 </Field>
               </details>
               {!item && (
                 <p className="rounded-lg bg-background p-2.5 text-xs text-muted-foreground">
-                  New packages are created as drafts. Activate only after the
-                  complete configuration is valid.
+                  Created as a draft. Activate when setup is complete.
                 </p>
               )}
             </fieldset>
@@ -1120,8 +1125,8 @@ export function PackageFormDialog({
                   role="status"
                   className={
                     maxGuestsInput > totalCapacity
-                      ? "text-sm text-warning"
-                      : "text-sm text-muted-foreground"
+                      ? "rounded-lg border border-warning-border bg-warning-soft px-3 py-2.5 text-sm text-warning"
+                      : "rounded-lg border border-border-soft bg-background px-3 py-2.5 text-sm text-foreground"
                   }
                 >
                   Selected rooms fit {totalCapacity} guests
@@ -1143,89 +1148,37 @@ export function PackageFormDialog({
                   No accommodation types are available.
                 </p>
               ) : (
-                <div className="max-h-60 divide-y divide-border-soft overflow-y-auto">
-                  {typeOptions.map((option) => {
-                    const isAvailable =
-                      option.status === "ACTIVE" && option.activeUnitCount > 0;
-                    const currentQuantity =
-                      requirementQuantities[option.id] ?? 0;
-                    const isDisabled = !isAvailable && currentQuantity === 0;
-
-                    return (
-                      <div
-                        key={option.id}
-                        className={`grid grid-cols-[1fr_90px] items-center gap-3 py-3 ${
-                          isDisabled ? "opacity-60" : ""
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="truncate font-medium text-foreground">
-                              {option.name}
-                            </span>
-                            {option.status !== "ACTIVE" && (
-                              <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-xs font-semibold text-destructive">
-                                Inactive
-                              </span>
-                            )}
-                            {option.activeUnitCount === 0 && (
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                                0 units available
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {option.maxGuests} guests each
-                            {option.activeUnitCount > 0 &&
-                              ` · ${option.activeUnitCount} active ${
-                                option.activeUnitCount === 1 ? "unit" : "units"
-                              }`}
-                          </p>
-                        </div>
-                        <Input
-                          name={`requirement:${option.id}`}
-                          type="number"
-                          min={0}
-                          max={option.activeUnitCount}
-                          defaultValue={currentQuantity}
-                          onChange={(event) => {
-                            const val = Math.max(
-                              0,
-                              Math.min(
-                                option.activeUnitCount,
-                                Number(event.target.value) || 0,
-                              ),
-                            );
-                            setRequirementQuantities((prev) => ({
-                              ...prev,
-                              [option.id]: val,
-                            }));
-                          }}
-                          disabled={isDisabled}
-                          aria-label={`${option.name} quantity`}
-                          className={
-                            isDisabled
-                              ? "cursor-not-allowed bg-muted/50 opacity-60"
-                              : ""
-                          }
-                          title={
-                            isDisabled
-                              ? option.status !== "ACTIVE"
-                                ? "Cannot assign inactive accommodation type"
-                                : "No active units available for this room type"
-                              : undefined
-                          }
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                <PackageAccommodationsEditor
+                  options={typeOptions}
+                  quantities={requirementQuantities}
+                  onChange={(id, quantity) =>
+                    setRequirementQuantities((current) => ({
+                      ...current,
+                      [id]: quantity,
+                    }))
+                  }
+                />
               )}
               <FieldError message={fieldErrors.requirements} />
             </fieldset>
           </div>
 
-          <div className="min-w-0 lg:col-span-2">
+          <div className="min-w-0 space-y-6 border-t border-border pt-6 lg:col-span-2">
+            <PackageInheritedContent
+              requirements={
+                typeOptionsError
+                  ? (item?.requirements ?? [])
+                  : typeOptions
+                      .filter((option) => requirementQuantities[option.id] > 0)
+                      .map((option) => ({
+                        accommodationType: option,
+                        quantity: requirementQuantities[option.id],
+                      }))
+              }
+              accommodationTypes={typeOptions}
+              packageImages={item?.images ?? []}
+              amenitiesUnavailable={Boolean(typeOptionsError)}
+            />
             {!item && (
               <InitialImagePicker
                 uploads={initialImages}
@@ -1236,7 +1189,7 @@ export function PackageFormDialog({
             )}
             {item && (
               <GalleryManager
-                title="Images"
+                title="Package promotional photos"
                 embedded
                 resource="packages"
                 resourceId={item.id}
@@ -1254,11 +1207,15 @@ export function PackageFormDialog({
 
 function PackageDetailsDialog({
   item,
+  typeOptions,
+  typeOptionsError,
   canUpdate,
   onClose,
   onEdit,
 }: {
   item: StaffPackage;
+  typeOptions: AccommodationType[];
+  typeOptionsError: string | null;
   canUpdate: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -1318,26 +1275,16 @@ function PackageDetailsDialog({
               />
             </div>
           </dl>
+          <div className="mt-5">
+            <PackageInheritedContent
+              requirements={item.requirements}
+              accommodationTypes={typeOptions}
+              packageImages={item.images}
+              amenitiesUnavailable={Boolean(typeOptionsError)}
+            />
+          </div>
           <section className="mt-5">
-            <h3 className="text-sm font-semibold">
-              Accommodation requirements
-            </h3>
-            {item.requirements.length ? (
-              <ul className="mt-2 space-y-1 text-sm text-foreground-muted">
-                {item.requirements.map((requirement) => (
-                  <li key={requirement.accommodationType.id}>
-                    {requirement.quantity} ×{" "}
-                    {requirement.accommodationType.name} (
-                    {requirement.accommodationType.status.toLowerCase()})
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">None</p>
-            )}
-          </section>
-          <section className="mt-5">
-            <h3 className="text-sm font-semibold">Inclusions</h3>
+            <h3 className="text-sm font-semibold">Package inclusions</h3>
             {item.inclusions.length ? (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-foreground-muted">
                 {item.inclusions.map((inclusion, index) => (
@@ -1350,7 +1297,9 @@ function PackageDetailsDialog({
           </section>
         </div>
         <GalleryView
+          title="Package promotional photos"
           images={item.images}
+          emptyLabel="No promotional photos."
           className="lg:mt-0 lg:border-t-0 lg:pt-0"
         />
       </div>

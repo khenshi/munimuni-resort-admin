@@ -346,7 +346,9 @@ describe("seasonal pricing date-range editing", () => {
 
     render(<SeasonalPricingView canUpdate />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit Holiday rate" }),
+    );
     expect(
       await screen.findByRole("heading", { name: "Edit seasonal pricing" }),
     ).toBeInTheDocument();

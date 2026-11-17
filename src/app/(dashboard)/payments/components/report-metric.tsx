@@ -14,27 +14,33 @@ export function ReportMetric({
   primary?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-surface px-4 py-3">
-      <div className="flex items-center gap-1.5">
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <span className="group relative inline-flex">
+    <div
+      className={`min-w-0 rounded-xl border px-4 py-4 sm:px-5 ${primary ? "border-primary/20 bg-primary-soft" : "border-border bg-surface"}`}
+    >
+      <div className="relative flex items-center gap-1.5">
+        <p
+          className={`text-xs font-semibold ${primary ? "text-primary" : "text-muted-foreground"}`}
+        >
+          {label}
+        </p>
+        <span className="group inline-flex">
           <button
             type="button"
             aria-label={`About ${label}: ${help}`}
-            className="rounded text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
           >
-            <Info size={13} />
+            <Info size={14} aria-hidden="true" />
           </button>
           <span
             role="tooltip"
-            className="pointer-events-none absolute top-full left-1/2 z-20 mt-1 hidden w-36 -translate-x-1/2 rounded-lg border border-border bg-surface p-2 text-xs font-normal text-foreground shadow-md group-focus-within:block group-hover:block"
+            className="pointer-events-none absolute top-full left-0 z-20 mt-1 hidden w-64 max-w-full rounded-lg border border-border bg-surface p-2 text-xs font-normal text-foreground shadow-md group-focus-within:block group-hover:block"
           >
             {help}
           </span>
         </span>
       </div>
       <p
-        className={`mt-2 break-words font-semibold tracking-tight tabular-nums ${primary ? "text-2xl" : "text-lg sm:text-xl"}`}
+        className={`mt-2 break-words font-semibold tracking-tight tabular-nums ${primary ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"}`}
       >
         {value}
       </p>

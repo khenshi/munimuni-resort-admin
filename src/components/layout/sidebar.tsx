@@ -190,7 +190,7 @@ export function Sidebar({
                         });
                       }}
                       onBlur={() => setHoveredItem(null)}
-                      className={`flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
+                      className={`relative flex w-full items-center rounded-[10px] no-underline transition-colors duration-150 ${
                         isCollapsed
                           ? "justify-center px-0 py-[11px]"
                           : "justify-start gap-[11px] px-3 py-[9px]"
@@ -204,17 +204,21 @@ export function Sidebar({
                         strokeWidth={1.7}
                       />
                       {item.key === "booking-changes" && isCollapsed && (
-                        <ReviewCount
-                          value={pendingBookingChanges}
-                          itemLabel="booking changes pending"
-                          hideZero
-                        />
+                        <span className="pointer-events-none absolute top-0 right-1 rounded-full ring-2 ring-surface">
+                          <ReviewCount
+                            value={pendingBookingChanges}
+                            itemLabel="booking changes pending"
+                            hideZero
+                          />
+                        </span>
                       )}
                       {item.key === "payment-management" && isCollapsed && (
-                        <ReviewCount
-                          value={counts.total}
-                          itemLabel="payment review items awaiting action"
-                        />
+                        <span className="pointer-events-none absolute top-0 right-1 rounded-full ring-2 ring-surface">
+                          <ReviewCount
+                            value={counts.total}
+                            itemLabel="payment review items awaiting action"
+                          />
+                        </span>
                       )}
                       {!isCollapsed && (
                         <span

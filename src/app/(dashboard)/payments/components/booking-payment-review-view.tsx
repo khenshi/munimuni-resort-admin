@@ -722,9 +722,23 @@ export function BookingPaymentReviewDialog({
               ? "Held physical units"
               : "Previously selected physical units"}
           </h3>
-          <p className="mt-2 text-sm text-foreground-muted">
-            {request.heldUnits.map((unit) => unit.code).join(", ")}
-          </p>
+          <ul
+            aria-label={
+              request.inventoryHeld
+                ? "Held physical units"
+                : "Previously selected physical units"
+            }
+            className="mt-3 grid max-h-48 gap-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] sm:grid-cols-2"
+          >
+            {request.heldUnits.map((unit) => (
+              <li
+                key={unit.id}
+                className="min-w-0 rounded-lg border border-border-soft bg-background px-3 py-2.5 text-sm font-semibold break-words text-foreground"
+              >
+                {unit.code}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {canAssign && (

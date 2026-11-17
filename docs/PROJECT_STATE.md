@@ -1124,3 +1124,11 @@ Package presentation cleanup (2026-11-17): removed the customer-facing cover
 summary card, repeated promotional-photo heading and inheritance instructions.
 Included accommodation facts, amenities, photos and the effective cover badge
 remain visible alongside the existing package image controls.
+
+Staff booking guest form (2026-11-17): main guest phone uses a fixed +63 prefix
+with ten national digits and no leading zero;
+pasted local/international numbers are normalized before display and submission.
+Both advance checkout and final booking submission validate trimmed names,
+required/optional email by booking mode, the canonical phone and special-request
+length before mutation. Field errors clear when edited. No tests or backend
+files changed; authenticated browser verification was not performed.

@@ -100,6 +100,7 @@ export function PaymentLedgerView({
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [reservation, setReservation] = useState<{ id?: string } | null>(null);
+  const [reservationBusy, setReservationBusy] = useState(false);
   useEffect(() => {
     if (reservationId && canReadReservationHistory)
       setReservation({ id: reservationId });
@@ -218,6 +219,7 @@ export function PaymentLedgerView({
       <div className="space-y-4">
         <Button
           variant="secondary"
+          disabled={reservationBusy}
           onClick={() => {
             setReservation(null);
             void load();
@@ -227,6 +229,7 @@ export function PaymentLedgerView({
         </Button>
         <ReservationPaymentLedgerView
           reservationId={reservation.id}
+          onBusyChange={setReservationBusy}
           onUpdated={load}
         />
       </div>

@@ -4,6 +4,13 @@ Last updated: 2026-11-14
 
 ## Current status
 
+- Reservation payment selection (2026-11-17): staff with reservation-read access can
+  search and paginate reservations from Financial Reports before viewing payment
+  history or recording a payment. The default outstanding-balance list filters
+  all matching reservation pages before pagination; All reservations uses server
+  pagination. The existing ledger reloads current details before offering payment
+  entry, and its permissions and financial actions remain unchanged.
+
 - Financial Reports presentation (2026-11-17): `/payments` uses compact report navigation,
   grouped reporting filters with aligned controls and actions, prominent net collections,
   and separate completed-service and cancellation sales sections. All existing

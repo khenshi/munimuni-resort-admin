@@ -264,6 +264,16 @@ pagination. The global ledger uses the `revenue:read`-protected
 `includedInTotals` fields intact. Missing reports show an error, never mock
 transactions.
 
+The reservation payment picker uses the shared table and booking-list API with
+source=RESERVATION. Outstanding-balance selection follows the existing booking
+queue pattern: read all matching pages through the booking-view cache, filter on
+server-reported balance, then paginate locally. All-reservation selection retains
+server pagination. The picker stays mounted while a ledger is open to preserve
+search and page state; returning or saving a payment invalidates its cache. A
+record shortcut opens the existing dialog only after refreshing current ledger
+and reservation eligibility. Staff without reservation-read access retain the
+existing direct-ID lookup.
+
 Non-cash transaction details also render the saved external reference and use
 the payment-read permission to request a short-lived private payment or refund
 evidence link. Cash details do not request evidence, and the report exposes

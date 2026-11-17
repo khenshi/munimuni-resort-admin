@@ -4,7 +4,14 @@ import {
   ReceivingAccountHistory,
 } from "./payment-account-choice";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { ReservationPaymentPicker } from "./reservation-payment-picker";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
@@ -131,17 +138,77 @@ function message(error: unknown) {
     return "Payment history changed. Review the current balance and try again.";
   return error.message;
 }
-export function ReservationPaymentLedgerView({
-  reservationId,
-  onUpdated,
-  onBusyChange,
-  summaryTitle,
-}: {
+type ReservationLedgerProps = {
   summaryTitle?: string;
   onBusyChange?: (busy: boolean) => void;
   reservationId?: string;
   onUpdated?: () => Promise<void>;
-}) {
+};
+
+export function ReservationPaymentLedgerView(props: ReservationLedgerProps) {
+  const { user } = useAuth();
+  const canBrowse = hasPermission(user, permissions.reservationsRead);
+  const [selection, setSelection] = useState<{
+    id: string;
+    record: boolean;
+  } | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const notifyBusy = props.onBusyChange;
+  const handleBusy = useCallback(
+    (value: boolean) => {
+      setBusy(value);
+      notifyBusy?.(value);
+    },
+    [notifyBusy],
+  );
+
+  if (props.reservationId || !canBrowse)
+    return <ReservationLedgerDetail {...props} />;
+  return (
+    <div className="space-y-4">
+      <div hidden={selection !== null}>
+        <ReservationPaymentPicker
+          refreshVersion={refreshVersion}
+          onSelect={(id, record) => setSelection({ id, record })}
+        />
+      </div>
+      {selection && (
+        <>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              setSelection(null);
+              setRefreshVersion((value) => value + 1);
+            }}
+          >
+            ← Back to reservations
+          </Button>
+          <ReservationLedgerDetail
+            key={selection.id}
+            {...props}
+            reservationId={selection.id}
+            initialRecord={selection.record}
+            onBusyChange={handleBusy}
+            onUpdated={async () => {
+              setRefreshVersion((value) => value + 1);
+              await props.onUpdated?.();
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ReservationLedgerDetail({
+  reservationId,
+  onUpdated,
+  onBusyChange,
+  summaryTitle,
+  initialRecord = false,
+}: ReservationLedgerProps & { initialRecord?: boolean }) {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const canCreate = hasPermission(user, permissions.paymentsCreate);
@@ -185,6 +252,15 @@ export function ReservationPaymentLedgerView({
         if (!cancelled) {
           setLedger(history);
           setReservation(current);
+          if (
+            initialRecord &&
+            canCreate &&
+            history.paymentSummary.balanceDue !== "0.00" &&
+            current &&
+            (current.status === "CONFIRMED" || current.status === "CHECKED_IN")
+          ) {
+            setAction({ type: "payment" });
+          }
         }
       })
       .catch((caught) => {
@@ -196,7 +272,7 @@ export function ReservationPaymentLedgerView({
     return () => {
       cancelled = true;
     };
-  }, [reservationId, canSearchReservations]);
+  }, [reservationId, canSearchReservations, initialRecord, canCreate]);
   async function find(event: FormEvent) {
     event.preventDefault();
     setLoading(true);

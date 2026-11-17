@@ -4,6 +4,13 @@ Last updated: 2026-11-17
 
 ## Current status
 
+- Notification access and reset fixtures (2026-11-17): the Superadmin demo
+  account receives the seeded notification inbox alongside Front Desk, and
+  the frontend accepts all backend-supported booking-change notification types.
+  Superadmin already has the complete permission catalog and can access the
+  seeded application data; staff-assignment notifications remain scoped to the
+  affected staff member.
+
 - Staff profile attendance summary (2026-11-17): the Team staff details dialog
   now shows a permission-gated, Manila-date-range summary of scheduled shifts,
   present, absent, excused, pending, days off, approved leave days, worked

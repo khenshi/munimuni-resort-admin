@@ -18,6 +18,7 @@ type NotificationErrorSource = "count" | "list" | "action";
 type NotificationError = {
   message: string;
   source: NotificationErrorSource;
+  recoverable: boolean;
 };
 
 function errorMessage(error: unknown): string {
@@ -34,6 +35,26 @@ function errorMessage(error: unknown): string {
     return "Notifications are temporarily unavailable.";
   }
   return error.message;
+}
+
+function notificationError(
+  error: unknown,
+  source: NotificationErrorSource,
+): NotificationError {
+  return {
+    message: errorMessage(error),
+    source,
+    recoverable:
+      !(error instanceof ApiRequestError) ||
+      error.status === 0 ||
+      error.status >= 500,
+  };
+}
+
+function clearRecoveredError(
+  current: NotificationError | null,
+): NotificationError | null {
+  return current?.recoverable && current.source !== "action" ? null : current;
 }
 
 function notificationTime(value: string): string {
@@ -87,7 +108,7 @@ export function NotificationsMenu() {
       const result = await getNotificationUnreadCount();
       if (request === countSequence.current) {
         setUnreadCount(result.unreadCount);
-        setError((current) => (current?.source === "count" ? null : current));
+        setError(clearRecoveredError);
       }
     } catch (caught) {
       if (request === countSequence.current) {
@@ -98,7 +119,7 @@ export function NotificationsMenu() {
           setItems([]);
           setUnreadCount(0);
         }
-        setError({ message: errorMessage(caught), source: "count" });
+        setError(notificationError(caught, "count"));
       }
     }
   }, [authenticated]);
@@ -110,7 +131,10 @@ export function NotificationsMenu() {
     setError(null);
     try {
       const result = await listNotifications({ page: 1, limit: 20 });
-      if (request === listSequence.current) setItems(result.data);
+      if (request === listSequence.current) {
+        setItems(result.data);
+        setError(clearRecoveredError);
+      }
     } catch (caught) {
       if (request === listSequence.current) {
         if (
@@ -120,7 +144,7 @@ export function NotificationsMenu() {
           setItems([]);
           setUnreadCount(0);
         }
-        setError({ message: errorMessage(caught), source: "list" });
+        setError(notificationError(caught, "list"));
       }
     } finally {
       if (request === listSequence.current) setLoadingList(false);
@@ -177,7 +201,7 @@ export function NotificationsMenu() {
       router.push(notificationPath(item));
       await Promise.all([loadCount(), loadList()]);
     } catch (caught) {
-      setError({ message: errorMessage(caught), source: "action" });
+      setError(notificationError(caught, "action"));
     } finally {
       setWorkingId(null);
     }
@@ -191,7 +215,7 @@ export function NotificationsMenu() {
       if (generation !== lifecycleGeneration.current || !authenticated) return;
       await Promise.all([loadCount(), loadList()]);
     } catch (caught) {
-      setError({ message: errorMessage(caught), source: "action" });
+      setError(notificationError(caught, "action"));
     } finally {
       setWorkingId(null);
     }

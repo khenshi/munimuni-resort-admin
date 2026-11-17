@@ -177,4 +177,38 @@ describe("NotificationsMenu", () => {
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("clears a transient list error after a successful count poll", async () => {
+    vi.useFakeTimers();
+    render(<NotificationsMenu />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    mocks.list.mockRejectedValueOnce(
+      new ApiRequestError({
+        status: 502,
+        message: "Temporarily unavailable. Try again shortly.",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Temporarily unavailable. Try again shortly.",
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

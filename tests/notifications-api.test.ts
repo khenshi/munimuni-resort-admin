@@ -15,9 +15,9 @@ vi.mock("@/lib/api", async (original) => ({
 
 const notification = {
   id: "notification-id",
-  type: "BOOKING_CHANGE_SUBMITTED",
-  title: "Booking change submitted",
-  message: "Review the requested booking change.",
+  type: "BOOKING_CHANGE_PAYMENT_REQUIRED",
+  title: "Booking change payment required",
+  message: "Payment is required for the requested booking change.",
   resourceType: "BOOKING_CHANGE",
   resourceId: "reservation-id",
   createdAt: "2026-10-14T12:00:00.000Z",

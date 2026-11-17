@@ -36,6 +36,7 @@ import {
   TransactionReportFilters,
   initialTransactionFilters,
 } from "./transaction-report-filters";
+import { SkeletonBlock } from "./report-skeleton";
 import { ReservationPaymentLedgerView } from "./payment-ledger-view";
 
 const statuses = { ACTIVE: "Recorded", VOIDED: "Voided" };
@@ -239,6 +240,8 @@ export function PaymentLedgerView({
         pageSearch={pageSearch}
         onPageSearchChange={setPageSearch}
         onApply={(values) => {
+          setLoading(true);
+          setError(null);
           setPage(1);
           setFilters(values);
         }}
@@ -288,18 +291,34 @@ export function PaymentLedgerView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading || error || !visibleTransactions.length ? (
+            {loading ? (
+              Array.from({ length: 5 }, (_, index) => (
+                <TableRow key={index}>
+                  <TableCell colSpan={7}>
+                    {index === 0 && (
+                      <span role="status" className="sr-only">
+                        Loading transactions…
+                      </span>
+                    )}
+                    <div
+                      aria-hidden="true"
+                      className="grid grid-cols-7 gap-6 py-2"
+                    >
+                      {Array.from({ length: 7 }, (_, column) => (
+                        <SkeletonBlock key={column} className="h-5 w-full" />
+                      ))}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : error || !visibleTransactions.length ? (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-muted-foreground">
-                  {loading ? (
-                    <span role="status">Loading transactions…</span>
-                  ) : error ? (
-                    "Transactions are unavailable."
-                  ) : term ? (
-                    "No transactions on this page match your search."
-                  ) : (
-                    "No transactions match these filters."
-                  )}
+                  {error
+                    ? "Transactions are unavailable."
+                    : term
+                      ? "No transactions on this page match your search."
+                      : "No transactions match these filters."}
                 </TableCell>
               </TableRow>
             ) : (

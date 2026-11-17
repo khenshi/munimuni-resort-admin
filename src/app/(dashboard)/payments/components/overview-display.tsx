@@ -5,6 +5,7 @@ import { CalendarDays, Info } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { ReportSkeleton } from "./report-skeleton";
 import { ReportMetric as OverviewMetric } from "./report-metric";
 import {
   Button,
@@ -321,12 +322,8 @@ export function OverviewDisplay({
           </Button>
         </div>
       )}
-      {loading && (
-        <p role="status" className="py-6 text-sm text-muted-foreground">
-          Loading collections...
-        </p>
-      )}
-      {summary && trends && (
+      {loading && <ReportSkeleton />}
+      {!loading && summary && trends && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <OverviewMetric

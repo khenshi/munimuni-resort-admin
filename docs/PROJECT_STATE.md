@@ -8,7 +8,9 @@ Last updated: 2026-11-14
   grouped reporting filters with aligned controls and actions, prominent net collections,
   and separate completed-service and cancellation sales sections. All existing
   report data, exact trend values, transaction filters, evidence, and payment actions
-  remain available; backend contracts are unchanged.
+  remain available; backend contracts are unchanged. Date preset changes show
+  layout-matched report skeletons and transaction placeholder rows during loading,
+  with accessible status text and reduced-motion support.
 
 - Booking date block creation (2026-11-16): a primary Block booking dates action opens a focused dialog with inclusive date-range guidance, booking impact, optional reason, and fixed footer actions. The page keeps list filters separate from creation; submission locks dismissal and retains errors for correction.
 

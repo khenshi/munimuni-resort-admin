@@ -786,7 +786,8 @@ No API route, contract, financial calculation, or backend file is changed.
 
 - `/vouchers`: GET `/vouchers`, GET `/vouchers/:id`, POST `/vouchers` and PATCH
   `/vouchers/:id` are connected with `vouchers:read`, `vouchers:create` and
-  `vouchers:update`. All writes require a reason; no deletion/bulk generation.
+  `vouchers:update`. Voucher creation has no reason input; update, activation and
+  deactivation changes may include an optional reason. No deletion/bulk generation.
 - Existing staff/public quote, hold, walk-in and amendment-preview flows send
   voucher codes. Saved pricing boundaries validate line and legacy evidence.
 - `/payments` Sales Summary reads server gross, discount and net booking sales;

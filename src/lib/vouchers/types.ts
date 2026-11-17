@@ -18,9 +18,9 @@ export interface Voucher extends VoucherDefinition {
   createdAt: string;
   updatedAt: string;
 }
-export type CreateVoucherInput = VoucherDefinition & { reason: string };
+export type CreateVoucherInput = VoucherDefinition;
 export type UpdateVoucherInput = Partial<Omit<VoucherDefinition, "code">> & {
-  reason: string;
+  reason?: string;
 };
 export interface VoucherList {
   data: Voucher[];

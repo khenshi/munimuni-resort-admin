@@ -201,12 +201,13 @@ describe("voucher contracts", () => {
       ...definition,
       packageIds: [],
       code: " stay10 ",
-      reason: " Launch ",
     });
     expect(JSON.parse(mocks.apiRequest.mock.calls[0][1].body)).toMatchObject({
       code: "STAY10",
-      reason: "Launch",
     });
+    expect(
+      JSON.parse(mocks.apiRequest.mock.calls[0][1].body),
+    ).not.toHaveProperty("reason");
     await updateVoucher(id, {
       status: "INACTIVE",
       reason: " Pause ",
@@ -217,15 +218,14 @@ describe("voucher contracts", () => {
       reason: "Pause",
     });
   });
-  it("requires reasons before activation, deactivation or creation", async () => {
-    for (const status of ["ACTIVE", "INACTIVE"] as const)
-      await expect(
-        updateVoucher(id, { status, reason: " " }),
-      ).rejects.toMatchObject({ status: 400 });
-    await expect(
-      createVoucher({ ...definition, packageIds: [], reason: "" }),
-    ).rejects.toMatchObject({ status: 400 });
-    expect(mocks.apiRequest).not.toHaveBeenCalled();
+  it("allows creation and changes without a reason", async () => {
+    mocks.apiRequest.mockResolvedValue(voucher);
+    await expect(updateVoucher(id, { status: "INACTIVE" })).resolves.toEqual(
+      voucher,
+    );
+    expect(JSON.parse(mocks.apiRequest.mock.calls[0][1].body)).toEqual({
+      status: "INACTIVE",
+    });
   });
   it("preserves redemption independently of availability and rejects malformed state", async () => {
     expect(
@@ -358,7 +358,7 @@ describe("voucher contracts", () => {
     expect(screen.getByRole("button", { name: "Add voucher" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Edit" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Add voucher" }));
-    expect(screen.getByLabelText(/^Reason/)).toBeRequired();
+    expect(screen.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Code/)).toBeEnabled();
     view.unmount();
     mocks.permissions = [];

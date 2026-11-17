@@ -271,7 +271,7 @@ Last updated: 2026-11-17
 - Voucher modal organization (2026-11-02): View presents a discount summary,
   readable eligibility/validity labels, shared status pills, and redemption/history
   details. Add/Edit group voucher details, discount, package targeting, validity
-  and change reason. Shared dialog footers keep actions and save errors visible;
+  and optional change reason. Shared dialog footers keep actions and save errors visible;
   immutable codes, package selections and API payloads remain unchanged.
 
 - Inventory and Housekeeping headers (2026-11-02): module titles stay fixed
@@ -281,7 +281,7 @@ Last updated: 2026-11-17
 
 - Voucher integration (2026-10-30): `/vouchers` uses the verified staff catalog
   contract with independent read/create/update permissions, immutable uppercase
-  codes, reason-required mutations, package-ID/type targeting and server redemption
+  codes, optional change reasons, package-ID/type targeting and server redemption
   state. Staff creation and amendment previews send voucher codes and invalidate
   stale pricing. Saved discounts and line/legacy aggregate allocations render in
   quote, hold, reservation, change and payment-review views. Sales Summary reads

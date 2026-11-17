@@ -99,13 +99,15 @@ export async function getVoucher(id: string) {
     await apiRequest<unknown>(`/vouchers/${encodeURIComponent(id)}`),
   );
 }
-function reason(value: string) {
-  if (!value.trim() || value.trim().length > 1000)
+function optionalReason(value?: string) {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > 1000)
     throw new ApiRequestError({
       status: 400,
-      message: "Enter a reason of 1-1000 characters.",
+      message: "Enter a reason of up to 1000 characters.",
     });
-  return value.trim();
+  return trimmed;
 }
 export async function createVoucher(input: CreateVoucherInput) {
   return parseVoucher(
@@ -114,7 +116,6 @@ export async function createVoucher(input: CreateVoucherInput) {
       body: JSON.stringify({
         ...input,
         code: input.code.trim().toUpperCase(),
-        reason: reason(input.reason),
       }),
     }),
   );
@@ -147,7 +148,7 @@ export async function updateVoucher(id: string, input: UpdateVoucherInput) {
         packageIds,
         startsAt,
         endsAt,
-        reason: reason(input.reason),
+        reason: optionalReason(input.reason),
       }),
     }),
   );

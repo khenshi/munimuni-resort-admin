@@ -391,7 +391,7 @@ function VoucherDialog({
           status: voucher.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
           reason,
         });
-      else if (kind === "create") await createVoucher({ ...form, reason });
+      else if (kind === "create") await createVoucher({ ...form });
       else if (voucher) {
         const { code: _code, ...fields } = form;
         await updateVoucher(voucher.id, { ...fields, reason });
@@ -835,16 +835,15 @@ function VoucherDialog({
             </section>
           </div>
         )}
-        {kind !== "view" && (
+        {kind !== "view" && kind !== "create" && (
           <section className="space-y-3 border-t border-border-soft pt-5">
-            <Field label="Reason" required>
+            <Field label="Reason (optional)">
               <Input
-                required
                 maxLength={1000}
                 disabled={busy}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Explain why you are making this change"
+                placeholder="Optionally explain this change"
               />
             </Field>
           </section>

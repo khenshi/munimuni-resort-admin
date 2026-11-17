@@ -52,14 +52,13 @@ export type OccupantCategory = "ADULT" | "MINOR";
 export interface ReservationOccupantInput {
   firstName: string;
   lastName: string;
-  category: OccupantCategory;
-  dateOfBirth?: string | null;
+  dateOfBirth: string;
   email?: string | null;
   phone?: string | null;
 }
 export interface ReservationOccupant extends ReservationOccupantInput {
   id: string;
-  dateOfBirth: string | null;
+  category: OccupantCategory;
   email: string | null;
   phone: string | null;
 }

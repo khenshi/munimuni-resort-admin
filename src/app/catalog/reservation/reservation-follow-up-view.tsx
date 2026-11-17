@@ -24,11 +24,8 @@ import type {
   PublicReservation,
   PublicReservationOccupants,
 } from "@/lib/public-reservations/types";
-import type {
-  OccupantCategory,
-  ReservationOccupantInput,
-} from "@/lib/guests/types";
-import { Button, Card, Field, Input, Select } from "@/components/ui";
+import type { ReservationOccupantInput } from "@/lib/guests/types";
+import { Button, Card, Field, Input } from "@/components/ui";
 
 function money(value: string): string {
   const [whole, decimals = "00"] = value.split(".");
@@ -109,7 +106,6 @@ type ProofMutationResult = {
 type OccupantDraft = {
   firstName: string;
   lastName: string;
-  category: OccupantCategory;
   dateOfBirth: string;
   email: string;
   phone: string;
@@ -121,8 +117,7 @@ function occupantDraftFromRegistration(
   return registration.occupants.map((occupant) => ({
     firstName: occupant.firstName,
     lastName: occupant.lastName,
-    category: occupant.category,
-    dateOfBirth: occupant.dateOfBirth ?? "",
+    dateOfBirth: occupant.dateOfBirth,
     email: occupant.email ?? "",
     phone: occupant.phone ?? "",
   }));
@@ -132,7 +127,6 @@ function emptyOccupantDraft(): OccupantDraft {
   return {
     firstName: "",
     lastName: "",
-    category: "ADULT",
     dateOfBirth: "",
     email: "",
     phone: "",
@@ -145,8 +139,7 @@ function occupantInputFromDraft(
   return {
     firstName: draft.firstName.trim(),
     lastName: draft.lastName.trim(),
-    category: draft.category,
-    dateOfBirth: draft.dateOfBirth || null,
+    dateOfBirth: draft.dateOfBirth,
     email: draft.email.trim() || null,
     phone: draft.phone.trim() || null,
   };
@@ -758,27 +751,11 @@ function OccupantEditorCard({
                     }
                   />
                 </Field>
-                <Field label="Guest category" required>
-                  <Select
-                    value={occupant.category}
-                    required
-                    disabled={loading}
-                    onChange={(event) =>
-                      onDraftChange(
-                        index,
-                        "category",
-                        event.target.value as OccupantCategory,
-                      )
-                    }
-                  >
-                    <option value="ADULT">Adult</option>
-                    <option value="MINOR">Minor</option>
-                  </Select>
-                </Field>
-                <Field label="Date of birth">
+                <Field label="Date of birth" required>
                   <Input
                     type="date"
                     value={occupant.dateOfBirth}
+                    required
                     disabled={loading}
                     onChange={(event) =>
                       onDraftChange(index, "dateOfBirth", event.target.value)

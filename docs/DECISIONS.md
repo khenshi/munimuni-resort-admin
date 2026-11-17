@@ -1,5 +1,13 @@
 # Important Decisions
 
+## Derived reservation occupant category (2026-11-18)
+
+Reservation occupant inputs require `dateOfBirth`; `category` is not accepted
+as an editable or persisted field. The backend derives the response-only
+`ADULT`/`MINOR` label from the guest's birth date and the reservation's
+`startDate`. This keeps pricing/display classification consistent without
+duplicating manually maintained category data.
+
 ## Location-based inventory (2026-11-09)
 
 Replace issuance-owned housekeeping stock holdings with one authoritative

@@ -11,7 +11,6 @@ import {
   replaceReservationOccupants,
 } from "@/lib/guests/guests-api";
 import type {
-  OccupantCategory,
   OccupantRegistration,
   ReservationOccupantInput,
 } from "@/lib/guests/types";
@@ -21,7 +20,6 @@ import type { StaffReservation } from "@/lib/reservations/types";
 interface EditableOccupant {
   firstName: string;
   lastName: string;
-  category: OccupantCategory;
   dateOfBirth: string;
   email: string;
   phone: string;
@@ -29,7 +27,6 @@ interface EditableOccupant {
 const blank = (): EditableOccupant => ({
   firstName: "",
   lastName: "",
-  category: "ADULT",
   dateOfBirth: "",
   email: "",
   phone: "",
@@ -40,8 +37,7 @@ function editableOccupants(
   return registration.occupants.map((item) => ({
     firstName: item.firstName,
     lastName: item.lastName,
-    category: item.category,
-    dateOfBirth: item.dateOfBirth ?? "",
+    dateOfBirth: item.dateOfBirth,
     email: item.email ?? "",
     phone: item.phone ?? "",
   }));
@@ -56,7 +52,6 @@ function message(error: unknown) {
 }
 function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiRequestError)) return {};
-  const mismatchMessage = "Category and date of birth do not match.";
   const structured = Object.fromEntries(
     (error.body?.errors ?? []).flatMap((issue) => {
       const [root, index, field] = issue.path;
@@ -67,26 +62,10 @@ function fieldErrors(error: unknown): Record<string, string> {
       )
         return [];
 
-      const categoryMismatch = /category does not match date of birth/i.test(
-        getValidationErrorMessage(issue),
-      );
-      return [
-        [
-          categoryMismatch ? `${index}._guest` : `${index}.${field}`,
-          categoryMismatch ? mismatchMessage : getValidationErrorMessage(issue),
-        ],
-      ];
+      return [[`${index}.${field}`, getValidationErrorMessage(issue)]];
     }),
   );
   if (Object.keys(structured).length) return structured;
-
-  const topLevelMismatch = error.message.match(
-    /occupant\s+(\d+).*category does not match date of birth/i,
-  );
-  if (topLevelMismatch) {
-    const index = Math.max(Number(topLevelMismatch[1]) - 1, 0);
-    return { [`${index}._guest`]: mismatchMessage };
-  }
 
   return {};
 }
@@ -196,8 +175,7 @@ export function ReservationOccupants({
     const occupants: ReservationOccupantInput[] = values.map((item) => ({
       firstName: item.firstName.trim(),
       lastName: item.lastName.trim(),
-      category: item.category,
-      dateOfBirth: item.dateOfBirth || null,
+      dateOfBirth: item.dateOfBirth,
       email: item.email.trim() || null,
       phone: item.phone.trim() || null,
     }));
@@ -371,7 +349,7 @@ export function ReservationOccupants({
               {values.length} of {registration.expectedCount} guest slots
             </p>
             <p className="text-xs text-muted-foreground">
-              First and last name are required
+              First name, last name, and date of birth are required
             </p>
           </div>
           {values.map((item, index) => (
@@ -434,23 +412,8 @@ export function ReservationOccupants({
                   />
                 </Field>
                 <Field
-                  label="Category"
-                  required
-                  error={errors[`${index}.category`]}
-                >
-                  <select
-                    value={item.category}
-                    onChange={(event) =>
-                      set(index, "category", event.target.value)
-                    }
-                    className="w-full rounded-[9px] border border-border bg-surface px-3 py-2.25 text-sm"
-                  >
-                    <option value="ADULT">Adult</option>
-                    <option value="MINOR">Minor</option>
-                  </select>
-                </Field>
-                <Field
                   label="Date of birth"
+                  required
                   error={errors[`${index}.dateOfBirth`]}
                 >
                   <Input
@@ -459,6 +422,7 @@ export function ReservationOccupants({
                     onChange={(event) =>
                       set(index, "dateOfBirth", event.target.value)
                     }
+                    required
                   />
                 </Field>
                 <Field label="Email" error={errors[`${index}.email`]}>

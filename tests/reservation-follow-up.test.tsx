@@ -56,6 +56,7 @@ const occupants = {
       firstName: "Guest",
       lastName: "Person",
       category: "ADULT",
+      dateOfBirth: "1990-01-01",
     },
   ],
 };
@@ -141,9 +142,6 @@ describe("ReservationFollowUpView", () => {
     fireEvent.change(firstNames[1], { target: { value: "Second" } });
     const lastNames = screen.getAllByLabelText(/Last name/);
     fireEvent.change(lastNames[1], { target: { value: "Guest" } });
-    fireEvent.change(screen.getAllByLabelText(/Guest category/)[1], {
-      target: { value: "MINOR" },
-    });
     fireEvent.change(screen.getAllByLabelText(/Date of birth/)[1], {
       target: { value: "2018-04-12" },
     });
@@ -159,15 +157,13 @@ describe("ReservationFollowUpView", () => {
         {
           firstName: "Guest",
           lastName: "Person",
-          category: "ADULT",
-          dateOfBirth: null,
+          dateOfBirth: "1990-01-01",
           email: null,
           phone: null,
         },
         {
           firstName: "Second",
           lastName: "Guest",
-          category: "MINOR",
           dateOfBirth: "2018-04-12",
           email: null,
           phone: null,

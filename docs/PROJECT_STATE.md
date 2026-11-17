@@ -1,8 +1,13 @@
 # Project State
 
-Last updated: 2026-11-17
+Last updated: 2026-11-18
 
 ## Current status
+
+- Reservation occupant details (2026-11-18): reservation guest editors now
+  require a date of birth and no longer submit or edit category. The backend
+  derives the read-only Adult/Minor label from the birth date and reservation
+  start date; existing response displays retain that derived label.
 
 - Notification access and reset fixtures (2026-11-17): the Superadmin demo
   account receives the seeded notification inbox alongside Front Desk, and

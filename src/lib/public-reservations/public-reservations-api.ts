@@ -333,7 +333,7 @@ function parseOccupant(value: unknown): ReservationOccupant {
     typeof value.firstName !== "string" ||
     typeof value.lastName !== "string" ||
     !(value.category === "ADULT" || value.category === "MINOR") ||
-    !(value.dateOfBirth === null || isIsoDate(value.dateOfBirth)) ||
+    !isIsoDate(value.dateOfBirth) ||
     !(value.email === null || isEmail(value.email)) ||
     !(value.phone === null || typeof value.phone === "string")
   )

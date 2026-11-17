@@ -119,7 +119,8 @@ function occupant(value: unknown): value is ReservationOccupant {
     typeof value.firstName === "string" &&
     typeof value.lastName === "string" &&
     category(value.category) &&
-    nullable(value.dateOfBirth) &&
+    typeof value.dateOfBirth === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.dateOfBirth) &&
     nullable(value.email) &&
     nullable(value.phone)
   );

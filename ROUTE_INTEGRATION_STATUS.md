@@ -481,8 +481,8 @@ the payment-first booking-request workflow above.
 | `GET`   | `/guests`                     | Search and paginate canonical guest records |
 | `GET`   | `/guests/:id`                 | Guest profile and reservation history       |
 | `PATCH` | `/guests/:id`                 | Correct canonical guest information         |
-| `GET`   | `/reservations/:id/occupants` | Load the reservation's full guest list      |
-| `PUT`   | `/reservations/:id/occupants` | Replace the complete guest list             |
+| `GET`   | `/reservations/:id/occupants` | Load the reservation's full guest list, including a derived Adult/Minor label |
+| `PUT`   | `/reservations/:id/occupants` | Replace the complete guest list with required birth dates; category is not submitted |
 
 ### Payments and proof review
 
@@ -596,7 +596,7 @@ and immutable movement history with idempotent mutations.
 | ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `POST` | `/public/reservations/lookup`                     | Reference-only reservation overview and refreshed balance in `/catalog/reservation` |
 | `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation`                                 |
-| `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement in `/catalog/reservation`           |
+| `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement with required birth dates; category is derived |
 | `POST` | `/public/reservations/payment-submissions`        | Remaining-balance proof upload with stable retry identity in `/catalog/reservation` |
 | `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation`                                  |
 
@@ -693,16 +693,16 @@ labeled as loaded-queue information rather than global metrics.
 ### Partially connected and honest skeleton routes
 
 | Frontend route                | Backend capability not covered by the current guide                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `/front-desk`                 | Stay queues and positive backend-derived tab totals are connected; the standalone Walk-in button opens the shared permission-gated booking modal |
 | `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page |
-| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                 |
-| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                          |
-| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion               |
-| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock        |
-| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                           |
-| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                             |
-| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                     |
+| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                               |
+| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                        |
+| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion              |
+| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock       |
+| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                          |
+| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                            |
+| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                    |
 
 ## Regression reconciliation
 

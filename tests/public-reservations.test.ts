@@ -97,7 +97,7 @@ const occupants = {
       firstName: "Guest",
       lastName: "Person",
       category: "ADULT",
-      dateOfBirth: null,
+      dateOfBirth: "1990-01-01",
       email: "guest@example.com",
       phone: "+639171234567",
     },
@@ -162,7 +162,7 @@ describe("public reservation contracts", () => {
         {
           firstName: "Guest",
           lastName: "Person",
-          category: "ADULT",
+          dateOfBirth: "1990-01-01",
           email: "guest@example.com",
         },
       ],
@@ -178,7 +178,7 @@ describe("public reservation contracts", () => {
             {
               firstName: "Guest",
               lastName: "Person",
-              category: "ADULT",
+              dateOfBirth: "1990-01-01",
               email: "guest@example.com",
             },
           ],

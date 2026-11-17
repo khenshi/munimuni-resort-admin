@@ -61,6 +61,10 @@ import {
   usePaymentReviewCounts,
 } from "@/components/layout/payment-review-counts";
 import { RevenueOverview } from "./revenue-overview";
+import {
+  FinancialReportActionsProvider,
+  FinancialReportActionsSlot,
+} from "./financial-report-actions";
 
 import {
   PaymentFilters,
@@ -135,51 +139,56 @@ export function PaymentsView() {
       ]
     : [["history", "Transaction History"]];
   return (
-    <div>
-      <PageHeader
-        title="Financial Reports"
-        description="Collections, completed sales, and transaction records."
-      />
-      <div
-        role="group"
-        aria-label="Financial report views"
-        className="mb-5 flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
-      >
-        {tabs.map(([key, label]) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={current === key}
-            onClick={() => {
-              setSelectionMade(true);
-              setActive(key);
-              if (key === "history") setHistoryVisited(true);
-            }}
-            className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+    <FinancialReportActionsProvider active={current === "history"}>
+      <div>
+        <PageHeader
+          title="Financial Reports"
+          description="Collections, completed sales, and transaction records."
+        />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Financial report views"
+            className="flex w-fit max-w-full flex-wrap gap-1 rounded-[10px] border border-border bg-background p-1"
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      {canRead && (
-        <div hidden={current === "history"}>
-          <RevenueOverview
-            section={current === "sales" ? "sales" : "overview"}
-          />
+            {tabs.map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={current === key}
+                onClick={() => {
+                  setSelectionMade(true);
+                  setActive(key);
+                  if (key === "history") setHistoryVisited(true);
+                }}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${current === key ? "bg-surface text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <FinancialReportActionsSlot />
         </div>
-      )}
-      {(historyVisited || current === "history") && (
-        <div hidden={current !== "history"}>
-          {canRead ? (
-            <PaymentLedgerView reservationId={requestedReservationId} />
-          ) : (
-            <ReservationPaymentLedgerView
-              reservationId={requestedReservationId || undefined}
+        {canRead && (
+          <div hidden={current === "history"}>
+            <RevenueOverview
+              section={current === "sales" ? "sales" : "overview"}
             />
-          )}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+        {(historyVisited || current === "history") && (
+          <div hidden={current !== "history"}>
+            {canRead ? (
+              <PaymentLedgerView reservationId={requestedReservationId} />
+            ) : (
+              <ReservationPaymentLedgerView
+                reservationId={requestedReservationId || undefined}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </FinancialReportActionsProvider>
   );
 }
 

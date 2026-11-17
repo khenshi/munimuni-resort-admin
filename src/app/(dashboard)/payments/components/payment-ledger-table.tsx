@@ -1,4 +1,5 @@
 "use client";
+import { FinancialReportAction } from "./financial-report-actions";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -217,16 +218,18 @@ export function PaymentLedgerView({
   if (reservation)
     return (
       <div className="space-y-4">
-        <Button
-          variant="secondary"
-          disabled={reservationBusy}
-          onClick={() => {
-            setReservation(null);
-            void load();
-          }}
-        >
-          Back to ledger
-        </Button>
+        <FinancialReportAction>
+          <Button
+            variant="primary"
+            disabled={reservationBusy}
+            onClick={() => {
+              setReservation(null);
+              void load();
+            }}
+          >
+            Back to ledger
+          </Button>
+        </FinancialReportAction>
         <ReservationPaymentLedgerView
           reservationId={reservation.id}
           onBusyChange={setReservationBusy}
@@ -260,16 +263,12 @@ export function PaymentLedgerView({
           </Button>
         </div>
       )}
-      <Card
-        title="Transaction history"
-        action={
-          canCreate ? (
-            <Button size="sm" onClick={() => setReservation({})}>
-              Record payment
-            </Button>
-          ) : undefined
-        }
-      >
+      {canCreate && (
+        <FinancialReportAction>
+          <Button onClick={() => setReservation({})}>Record payment</Button>
+        </FinancialReportAction>
+      )}
+      <Card>
         <Table
           label="Revenue transactions"
           columns={[

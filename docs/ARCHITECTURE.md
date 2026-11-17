@@ -272,7 +272,10 @@ server pagination. The picker stays mounted while a ledger is open to preserve
 search and page state; returning or saving a payment invalidates its cache. A
 record shortcut opens the existing dialog only after refreshing current ledger
 and reservation eligibility. Staff without reservation-read access retain the
-existing direct-ID lookup.
+existing direct-ID lookup. Financial Reports provides a navigation action slot
+beside its tabs; Record payment and nested ledger back buttons render there while
+Transaction History is active. The transaction table omits the redundant card
+heading. Embedded ledgers outside that page retain local navigation.
 
 Non-cash transaction details also render the saved external reference and use
 the payment-read permission to request a short-lived private payment or refund

@@ -9,7 +9,8 @@ Last updated: 2026-11-14
   history or recording a payment. The default outstanding-balance list filters
   all matching reservation pages before pagination; All reservations uses server
   pagination. The existing ledger reloads current details before offering payment
-  entry, and its permissions and financial actions remain unchanged.
+  entry, and its permissions and financial actions remain unchanged. Both ledger
+  and reservation-list back actions sit beside the Financial Reports tabs.
 
 - Financial Reports presentation (2026-11-17): `/payments` uses compact report navigation,
   grouped reporting filters with aligned controls and actions, prominent net collections,

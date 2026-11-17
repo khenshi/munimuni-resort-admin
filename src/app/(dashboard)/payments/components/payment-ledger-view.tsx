@@ -1,4 +1,5 @@
 "use client";
+import { FinancialReportAction } from "./financial-report-actions";
 import {
   PayoutAccountHistory,
   ReceivingAccountHistory,
@@ -175,16 +176,18 @@ export function ReservationPaymentLedgerView(props: ReservationLedgerProps) {
       </div>
       {selection && (
         <>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setSelection(null);
-              setRefreshVersion((value) => value + 1);
-            }}
-          >
-            ← Back to reservations
-          </Button>
+          <FinancialReportAction>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                setSelection(null);
+                setRefreshVersion((value) => value + 1);
+              }}
+            >
+              ← Back to reservations
+            </Button>
+          </FinancialReportAction>
           <ReservationLedgerDetail
             key={selection.id}
             {...props}

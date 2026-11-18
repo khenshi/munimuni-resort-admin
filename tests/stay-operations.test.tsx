@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StayOperations } from "@/app/(dashboard)/bookings/components/stay-operations";
 import type { StaffReservation } from "@/lib/reservations/types";
@@ -32,7 +32,7 @@ const reservation = {
 
 const readiness = {
   evaluatedAt: "2026-10-14T02:00:00.000Z",
-  checkIn: { eligible: false, blockers: [] },
+  checkIn: { eligible: false, blockers: [], warnings: [], rooms: [] },
   checkOut: { eligible: false, blockers: [], rooms: [] },
   occupantRegistration: { registeredCount: 1, expectedCount: 1 },
   paymentSummary: { balanceDue: "0.00" },
@@ -69,5 +69,34 @@ describe("StayOperations", () => {
     );
 
     await waitFor(() => expect(mocks.readiness).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows pending housekeeping as a warning without hiding check-in", async () => {
+    mocks.readiness.mockResolvedValueOnce({
+      ...readiness,
+      checkIn: {
+        eligible: true,
+        blockers: [],
+        warnings: ["HOUSEKEEPING_PENDING"],
+        rooms: [],
+      },
+    });
+
+    render(
+      <StayOperations
+        reservation={reservation}
+        onUpdated={vi.fn()}
+        refreshKey={0}
+      />,
+    );
+
+    expect(
+      await screen.findByText(
+        "Housekeeping is still pending for an assigned room. The guest may check in while the task continues.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Check in guest" }),
+    ).toBeInTheDocument();
   });
 });

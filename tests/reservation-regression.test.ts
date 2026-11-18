@@ -263,7 +263,12 @@ describe("reservation compatibility", () => {
         complete: true,
       },
       paymentSummary: reservation().paymentSummary,
-      checkIn: { eligible: false, blockers: ["WRONG_STATUS"] },
+      checkIn: {
+        eligible: false,
+        blockers: ["WRONG_STATUS"],
+        warnings: [],
+        rooms: [],
+      },
       checkOut: { eligible: true, blockers: [], rooms: [] },
     });
     expect(parsed.schedule.timezone).toBe("Asia/Manila");
@@ -285,11 +290,17 @@ describe("reservation compatibility", () => {
         checkIn: {
           eligible: false,
           blockers: ["BOOKING_PAYMENT_PENDING"],
+          warnings: [],
+          rooms: [],
         },
         checkOut: { eligible: false, blockers: [], rooms: [] },
       }),
     ).toMatchObject({
-      checkIn: { blockers: ["BOOKING_PAYMENT_PENDING"] },
+      checkIn: {
+        blockers: ["BOOKING_PAYMENT_PENDING"],
+        warnings: [],
+        rooms: [],
+      },
     });
   });
 });

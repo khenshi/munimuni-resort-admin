@@ -921,12 +921,48 @@ describe("housekeeping foundation", () => {
     expect(unit.housekeepingTask?.source).toBe("CHECKOUT");
   });
 
-  it.each([
-    "UNIT_NOT_CLEAN",
-    "BOOKING_REQUEST_PENDING",
-    "AWAITING_CONTACT",
-    "REFUND_PAYOUT_DUE",
-  ])("accepts the backend %s readiness blocker", (blocker) => {
+  it.each(["BOOKING_REQUEST_PENDING", "AWAITING_CONTACT", "REFUND_PAYOUT_DUE"])(
+    "accepts the backend %s readiness blocker",
+    (blocker) => {
+      const readiness = parseStayReadiness({
+        reservationId: "reservation-1",
+        status: "CONFIRMED",
+        evaluatedAt: "2026-09-27T00:00:00.000Z",
+        schedule: {
+          checkInTime: "14:00",
+          checkOutTime: "12:00",
+          timezone: "Asia/Manila",
+          scheduledCheckInAt: "2026-09-27T06:00:00.000Z",
+          scheduledCheckOutAt: "2026-09-28T04:00:00.000Z",
+        },
+        overdue: false,
+        occupantRegistration: {
+          expectedCount: 1,
+          registeredCount: 1,
+          complete: true,
+        },
+        paymentSummary: {
+          paidAmount: "100.00",
+          refundedAmount: "0.00",
+          netPaidAmount: "100.00",
+          balanceDue: "0.00",
+          state: "PAID",
+        },
+        checkIn: {
+          eligible: false,
+          blockers: [blocker],
+          warnings: [],
+          rooms: [],
+        },
+        checkOut: { eligible: false, blockers: [blocker], rooms: [] },
+      });
+
+      expect(readiness.checkIn.blockers).toEqual([blocker]);
+      expect(readiness.checkOut.blockers).toEqual([blocker]);
+    },
+  );
+
+  it("accepts housekeeping pending as a non-blocking readiness warning", () => {
     const readiness = parseStayReadiness({
       reservationId: "reservation-1",
       status: "CONFIRMED",
@@ -951,12 +987,20 @@ describe("housekeeping foundation", () => {
         balanceDue: "0.00",
         state: "PAID",
       },
-      checkIn: { eligible: false, blockers: [blocker] },
-      checkOut: { eligible: false, blockers: [blocker], rooms: [] },
+      checkIn: {
+        eligible: true,
+        blockers: [],
+        warnings: ["HOUSEKEEPING_PENDING"],
+        rooms: [],
+      },
+      checkOut: { eligible: false, blockers: [], rooms: [] },
     });
 
-    expect(readiness.checkIn.blockers).toEqual([blocker]);
-    expect(readiness.checkOut.blockers).toEqual([blocker]);
+    expect(readiness.checkIn).toMatchObject({
+      eligible: true,
+      blockers: [],
+      warnings: ["HOUSEKEEPING_PENDING"],
+    });
   });
 
   it("validates materials and sends documented catalog requests", async () => {

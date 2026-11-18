@@ -11,9 +11,11 @@ import type {
   ReservationStatus,
   ReservationType,
   StaffReservation,
+  StayCheckInInput,
   StayCheckoutInput,
   StayReadiness,
   StayReadinessBlocker,
+  StayReadinessWarning,
   WalkInPaymentEvidenceResponse,
 } from "./types";
 
@@ -214,11 +216,11 @@ const stayBlockers: StayReadinessBlocker[] = [
   "PAYMENT_DUE",
   "INVALID_ASSIGNMENTS",
   "UNIT_OCCUPIED",
-  "UNIT_NOT_CLEAN",
   "RENTAL_ITEMS_OUTSTANDING",
   "RENTAL_PAYMENT_DUE",
   "ROOM_MATERIAL_INSPECTION_REQUIRED",
 ];
+const stayWarnings: StayReadinessWarning[] = ["HOUSEKEEPING_PENDING"];
 
 function validQuantity(value: unknown): value is string {
   return typeof value === "string" && /^\d{1,20}(?:\.\d{1,3})?$/.test(value);
@@ -238,39 +240,43 @@ export function parseStayReadiness(value: unknown): StayReadiness {
     action.blockers.every((item) =>
       stayBlockers.includes(item as StayReadinessBlocker),
     ) &&
-    (!checkout ||
-      (Array.isArray(action.rooms) &&
-        action.rooms.every((room) => {
-          if (
-            !isRecord(room) ||
-            !isRecord(room.accommodationUnit) ||
-            typeof room.accommodationUnit.id !== "string" ||
-            typeof room.accommodationUnit.code !== "string" ||
-            typeof room.accommodationUnit.name !== "string" ||
-            !Array.isArray(room.materials)
-          )
-            return false;
-          return room.materials.every((entry) => {
-            if (!isRecord(entry) || !isRecord(entry.material)) return false;
-            const material = entry.material;
-            const unit = material.unit;
-            return (
-              typeof material.id === "string" &&
-              typeof material.sku === "string" &&
-              typeof material.name === "string" &&
-              (material.kind === "CONSUMABLE" ||
-                material.kind === "REUSABLE") &&
-              (material.purpose === "WORK_SUPPLY" ||
-                material.purpose === "LINEN") &&
-              isRecord(unit) &&
-              typeof unit.id === "string" &&
-              typeof unit.code === "string" &&
-              (unit.symbol === null || typeof unit.symbol === "string") &&
-              validQuantity(entry.requiredQuantity) &&
-              validQuantity(entry.currentQuantity)
-            );
-          });
-        })));
+    (checkout ||
+      (Array.isArray(action.warnings) &&
+        action.warnings.every((item) =>
+          stayWarnings.includes(item as StayReadinessWarning),
+        ))) &&
+    Array.isArray(action.rooms) &&
+    action.rooms.every((room) => {
+      if (
+        !isRecord(room) ||
+        !isRecord(room.accommodationUnit) ||
+        typeof room.accommodationUnit.id !== "string" ||
+        typeof room.accommodationUnit.code !== "string" ||
+        typeof room.accommodationUnit.name !== "string" ||
+        !Array.isArray(room.materials)
+      )
+        return false;
+      return room.materials.every((entry) => {
+        if (!isRecord(entry) || !isRecord(entry.material)) return false;
+        const material = entry.material;
+        const unit = material.unit;
+        return (
+          typeof material.id === "string" &&
+          typeof material.sku === "string" &&
+          typeof material.name === "string" &&
+          (material.kind === "CONSUMABLE" || material.kind === "REUSABLE") &&
+          (material.purpose === "WORK_SUPPLY" ||
+            material.purpose === "LINEN") &&
+          isRecord(unit) &&
+          typeof unit.id === "string" &&
+          typeof unit.code === "string" &&
+          (unit.symbol === null || typeof unit.symbol === "string") &&
+          validQuantity(entry.requiredQuantity) &&
+          validQuantity(entry.currentQuantity) &&
+          (checkout || validQuantity(entry.availableQuantity))
+        );
+      });
+    });
   if (
     typeof value.reservationId !== "string" ||
     !isReservationStatus(value.status) ||
@@ -386,13 +392,14 @@ export async function getStayReadiness(id: string): Promise<StayReadiness> {
 
 export async function checkInReservation(
   id: string,
+  input: StayCheckInInput = {},
 ): Promise<StaffReservation> {
   return parseReservation(
     await apiRequest<unknown>(
       `/reservations/${encodeURIComponent(id)}/check-in`,
       {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify(input),
       },
     ),
   );

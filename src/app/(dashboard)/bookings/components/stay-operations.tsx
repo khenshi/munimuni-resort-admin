@@ -13,10 +13,13 @@ import {
 } from "@/lib/reservations/reservations-api";
 import type {
   StaffReservation,
+  StayCheckInRoom,
   StayCheckoutRoom,
+  StayRoomMaterialIssueInput,
   StayRoomMaterialInspectionInput,
   StayReadiness,
   StayReadinessBlocker,
+  StayReadinessWarning,
 } from "@/lib/reservations/types";
 
 import { RecordReservationPaymentDialog } from "./record-reservation-payment-dialog";
@@ -30,6 +33,13 @@ type InspectionDraftLine = {
 };
 
 type InspectionDraft = Record<string, Record<string, InspectionDraftLine>>;
+
+type IssueDraftLine = {
+  materialId: string;
+  quantity: string;
+};
+
+type IssueDraft = Record<string, Record<string, IssueDraftLine>>;
 
 const blockerLabels: Record<StayReadinessBlocker, string> = {
   BOOKING_REQUEST_PENDING: "Review the pending booking change before check-in.",
@@ -46,12 +56,15 @@ const blockerLabels: Record<StayReadinessBlocker, string> = {
   INVALID_ASSIGNMENTS:
     "Required physical-unit assignments are incomplete or invalid.",
   UNIT_OCCUPIED: "An assigned physical unit is currently occupied.",
-  UNIT_NOT_CLEAN:
-    "An assigned physical unit still requires housekeeping before check-in.",
   RENTAL_ITEMS_OUTSTANDING: "Rental equipment has not been returned.",
   RENTAL_PAYMENT_DUE: "The linked equipment rentals have an unpaid balance.",
   ROOM_MATERIAL_INSPECTION_REQUIRED:
     "Inspect and segregate the room linen before checkout.",
+};
+
+const warningLabels: Record<StayReadinessWarning, string> = {
+  HOUSEKEEPING_PENDING:
+    "Housekeeping is still pending for an assigned room. The guest may check in while the task continues.",
 };
 
 function checkoutInspectionDraft(rooms: StayCheckoutRoom[]): InspectionDraft {
@@ -67,6 +80,26 @@ function checkoutInspectionDraft(rooms: StayCheckoutRoom[]): InspectionDraft {
             damagedQuantity: "0",
             missingQuantity: "0",
             note: "",
+          },
+        ]),
+      ),
+    ]),
+  );
+}
+
+function checkInMaterialsDraft(rooms: StayCheckInRoom[]): IssueDraft {
+  return Object.fromEntries(
+    rooms.map((room) => [
+      room.accommodationUnit.id,
+      Object.fromEntries(
+        room.materials.map((entry) => [
+          entry.material.id,
+          {
+            materialId: entry.material.id,
+            quantity: Math.max(
+              0,
+              Number(entry.requiredQuantity) - Number(entry.currentQuantity),
+            ).toString(),
           },
         ]),
       ),
@@ -127,6 +160,73 @@ function checkoutInspectionInput(
   return { input, error: null };
 }
 
+function checkInMaterialsInput(
+  rooms: StayCheckInRoom[],
+  draft: IssueDraft,
+): { input: StayRoomMaterialIssueInput[] | null; error: string | null } {
+  const input: StayRoomMaterialIssueInput[] = [];
+  const requestedByMaterial = new Map<string, number>();
+  const availabilityByMaterial = new Map<
+    string,
+    { name: string; quantity: number }
+  >();
+  for (const room of rooms) {
+    const roomDraft = draft[room.accommodationUnit.id] ?? {};
+    const lines = [];
+    for (const entry of room.materials) {
+      const line = roomDraft[entry.material.id];
+      if (!line)
+        return {
+          input: null,
+          error: `Complete the check-in materials for ${room.accommodationUnit.name}.`,
+        };
+      if (!decimalInput(line.quantity))
+        return {
+          input: null,
+          error: `Use a non-negative quantity with up to three decimals for ${entry.material.name}.`,
+        };
+      const quantity = Number(line.quantity);
+      const shortage = Math.max(
+        0,
+        Number(entry.requiredQuantity) - Number(entry.currentQuantity),
+      );
+      const available = Number(entry.availableQuantity);
+      if (quantity > shortage + 0.0005)
+        return {
+          input: null,
+          error: `${entry.material.name} in ${room.accommodationUnit.name} cannot exceed the room shortage of ${entry.requiredQuantity} minus current stock.`,
+        };
+      if (quantity > available + 0.0005)
+        return {
+          input: null,
+          error: `${entry.material.name} cannot exceed the available stock of ${entry.availableQuantity}.`,
+        };
+      requestedByMaterial.set(
+        entry.material.id,
+        (requestedByMaterial.get(entry.material.id) ?? 0) + quantity,
+      );
+      availabilityByMaterial.set(entry.material.id, {
+        name: entry.material.name,
+        quantity: available,
+      });
+      lines.push({
+        materialId: line.materialId,
+        quantity: line.quantity.trim(),
+      });
+    }
+    input.push({ accommodationUnitId: room.accommodationUnit.id, lines });
+  }
+  for (const [materialId, quantity] of requestedByMaterial) {
+    const availability = availabilityByMaterial.get(materialId)!;
+    if (quantity > availability.quantity + 0.0005)
+      return {
+        input: null,
+        error: `The total check-in quantity for ${availability.name} cannot exceed available stock of ${availability.quantity}.`,
+      };
+  }
+  return { input, error: null };
+}
+
 function dateTime(value: string): string {
   return new Intl.DateTimeFormat("en-PH", {
     dateStyle: "medium",
@@ -178,6 +278,7 @@ export function StayOperations({
     null,
   );
   const [inspection, setInspection] = useState<InspectionDraft>({});
+  const [issueMaterials, setIssueMaterials] = useState<IssueDraft>({});
   const [error, setError] = useState<string | null>(null);
 
   const loadReadiness = useCallback(
@@ -220,6 +321,10 @@ export function StayOperations({
     readiness?.[action === "check-in" ? "checkIn" : "checkOut"];
   const checkoutRooms =
     action === "check-out" ? (readiness?.checkOut.rooms ?? []) : [];
+  const checkInRooms =
+    action === "check-in" ? (readiness?.checkIn.rooms ?? []) : [];
+  const checkInWarnings =
+    action === "check-in" ? (readiness?.checkIn.warnings ?? []) : [];
   const inspectionOnlyBlocker =
     action === "check-out" &&
     assessment?.blockers.length === 1 &&
@@ -231,16 +336,25 @@ export function StayOperations({
 
   function beginConfirmation() {
     setError(null);
-    if (action === "check-out")
-      setInspection(checkoutInspectionDraft(checkoutRooms));
+    if (action === "check-in")
+      setIssueMaterials(checkInMaterialsDraft(checkInRooms));
+    else setInspection(checkoutInspectionDraft(checkoutRooms));
     setConfirming(action);
   }
 
   async function performAction() {
+    const checkInInput =
+      action === "check-in"
+        ? checkInMaterialsInput(checkInRooms, issueMaterials)
+        : { input: null, error: null };
     const checkoutInput =
       action === "check-out"
         ? checkoutInspectionInput(checkoutRooms, inspection)
         : { input: undefined, error: null };
+    if (checkInInput.error) {
+      setError(checkInInput.error);
+      return;
+    }
     if (checkoutInput.error) {
       setError(checkoutInput.error);
       return;
@@ -251,7 +365,9 @@ export function StayOperations({
     try {
       const updated =
         action === "check-in"
-          ? await checkInReservation(reservation.id)
+          ? await checkInReservation(reservation.id, {
+              roomMaterials: checkInInput.input ?? [],
+            })
           : await checkOutReservation(reservation.id, {
               inspection: checkoutInput.input ?? undefined,
             });
@@ -360,6 +476,13 @@ export function StayOperations({
               ))}
             </ul>
           )}
+          {checkInWarnings.length > 0 && (
+            <ul className="mt-3 list-disc space-y-1 rounded-lg bg-warning-soft px-4 py-3 pl-9 text-sm text-warning-foreground">
+              {checkInWarnings.map((warning) => (
+                <li key={warning}>{warningLabels[warning]}</li>
+              ))}
+            </ul>
+          )}
           {canProceed && confirming !== action && (
             <div className="mt-4 flex justify-end">
               <Button size="sm" onClick={beginConfirmation}>
@@ -377,8 +500,79 @@ export function StayOperations({
               <p className="mt-1 text-xs text-muted-foreground">
                 {action === "check-out"
                   ? "Separate the current room stock into usable, damaged, and missing quantities. Checkout remains blocked until every line is accounted for."
-                  : "This records the backend’s current Manila timestamp. No custom time, payment, or unit assignment is submitted."}
+                  : "Edit the quantities issued to each room. Set a quantity to zero when the stockroom cannot provide it; the room standard remains unchanged."}
               </p>
+              {action === "check-in" &&
+                checkInRooms.some((room) => room.materials.length > 0) && (
+                  <div className="mt-4 space-y-4">
+                    {checkInRooms.map((room) => (
+                      <div
+                        key={room.accommodationUnit.id}
+                        className="rounded-lg border border-border-soft bg-background p-3"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <p className="font-semibold">
+                            {room.accommodationUnit.name} (
+                            {room.accommodationUnit.code})
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Editable issue quantities
+                          </p>
+                        </div>
+                        <div className="mt-3 space-y-3">
+                          {room.materials.map((entry) => {
+                            const line =
+                              issueMaterials[room.accommodationUnit.id]?.[
+                                entry.material.id
+                              ];
+                            if (!line) return null;
+                            return (
+                              <div
+                                key={entry.material.id}
+                                className="border-t border-border-soft pt-3 first:border-t-0 first:pt-0"
+                              >
+                                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                                  <span className="font-medium">
+                                    {entry.material.name}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    Required {entry.requiredQuantity} · Current{" "}
+                                    {entry.currentQuantity} · Available{" "}
+                                    {entry.availableQuantity}{" "}
+                                    {entry.material.unit.symbol ??
+                                      entry.material.unit.code}
+                                  </span>
+                                </div>
+                                <label className="mt-2 block text-xs text-muted-foreground">
+                                  <span className="mb-1 block">
+                                    Quantity to issue
+                                  </span>
+                                  <input
+                                    className="w-full rounded-[9px] border border-border bg-surface px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-3 focus:ring-primary/30"
+                                    inputMode="decimal"
+                                    value={line.quantity}
+                                    onChange={(event) =>
+                                      setIssueMaterials((current) => ({
+                                        ...current,
+                                        [room.accommodationUnit.id]: {
+                                          ...current[room.accommodationUnit.id],
+                                          [entry.material.id]: {
+                                            ...line,
+                                            quantity: event.target.value,
+                                          },
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </label>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               {action === "check-out" &&
                 checkoutRooms.some((room) => room.materials.length > 0) && (
                   <div className="mt-4 space-y-4">

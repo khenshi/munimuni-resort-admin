@@ -148,7 +148,6 @@ export type StayReadinessBlocker =
   | "PAYMENT_DUE"
   | "INVALID_ASSIGNMENTS"
   | "UNIT_OCCUPIED"
-  | "UNIT_NOT_CLEAN"
   | "RENTAL_ITEMS_OUTSTANDING"
   | "RENTAL_PAYMENT_DUE"
   | "ROOM_MATERIAL_INSPECTION_REQUIRED";
@@ -164,6 +163,21 @@ export interface StayRoomMaterialInspectionLineInput {
 export interface StayRoomMaterialInspectionInput {
   accommodationUnitId: string;
   lines: StayRoomMaterialInspectionLineInput[];
+}
+
+export interface StayRoomMaterialIssueLineInput {
+  materialId: string;
+  quantity: string;
+}
+
+export interface StayRoomMaterialIssueInput {
+  accommodationUnitId: string;
+  lines: StayRoomMaterialIssueLineInput[];
+}
+
+export interface StayCheckInInput {
+  operationKey?: string;
+  roomMaterials?: StayRoomMaterialIssueInput[];
 }
 
 export interface StayCheckoutInput {
@@ -187,6 +201,25 @@ export interface StayCheckoutRoom {
   }>;
 }
 
+export interface StayCheckInRoom {
+  accommodationUnit: { id: string; code: string; name: string };
+  materials: Array<{
+    material: {
+      id: string;
+      sku: string;
+      name: string;
+      kind: "CONSUMABLE" | "REUSABLE";
+      purpose: "WORK_SUPPLY" | "LINEN";
+      unit: { id: string; code: string; symbol: string | null };
+    };
+    requiredQuantity: string;
+    currentQuantity: string;
+    availableQuantity: string;
+  }>;
+}
+
+export type StayReadinessWarning = "HOUSEKEEPING_PENDING";
+
 export interface StayReadiness {
   reservationId: string;
   status: ReservationStatus;
@@ -195,7 +228,12 @@ export interface StayReadiness {
   overdue: boolean;
   occupantRegistration: StaffReservation["occupantRegistration"];
   paymentSummary: PaymentSummary;
-  checkIn: { eligible: boolean; blockers: StayReadinessBlocker[] };
+  checkIn: {
+    eligible: boolean;
+    blockers: StayReadinessBlocker[];
+    warnings: StayReadinessWarning[];
+    rooms: StayCheckInRoom[];
+  };
   checkOut: {
     eligible: boolean;
     blockers: StayReadinessBlocker[];

@@ -12,6 +12,7 @@ import {
   parseBookingRevisionList,
   placeRevisionHold,
   previewBookingChange,
+  recordBookingChangePayment,
   rejectBookingChangeRequest,
 } from "@/lib/booking-changes/booking-changes-api";
 
@@ -104,7 +105,8 @@ describe("booking change API", () => {
       .fn()
       .mockResolvedValueOnce(jsonResponse(change))
       .mockResolvedValueOnce(jsonResponse({ ...change, status: "APPROVED" }))
-      .mockResolvedValueOnce(jsonResponse({ ...change, status: "REJECTED" }));
+      .mockResolvedValueOnce(jsonResponse({ ...change, status: "REJECTED" }))
+      .mockResolvedValueOnce(jsonResponse({ ...change, status: "APPROVED" }));
     vi.stubGlobal("fetch", fetchMock);
 
     await getBookingChangeRequest("change/1");
@@ -118,6 +120,13 @@ describe("booking change API", () => {
     await rejectBookingChangeRequest("change/1", {
       internalReason: "Insufficient information",
       guestMessage: "Please submit a new request with more detail.",
+    });
+    await recordBookingChangePayment("change/1", {
+      amount: "300.00",
+      method: "CASH",
+      note: "Received at front desk",
+      receivedAt: "2026-10-14T02:00:00.000Z",
+      idempotencyKey: "idempotency-payment-1",
     });
 
     expect(fetchMock).toHaveBeenNthCalledWith(
@@ -147,6 +156,20 @@ describe("booking change API", () => {
         body: JSON.stringify({
           internalReason: "Insufficient information",
           guestMessage: "Please submit a new request with more detail.",
+        }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      "/api/backend/booking-change-requests/change%2F1/payment",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          amount: "300.00",
+          method: "CASH",
+          note: "Received at front desk",
+          receivedAt: "2026-10-14T02:00:00.000Z",
+          idempotencyKey: "idempotency-payment-1",
         }),
       }),
     );

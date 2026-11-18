@@ -28,6 +28,7 @@ import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
 import type { StaffPaymentSubmission } from "@/lib/payments/types";
 import { useSearchParams } from "next/navigation";
 import { BookingChangeSummary } from "./booking-change-summary";
+import { LedgerActionDialog } from "@/app/(dashboard)/payments/components/payment-ledger-view";
 import { useBookingActors, type BookingActor } from "./use-booking-actors";
 import { useBookingReferences } from "./use-booking-references";
 import {
@@ -883,6 +884,7 @@ function BookingChangeRequestDialog({
   const [mode, setMode] = useState<
     "approve" | "reject" | "cancel" | "dismiss-hold" | null
   >(null);
+  const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const [internalReason, setInternalReason] = useState("");
   const [guestMessage, setGuestMessage] = useState("");
   const [confirmedQuote, setConfirmedQuote] = useState(false);
@@ -902,6 +904,11 @@ function BookingChangeRequestDialog({
     hasPermission(user, permissions.reservationsAmend) &&
     request.kind === "REVISION_HOLD" &&
     (request.status === "PENDING" || request.status === "AWAITING_CONTACT");
+  const canRecordPayment =
+    canReview &&
+    hasPermission(user, permissions.paymentsCreate) &&
+    request.kind === "AMENDMENT" &&
+    request.status === "AWAITING_PAYMENT";
   const approvalWaiverActive = waiveFee && canWaiveFee;
 
   useEffect(() => {
@@ -1039,6 +1046,39 @@ function BookingChangeRequestDialog({
     }
   }
 
+  if (recordPaymentOpen) {
+    return (
+      <LedgerActionDialog
+        action={{ type: "payment" }}
+        reservationId={request.reservationId}
+        bookingChangeId={request.id}
+        settlements={[]}
+        initialAmount={request.paymentRequiredAmount ?? ""}
+        context={
+          <div className="rounded-lg border border-primary/20 bg-primary-soft px-3 py-2 text-sm">
+            <p className="font-semibold">Booking change payment</p>
+            <p className="mt-1 text-muted-foreground">
+              Accepted amounts: {money(request.paymentRequiredAmount ?? "0.00")}
+              {request.paymentFullAmount &&
+              request.paymentFullAmount !== request.paymentRequiredAmount
+                ? ` or ${money(request.paymentFullAmount)}`
+                : ""}
+              . Saving the payment will finalize this booking change.
+            </p>
+          </div>
+        }
+        onClose={() => setRecordPaymentOpen(false)}
+        onReload={async () => {
+          onUpdated(await getBookingChangeRequest(request.id));
+        }}
+        onSaved={async () => {
+          onUpdated(await getBookingChangeRequest(request.id));
+          setRecordPaymentOpen(false);
+        }}
+      />
+    );
+  }
+
   return (
     <Dialog
       title={`${kindLabels[request.kind]} request`}
@@ -1098,6 +1138,15 @@ function BookingChangeRequestDialog({
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                  {canRecordPayment && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setRecordPaymentOpen(true)}
+                    >
+                      Record payment
+                    </Button>
+                  )}
                   {request.feeQuote && request.status === "PENDING" && (
                     <Button
                       variant="primary"

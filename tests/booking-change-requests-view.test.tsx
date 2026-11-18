@@ -21,7 +21,9 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   detail: vi.fn(),
   reject: vi.fn(),
+  recordPayment: vi.fn(),
   proofs: vi.fn(),
+  paymentAccounts: vi.fn(),
 }));
 
 vi.mock("@/lib/payments/payment-submissions-api", () => ({
@@ -38,6 +40,11 @@ vi.mock("@/lib/booking-changes/booking-changes-api", () => ({
   getBookingChangeRequest: mocks.detail,
   listBookingChangeRequests: mocks.list,
   rejectBookingChangeRequest: mocks.reject,
+  recordBookingChangePayment: mocks.recordPayment,
+}));
+
+vi.mock("@/lib/payment-accounts/payment-accounts-api", () => ({
+  listActiveStaffPaymentAccounts: mocks.paymentAccounts,
 }));
 
 vi.mock("@/lib/reservations/reservations-api", () => ({
@@ -119,6 +126,10 @@ beforeEach(() => {
   mocks.reject
     .mockReset()
     .mockResolvedValue({ ...request, status: "REJECTED" });
+  mocks.recordPayment
+    .mockReset()
+    .mockResolvedValue({ ...request, status: "APPROVED" });
+  mocks.paymentAccounts.mockReset().mockResolvedValue([]);
 });
 
 afterEach(cleanup);
@@ -160,6 +171,52 @@ describe("BookingChangeRequestsView", () => {
       "href",
       "/payment-management?view=proofs&submissionId=proof-1",
     );
+  });
+
+  it("lets staff record an accepted booking-change payment", async () => {
+    const awaiting = {
+      ...request,
+      kind: "AMENDMENT",
+      status: "AWAITING_PAYMENT",
+      paymentRequiredAmount: "200.00",
+      paymentFullAmount: "300.00",
+      paymentDueAt: "2026-12-01T02:00:00.000Z",
+    };
+    mocks.permissions.push("payments:create");
+    mocks.list.mockResolvedValue({
+      data: [awaiting],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    mocks.detail
+      .mockResolvedValueOnce(awaiting)
+      .mockResolvedValueOnce({ ...awaiting, status: "APPROVED" });
+
+    render(<BookingChangeRequestsView />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record payment" }),
+    );
+    expect(
+      await screen.findByText("Booking change payment"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Amount" })).toHaveValue(
+      "200.00",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+
+    await waitFor(() =>
+      expect(mocks.recordPayment).toHaveBeenCalledWith(
+        "change-1",
+        expect.objectContaining({
+          amount: "200.00",
+          method: "CASH",
+          idempotencyKey: expect.any(String),
+        }),
+      ),
+    );
+    expect(mocks.detail).toHaveBeenCalledWith("change-1");
   });
   it("loads all booking changes by default and approves against the saved server quote", async () => {
     render(<BookingChangeRequestsView />);

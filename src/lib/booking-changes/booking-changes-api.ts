@@ -23,6 +23,7 @@ import type {
   RejectBookingChangeInput,
   StaffBookingChange,
 } from "./types";
+import type { RecordPaymentInput } from "@/lib/payments/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -404,6 +405,18 @@ export async function rejectBookingChangeRequest(
   return parseBookingChange(
     await apiRequest<unknown>(
       `/booking-change-requests/${encodeURIComponent(id)}/reject`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  );
+}
+
+export async function recordBookingChangePayment(
+  id: string,
+  input: RecordPaymentInput,
+): Promise<StaffBookingChange> {
+  return parseBookingChange(
+    await apiRequest<unknown>(
+      `/booking-change-requests/${encodeURIComponent(id)}/payment`,
       { method: "POST", body: JSON.stringify(input) },
     ),
   );

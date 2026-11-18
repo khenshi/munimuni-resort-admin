@@ -44,6 +44,7 @@ import {
   bookingFileFingerprint,
   paymentProofError,
 } from "@/lib/reservations/create-booking";
+import { recordBookingChangePayment } from "@/lib/booking-changes/booking-changes-api";
 import {
   getRefundEvidence,
   getPaymentHistory,
@@ -143,6 +144,7 @@ type ReservationLedgerProps = {
   summaryTitle?: string;
   onBusyChange?: (busy: boolean) => void;
   reservationId?: string;
+  bookingChangeId?: string;
   onUpdated?: () => Promise<void>;
 };
 
@@ -207,6 +209,7 @@ export function ReservationPaymentLedgerView(props: ReservationLedgerProps) {
 
 function ReservationLedgerDetail({
   reservationId,
+  bookingChangeId,
   onUpdated,
   onBusyChange,
   summaryTitle,
@@ -482,6 +485,7 @@ function ReservationLedgerDetail({
           action={action}
           onBusyChange={onBusyChange}
           reservationId={ledger.reservation.id}
+          bookingChangeId={bookingChangeId}
           settlements={visibleSettlements}
           onClose={() => setAction(null)}
           onReload={refreshAfterMutation}
@@ -766,6 +770,7 @@ export function RefundActionDialog({
 export function LedgerActionDialog({
   action,
   reservationId,
+  bookingChangeId,
   settlements,
   fixedSettlementId,
   initialAmount,
@@ -779,6 +784,7 @@ export function LedgerActionDialog({
   onBusyChange?: (busy: boolean) => void;
   action: Action;
   reservationId: string;
+  bookingChangeId?: string;
   settlements: RefundSettlement[];
   fixedSettlementId?: string;
   initialAmount?: string;
@@ -933,13 +939,21 @@ export function LedgerActionDialog({
         };
         const nextAttempt = getIdempotencyAttempt(
           attempt,
-          JSON.stringify({ action: action.type, reservationId, ...input }),
+          JSON.stringify({
+            action: action.type,
+            reservationId,
+            bookingChangeId,
+            ...input,
+          }),
         );
         setAttempt(nextAttempt);
-        await recordPayment(reservationId, {
+        const paymentInput = {
           ...input,
           idempotencyKey: nextAttempt.key,
-        });
+        };
+        if (bookingChangeId)
+          await recordBookingChangePayment(bookingChangeId, paymentInput);
+        else await recordPayment(reservationId, paymentInput);
       } else if (action.type === "refund") {
         const input = {
           amount: normalizedAmount,

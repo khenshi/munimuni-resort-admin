@@ -1,5 +1,14 @@
 # Important Decisions
 
+## Staff-recorded booking-change payments (2026-11-19)
+
+Staff may record a payment directly from an `AWAITING_PAYMENT` amendment in the
+Booking Changes detail view. The action reuses the existing payment method,
+receiving-account, external-reference, note, and idempotency rules; it accepts
+only the saved required or full amount. The backend records the payment and
+finalizes the amendment in one transaction, so a normal reservation payment
+cannot accidentally leave the change unresolved. No schema change is needed.
+
 ## Configurable voucher redemption limits (2026-11-18)
 
 Vouchers use a nullable maximum redemption count: positive values cap

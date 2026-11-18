@@ -7,25 +7,35 @@ through the permission-gated `/booking-date-blocks` route. The UI uses the
 backend's exclusive end-date contract but presents an inclusive blocked-through
 date. Reasons are optional and reopening has no reason input.
 
-| Method | API route | Frontend usage |
-| ------ | --------- | -------------- |
-| GET | `/booking-date-blocks` | Active/inactive list with date and status filters |
-| POST | `/booking-date-blocks` | Create a global block for new bookings |
-| POST | `/booking-date-blocks/:id/deactivate` | Reopen an active block |
+| Method | API route                             | Frontend usage                                    |
+| ------ | ------------------------------------- | ------------------------------------------------- |
+| GET    | `/booking-date-blocks`                | Active/inactive list with date and status filters |
+| POST   | `/booking-date-blocks`                | Create a global block for new bookings            |
+| POST   | `/booking-date-blocks/:id/deactivate` | Reopen an active block                            |
 
 Public package availability and quote responses now accept
 `BOOKING_DATE_BLOCKED` and `bookingDateBlock`; the package detail view shows a
-readable blocked date range. Existing reservations remain unchanged.
+readable blocked date range. The create endpoint rejects overlaps with blocking
+reservations, unexpired checkout holds, and unexpired booking-change inventory
+holds, while checked-out and cancelled reservations are allowed. It returns
+readable references, date ranges, and hold expiry times for the admin dialog.
+Existing reservations remain unchanged.
 
 ## Checkout room-material accountability (2026-11-12)
 
 The admin now follows the checkout room-material contract. Stay readiness shows
-room-standard LINEN materials and current quantities; check-in is the room issue
-point; checkout collects usable, damaged, and missing quantities and sends them
-to the reservation checkout endpoint. The backend owns validation and records
-usable transfers to laundry, damaged disposal, and missing adjustments. Checkout
-does not create a task in its transaction; the backend creates post-checkout
-housekeeping work afterward.
+room-standard LINEN materials, current quantities, and stockroom availability;
+the check-in confirmation lets staff edit and submit one issue quantity per
+material, including zero. The backend owns validation and leaves room standards
+unchanged. Open housekeeping tasks are shown as a non-blocking warning, remain
+linked from booking/unit details, and can continue after guest check-in.
+Overnight checkout releases remaining room assignment availability while
+preserving history; day-tour capacity remains consumed for the used date.
+Checkout collects usable, damaged, and missing quantities and sends them to the
+reservation checkout endpoint. The backend records usable transfers to laundry,
+damaged disposal, and missing adjustments. Checkout does not create a task in
+its transaction; the backend creates post-checkout housekeeping work afterward.
+No separate shortage record is created for an unissued check-in quantity.
 
 Housekeeping task detail shows saved materials and room requirements only. Task
 start accepts only its operation/version fields; room inspection is not part of
@@ -196,7 +206,7 @@ transaction report is connected below.
 | `DELETE` | `/accommodation-types/:id/images/:imageId` | Delete an image with confirmation                                           |
 | `GET`    | `/accommodation-units`                     | Fresh backend search, filtering, pagination, and validated cleanliness data |
 | `GET`    | `/accommodation-units/:id`                 | Physical-unit details with validated cleanliness data                       |
-| `GET`    | `/accommodation-units/:id/bookings`       | Upcoming and checked-in bookings shown in the physical-unit detail modal   |
+| `GET`    | `/accommodation-units/:id/bookings`        | Upcoming and checked-in bookings shown in the physical-unit detail modal    |
 | `POST`   | `/accommodation-units`                     | Create a physical unit                                                      |
 | `PATCH`  | `/accommodation-units/:id`                 | Edit unit details or operational status                                     |
 | `DELETE` | `/accommodation-units/:id`                 | Permanently delete an inactive, unreferenced unit                           |
@@ -237,7 +247,7 @@ transaction report is connected below.
 | `GET`   | `/housekeeping/assignees`                    | Eligible HRIS staff-profile discovery with workload and availability warnings                                |
 | `PATCH` | `/housekeeping/tasks/:id/assignee`           | Authorized staff assign or unassign an open task by HRIS staff-profile ID                                    |
 | `PUT`   | `/housekeeping/tasks/:id/materials`          | Replace the complete pending-task material plan                                                              |
-| `PATCH` | `/housekeeping/tasks/:id/requirements`       | Administrator amendment of a pending task plan with version                                                 |
+| `PATCH` | `/housekeeping/tasks/:id/requirements`       | Administrator amendment of a pending task plan with version                                                  |
 | `POST`  | `/housekeeping/tasks/:id/start-preview`      | Read-only saved-material stock and blocker preview                                                           |
 | `POST`  | `/housekeeping/tasks/:id/start`              | Versioned, idempotent atomic start that issues the saved task plan; no room inspection payload               |
 | `POST`  | `/housekeeping/tasks/:id/completion-preview` | Read-only outstanding-holding and blocker preview                                                            |
@@ -360,14 +370,14 @@ distinct from explicitly null clock times and zero-minute breaks.
 There is no direct admin-correction endpoint in the inspected controller; all
 corrections retain the existing request/review workflow.
 
-| Method | API route                          | Frontend usage                                            |
-| ------ | ---------------------------------- | --------------------------------------------------------- |
-| `GET`  | `/hris/duties`                     | List published duties and their attendance state          |
+| Method | API route                          | Frontend usage                                             |
+| ------ | ---------------------------------- | ---------------------------------------------------------- |
+| `GET`  | `/hris/duties`                     | List published duties and their attendance state           |
 | `GET`  | `/hris/summary`                    | Load staff-scoped attendance totals for the profile dialog |
-| `POST` | `/hris/duties/:id/attendance`      | Record first attendance                                   |
-| `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal                    |
-| `GET`  | `/hris/corrections`                | List correction requests for the selected range           |
-| `POST` | `/hris/corrections/:id/review`     | Approve with optional reason; reject with required reason |
+| `POST` | `/hris/duties/:id/attendance`      | Record first attendance                                    |
+| `POST` | `/hris/attendance/:id/corrections` | Submit a versioned correction proposal                     |
+| `GET`  | `/hris/corrections`                | List correction requests for the selected range            |
+| `POST` | `/hris/corrections/:id/review`     | Approve with optional reason; reject with required reason  |
 
 ### HRIS leave
 
@@ -446,11 +456,11 @@ to historical extra lines.
 
 ### Stay operations
 
-| Method | API route                          | Frontend usage                                                                 |
-| ------ | ---------------------------------- | ------------------------------------------------------------------------------ |
-| `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness with checkout room-material lines and blockers              |
-| `POST` | `/reservations/:id/check-in`       | Permission-gated check-in that issues eligible LINEN room standards            |
-| `POST` | `/reservations/:id/check-out`      | Permission-gated checkout with usable/damaged/missing room-material inspection |
+| Method | API route                          | Frontend usage                                                                                                        |
+| ------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/reservations/:id/stay-readiness` | Advisory readiness with editable check-in issue lines, checkout inspection lines, blockers, and non-blocking warnings |
+| `POST` | `/reservations/:id/check-in`       | Permission-gated check-in with staff-edited LINEN issue quantities, including zero; open housekeeping is allowed      |
+| `POST` | `/reservations/:id/check-out`      | Permission-gated checkout with usable/damaged/missing room-material inspection                                        |
 
 ### Equipment-rental operations
 
@@ -476,12 +486,12 @@ the payment-first booking-request workflow above.
 
 ### Guests and occupants
 
-| Method  | API route                     | Frontend usage                              |
-| ------- | ----------------------------- | ------------------------------------------- |
-| `GET`   | `/guests`                     | Search and paginate canonical guest records |
-| `GET`   | `/guests/:id`                 | Guest profile and reservation history       |
-| `PATCH` | `/guests/:id`                 | Correct canonical guest information         |
-| `GET`   | `/reservations/:id/occupants` | Load the reservation's full guest list, including a derived Adult/Minor label |
+| Method  | API route                     | Frontend usage                                                                       |
+| ------- | ----------------------------- | ------------------------------------------------------------------------------------ |
+| `GET`   | `/guests`                     | Search and paginate canonical guest records                                          |
+| `GET`   | `/guests/:id`                 | Guest profile and reservation history                                                |
+| `PATCH` | `/guests/:id`                 | Correct canonical guest information                                                  |
+| `GET`   | `/reservations/:id/occupants` | Load the reservation's full guest list, including a derived Adult/Minor label        |
 | `PUT`   | `/reservations/:id/occupants` | Replace the complete guest list with required birth dates; category is not submitted |
 
 ### Payments and proof review
@@ -576,6 +586,7 @@ callers. Public booking-management routes remain documented separately.
 | `GET`  | `/booking-change-requests/:id`                      | Permission-gated detail with payment/cutoff/settlement state          |
 | `POST` | `/booking-change-requests/:id/approve`              | Quoted guest-request approval with payment-gated outcome              |
 | `POST` | `/booking-change-requests/:id/reject`               | Guest-request rejection and payment-blocked amendment cancellation UI |
+| `POST` | `/booking-change-requests/:id/payment`              | Staff-recorded accepted payment that finalizes an awaiting amendment  |
 | `POST` | `/reservations/:id/change-preview`                  | Protected reservation change preview                                  |
 | `POST` | `/reservations/:id/amend`                           | Protected reservation amendment preview/submit                        |
 | `POST` | `/reservations/:id/cancel`                          | Protected reservation cancellation workflow                           |
@@ -587,18 +598,18 @@ callers. Public booking-management routes remain documented separately.
 
 Phases 1–5 add validated task, material, and movement API boundaries,
 permission keys, navigation gates, unit-cleanliness response compatibility,
-the `UNIT_NOT_CLEAN` stay-readiness blocker, task lifecycle, material catalog,
-and immutable movement history with idempotent mutations.
+the non-blocking `HOUSEKEEPING_PENDING` stay-readiness warning, task lifecycle,
+material catalog, and immutable movement history with idempotent mutations.
 
 ### Public reservation workflow
 
-| Method | API route                                         | Current frontend status                                                             |
-| ------ | ------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `POST` | `/public/reservations/lookup`                     | Reference-only reservation overview and refreshed balance in `/catalog/reservation` |
-| `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation`                                 |
+| Method | API route                                         | Current frontend status                                                                        |
+| ------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST` | `/public/reservations/lookup`                     | Reference-only reservation overview and refreshed balance in `/catalog/reservation`            |
+| `POST` | `/public/reservations/occupants/lookup`           | Reference-only guest list in `/catalog/reservation`                                            |
 | `PUT`  | `/public/reservations/occupants`                  | Contact-email-authorized guest-list replacement with required birth dates; category is derived |
-| `POST` | `/public/reservations/payment-submissions`        | Remaining-balance proof upload with stable retry identity in `/catalog/reservation` |
-| `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation`                                  |
+| `POST` | `/public/reservations/payment-submissions`        | Remaining-balance proof upload with stable retry identity in `/catalog/reservation`            |
+| `POST` | `/public/reservations/payment-submissions/lookup` | Guest-safe proof history in `/catalog/reservation`                                             |
 
 ### Public booking management workflow
 
@@ -692,17 +703,17 @@ labeled as loaded-queue information rather than global metrics.
 
 ### Partially connected and honest skeleton routes
 
-| Frontend route                | Backend capability not covered by the current guide                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend route                | Backend capability not covered by the current guide                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/front-desk`                 | Stay queues and positive backend-derived tab totals are connected; the standalone Walk-in button opens the shared permission-gated booking modal |
-| `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page |
-| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                               |
-| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                        |
-| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion              |
-| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock       |
-| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                          |
-| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                            |
-| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                    |
+| `/inventory`                  | Materials and material-unit catalog with authoritative balances, holdings, and permission-gated catalog edits; default Inventory page            |
+| `/inventory/materials`        | Compatibility route for the material catalog workflow                                                                                            |
+| `/inventory/movements`        | Permission-gated immutable movement history and independent stock operations                                                                     |
+| `/housekeeping`               | Permission-gated task queue and lifecycle with source/type display, HRIS-staff assignment, and holding-aware completion                          |
+| `/housekeeping/configuration` | Permission-aware task-type templates, room-type standards, and physical-unit additions are connected; saves do not issue stock                   |
+| `/hris`                       | Daily HRIS workflows and Configuration catalog administration are connected; history schemas remain pending                                      |
+| `/hris/configuration`         | Compatibility entry into the Configuration tab at `/hris`                                                                                        |
+| `/my-hris`                    | Linked employee self-service profile, summary, and published duties are connected                                                                |
 
 ## Regression reconciliation
 
@@ -809,10 +820,10 @@ continues in its existing dialog until approval creates a reservation.
 
 ## Reservation additional charges (2026-11-17)
 
-| Method | Route | Frontend workflow |
-| --- | --- | --- |
-| GET | `/reservations/:id/additional-charges` | Additional-charge history on booking Overview/Payments, gated by `reservations:update` |
-| POST | `/reservations/:id/additional-charges` | Add charge for confirmed/checked-in bookings, with quantity, unit price, optional description and stable idempotency key |
+| Method | Route                                  | Frontend workflow                                                                                                        |
+| ------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/reservations/:id/additional-charges` | Additional-charge history on booking Overview/Payments, gated by `reservations:update`                                   |
+| POST   | `/reservations/:id/additional-charges` | Add charge for confirmed/checked-in bookings, with quantity, unit price, optional description and stable idempotency key |
 
 The existing backend computes saved subtotals and outstanding balance. A saved
 charge refreshes booking details, readiness and the embedded payment ledger;

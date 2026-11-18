@@ -4,9 +4,30 @@
   payment-review access. Request details show the amount, reference, and
   submission time, and link to the exact proof in Payment Review.
 
-Last updated: 2026-11-18
+Last updated: 2026-11-19
 
 ## Current status
+
+- Staff-recorded booking-change payments (2026-11-19): the Booking Changes
+  detail modal now exposes Record payment for `AWAITING_PAYMENT` amendments to
+  staff with `payments:create`. It reuses the existing payment method/account
+  rules, accepts the saved required or full amount, and refreshes the request
+  after the backend atomically records and finalizes it. No schema change was
+  required.
+
+- Early checkout and non-blocking housekeeping (2026-11-19): overnight
+  checkout releases remaining room assignment availability while preserving
+  the original assignment and housekeeping task history. Open housekeeping
+  tasks now appear as a non-blocking check-in warning; guests may check in and
+  material issuance remains required. Day-tour capacity remains consumed for
+  the used date. No database schema change was required.
+
+- Editable check-in room-material issuance (2026-11-18): stay readiness now
+  shows room-standard linen, current room stock, and available stockroom
+  quantities. Staff can edit the quantity issued for each material, including
+  zero when stock is unavailable; the backend validates and posts only the
+  submitted quantity while leaving room standards unchanged. No separate
+  shortage record or database change was added.
 
 - Configurable voucher redemption limits (2026-11-18): voucher administration
   supports limited or unlimited uses. The backend counts successful redemptions
@@ -63,7 +84,11 @@ Last updated: 2026-11-18
   enforced by the backend across public availability/quotes, checkout holds,
   staff bookings, payment approval, and booking amendments. Existing confirmed
   bookings are unchanged; block reasons are optional and reopening a block does
-  not require a separate reason.
+  not require a separate reason. New blocks are rejected when their dates
+  overlap an active reservation, an unexpired checkout hold, or an unexpired
+  booking-change inventory hold; checked-out and cancelled reservations are
+  allowed. The create dialog lists readable booking references, overlapping
+  dates, and hold expiry times returned by the backend.
 
 - Package guest pricing (2026-11-14): package administration now supports
   zero-or-more included guests for fixed day tours and overnight packages,

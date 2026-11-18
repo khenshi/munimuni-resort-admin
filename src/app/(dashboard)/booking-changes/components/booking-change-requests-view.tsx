@@ -50,6 +50,7 @@ import type {
   StaffBookingChange,
 } from "@/lib/booking-changes/types";
 import type { StaffReservation } from "@/lib/reservations/types";
+import { listReservations } from "@/lib/reservations/reservations-api";
 import { hasPermission, permissions } from "@/lib/auth/permissions";
 import {
   useCallback,
@@ -172,6 +173,7 @@ function guestActorDisplay(
 function matchesBookingChange(
   request: StaffBookingChange,
   filters: BookingChangeFilters,
+  referenceMatches: ReadonlySet<string>,
 ): boolean {
   const term = filters.search.trim().toLocaleLowerCase();
   const createdAt = Date.parse(request.createdAt);
@@ -188,7 +190,9 @@ function matchesBookingChange(
     (!filters.source || request.source === filters.source) &&
     (from === null || createdAt >= from) &&
     (to === null || createdAt < to) &&
-    (!term || bookingChangeSearchText(request).includes(term))
+    (!term ||
+      bookingChangeSearchText(request).includes(term) ||
+      referenceMatches.has(request.reservationId))
   );
 }
 
@@ -216,6 +220,34 @@ async function loadAllBookingChangeRequests(
   }
 
   return all;
+}
+
+async function loadBookingReferenceMatches(
+  search: string,
+  isCurrent: () => boolean,
+): Promise<Set<string>> {
+  const matches = new Set<string>();
+  const term = search.trim().toLocaleLowerCase();
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && isCurrent()) {
+    const result = await listReservations({
+      search: search.trim(),
+      page,
+      limit: bulkPageSize,
+    });
+    if (!isCurrent()) return matches;
+    for (const reservation of result.data) {
+      // Reservation search also matches contacts and packages; only extend
+      // request search with actual booking-reference matches.
+      if (reservation.bookingReference.toLocaleLowerCase().includes(term))
+        matches.add(reservation.id);
+    }
+    totalPages = result.pagination.totalPages;
+    page += 1;
+  }
+  return matches;
 }
 
 function errorMessage(error: unknown): string {
@@ -312,6 +344,7 @@ export function BookingChangeRequestsView() {
   const queueCache = useRef<{
     key: string;
     data: StaffBookingChange[];
+    referenceMatches: Set<string>;
   } | null>(null);
   const canReadReservations = hasPermission(user, permissions.reservationsRead);
   const canReadActors = hasPermission(user, permissions.usersRead);
@@ -379,7 +412,7 @@ export function BookingChangeRequestsView() {
   const load = useCallback(async () => {
     if (!canReview) return;
     const request = ++requestSequence.current;
-    const filterKey = JSON.stringify(filters);
+    const filterKey = JSON.stringify({ filters, canReadReservations });
     setLoading(true);
     setError(null);
     try {
@@ -395,17 +428,21 @@ export function BookingChangeRequestsView() {
         return;
       }
 
-      const cached =
-        queueCache.current?.key === filterKey
-          ? queueCache.current.data
-          : await loadAllBookingChangeRequests(
-              filters.status,
-              () => request === requestSequence.current,
-            );
-      if (!cached || request !== requestSequence.current) return;
-      queueCache.current = { key: filterKey, data: cached };
-      const filtered = cached.filter((item) =>
-        matchesBookingChange(item, filters),
+      let cached = queueCache.current;
+      if (cached?.key !== filterKey) {
+        const isCurrent = () => request === requestSequence.current;
+        const [data, referenceMatches] = await Promise.all([
+          loadAllBookingChangeRequests(filters.status, isCurrent),
+          filters.search.trim() && canReadReservations
+            ? loadBookingReferenceMatches(filters.search, isCurrent)
+            : Promise.resolve(new Set<string>()),
+        ]);
+        if (!data || !isCurrent()) return;
+        cached = { key: filterKey, data, referenceMatches };
+        queueCache.current = cached;
+      }
+      const filtered = cached.data.filter((item) =>
+        matchesBookingChange(item, filters, cached.referenceMatches),
       );
       if (request !== requestSequence.current) return;
       const start = (page - 1) * pageSize;
@@ -416,7 +453,14 @@ export function BookingChangeRequestsView() {
     } finally {
       if (request === requestSequence.current) setLoading(false);
     }
-  }, [canReview, filters, hasAdvancedFilters, page, pageSize]);
+  }, [
+    canReview,
+    canReadReservations,
+    filters,
+    hasAdvancedFilters,
+    page,
+    pageSize,
+  ]);
 
   useEffect(() => {
     const sequence = requestSequence;
@@ -594,7 +638,7 @@ export function BookingChangeRequestsView() {
                       search: event.target.value,
                     }))
                   }
-                  placeholder="Request, reservation, guest or reason"
+                  placeholder="Booking reference, request, guest or reason"
                 />
               </Field>
               <Field label="From date">

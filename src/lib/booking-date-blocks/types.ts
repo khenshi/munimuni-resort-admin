@@ -35,3 +35,21 @@ export interface CreateBookingDateBlockInput {
   endDate: string;
   reason?: string;
 }
+
+export type BookingDateBlockConflictKind =
+  "RESERVATION" | "CHECKOUT_HOLD" | "BOOKING_CHANGE_HOLD";
+
+export interface BookingDateBlockConflict {
+  kind: BookingDateBlockConflictKind;
+  reference: string;
+  status: string;
+  packageName: string;
+  packageType: "DAY_TOUR" | "OVERNIGHT";
+  startDate: string;
+  /** The end date is exclusive in the backend contract. */
+  endDate: string;
+  guestCount: number;
+  contactName: string | null;
+  contactEmail: string | null;
+  expiresAt: string | null;
+}

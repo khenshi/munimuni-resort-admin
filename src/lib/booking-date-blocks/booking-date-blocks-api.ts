@@ -1,11 +1,40 @@
 import { ApiRequestError, apiRequest } from "@/lib/api";
 import type {
   BookingDateBlock,
+  BookingDateBlockConflict,
   BookingDateBlockList,
   BookingDateBlockStatus,
   CreateBookingDateBlockInput,
   ListBookingDateBlocksQuery,
 } from "./types";
+
+function isConflict(value: unknown): value is BookingDateBlockConflict {
+  if (!isRecord(value)) return false;
+  return (
+    (value.kind === "RESERVATION" ||
+      value.kind === "CHECKOUT_HOLD" ||
+      value.kind === "BOOKING_CHANGE_HOLD") &&
+    typeof value.reference === "string" &&
+    typeof value.status === "string" &&
+    typeof value.packageName === "string" &&
+    (value.packageType === "DAY_TOUR" || value.packageType === "OVERNIGHT") &&
+    typeof value.startDate === "string" &&
+    typeof value.endDate === "string" &&
+    typeof value.guestCount === "number" &&
+    (typeof value.contactName === "string" || value.contactName === null) &&
+    (typeof value.contactEmail === "string" || value.contactEmail === null) &&
+    (typeof value.expiresAt === "string" || value.expiresAt === null)
+  );
+}
+
+export function getBookingDateBlockConflicts(
+  error: unknown,
+): BookingDateBlockConflict[] {
+  if (!(error instanceof ApiRequestError)) return [];
+  if (error.body?.code !== "BOOKING_DATE_BLOCK_BOOKING_CONFLICT") return [];
+  if (!Array.isArray(error.body.conflicts)) return [];
+  return error.body.conflicts.filter(isConflict);
+}
 
 const statuses: BookingDateBlockStatus[] = ["ACTIVE", "INACTIVE"];
 

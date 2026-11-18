@@ -25,8 +25,10 @@ import { ApiRequestError } from "@/lib/api";
 import {
   createBookingDateBlock,
   deactivateBookingDateBlock,
+  getBookingDateBlockConflicts,
   listBookingDateBlocks,
   type BookingDateBlock,
+  type BookingDateBlockConflict,
   type BookingDateBlockStatus,
 } from "@/lib/booking-date-blocks";
 
@@ -62,6 +64,11 @@ function errorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof ApiRequestError)) return fallback;
   if (error.status === 403)
     return "You do not have permission to manage booking date blocks.";
+  if (
+    error.status === 409 &&
+    error.body?.code === "BOOKING_DATE_BLOCK_BOOKING_CONFLICT"
+  )
+    return "These dates overlap existing bookings. Choose different dates.";
   if (error.status === 409)
     return `${error.message} Refresh the list before trying again.`;
   if (error.status === 429) return "Too many requests. Please try again later.";
@@ -70,6 +77,20 @@ function errorMessage(error: unknown, fallback: string): string {
   return error.requestId
     ? `${error.message} Request ID: ${error.requestId}`
     : error.message;
+}
+
+function conflictStatus(value: string): string {
+  return value
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function conflictKind(conflict: BookingDateBlockConflict): string {
+  if (conflict.kind === "CHECKOUT_HOLD") return "Checkout hold";
+  if (conflict.kind === "BOOKING_CHANGE_HOLD") return "Booking-change hold";
+  return "Reservation";
 }
 
 export function BookingDateBlocksView() {
@@ -88,6 +109,9 @@ export function BookingDateBlocksView() {
   const [deactivating, setDeactivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [bookingConflicts, setBookingConflicts] = useState<
+    BookingDateBlockConflict[]
+  >([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [deactivateTarget, setDeactivateTarget] =
     useState<BookingDateBlock | null>(null);
@@ -119,6 +143,7 @@ export function BookingDateBlocksView() {
     event.preventDefault();
     if (saving) return;
     setFormError(null);
+    setBookingConflicts([]);
     setNotice(null);
     if (!startDate || !blockedThrough) {
       setFormError("Select a start date and blocked-through date.");
@@ -157,6 +182,7 @@ export function BookingDateBlocksView() {
         return load();
       })
       .catch((caught: unknown) => {
+        setBookingConflicts(getBookingDateBlockConflicts(caught));
         setFormError(
           errorMessage(caught, "The booking dates could not be blocked."),
         );
@@ -201,6 +227,7 @@ export function BookingDateBlocksView() {
             setBlockedThrough(today);
             setReason("");
             setFormError(null);
+            setBookingConflicts([]);
             setCreateOpen(true);
           }}
         >
@@ -396,6 +423,7 @@ export function BookingDateBlocksView() {
                   onChange={(event) => {
                     const nextStart = event.target.value;
                     setStartDate(nextStart);
+                    setBookingConflicts([]);
                     if (blockedThrough < nextStart)
                       setBlockedThrough(nextStart);
                   }}
@@ -408,7 +436,10 @@ export function BookingDateBlocksView() {
                   min={startDate || today}
                   value={blockedThrough}
                   disabled={saving}
-                  onChange={(event) => setBlockedThrough(event.target.value)}
+                  onChange={(event) => {
+                    setBlockedThrough(event.target.value);
+                    setBookingConflicts([]);
+                  }}
                 />
               </Field>
             </div>
@@ -425,6 +456,41 @@ export function BookingDateBlocksView() {
               <p role="alert" className="m-0 text-sm text-destructive">
                 {formError}
               </p>
+            )}
+            {bookingConflicts.length > 0 && (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm"
+              >
+                <p className="m-0 font-semibold">Overlapping bookings</p>
+                <p className="mt-1 text-muted-foreground">
+                  These existing reservations or inventory holds prevent the
+                  selected dates from being blocked:
+                </p>
+                <ul className="mt-2 space-y-2 pl-5">
+                  {bookingConflicts.map((conflict) => (
+                    <li key={`${conflict.kind}-${conflict.reference}`}>
+                      <span className="font-medium">
+                        {conflictKind(conflict)} {conflict.reference}
+                      </span>{" "}
+                      <span className="text-muted-foreground">
+                        ({conflictStatus(conflict.status)})
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {conflict.packageName} · {conflict.guestCount} guest
+                        {conflict.guestCount === 1 ? "" : "s"} ·{" "}
+                        {formatDate(conflict.startDate)} through{" "}
+                        {formatDate(addDays(conflict.endDate, -1))}
+                      </span>
+                      {conflict.expiresAt && (
+                        <span className="block text-muted-foreground">
+                          Hold expires {formatDateTime(conflict.expiresAt)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </form>
         </Dialog>

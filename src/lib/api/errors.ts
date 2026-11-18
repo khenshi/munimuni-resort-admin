@@ -13,6 +13,7 @@ export interface ApiErrorBody {
   code?: string;
   assignmentIds?: string[];
   shortages?: unknown;
+  conflicts?: unknown;
 }
 
 export class ApiRequestError extends Error {
@@ -130,6 +131,7 @@ export function parseApiErrorBody(value: unknown): ApiErrorBody | null {
       ? value.assignmentIds.filter((id): id is string => typeof id === "string")
       : undefined,
     shortages: value.shortages,
+    conflicts: value.conflicts,
     errors,
     blockers,
   };

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createBookingDateBlock,
   deactivateBookingDateBlock,
+  getBookingDateBlockConflicts,
   listBookingDateBlocks,
   parseBookingDateBlock,
 } from "@/lib/booking-date-blocks";
@@ -84,5 +85,91 @@ describe("booking date block contract", () => {
     );
     const deactivateRequest = fetchMock.mock.calls[1]?.[1] as RequestInit;
     expect(deactivateRequest.body).toBeUndefined();
+  });
+
+  it("preserves structured booking conflicts from a rejected block", async () => {
+    const conflict = {
+      kind: "RESERVATION",
+      reference: "RES-20261201-ABC",
+      status: "CHECKED_IN",
+      packageName: "Overnight Package",
+      packageType: "OVERNIGHT",
+      startDate: "2026-12-02",
+      endDate: "2026-12-04",
+      guestCount: 2,
+      contactName: "Ada Lovelace",
+      contactEmail: "ada@example.com",
+      expiresAt: null,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          statusCode: 409,
+          error: "Conflict",
+          code: "BOOKING_DATE_BLOCK_BOOKING_CONFLICT",
+          message: "The selected dates cannot be blocked.",
+          conflicts: [conflict],
+        }),
+        {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    let caught: unknown;
+    try {
+      await createBookingDateBlock({
+        startDate: "2026-12-01",
+        endDate: "2026-12-05",
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({ status: 409 });
+    expect(getBookingDateBlockConflicts(caught)).toEqual([conflict]);
+  });
+
+  it("accepts booking-change hold conflicts", async () => {
+    const conflict = {
+      kind: "BOOKING_CHANGE_HOLD",
+      reference: "RES-20261201-CHANGE",
+      status: "AWAITING_PAYMENT",
+      packageName: "Overnight Package",
+      packageType: "OVERNIGHT",
+      startDate: "2026-12-05",
+      endDate: "2026-12-07",
+      guestCount: 2,
+      contactName: "Ada Lovelace",
+      contactEmail: "ada@example.com",
+      expiresAt: "2026-12-01T12:00:00.000Z",
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          statusCode: 409,
+          code: "BOOKING_DATE_BLOCK_BOOKING_CONFLICT",
+          message: "The selected dates cannot be blocked.",
+          conflicts: [conflict],
+        }),
+        {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    let caught: unknown;
+    try {
+      await createBookingDateBlock({
+        startDate: "2026-12-05",
+        endDate: "2026-12-08",
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(getBookingDateBlockConflicts(caught)).toEqual([conflict]);
   });
 });

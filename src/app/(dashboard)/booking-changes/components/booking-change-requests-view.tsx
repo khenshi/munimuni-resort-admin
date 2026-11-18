@@ -23,6 +23,9 @@ import {
   statusTone,
 } from "@/components/ui";
 import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { listPaymentSubmissions } from "@/lib/payments/payment-submissions-api";
+import type { StaffPaymentSubmission } from "@/lib/payments/types";
 import { useSearchParams } from "next/navigation";
 import { BookingChangeSummary } from "./booking-change-summary";
 import { useBookingActors, type BookingActor } from "./use-booking-actors";
@@ -242,10 +245,65 @@ export function BookingChangeRequestsView() {
   const moreFiltersId = useId();
   const [filterError, setFilterError] = useState<string | null>(null);
   const [items, setItems] = useState<StaffBookingChange[]>([]);
+  const [pendingProofs, setPendingProofs] = useState<
+    Map<string, StaffPaymentSubmission>
+  >(new Map());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<StaffBookingChange | null>(null);
+  const canReviewPayments = hasPermission(user, permissions.paymentsReview);
+  const awaitingIds = [...items, ...(selected ? [selected] : [])]
+    .filter((item) => item.status === "AWAITING_PAYMENT")
+    .map((item) => item.id)
+    .filter((id, index, ids) => ids.indexOf(id) === index)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!canReview || !canReviewPayments || !awaitingIds) return;
+    let active = true;
+    let generation = 0;
+    async function refreshProofs() {
+      const current = ++generation;
+      const ids = new Set(awaitingIds.split(","));
+      const proofs = new Map<string, StaffPaymentSubmission>();
+      try {
+        for (let page = 1; active; page++) {
+          const result = await listPaymentSubmissions({
+            status: "PENDING",
+            page,
+            limit: 100,
+          });
+          if (!active || current !== generation) return;
+          for (const proof of result.data) {
+            if (proof.bookingChangeId && ids.delete(proof.bookingChangeId))
+              proofs.set(proof.bookingChangeId, proof);
+          }
+          if (
+            !ids.size ||
+            page >= result.pagination.totalPages ||
+            !result.data.length
+          )
+            break;
+        }
+        if (active && current === generation) setPendingProofs(proofs);
+      } catch {
+        if (active && current === generation) setPendingProofs(new Map());
+      }
+    }
+    void refreshProofs();
+    window.addEventListener("payment-reviews-changed", refreshProofs);
+    window.addEventListener("focus", refreshProofs);
+    return () => {
+      active = false;
+      window.removeEventListener("payment-reviews-changed", refreshProofs);
+      window.removeEventListener("focus", refreshProofs);
+    };
+  }, [awaitingIds, canReview, canReviewPayments]);
+  const pendingProof = (item: StaffBookingChange) =>
+    canReviewPayments && item.status === "AWAITING_PAYMENT"
+      ? pendingProofs.get(item.id)
+      : undefined;
   const [loading, setLoading] = useState(canReview);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -748,7 +806,9 @@ export function BookingChangeRequestsView() {
                       </TableCell>
                       <TableCell>
                         <StatusBadge tone={statusTone(item.status)}>
-                          {statusLabels[item.status]}
+                          {pendingProof(item)
+                            ? "Payment proof awaiting review"
+                            : statusLabels[item.status]}
                         </StatusBadge>
                       </TableCell>
                       <TableCell>{dateTime(item.createdAt)}</TableCell>
@@ -788,6 +848,7 @@ export function BookingChangeRequestsView() {
       {selected && (
         <BookingChangeRequestDialog
           request={selected}
+          paymentProof={pendingProof(selected)}
           bookingReference={referenceLabel(selected.reservationId)}
           onClose={() => setSelected(null)}
           onUpdated={(updated) => {
@@ -804,11 +865,13 @@ export function BookingChangeRequestsView() {
 
 function BookingChangeRequestDialog({
   request,
+  paymentProof,
   bookingReference,
   onClose,
   onUpdated,
 }: {
   request: StaffBookingChange;
+  paymentProof?: StaffPaymentSubmission;
   bookingReference: string;
   onClose: () => void;
   onUpdated: (request: StaffBookingChange) => void;
@@ -1089,7 +1152,9 @@ function BookingChangeRequestDialog({
       description={
         <>
           <StatusBadge tone={statusTone(request.status)}>
-            {statusLabels[request.status]}
+            {paymentProof
+              ? "Payment proof awaiting review"
+              : statusLabels[request.status]}
           </StatusBadge>
           <span className="min-w-0 break-all text-xs text-muted-foreground">
             Booking reference{" "}
@@ -1101,6 +1166,26 @@ function BookingChangeRequestDialog({
       }
     >
       <BookingChangeSummary request={request} />
+      {paymentProof && (
+        <section
+          className="mt-4 rounded-lg border border-border p-4 text-sm"
+          aria-label="Submitted payment proof"
+        >
+          <h3 className="font-semibold">Submitted payment proof</h3>
+          <p className="mt-2">
+            {money(paymentProof.amount)} · {dateTime(paymentProof.submittedAt)}
+          </p>
+          <p className="mt-1 break-all">
+            Payment reference: {paymentProof.externalReference ?? "Unavailable"}
+          </p>
+          <Link
+            className="mt-3 inline-block font-semibold text-primary underline"
+            href={`/payment-management?view=proofs&submissionId=${encodeURIComponent(paymentProof.id)}`}
+          >
+            Review payment
+          </Link>
+        </section>
+      )}
       {error && (
         <p
           role="alert"

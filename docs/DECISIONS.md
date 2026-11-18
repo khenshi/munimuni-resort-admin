@@ -1,5 +1,20 @@
 # Important Decisions
 
+## Configurable voucher redemption limits (2026-11-18)
+
+Vouchers use a nullable maximum redemption count: positive values cap
+successful bookings, while `null` means unlimited. Active checkout holds reserve
+capacity and released holds return it; completed uses remain consumed after
+cancellation or refund. The backend owns capacity checks under the existing
+voucher row lock.
+
+## Required staff profile contacts (2026-11-18)
+
+Staff profiles require email, phone, emergency contact name, and emergency
+contact phone at the API and database boundaries. Scoped staff-directory
+responses may omit private contact fields, but persisted profiles cannot store
+null contact values.
+
 ## Derived reservation occupant category (2026-11-18)
 
 Reservation occupant inputs require `dateOfBirth`; `category` is not accepted

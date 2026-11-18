@@ -116,10 +116,8 @@ function parseUserOption(value: unknown): HrisUserOption {
   return value as unknown as HrisUserOption;
 }
 
-function isOptionalNullableString(
-  value: unknown,
-): value is string | null | undefined {
-  return value === undefined || value === null || typeof value === "string";
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === "string";
 }
 
 function parseStaffProfile(value: unknown): StaffProfile {
@@ -143,10 +141,10 @@ function parseStaffProfile(value: unknown): StaffProfile {
     !(typeof value.endDate === "string" || value.endDate === null) ||
     !(typeof value.userId === "string" || value.userId === null) ||
     typeof value.version !== "number" ||
-    !isOptionalNullableString(value.email) ||
-    !isOptionalNullableString(value.phone) ||
-    !isOptionalNullableString(value.emergencyContactName) ||
-    !isOptionalNullableString(value.emergencyContactPhone)
+    !isOptionalString(value.email) ||
+    !isOptionalString(value.phone) ||
+    !isOptionalString(value.emergencyContactName) ||
+    !isOptionalString(value.emergencyContactPhone)
   )
     invalidResponse();
   return value as unknown as StaffProfile;

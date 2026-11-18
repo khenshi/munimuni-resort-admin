@@ -645,12 +645,10 @@ function StaffFormDialog({
                 employeeNumber: values.employeeNumber.trim(),
                 firstName: values.firstName.trim(),
                 lastName: values.lastName.trim(),
-                email: values.email.trim() || null,
-                phone: values.phone.trim() || null,
-                emergencyContactName:
-                  values.emergencyContactName.trim() || null,
-                emergencyContactPhone:
-                  values.emergencyContactPhone.trim() || null,
+                email: values.email.trim(),
+                phone: values.phone.trim(),
+                emergencyContactName: values.emergencyContactName.trim(),
+                emergencyContactPhone: values.emergencyContactPhone.trim(),
                 departmentId: values.departmentId,
                 jobTitleId: values.jobTitleId,
                 employmentType: values.employmentType as EmploymentType,
@@ -762,25 +760,29 @@ function StaffFormDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Email" error={fieldErrors?.email}>
+          <Field label="Email" required error={fieldErrors?.email}>
             <Input
               type="email"
+              required
               value={values.email ?? ""}
               onChange={(event) => change("email", event.target.value)}
             />
           </Field>
-          <Field label="Phone" error={fieldErrors?.phone}>
+          <Field label="Phone" required error={fieldErrors?.phone}>
             <Input
+              required
               maxLength={50}
               value={values.phone ?? ""}
               onChange={(event) => change("phone", event.target.value)}
             />
           </Field>
           <Field
-            label="Emergency contact"
+            label="Emergency contact name"
+            required
             error={fieldErrors?.emergencyContactName}
           >
             <Input
+              required
               maxLength={200}
               value={values.emergencyContactName ?? ""}
               onChange={(event) =>
@@ -790,9 +792,11 @@ function StaffFormDialog({
           </Field>
           <Field
             label="Emergency phone"
+            required
             error={fieldErrors?.emergencyContactPhone}
           >
             <Input
+              required
               maxLength={50}
               value={values.emergencyContactPhone ?? ""}
               onChange={(event) =>
@@ -1177,6 +1181,26 @@ function HistoryDialog({
                 <dt className="text-xs text-muted-foreground">Phone</dt>
                 <dd className="mt-1 break-words">
                   {profile.phone || "Not provided"}
+                </dd>
+              </div>
+            )}
+            {profile.emergencyContactName !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">
+                  Emergency contact name
+                </dt>
+                <dd className="mt-1 break-words">
+                  {profile.emergencyContactName || "Not provided"}
+                </dd>
+              </div>
+            )}
+            {profile.emergencyContactPhone !== undefined && (
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">
+                  Emergency phone
+                </dt>
+                <dd className="mt-1 break-words">
+                  {profile.emergencyContactPhone || "Not provided"}
                 </dd>
               </div>
             )}

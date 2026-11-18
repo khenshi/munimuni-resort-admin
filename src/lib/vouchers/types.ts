@@ -4,6 +4,7 @@ export interface VoucherDefinition {
   status: "ACTIVE" | "INACTIVE";
   discountType: "PERCENTAGE" | "AMOUNT";
   value: string;
+  maxRedemptions: number | null;
   applicationBasis: "SUBTOTAL" | "PER_NIGHT";
   chargeScope: "PACKAGE_ONLY" | "PACKAGE_AND_EXTRAS";
   packageType: "DAY_TOUR" | "OVERNIGHT" | null;
@@ -15,6 +16,7 @@ export interface Voucher extends VoucherDefinition {
   id: string;
   redemptionStatus: "AVAILABLE" | "HELD" | "CONSUMED";
   redeemedAt: string | null;
+  redemptionsUsed: number;
   createdAt: string;
   updatedAt: string;
 }

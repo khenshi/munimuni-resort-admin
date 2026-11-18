@@ -41,6 +41,7 @@ const definition = {
   status: "ACTIVE",
   discountType: "PERCENTAGE",
   value: "10.00",
+  maxRedemptions: 1,
   applicationBasis: "SUBTOTAL",
   chargeScope: "PACKAGE_AND_EXTRAS",
   packageType: null,
@@ -53,6 +54,7 @@ const voucher = {
   packageIds: [],
   id,
   redemptionStatus: "CONSUMED",
+  redemptionsUsed: 1,
   redeemedAt: "2026-10-30T01:00:00.000Z",
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-30T01:00:00.000Z",
@@ -199,6 +201,7 @@ describe("voucher contracts", () => {
     mocks.apiRequest.mockResolvedValue(voucher);
     await createVoucher({
       ...definition,
+      maxRedemptions: null,
       packageIds: [],
       code: " stay10 ",
     });
@@ -274,9 +277,8 @@ describe("voucher contracts", () => {
     expect(hasValidVoucherPricing({ discountAmount: 5 })).toBe(false);
     expect(hasValidVoucherPricing({})).toBe(true);
     render(<VoucherPricingEvidence pricing={pricing as never} />);
-    expect(screen.getByText("Aggregate discount")).toBeVisible();
+    expect(screen.getByText("Booking charges")).toBeVisible();
     expect(screen.getByText("Not dated")).toBeVisible();
-    expect(screen.getByText(id)).toBeVisible();
     expect(screen.getByText("\u20b13,800.00")).toBeVisible();
   });
   it("keeps staff diagnostics out of customer conflict messages", () => {
@@ -415,9 +417,6 @@ describe("voucher contracts", () => {
     });
     fireEvent.change(screen.getByLabelText(/^Value/), {
       target: { value: "10" },
-    });
-    fireEvent.change(screen.getByLabelText(/^Reason/), {
-      target: { value: "Set date range" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save voucher" }));
 

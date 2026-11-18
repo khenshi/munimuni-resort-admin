@@ -78,6 +78,13 @@ function dateTime(value: string | null) {
       }).format(new Date(value))
     : "None";
 }
+function usageLabel(
+  voucher: Pick<Voucher, "maxRedemptions" | "redemptionsUsed">,
+) {
+  return voucher.maxRedemptions === null
+    ? `${voucher.redemptionsUsed} used · Unlimited`
+    : `${voucher.redemptionsUsed} / ${voucher.maxRedemptions} used`;
+}
 function dateInputValue(value: string | null) {
   if (!value) return "";
   const timestamp = Date.parse(value);
@@ -94,6 +101,7 @@ const initial: VoucherDefinition = {
   status: "ACTIVE",
   discountType: "PERCENTAGE",
   value: "",
+  maxRedemptions: 1,
   applicationBasis: "SUBTOTAL",
   chargeScope: "PACKAGE_ONLY",
   packageType: null,
@@ -159,7 +167,7 @@ export function VouchersView() {
     <div className="w-full min-w-0">
       <PageHeader
         title="Vouchers"
-        description="Single-use booking discounts and server redemption state."
+        description="Reusable booking discounts with server-managed redemption limits."
       >
         {canCreate && (
           <Button onClick={() => setDialog({ kind: "create" })}>
@@ -269,6 +277,9 @@ export function VouchersView() {
                   </TableCell>
                   <TableCell>
                     <VoucherStatusPill status={v.redemptionStatus} />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {usageLabel(v)}
+                    </p>
                   </TableCell>
                   <TableCell>{dateTime(v.redeemedAt)}</TableCell>
                   <TableCell>
@@ -469,7 +480,7 @@ function VoucherDialog({
             <VoucherStatusPill status={voucher.redemptionStatus} />
           </div>
         ) : (
-          "Define a single-use discount and the bookings it applies to."
+          "Define a discount, usage limit, and the bookings it applies to."
         )
       }
       footer={
@@ -500,8 +511,8 @@ function VoucherDialog({
       <form id={formId} onSubmit={submit} className="space-y-6">
         {kind === "status" && (
           <p className="text-sm">
-            Changing availability does not restore a consumed code. Completed
-            reservation cancellation or refund does not restore its single use.
+            Changing availability does not restore consumed uses. Completed
+            reservation cancellation or refund does not restore a redeemed use.
           </p>
         )}
         {editable && (
@@ -544,6 +555,44 @@ function VoucherDialog({
                     <option value="INACTIVE">Inactive</option>
                   </Select>
                 </Field>
+                <Field label="Usage limit" required>
+                  <Select
+                    value={
+                      form.maxRedemptions === null ? "UNLIMITED" : "LIMITED"
+                    }
+                    onChange={(e) =>
+                      set(
+                        "maxRedemptions",
+                        e.target.value === "UNLIMITED"
+                          ? null
+                          : (form.maxRedemptions ?? 1),
+                      )
+                    }
+                  >
+                    <option value="LIMITED">Limited uses</option>
+                    <option value="UNLIMITED">Unlimited uses</option>
+                  </Select>
+                </Field>
+                {form.maxRedemptions !== null && (
+                  <Field label="Maximum uses" required>
+                    <Input
+                      required
+                      type="number"
+                      min={1}
+                      max={2147483647}
+                      step={1}
+                      value={form.maxRedemptions}
+                      onChange={(e) => {
+                        const value = Math.floor(Number(e.target.value));
+                        set("maxRedemptions", value > 0 ? value : 1);
+                      }}
+                    />
+                  </Field>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Active checkout holds temporarily reserve a use. Released
+                  holds become available again.
+                </p>
               </section>
               <section
                 className="space-y-4 border-t border-border-soft pt-5"
@@ -865,6 +914,10 @@ function VoucherDialog({
             >
               <h3 className="text-sm font-semibold">Redemption and history</h3>
               <dl className="grid gap-4 sm:grid-cols-3">
+                <VoucherDetail
+                  label="Usage limit"
+                  value={usageLabel(voucher)}
+                />
                 <VoucherDetail
                   label="Redeemed"
                   value={

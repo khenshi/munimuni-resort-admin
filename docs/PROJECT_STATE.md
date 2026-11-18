@@ -1,8 +1,23 @@
 # Project State
 
+- Booking Changes identifies submitted proofs awaiting review for staff with
+  payment-review access. Request details show the amount, reference, and
+  submission time, and link to the exact proof in Payment Review.
+
 Last updated: 2026-11-18
 
 ## Current status
+
+- Configurable voucher redemption limits (2026-11-18): voucher administration
+  supports limited or unlimited uses. The backend counts successful redemptions
+  and active holds transactionally; the staff list and details show the limit
+  and consumed-use count. Existing saved booking evidence remains unchanged.
+
+- Staff profile contact requirements (2026-11-18): staff profile creation and
+  editing require email, phone, emergency contact name, and emergency contact
+  phone, and the profile details modal displays the emergency contact fields
+  when the backend authorizes them. Privacy-scoped directory responses may
+  still omit those fields for unauthorized viewers.
 
 - Reservation occupant details (2026-11-18): reservation guest editors now
   require a date of birth and no longer submit or edit category. The backend

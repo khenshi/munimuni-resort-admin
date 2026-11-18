@@ -40,6 +40,11 @@ export function isVoucherDefinition(v: unknown): boolean {
     ["ACTIVE", "INACTIVE"].includes(String(v.status)) &&
     ["PERCENTAGE", "AMOUNT"].includes(String(v.discountType)) &&
     decimal(v.value) &&
+    (v.maxRedemptions === null ||
+      (typeof v.maxRedemptions === "number" &&
+        Number.isInteger(v.maxRedemptions) &&
+        v.maxRedemptions > 0 &&
+        v.maxRedemptions <= 2147483647)) &&
     ["SUBTOTAL", "PER_NIGHT"].includes(String(v.applicationBasis)) &&
     ["PACKAGE_ONLY", "PACKAGE_AND_EXTRAS"].includes(String(v.chargeScope)) &&
     (v.packageType === null ||
@@ -57,6 +62,9 @@ export function parseVoucher(v: unknown): Voucher {
     !uuid(v.id) ||
     !["AVAILABLE", "HELD", "CONSUMED"].includes(String(v.redemptionStatus)) ||
     !(v.redeemedAt === null || timestamp(v.redeemedAt)) ||
+    typeof v.redemptionsUsed !== "number" ||
+    !Number.isInteger(v.redemptionsUsed) ||
+    v.redemptionsUsed < 0 ||
     !timestamp(v.createdAt) ||
     !timestamp(v.updatedAt)
   )
@@ -129,6 +137,7 @@ export async function updateVoucher(id: string, input: UpdateVoucherInput) {
     value,
     applicationBasis,
     chargeScope,
+    maxRedemptions,
     packageType,
     packageIds,
     startsAt,
@@ -144,6 +153,7 @@ export async function updateVoucher(id: string, input: UpdateVoucherInput) {
         value,
         applicationBasis,
         chargeScope,
+        maxRedemptions,
         packageType,
         packageIds,
         startsAt,

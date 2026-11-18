@@ -262,7 +262,9 @@ export function PaymentManagementView() {
       {active === "refunds" ? (
         <RefundReviewView />
       ) : active === "proofs" ? (
-        <PaymentProofReviewView notificationId={notificationId} />
+        <PaymentProofReviewView
+          notificationId={searchParams.get("submissionId") ?? notificationId}
+        />
       ) : (
         <BookingPaymentReviewView notificationId={notificationId} />
       )}

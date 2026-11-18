@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   detail: vi.fn(),
   reject: vi.fn(),
+  proofs: vi.fn(),
+}));
+
+vi.mock("@/lib/payments/payment-submissions-api", () => ({
+  listPaymentSubmissions: mocks.proofs,
 }));
 
 vi.mock("@/components/auth/auth-provider", () => ({
@@ -119,6 +124,43 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BookingChangeRequestsView", () => {
+  it("shows the matching pending payment proof and links to its review", async () => {
+    mocks.permissions.push("payments:review");
+    const awaiting = {
+      ...request,
+      kind: "AMENDMENT",
+      status: "AWAITING_PAYMENT",
+    };
+    mocks.detail.mockResolvedValue(awaiting);
+    mocks.list.mockResolvedValue({
+      data: [awaiting],
+      page: 1,
+      limit: 10,
+      total: 1,
+    });
+    mocks.proofs.mockResolvedValue({
+      data: [
+        {
+          id: "proof-1",
+          bookingChangeId: awaiting.id,
+          amount: "200.00",
+          externalReference: "BANK-123",
+          submittedAt: awaiting.createdAt,
+        },
+      ],
+      pagination: { totalPages: 1 },
+    });
+    render(<BookingChangeRequestsView />);
+    await screen.findByText("Payment proof awaiting review");
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    await screen.findByText("Payment reference: BANK-123");
+    expect(
+      screen.getByRole("link", { name: "Review payment" }),
+    ).toHaveAttribute(
+      "href",
+      "/payment-management?view=proofs&submissionId=proof-1",
+    );
+  });
   it("loads all booking changes by default and approves against the saved server quote", async () => {
     render(<BookingChangeRequestsView />);
 
@@ -600,9 +642,7 @@ describe("BookingChangeRequestsView", () => {
     render(<BookingChangeRequestsView />);
 
     expect(
-      await screen.findByText(
-        "Too many requests. Please try again later.",
-      ),
+      await screen.findByText("Too many requests. Please try again later."),
     ).toBeVisible();
   });
 });

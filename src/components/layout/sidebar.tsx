@@ -1,7 +1,6 @@
 "use client";
 
 import { ReviewCount, usePaymentReviewCounts } from "./payment-review-counts";
-import { useBookingChangeCount } from "./booking-change-count";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -32,7 +31,6 @@ export function Sidebar({
   const router = useRouter();
   const { requestNavigation } = useNavigationGuard();
   const counts = usePaymentReviewCounts();
-  const pendingBookingChanges = useBookingChangeCount();
   const isCollapsed = collapsed && !mobileOpen;
   const [hoveredItem, setHoveredItem] = useState<{
     label: string;
@@ -203,15 +201,6 @@ export function Sidebar({
                         }`}
                         strokeWidth={1.7}
                       />
-                      {item.key === "booking-changes" && isCollapsed && (
-                        <span className="pointer-events-none absolute top-0 right-1 rounded-full ring-2 ring-surface">
-                          <ReviewCount
-                            value={pendingBookingChanges}
-                            itemLabel="booking changes pending"
-                            hideZero
-                          />
-                        </span>
-                      )}
                       {item.key === "payment-management" && isCollapsed && (
                         <span className="pointer-events-none absolute top-0 right-1 rounded-full ring-2 ring-surface">
                           <ReviewCount
@@ -236,15 +225,6 @@ export function Sidebar({
                           <ReviewCount
                             value={counts.total}
                             itemLabel="payment review items awaiting action"
-                          />
-                        </span>
-                      )}
-                      {!isCollapsed && item.key === "booking-changes" && (
-                        <span className="ml-auto shrink-0">
-                          <ReviewCount
-                            value={pendingBookingChanges}
-                            itemLabel="booking changes pending"
-                            hideZero
                           />
                         </span>
                       )}
